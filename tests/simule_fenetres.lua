@@ -1,6 +1,6 @@
 -- Suite du faux client : sacs, équipement, sorts, talents, journal, marchand, butin, maître.
 local M = METHODES_CADRE
-function M:GetFrameLevel() return self._niv or self.parent and self.parent:GetFrameLevel() + 1 or 0 end
+function M:GetFrameLevel() return self._niv or self.parent and METHODES_CADRE.GetFrameLevel(self.parent) + 1 or 0 end
 function M:AddMaskTexture(m) self.masques = self.masques or {} table.insert(self.masques, m) end
 function M:GetStringWidth() local a = MESURE(tostring(self.texte or ""), self.taille or 12, 0, 0, self.police) return a end
 function M:GetStringHeight() local _, b = MESURE(tostring(self.texte or ""), self.taille or 12, self.unique and 0 or self.w or 0, self.interligne or 0, self.police) return b end

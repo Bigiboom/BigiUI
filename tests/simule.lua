@@ -11,12 +11,14 @@ METHODES_CADRE = M
 local function vide() end
 local function nouveau(genre, nom, parent, modele)
   local f = setmetatable({ genre = genre, nom = nom, parent = parent, attrs = {}, scripts = {}, evs = {}, shown = true, w = 0, h = 0, alpha = 1, echelle = 1, _mod = modele, refs = {}, enfants = {} },
-    { __index = function(_, k) if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and METHODES[k] then return vide end end })
+    { __index = function(s, k) if rawget(s, '_scelle') and type(k) == 'string' and k:match('^[A-Z]') then error('Attempt to access forbidden object from code tainted by an AddOn : ' .. k, 2) end if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and METHODES[k] then return vide end end })
   if parent and parent.enfants then table.insert(parent.enfants, f) end
   CADRES[#CADRES + 1] = f
   if nom then _G[nom] = f end
   return f
 end
+-- Comme le jeu : le contenu d'un bouton d'aura n'est plus accessible à l'addon une fois créé.
+local function verrouille(b) for _, e in ipairs(b.enfants) do rawset(e, '_scelle', true) verrouille(e) end end
 local function protege(f) if COMBAT and f._mod and f._mod:find("Secure") then error("ACTION INTERDITE EN COMBAT sur " .. tostring(f.nom), 3) end end
 function CreateFrame(g, n, p, m) return nouveau(g, n, p, m) end
 function M:CreateTexture(_, c, _, sous) local t = nouveau("Texture", nil, self) t.couche, t.sous = c or "ARTWORK", sous or 0 return t end
@@ -124,7 +126,7 @@ function M:IsMouseOver(h, b, g, d)
 end
 function M:IsProtected() return false end
 -- Comme en jeu : un enfant naît un cran au-dessus de son parent, et le suit s'il bouge.
-function M:GetFrameLevel() return self._niv or self.parent and self.parent ~= UIParent and self.parent:GetFrameLevel() + 1 or 1 end
+function M:GetFrameLevel() return self._niv or self.parent and self.parent ~= UIParent and M.GetFrameLevel(self.parent) + 1 or 1 end
 function M:SetFrameRef(k, f) self.refs[k] = f end
 function M:GetFrameRef(k) return self.refs[k] end
 function M:WrapScript(f, s, pre) f.pre = assert(loadstring("local self, button, down, owner = ... " .. pre)) f.tete = self end
@@ -225,7 +227,7 @@ function M:SetFlowLayoutGrowthDirection(_, y) self.sens = y self.px, self.py = 0
 function M:AddAuraGroup(cle, filtre, o)
   assert(type(o.layout.elementWidth) == "number" and o.maxFrameCount and o.sortMethod and o.sortDirection)
   for i = 1, math.min(o.maxFrameCount, filtre == "HELPFUL" and 14 or filtre:find("RAID") and 1 or 3) do
-    local b = nouveau("Button", nil, self) o.initializeFrame(b)
+    local b = nouveau("Button", nil, self) o.initializeFrame(b) verrouille(b)
     if self.px + b.w > 260 then self.px, self.py = 0, self.py + b.h + 6 end
     local p = self.sens > 0 and "BOTTOMLEFT" or "TOPLEFT"
     b:SetPoint(p, self, p, self.px, self.py * self.sens) self.px = self.px + b.w + 3
@@ -238,22 +240,25 @@ end
 EMPLACEMENTS, REACTION = {}, {}
 function M:AddAuraSlot(cle, filtre, o)
   assert(filtre == "HELPFUL" and next(o.candidateFilters.includeSpellIDs))
-  local b = nouveau("Button", nil, self) o.initializeFrame(b) b.shown = false
+  local b = nouveau("Button", nil, self) o.initializeFrame(b) verrouille(b) b.shown = false
   for id in pairs(o.candidateFilters.includeSpellIDs) do EMPLACEMENTS[id] = b end
   return b
 end
 function M:SetApplicationBar(b, o) assert(o.maxApplications > 1) b.mini, b.maxi, self.pile_ = o.minApplications, o.maxApplications, b end
 function M:SetIcon(t) self.i_ = t end function M:SetSpellName(t) self.nom_ = t end function M:SetApplicationCount(t) self.n_ = t end function M:SetDurationBar(b, o) assert(o.direction) self.temps_ = b end
-function M:AddAuraShownAnimation(g) assert(g.genre == "AnimGroupe") end
+-- Une boucle lancée montre sa première image.
+function M:SetTarget(t) local g = self.parent g.cible_ = g.cible_ or t end function M:SetLooping() self.boucle_ = true end function M:Play() if self.boucle_ then self.cible_.alpha = 1 end end
+function M:AddAuraShownAnimation(g) assert(g.genre == "AnimGroupe") g:Play() end
 function PROC(id, nom, n, part) local b = EMPLACEMENTS[id] b.shown = nom ~= nil if nom then if b.pile_ then b.pile_.valeur = n or 1 end b.temps_.mini, b.temps_.maxi, b.temps_.valeur = 0, 1, part or 1 end end
 function M:CreateAnimationGroup() return nouveau("AnimGroupe", nil, self) end function M:CreateAnimation() return nouveau("Anim", nil, self) end
-for k in ("SetTarget SetOrder SetSmoothing SetOffset SetFromAlpha SetToAlpha SetLooping Play Stop"):gmatch("%S+") do M[k] = M[k] or function() end end
+for k in ("SetOrder SetSmoothing SetOffset SetFromAlpha SetToAlpha SetStartDelay Stop"):gmatch("%S+") do M[k] = M[k] or function() end end
 function M:AddItemEnchantment(m, o) assert(m) o.initializeFrame(nouveau("Button", nil, self)) end
 function M:CreateLine() return nouveau("Ligne", nil, self) end
 AnchorUtil, AuraContainerSortMethod, AuraContainerSortDirection = { FlowLayoutAxis = { Horizontal = 0 } }, { ExpirationOnly = 1 }, { Normal = 0 }
 AuraContainerItemEnchantmentSlot, CustomAuraContainerItemEnchantmentPlacement = { MainHand = 1, OffHand = 2 }, { BeforeAuraGroups = 1 }
 function M:SetFontString(t) self.sortie = t t.lien = self end function M:SetDuration(d) self.t0, self.quoi = T, d if self.sortie then self.sortie.texte = '2.4' end end
-C_DurationUtil = { CreateDurationTextBinding = function() return nouveau("Lien") end } C_StringUtil = { TruncateWhenZero = function(v) local x = clair(v) return secret(x == 0 and '' or tostring(math.floor(x))) end, WrapString = function(v, p) local x = clair(v) return secret(x == '' and '' or p .. x) end, CreateSecondsFormatter = function() return nouveau("Format") end }
+C_DurationUtil = { CreateDurationTextBinding = function() return nouveau("Lien") end } C_AddOns = C_AddOns or {} C_AddOns.GetAddOnMetadata = function() return 'test' end
+C_StringUtil = { TruncateWhenZero = function(v) local x = clair(v) return secret(x == 0 and '' or tostring(math.floor(x))) end, WrapString = function(v, p) local x = clair(v) return secret(x == '' and '' or p .. x) end, CreateSecondsFormatter = function() return nouveau("Format") end }
 PLAQUES = {}
 C_NamePlate = { GetNamePlateForUnit = function(u) return PLAQUES[u] or PLAQUE end } PLAQUE = nouveau("Frame", nil, UIParent)
 nouveau("Frame", "BuffFrame", UIParent) nouveau("Frame", "DebuffFrame", UIParent)
@@ -408,7 +413,7 @@ function RENDU()
     while p and vu do if not libre then a = a * p.alpha end libre = libre or p._libre vu = p.shown p = p.parent end
     if vu and a > .004 then
       local region = REGION[f.genre]
-      local prof = (region and f.parent or f):GetFrameLevel()
+      local prof = M.GetFrameLevel(region and f.parent or f)
       if f.genre == "PlayerModel" and f.unite3d then f.texture = "MODELE" end
       local z = strate(f) * 1e7 + prof * 1e4 + (CO[f.couche] or (f.genre == "StatusBar" and 1.5 or f.genre == "PlayerModel" and 1 or not region and -.4 or 0)) * 2e3 + (f.sous or 0) * 100 + i / 1000
       local l, b, r, t = rect(f)

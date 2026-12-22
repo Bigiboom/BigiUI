@@ -26,22 +26,13 @@ local L, H, TOTAL = 190, 380, 660 -- une aile, puis la largeur des deux avec leu
 local HAUT = { 0, 230, 0, 298 } -- hauteur des couronnes au-dessus du centre
 local ECHELLES = { 1, 1, 1.3, 1.1 }
 
--- Énergie : seize images en boucle, fondues l'une dans l'autre. L'horloge tourne seule, sans savoir ce qui est affiché.
-local couches, horloge = {}, 0
+-- Énergie : seize images en boucle, fondues l'une dans l'autre. Le jeu verrouille le contenu d'une alerte dès sa création :
+-- tout passe par ses animations, préparées à l'avance, jamais par un réglage après coup.
+local PAS = 1 / 11
 local function case(t, n, sens)
   local x, y = n % 4 / 4, math.floor(n / 4) / 4
   local g, d, h, b = x + .002, x + .248, y + .001, y + .249
   if sens == 0 then t:SetTexCoord(g, b, d, b, g, h, d, h) elseif sens > 0 then t:SetTexCoord(d, g, h, b) else t:SetTexCoord(g, d, h, b) end
-end
-local function anime(dt)
-  horloge = (horloge + dt * 11) % 16
-  local n = math.floor(horloge)
-  local f = horloge - n
-  for i = 1, #couches do
-    local c = couches[i]
-    if c.n ~= n then c.n = n case(c[1], n, c.sens) case(c[2], (n + 1) % 16, c.sens) end
-    c[1]:SetAlpha(1 - f) c[2]:SetAlpha(f)
-  end
 end
 
 -- Dessine une alerte dans « b ». Rend la barre de temps, la barre de charges et l'animation d'arrivée.
@@ -60,7 +51,8 @@ local function aile(b, place, element, charges)
     decoupe:SetTexture(charges > 2 and IMG .. "fondu" or B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     decoupe:SetAllPoints(pile:GetStatusBarTexture())
   end
-  local arrive = b:CreateAnimationGroup()
+  local arrive, boucle = b:CreateAnimationGroup(), b:CreateAnimationGroup()
+  boucle:SetLooping("REPEAT")
   local function pas(genre, cible, ordre, duree, lisse)
     local x = arrive:CreateAnimation(genre)
     x:SetTarget(cible) x:SetOrder(ordre) x:SetDuration(duree)
@@ -82,8 +74,18 @@ local function aile(b, place, element, charges)
     end
     if charges > 2 then image(element, "BACKGROUND"):SetAlpha(.2) end
     image(element, "BORDER", false, true)
-    local c = { image(element .. "f", "ARTWORK", true, true), image(element .. "f", "ARTWORK", true, true), sens = sens }
-    if B.db.anims then couches[#couches + 1] = c else case(c[1], 4, sens) c[2]:Hide() end
+    if B.db.anims then
+      for n = 0, 15 do
+        local t = image(element .. "f", "ARTWORK", true, true)
+        case(t, n, sens) t:SetAlpha(0)
+        -- Montée pendant que l'image précédente s'efface. La première monte à la fin du tour : la boucle n'a pas de raccord.
+        for k, debut in ipairs({ (n + 15) % 16, n }) do
+          local x = boucle:CreateAnimation("Alpha")
+          x:SetTarget(t) x:SetOrder(1) x:SetStartDelay(debut * PAS) x:SetDuration(PAS)
+          x:SetFromAlpha(k - 1) x:SetToAlpha(2 - k)
+        end
+      end
+    else case(image(element .. "f", "ARTWORK", true, true), 4, sens) end
     -- Arrivée : la forme jaillit du personnage dans un éclair blanc.
     local flash = CreateFrame("Frame", nil, s)
     flash:SetAllPoints() flash:SetAlpha(0)
@@ -102,7 +104,7 @@ local function aile(b, place, element, charges)
   if charges == 2 then temps:GetStatusBarTexture():AddMaskTexture(decoupe) end
   temps:SetOrientation(couronne and "HORIZONTAL" or "VERTICAL")
   temps:SetMinMaxValues(0, 1) temps:SetValue(1)
-  return { f = f, temps = temps, pile = pile, arrive = arrive }
+  return { f = f, temps = temps, pile = pile, arrive = arrive, boucle = boucle }
 end
 
 B.modules[#B.modules + 1] = { "procs", function()
@@ -118,10 +120,11 @@ B.modules[#B.modules + 1] = { "procs", function()
       exemple:SetSize(1, 1) exemple:SetPoint("CENTER", r, "BOTTOM", 0, y) exemple:SetFrameStrata("FULLSCREEN")
       local pris = {}
       for _, liste in ipairs({ effets, REACTIONS[classe] or {} }) do
-        for _, e in ipairs(liste) do if not pris[e[1]] then pris[e[1]] = true aile(exemple, e[1], e[2], 1) end end
+        for _, e in ipairs(liste) do if not pris[e[1]] then pris[e[1]] = true exemple[#exemple + 1] = aile(exemple, e[1], e[2], 1) end end
       end
     end
     exemple:SetShown(v)
+    if v and B.db.anims then for _, o in ipairs(exemple) do o.arrive:Play() o.boucle:Play() end end
   end
   B.Poignee("procs", "Alertes de proc", r, "BOTTOM", 0, y - 190, 660, 510)
   B.poignees[#B.poignees].montre = apercu
@@ -138,7 +141,7 @@ B.modules[#B.modules + 1] = { "procs", function()
         local o = aile(b, e[1], e[2], e[3])
         b:SetDurationBar(o.temps, { direction = Enum.StatusBarTimerDirection.RemainingTime })
         if o.pile then b:SetApplicationBar(o.pile, { minApplications = 0, maxApplications = e[3] }) end
-        if B.db.anims then b:AddAuraShownAnimation(o.arrive) end
+        if B.db.anims then b:AddAuraShownAnimation(o.arrive) b:AddAuraShownAnimation(o.boucle) end
       end })
       b:SetPoint("CENTER", a, "CENTER")
     end
@@ -171,12 +174,11 @@ B.modules[#B.modules + 1] = { "procs", function()
       local v = pret(b.sort_)
       if v ~= b:IsShown() then
         b:SetShown(v)
-        if v and B.db.anims then b.o.arrive:Play() end
+        if v and B.db.anims then b.o.arrive:Play() b.o.boucle:Play() end
         B.Signale(b.sort_, v)
       end
     end
   end))
-  if B.db.anims then CreateFrame("Frame"):SetScript("OnUpdate", function(_, dt) anime(dt) end) end
   -- Surbrillance demandée par le jeu pour un sort précis : reportée sur la touche correspondante.
   local e = CreateFrame("Frame")
   e:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW") e:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE")
