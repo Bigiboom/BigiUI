@@ -123,6 +123,7 @@ local function vie(c)
   local u = c.unite
   local v, m = UnitHealth(u), UnitHealthMax(u)
   c.blesse = blesse(v, m)
+  B.MajBouclier(c, u, UnitIsDeadOrGhost(u))
   B.Vie(c.vie, v, m)
   c.alerte:SetAlpha(UnitHealthPercent(u, true, B.CRITIQUE))
   if c.danger then c.danger:SetAlpha(UnitHealthPercent(u, true, B.CRITIQUE)) end
@@ -259,6 +260,8 @@ local function cadre(vue, sec, unite, cote)
   t:SetAllPoints()
   t:SetFrameLevel(c.vie:GetFrameLevel() + 3)
   c.pv = surTexte(t, 17, dehors, sens * 14)
+  B.Bouclier(c, c.vie, 4, c.vie.masque)
+  c.abs = B.Texte(t, 17, dehors, "SemiBold") c.abs:SetPoint(dehors, c.pv, dedans, sens * 10, 0) c.abs:SetTextColor(.72, .94, 1)
   c.pct = B.Texte(t, 48, dedans, "Light")
   c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 24, -5)
   local pc = B.Texte(t, 17, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
@@ -358,7 +361,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
 
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do e:RegisterEvent(n) end
-  for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION" }) do e:RegisterUnitEvent(n, "player", "target") end
+  for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION" }) do e:RegisterUnitEvent(n, "player", "target") end
   local s = CreateFrame("Frame")
   for _, n in ipairs(B.EV_SORT) do s:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "target") end
   s:SetScript("OnEvent", B.Garde("incantation de la cible", function() incante(lui) end))
@@ -376,7 +379,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
     else
       local c = cadres[u]
       if not c or not UnitExists(u) then return end
-      if n == "UNIT_HEALTH" or n == "UNIT_MAXHEALTH" then vie(c) elseif n:find("POWER_UPDATE") or n == "UNIT_MAXPOWER" then energie(c) else tout(c) end
+      if n == "UNIT_HEALTH" or n == "UNIT_MAXHEALTH" or n == "UNIT_ABSORB_AMOUNT_CHANGED" then vie(c) elseif n:find("POWER_UPDATE") or n == "UNIT_MAXPOWER" then energie(c) else tout(c) end
     end
   end))
   C_Timer.NewTicker(.2, B.Garde("cible de la cible", function()

@@ -11,6 +11,7 @@ local function vie(c)
   c.soin:SetValue(UnitGetIncomingHeals(u) or 0)
   c.blesse = B.Blesse(v, m)
   local etat = not UnitIsConnected(u) and "Déconnecté" or UnitIsDeadOrGhost(u) and "Mort"
+  B.MajBouclier(c, u, etat)
   c.vie:SetAlpha(etat and 0 or 1)
   c.soin:SetAlpha(etat and 0 or .5)
   c.fond:SetVertexColor(etat and .08 or .34, etat and .09 or .08, etat and .1 or .09, .88)
@@ -78,6 +79,7 @@ local function unite(parent, u, l, h, petit)
   c.alerte:SetAllPoints(c.vie:GetStatusBarTexture())
   c.alerte:SetColorTexture(.9, .2, .16, 1)
   local decoupe = B.Masque(c, false, c.vie:GetStatusBarTexture(), c.alerte)
+  B.Bouclier(c, c.vie, 3, decoupe)
   -- Soins en route : la suite de la vie, en plus clair.
   local bord = CreateFrame("Frame", nil, c)
   bord:SetAllPoints(c.vie)
@@ -119,7 +121,7 @@ local function unite(parent, u, l, h, petit)
   c.vise:Hide()
   c:SetScript("OnEnter", function(s) c.survol = true GameTooltip_SetDefaultAnchor(GameTooltip, s) GameTooltip:SetUnit(u) end)
   c:SetScript("OnLeave", function() c.survol = false GameTooltip:Hide() end)
-  for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_CONNECTION", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_FACTION" }) do c:RegisterUnitEvent(n, u) end
+  for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_CONNECTION", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_FACTION" }) do c:RegisterUnitEvent(n, u) end
   c:SetScript("OnEvent", B.Garde("cadre " .. u, function(_, n)
     if not UnitExists(u) then return end
     if n:find("HEAL") or n == "UNIT_CONNECTION" then vie(c) elseif n == "UNIT_POWER_UPDATE" or n == "UNIT_MAXPOWER" then energie(c) else tout(c) end

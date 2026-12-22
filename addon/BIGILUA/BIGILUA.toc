@@ -2,7 +2,7 @@
 ## Title: BIGILUA
 ## Notes: Interface de remplacement pour World of Warcraft: Forever.
 ## Author: BigiTools
-## Version: 0.9.5
+## Version: 0.9.6
 ## OptionalDeps: OpenMap, BigiTools
 ## SavedVariables: BIGILUA_DB
 

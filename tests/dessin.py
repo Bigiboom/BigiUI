@@ -10,7 +10,7 @@ DEFAUT = "Jost-Medium.ttf"
 W, H = 1920, 1080
 
 # --- Listes venues de Lua -------------------------------------------------
-SIMPLES = ("genre", "l", "b", "r", "t", "a", "e", "texte", "taille", "align", "inter", "image", "unique", "ombre", "epais", "melange", "rotation", "police", "contour", "dist", "angle", "fade")
+SIMPLES = ("genre", "l", "b", "r", "t", "a", "e", "texte", "taille", "align", "inter", "image", "unique", "ombre", "epais", "melange", "rotation", "police", "contour", "dist", "angle", "fade", "quart")
 def liste(t): return [t[i] for i in range(1, len(t) + 1)] if t else None
 def aplatis(o):
     """Une entrée de RENDU() (table lupa) en dictionnaire Python simple, prêt pour pickle."""
@@ -102,7 +102,7 @@ def source(nom):
     elif nom.startswith("VISAGE:"): im = Image.open(visages()[int(nom[7:])])
     elif nom.startswith("MODELE:"): im = Image.open(P / "tests/modeles" / (nom[7:] + ".png"))
     else:
-        f = ADDON / ("Decors" if (ADDON / "Decors" / (nom + ".tga")).exists() else "Images") / nom
+        f = ADDON / next((d for d in ("Decors", "Procs") if (ADDON / d / (nom + ".tga")).exists()), "Images") / nom
         if not f.suffix: f = f.with_name(f.name + ".tga") if f.with_name(f.name + ".tga").exists() else f.with_name(f.name + ".png")
         if not f.exists(): raise FileNotFoundError("image absente de l'addon : %s" % f)
         im = Image.open(f)
@@ -251,7 +251,9 @@ def element(im, o, k, VISAGE):
         n = s.split("\\")[-1]
         if o.get("plein"):  # barre à image : l'image garde sa taille, seule la part remplie se voit
             q = o["plein"]; X0, Y0, X1, Y1 = round(q[0] * k), round((H - q[3]) * k), round(q[2] * k), round((H - q[1]) * k); boite = (max(boite[0], x0), max(boite[1], y0), min(boite[2], x1), min(boite[3], y1)); x0, y0, w, h = X0, Y0, max(1, X1 - X0), max(1, Y1 - Y0)
-        cc, a = texture(n, w, h, o["e"] * k, tc)
+        if o.get("quart"):  # image couchée d'un quart de tour
+            cc, a = texture(n, h, w, o["e"] * k, tc); a = np.ascontiguousarray(np.rot90(a, -1)); cc = np.ascontiguousarray(np.rot90(cc, -1)) if cc is not None else None
+        else: cc, a = texture(n, w, h, o["e"] * k, tc)
     elif isinstance(nom, (int, float)) or s.isdigit(): cc, a = texture("ICONE:%d" % (int(float(nom)) % len(icones())), w, h, 1, tc)
     else: return  # image de Blizzard : pas dessinée ici
     if o.get("fade") and cc is not None: q = (cc @ np.float32([.3, .59, .11]))[..., None]; cc = cc + (q - cc) * o["fade"]

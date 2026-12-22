@@ -1,69 +1,108 @@
 local _, B = ...
--- Alertes de proc : une lame par effet, de chaque côté du personnage, toujours à la même place.
+-- Alertes de proc : deux ailes autour du personnage, une couronne au-dessus. La forme et la couleur disent l'effet.
 -- Les effets passent par le conteneur officiel, filtré par sort : le jeu les affiche en combat sans que l'addon les lise.
-local L, H = 46, 98
-local GIVRE, ARCANE, FEU, SACRE = { .5, .85, 1 }, { .78, .55, 1 }, { 1, .5, .18 }, { 1, .84, .42 }
-local NATURE, OMBRE, ACIER = { .5, 1, .55 }, { .66, .42, 1 }, { 1, .36, .28 }
-
--- { place, couleur, identifiants d'effet }. Places : 1 gauche, 2 droite, 3 gauche extérieure, 4 droite extérieure.
+local IMG = [[Interface\AddOns\BIGILUA\Procs\aile_]]
+-- { place, élément, charges, identifiants d'effet }. Places : 1 ailes, 2 couronne, 3 ailes extérieures, 4 couronne extérieure.
 -- Deux effets de spécialisations différentes peuvent partager une place.
+-- Deux charges : une aile chacune. Au-delà, les ailes se remplissent de bas en haut.
 local EFFETS = {
-  MAGE = { { 1, GIVRE, 400670 }, { 1, ARCANE, 400589 }, { 1, FEU, 400625 }, { 2, ARCANE, 12536 }, { 4, GIVRE, 1300140 } },
-  DRUID = { { 1, NATURE, 16870, 135700 }, { 2, ARCANE, 408255, 441260 }, { 3, NATURE, 16886 } },
-  HUNTER = { { 1, NATURE, 415407 } },
-  PALADIN = { { 1, SACRE, 53672, 54149, 437063 }, { 2, SACRE, 1311703, 1311701, 1311704, 1311705, 1328198, 1328206 } },
-  PRIEST = { { 1, SACRE, 27828 }, { 2, SACRE, 1284536 } },
-  ROGUE = { { 1, ACIER, 14143, 14149 }, { 2, ACIER, 1329326 } },
-  SHAMAN = { { 1, GIVRE, 16246 }, { 2, NATURE, 408505 } },
-  WARLOCK = { { 1, OMBRE, 17941 }, { 2, FEU, 440873 } },
+  MAGE = { { 1, "givre", 2, 400670 }, { 1, "arcane", 1, 400589 }, { 1, "feu", 3, 400625 }, { 2, "arcane", 1, 12536 }, { 4, "givre", 1, 1300140 } },
+  DRUID = { { 1, "nature", 1, 16870, 135700 }, { 2, "arcane", 1, 408255, 441260 }, { 3, "nature", 1, 16886 } },
+  HUNTER = { { 1, "nature", 1, 415407 } },
+  PALADIN = { { 1, "sacre", 1, 53672, 54149, 437063 }, { 2, "sacre", 1, 1311703, 1311701, 1311704, 1311705, 1328198, 1328206 } },
+  PRIEST = { { 1, "sacre", 1, 27828 }, { 2, "sacre", 1, 1284536 } },
+  ROGUE = { { 1, "acier", 1, 14143, 14149 }, { 2, "acier", 1, 1329326 } },
+  SHAMAN = { { 1, "nature", 5, 408505 }, { 2, "givre", 1, 16246 } },
+  WARLOCK = { { 1, "ombre", 1, 17941 }, { 2, "feu", 1, 440873 } },
 }
 -- Techniques disponibles seulement après un événement de combat (esquive, parade, cible presque morte).
 local REACTIONS = {
-  WARRIOR = { { 1, ACIER, 7384 }, { 2, ACIER, 5308 }, { 3, ACIER, 6572 }, { 4, SACRE, 402927 } },
-  ROGUE = { { 3, ACIER, 14251 }, { 4, ACIER, 1329283 } },
-  HUNTER = { { 2, NATURE, 1495 }, { 3, NATURE, 19306 } },
-  PALADIN = { { 3, SACRE, 24275 } },
+  WARRIOR = { { 1, "acier", 7384 }, { 2, "acier", 5308 }, { 3, "feu", 6572 }, { 4, "sacre", 402927 } },
+  ROGUE = { { 3, "acier", 14251 }, { 4, "acier", 1329283 } },
+  HUNTER = { { 2, "acier", 1495 }, { 3, "acier", 19306 } },
+  PALADIN = { { 3, "sacre", 24275 } },
 }
+local L, H, TOTAL = 190, 380, 660 -- une aile, puis la largeur des deux avec leur écart
+local HAUT = { 0, 230, 0, 298 } -- hauteur des couronnes au-dessus du centre
+local ECHELLES = { 1, 1, 1.3, 1.1 }
 
-local function place(i) local g = i % 2 == 1 return (g and -1 or 1) * (i > 2 and 310 or 180), g end
+-- Énergie : seize images en boucle, fondues l'une dans l'autre. L'horloge tourne seule, sans savoir ce qui est affiché.
+local couches, horloge = {}, 0
+local function case(t, n, sens)
+  local x, y = n % 4 / 4, math.floor(n / 4) / 4
+  local g, d, h, b = x + .002, x + .248, y + .001, y + .249
+  if sens == 0 then t:SetTexCoord(g, b, d, b, g, h, d, h) elseif sens > 0 then t:SetTexCoord(d, g, h, b) else t:SetTexCoord(g, d, h, b) end
+end
+local function anime(dt)
+  horloge = (horloge + dt * 11) % 16
+  local n = math.floor(horloge)
+  local f = horloge - n
+  for i = 1, #couches do
+    local c = couches[i]
+    if c.n ~= n then c.n = n case(c[1], n, c.sens) case(c[2], (n + 1) % 16, c.sens) end
+    c[1]:SetAlpha(1 - f) c[2]:SetAlpha(f)
+  end
+end
 
--- Dessine une lame dans « b ». Rend les pièces à remplir et les deux animations : arrivée, puis pulsation.
-local function lame(b, c, gauche)
+-- Dessine une alerte dans « b ». Rend la barre de temps, la barre de charges et l'animation d'arrivée.
+local function aile(b, place, element, charges)
+  local couronne = place % 2 == 0
   local f = CreateFrame("Frame", nil, b)
-  f:SetSize(L, H) f:SetPoint("CENTER")
-  local halo = B.Lumiere(f, "lueur", 150, 210, c, 1, "BACKGROUND", 1) halo:SetPoint("CENTER") halo:SetAlpha(.4)
-  B.Lamelle(f, .02, .03, .04, .8, "BACKGROUND", 3)
-  local i = f:CreateTexture(nil, "ARTWORK")
-  i:SetSize(H, H) i:SetPoint("CENTER") i:SetTexCoord(.07, .93, .07, .93)
-  B.Masque(f, false, i)
-  local d = CreateFrame("Frame", nil, f)
-  d:SetSize(7, H) d:SetPoint("CENTER", gauche and -36 or 36, 0)
-  local t = B.Barre(d, c)
-  t:SetAllPoints() t:SetOrientation("VERTICAL")
-  B.Lamelle(d, .02, .03, .04, .7)
-  B.Masque(d, false, t:GetStatusBarTexture())
-  local s = CreateFrame("Frame", nil, f)
-  s:SetAllPoints() s:SetFrameLevel(f:GetFrameLevel() + 4)
-  local n = B.Texte(s, 24, "CENTER", "SemiBold") n:SetPoint("BOTTOM", -4, 4)
-  local nom = B.Texte(s, 15, "CENTER") nom:SetPoint("TOP", s, "BOTTOM", -8, -7) nom:SetSize(150, 18) nom:SetWordWrap(false)
-  local eclat = B.Lumiere(s, "cone", 120, 250, c, 1, "OVERLAY") eclat:SetPoint("CENTER") eclat:SetAlpha(0)
-  local a, p = b:CreateAnimationGroup(), b:CreateAnimationGroup()
-  local function pas(g, genre, cible, ordre, duree, lisse)
-    local x = g:CreateAnimation(genre)
+  f:SetSize(couronne and H or TOTAL, couronne and L or H)
+  f:SetPoint("CENTER", 0, HAUT[place] / ECHELLES[place])
+  f:SetScale(ECHELLES[place])
+  local pile, decoupe
+  if charges > 1 then
+    -- Barre invisible : elle découpe les ailes selon le nombre de charges.
+    pile = B.Barre(f, { 1, 1, 1 })
+    pile:SetAllPoints() pile:SetOrientation(charges > 2 and "VERTICAL" or "HORIZONTAL") pile:SetStatusBarColor(1, 1, 1, 0)
+    decoupe = f:CreateMaskTexture()
+    decoupe:SetTexture(charges > 2 and IMG .. "fondu" or B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    decoupe:SetAllPoints(pile:GetStatusBarTexture())
+  end
+  local arrive = b:CreateAnimationGroup()
+  local function pas(genre, cible, ordre, duree, lisse)
+    local x = arrive:CreateAnimation(genre)
     x:SetTarget(cible) x:SetOrder(ordre) x:SetDuration(duree)
     if lisse then x:SetSmoothing(lisse) end
     return x
   end
-  -- Décalage immédiat vers l'extérieur, puis retour à la position finale.
-  local dx = gauche and -46 or 46
-  pas(a, "Translation", f, 1, 0):SetOffset(dx, 0)
-  local x = pas(a, "Alpha", f, 1, 0) x:SetFromAlpha(0) x:SetToAlpha(0)
-  pas(a, "Translation", f, 2, .26, "OUT"):SetOffset(-dx, 0)
-  x = pas(a, "Alpha", f, 2, .16) x:SetFromAlpha(0) x:SetToAlpha(1)
-  x = pas(a, "Alpha", eclat, 2, .6, "OUT") x:SetFromAlpha(.95) x:SetToAlpha(0)
-  x = pas(p, "Alpha", halo, 1, .75, "IN_OUT") x:SetFromAlpha(.3) x:SetToAlpha(.75)
-  p:SetLooping("BOUNCE")
-  return { f = f, icone = i, temps = t, cadran = d, n = n, nom = nom, arrive = a, pulse = p }
+  local function fondu(cible, ordre, duree, de, a, lisse) local x = pas("Alpha", cible, ordre, duree, lisse) x:SetFromAlpha(de) x:SetToAlpha(a) end
+  for _, sens in ipairs(couronne and { 0 } or { -1, 1 }) do
+    local s = CreateFrame("Frame", nil, f)
+    if couronne then s:SetAllPoints() else s:SetSize(L, H) s:SetPoint(sens < 0 and "LEFT" or "RIGHT") end
+    local function image(nom, couche, melange, coupe)
+      local t = s:CreateTexture(nil, couche)
+      t:SetTexture(IMG .. nom)
+      t:SetAllPoints()
+      if melange then t:SetBlendMode("ADD") end
+      if sens == 0 then t:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) elseif sens > 0 then t:SetTexCoord(1, 0, 0, 1) end
+      if coupe and decoupe then t:AddMaskTexture(decoupe) end
+      return t
+    end
+    if charges > 2 then image(element, "BACKGROUND"):SetAlpha(.2) end
+    image(element, "BORDER", false, true)
+    local c = { image(element .. "f", "ARTWORK", true, true), image(element .. "f", "ARTWORK", true, true), sens = sens }
+    if B.db.anims then couches[#couches + 1] = c else case(c[1], 4, sens) c[2]:Hide() end
+    -- Arrivée : la forme jaillit du personnage dans un éclair blanc.
+    local flash = CreateFrame("Frame", nil, s)
+    flash:SetAllPoints() flash:SetAlpha(0)
+    local s0 = s
+    s = flash
+    image(element, "OVERLAY", true, true) image(element, "OVERLAY", true, true)
+    s = s0
+    local dx, dy = sens * -70, sens == 0 and -60 or 0
+    pas("Translation", s, 1, 0):SetOffset(dx, dy) fondu(s, 1, 0, 0, 0)
+    pas("Translation", s, 2, .3, "OUT"):SetOffset(-dx, -dy) fondu(s, 2, .12, 0, 1) fondu(flash, 2, .55, 1, 0, "OUT")
+  end
+  local temps = CreateFrame("StatusBar", nil, f)
+  temps:SetAllPoints() temps:SetFrameLevel(f:GetFrameLevel() + 3)
+  temps:SetStatusBarTexture(IMG .. (couronne and "filh" or "fil"))
+  temps:SetStatusBarColor(1, 1, 1, .8)
+  if charges == 2 then temps:GetStatusBarTexture():AddMaskTexture(decoupe) end
+  temps:SetOrientation(couronne and "HORIZONTAL" or "VERTICAL")
+  temps:SetMinMaxValues(0, 1) temps:SetValue(1)
+  return { f = f, temps = temps, pile = pile, arrive = arrive }
 end
 
 B.modules[#B.modules + 1] = { "procs", function()
@@ -71,27 +110,37 @@ B.modules[#B.modules + 1] = { "procs", function()
   local _, classe = UnitClass("player")
   local r = B.Racine("BIGILUAProcs", "tailleCadres", "procs")
   local y = 570
-  B.Poignee("procs", "Alertes de proc", r, "BOTTOM", 0, y - 80, 720, 150)
-  local effets, reactions = EFFETS[classe] or {}, {}
+  local effets, reactions, exemple = EFFETS[classe] or {}, {}, nil
+  -- Mode déplacement : une alerte de chaque place, pour juger de l'effet sans attendre un combat.
+  local function apercu(v)
+    if not exemple then
+      exemple = CreateFrame("Frame", nil, r)
+      exemple:SetSize(1, 1) exemple:SetPoint("CENTER", r, "BOTTOM", 0, y) exemple:SetFrameStrata("FULLSCREEN")
+      local pris = {}
+      for _, liste in ipairs({ effets, REACTIONS[classe] or {} }) do
+        for _, e in ipairs(liste) do if not pris[e[1]] then pris[e[1]] = true aile(exemple, e[1], e[2], 1) end end
+      end
+    end
+    exemple:SetShown(v)
+  end
+  B.Poignee("procs", "Alertes de proc", r, "BOTTOM", 0, y - 190, 660, 510)
+  B.poignees[#B.poignees].montre = apercu
 
   if #effets > 0 then B.Garde("effets de proc", function()
     local a = CreateFrame("AuraContainer", nil, r, "CustomAuraContainerTemplate")
     a:SetSize(1, 1) a:SetPoint("CENTER", r, "BOTTOM", 0, y)
     for k, e in ipairs(effets) do
       local ids = {}
-      for i = 3, #e do ids[e[i]] = true end
-      local px, gauche = place(e[1])
+      for i = 4, #e do ids[e[i]] = true end
       local b = a:AddAuraSlot("proc" .. k, "HELPFUL", { candidateFilters = { includeSpellIDs = ids }, initializeFrame = function(b)
-        b:SetSize(L, H)
+        b:SetSize(1, 1)
         b:EnableMouse(false)
-        local o = lame(b, e[2], gauche)
-        b:SetIcon(o.icone)
-        b:SetSpellName(o.nom)
-        b:SetApplicationCount(o.n, {})
+        local o = aile(b, e[1], e[2], e[3])
         b:SetDurationBar(o.temps, { direction = Enum.StatusBarTimerDirection.RemainingTime })
-        if B.db.anims then b:AddAuraShownAnimation(o.arrive) b:AddAuraShownAnimation(o.pulse) end
+        if o.pile then b:SetApplicationBar(o.pile, { minApplications = 0, maxApplications = e[3] }) end
+        if B.db.anims then b:AddAuraShownAnimation(o.arrive) end
       end })
-      b:SetPoint("CENTER", a, "CENTER", px, 0)
+      b:SetPoint("CENTER", a, "CENTER")
     end
     a:SetUnit("player")
     a:SetEnabled(true)
@@ -101,13 +150,10 @@ B.modules[#B.modules + 1] = { "procs", function()
   for _, e in ipairs(REACTIONS[classe] or {}) do
     local nom = C_Spell.GetSpellName(e[3])
     if nom then
-      local px, gauche = place(e[1])
       local b = CreateFrame("Frame", nil, r)
-      b:SetSize(L, H) b:SetPoint("CENTER", r, "BOTTOM", px, y) b:Hide()
-      b.o, b.sort_ = lame(b, e[2], gauche), nom
-      b.o.icone:SetTexture(C_Spell.GetSpellTexture(e[3]))
-      b.o.nom:SetText(nom)
-      b.o.cadran:Hide()
+      b:SetSize(1, 1) b:SetPoint("CENTER", r, "BOTTOM", 0, y) b:Hide()
+      b.o, b.sort_ = aile(b, e[1], e[2], 1), nom
+      b.o.temps:Hide()
       reactions[#reactions + 1] = b
     end
   end
@@ -125,11 +171,12 @@ B.modules[#B.modules + 1] = { "procs", function()
       local v = pret(b.sort_)
       if v ~= b:IsShown() then
         b:SetShown(v)
-        if v and B.db.anims then b.o.arrive:Play() b.o.pulse:Play() end
+        if v and B.db.anims then b.o.arrive:Play() end
         B.Signale(b.sort_, v)
       end
     end
   end))
+  if B.db.anims then CreateFrame("Frame"):SetScript("OnUpdate", function(_, dt) anime(dt) end) end
   -- Surbrillance demandée par le jeu pour un sort précis : reportée sur la touche correspondante.
   local e = CreateFrame("Frame")
   e:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW") e:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE")

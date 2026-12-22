@@ -118,6 +118,27 @@ function B.Lumiere(p, nom, l, h, c, a, couche, sous)
   t:SetVertexColor(c[1], c[2], c[3], a or 1)
   return t
 end
+-- Bouclier : un fil de lumière sur le haut de la barre de vie, à la même échelle qu'elle. Vide, il disparaît.
+function B.Bouclier(c, barre, h, masque)
+  local b = B.Barre(barre, { .78, .95, 1 })
+  b:SetPoint("TOPLEFT", barre) b:SetPoint("TOPRIGHT", barre) b:SetHeight(h)
+  b:SetFrameLevel(barre:GetFrameLevel() + 2)
+  b:SetValue(0)
+  local t = b:GetStatusBarTexture()
+  if masque then t:AddMaskTexture(masque) end
+  local l = B.Lumiere(b, "eclat", 1, 1, { .5, .85, 1 }, .55, "ARTWORK", 1)
+  l:ClearAllPoints() l:SetPoint("TOPLEFT", t) l:SetPoint("TOPRIGHT", t) l:SetHeight(h * 4)
+  if masque then l:AddMaskTexture(masque) end
+  c.bouclier = b
+end
+function B.MajBouclier(c, u, mort)
+  local v = UnitGetTotalAbsorbs(u)
+  c.bouclier:SetMinMaxValues(0, UnitHealthMax(u))
+  c.bouclier:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
+  c.bouclier:SetAlpha(mort and 0 or 1)
+  -- Zéro donne un texte vide : le nombre n'apparaît qu'avec un bouclier, sans que l'addon lise la valeur.
+  if c.abs then c.abs:SetText(mort and "" or C_StringUtil.WrapString(C_StringUtil.TruncateWhenZero(v), "+ ")) end
+end
 -- Ombre douce sous un texte posé sur un lieu : pas de panneau, seulement de quoi lire.
 function B.Nuit(p, l, h, x, y, a)
   local t = p:CreateTexture(nil, "BACKGROUND", nil, -7)

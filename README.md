@@ -13,7 +13,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Écran | Contenu |
 |---|---|
 | Combat | Cadres du joueur et de la cible avec portrait 3D animé, barres d'action, incantations, améliorations et affaiblissements, barres de vie des ennemis, dégâts |
-| Alertes de proc | Effets à usage limité et techniques de réaction, avec temps restant et charges, de chaque côté du personnage |
+| Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
 | Groupe et raid | Vie, ressource, portée, effets et appel de raid |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
 | Grimoire | Sorts classés par école, recherche, glisser vers les barres |
@@ -55,7 +55,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.9.5, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.9.6, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 

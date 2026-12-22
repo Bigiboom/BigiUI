@@ -53,7 +53,7 @@ function M:SetBlendMode(m) self.melange = m end
 function M:SetGradient(o, a, b) self.degrade = { o, a, b } end
 function M:SetRotation(r) self.rotation = r end
 function M:GetRotation() return self.rotation or 0 end
-function M:SetTexCoord(...) if select("#", ...) == 4 then self.tc = { ... } end end
+function M:SetTexCoord(...) if select('#', ...) == 4 then self.tc, self.quart = { ... }, nil else local g, b, d, _, _, h = ... self.tc, self.quart = { g, d, h, b }, 1 end end
 function M:SetVertexOffset() end
 function M:SetOrientation(o) self.orientation = o end
 function M:SetReverseFill(v) self.inverse = v end
@@ -242,9 +242,10 @@ function M:AddAuraSlot(cle, filtre, o)
   for id in pairs(o.candidateFilters.includeSpellIDs) do EMPLACEMENTS[id] = b end
   return b
 end
+function M:SetApplicationBar(b, o) assert(o.maxApplications > 1) b.mini, b.maxi, self.pile_ = o.minApplications, o.maxApplications, b end
 function M:SetIcon(t) self.i_ = t end function M:SetSpellName(t) self.nom_ = t end function M:SetApplicationCount(t) self.n_ = t end function M:SetDurationBar(b, o) assert(o.direction) self.temps_ = b end
 function M:AddAuraShownAnimation(g) assert(g.genre == "AnimGroupe") end
-function PROC(id, nom, n, part) local b = EMPLACEMENTS[id] b.shown = nom ~= nil if nom then b.nom_.texte, b.n_.texte, b.i_.texture = nom, n and n > 1 and tostring(n) or "", 12 b.temps_.mini, b.temps_.maxi, b.temps_.valeur = 0, 1, part or 1 end end
+function PROC(id, nom, n, part) local b = EMPLACEMENTS[id] b.shown = nom ~= nil if nom then if b.pile_ then b.pile_.valeur = n or 1 end b.temps_.mini, b.temps_.maxi, b.temps_.valeur = 0, 1, part or 1 end end
 function M:CreateAnimationGroup() return nouveau("AnimGroupe", nil, self) end function M:CreateAnimation() return nouveau("Anim", nil, self) end
 for k in ("SetTarget SetOrder SetSmoothing SetOffset SetFromAlpha SetToAlpha SetLooping Play Stop"):gmatch("%S+") do M[k] = M[k] or function() end end
 function M:AddItemEnchantment(m, o) assert(m) o.initializeFrame(nouveau("Button", nil, self)) end
@@ -252,7 +253,7 @@ function M:CreateLine() return nouveau("Ligne", nil, self) end
 AnchorUtil, AuraContainerSortMethod, AuraContainerSortDirection = { FlowLayoutAxis = { Horizontal = 0 } }, { ExpirationOnly = 1 }, { Normal = 0 }
 AuraContainerItemEnchantmentSlot, CustomAuraContainerItemEnchantmentPlacement = { MainHand = 1, OffHand = 2 }, { BeforeAuraGroups = 1 }
 function M:SetFontString(t) self.sortie = t t.lien = self end function M:SetDuration(d) self.t0, self.quoi = T, d if self.sortie then self.sortie.texte = '2.4' end end
-C_DurationUtil = { CreateDurationTextBinding = function() return nouveau("Lien") end } C_StringUtil = { CreateSecondsFormatter = function() return nouveau("Format") end }
+C_DurationUtil = { CreateDurationTextBinding = function() return nouveau("Lien") end } C_StringUtil = { TruncateWhenZero = function(v) local x = clair(v) return secret(x == 0 and '' or tostring(math.floor(x))) end, WrapString = function(v, p) local x = clair(v) return secret(x == '' and '' or p .. x) end, CreateSecondsFormatter = function() return nouveau("Format") end }
 PLAQUES = {}
 C_NamePlate = { GetNamePlateForUnit = function(u) return PLAQUES[u] or PLAQUE end } PLAQUE = nouveau("Frame", nil, UIParent)
 nouveau("Frame", "BuffFrame", UIParent) nouveau("Frame", "DebuffFrame", UIParent)
@@ -285,6 +286,8 @@ C_ChatBubbles = { GetAllChatBubbles = function() return BULLES or {} end }
 C_UnitAuras, SOUNDKIT = {}, {} function PlaySound() end
 ITEM_QUALITY_COLORS = { [1] = { r = 1, g = 1, b = 1 }, [2] = { r = .12, g = 1, b = 0 }, [3] = { r = 0, g = .44, b = .87 } }
 function IsModifierKeyDown() return MAJ end function IsModifiedClick() return false end function GetQuestDifficultyColor() return { r = 1, g = .82, b = .2 } end
+BOUCLIER = {}
+function UnitGetTotalAbsorbs(u) return secret(BOUCLIER[u] or 0) end
 function UnitGUID(u) return 'Player-' .. u .. ((GROUPE and GROUPE[u] or {})[1] or '') end
 function UnitIsVisible(u) return UnitIsConnected(u) end function SetPortraitTexture(t) t.texture = 'VISAGE' end function M:SetAnimation(n) self.anim3d = n end
 function UnitIsConnected(u) return not (GROUPE and GROUPE[u] and GROUPE[u].parti) end function UnitGetIncomingHeals() return secret(500) end function GetRaidTargetIndex() end
@@ -420,7 +423,7 @@ function RENDU()
         if a1 and s.maxi then local x = a1 + (c1 - a1) * (s.valeur - s.mini) / (s.maxi - s.mini) l, b, r, t = x - 8, (b1 + d1) / 2 - 8, x + 8, (b1 + d1) / 2 + 8 end
       end
       if l then
-        local o = { cl = zone(f), unique = f.unique, ombre = f.ombre or 1, z = z, l = l, b = b, r = r, t = t, a = a, e = ech(f), melange = f.melange, degrade = pente(f.degrade), rotation = f.rotation, tc = f.tc }
+        local o = { cl = zone(f), unique = f.unique, ombre = f.ombre or 1, z = z, l = l, b = b, r = r, t = t, a = a, e = ech(f), melange = f.melange, degrade = pente(f.degrade), rotation = f.rotation, tc = f.tc, quart = f.quart }
         local ms = f.masques
         if f.genre == "Texte" then
           o.genre, o.texte, o.c, o.taille, o.align, o.inter, o.police, o.contour = "texte", tostring(f.texte), f.couleur, f.taille, f.align, f.interligne or 0, f.police, f.contour
