@@ -189,7 +189,7 @@ B.ModuleFenetre("talents", function()
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
     if d and d.spellID then GameTooltip:SetSpellByID(d.spellID) elseif d then GameTooltip:SetText(d.overrideName or "", 1, 1, 1) end
     GameTooltip:AddLine("Rang " .. n.currentRank .. " sur " .. n.maxRanks, .557, .863, .91)
-    if not n.meetsEdgeRequirements then GameTooltip:AddLine("Il manque le talent relié.", 1, .5, .45) elseif not n.isAvailable then GameTooltip:AddLine("Pas assez de points dans cet arbre.", 1, .5, .45) end
+    if not n.meetsEdgeRequirements then GameTooltip:AddLine("Il manque le talent relié.", 1, .5, .45) elseif not n.isAvailable then GameTooltip:AddLine(b.seuil or "Pas assez de points dans cet arbre.", 1, .5, .45) end
     GameTooltip:Show()
   end
   -- Le chemin d'un talent : ce qui y mène reste éclairé, le reste recule.
@@ -235,7 +235,7 @@ B.ModuleFenetre("talents", function()
       if fait then
         -- Une onde part du talent.
         for i, t in ipairs(courants) do if b.py > (i - 1) * HAUT and b.py <= i * HAUT then lieu(i, 0) B.Tween(t, "m_b", 1, 0, 1.1, function(_, v) t.brume:SetAlpha(.15 + .5 * v) end) end end
-        B.Tween(b, "m_e", 0, 1, .24, function(_, v) b.onde:SetSize(50 + 22 * v, 50 + 22 * v) b.onde:SetAlpha((1 - v) * (bouton == "RightButton" and .4 or 1)) end)
+        B.Tween(b, "m_e", 0, 1, .24, function(_, v) b.onde:SetSize(50 + 22 * v, 50 + 22 * v) b.onde:SetAlpha((1 - v) * (bouton == "RightButton" and .4 or 1)) b.i:SetScale(1 - .1 * math.sin(math.min(1, v * 1.5) * math.pi)) end)
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) f.Rafraichit() bulle(b)
       end
     end))
@@ -249,6 +249,9 @@ B.ModuleFenetre("talents", function()
     t.c = COULEURS[(i - 1) % 3 + 1]
     -- Le territoire de l'arbre : une lame à peine teintée.
     local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(.02, .027, .037, .84)
+    -- Les étages : un filet entre deux.
+    t.filets = {}
+    for k = 1, 9 do local x = terre:CreateTexture(nil, "ARTWORK") x:SetColorTexture(1, 1, 1, .09) x:SetSize(1, HAUT - 18) x:Hide() t.filets[k] = x end
     -- La part ouverte par tes points est éclairée, une lame marque la frontière et dit ce qu'il manque.
     t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .2, .035 + t.c[2] * .2, .045 + t.c[3] * .2, .8)
     t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(3, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3])
@@ -295,6 +298,7 @@ B.ModuleFenetre("talents", function()
       local y = (g[3] - .5) * HAUT + colonne * (HAUT - 84)
       local x = X0 + 30 + (n.posY - y0) / math.max(1, y1 - y0) * (LARGE - 60)
       b.n, b.px, b.py, pose[n.ID] = n, x, y, b
+      local nom = arbres[g[3]] and arbres[g[3]].displayName b.seuil = nom and "Demande " .. (vus[n.posY] - 1) * 5 .. " points en " .. nom .. "."
       b:ClearAllPoints()
       if neuf then B.Tween(b, "m_a", 0, 1, .2, b.Entre, (x - X0) / LARGE * .1) b.Entre(nil, 0) else b.Entre(nil, 1) end
       local d = definition(n)
@@ -361,6 +365,7 @@ B.ModuleFenetre("talents", function()
       but = fini_ and LARGE + 180 or 134 + (e - .5) * pas
       B.Tween(t, "m_l", neuf and 120 or t.m_l or but, but, .5, function(_, v) t.ouvert:SetWidth(math.max(60, v)) t.bord:ClearAllPoints() t.bord:SetPoint("RIGHT", t, "LEFT", X0 - 90 + v, 0) end, 0)
       t.bord:SetShown(not fini_)
+      for k, x in ipairs(t.filets) do x:SetShown(k < #etages and k ~= e) x:SetPoint("LEFT", 134 + (k - .5) * pas, 0) end
       local reste_ = e * 5 - n
       t.manque:SetText(reste_ > 0 and "encore " .. reste_ .. (reste_ > 1 and " points" or " point") .. "\npour l'étage suivant" or "") t.manque:SetShown(not fini_)
     end

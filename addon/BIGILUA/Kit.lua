@@ -99,6 +99,8 @@ function B.Bord(p, rayon, r, g, b, a)
 end
 -- Encre sur papier : brun presque noir, sans ombre portée.
 function B.Encre(t, a, c) c = c or { .17, .105, .09 } local k = 1 - (a or 1) t:SetTextColor(c[1] + k * .5, c[2] + k * .44, c[3] + k * .36) t:SetShadowColor(0, 0, 0, 0) return t end
+-- L'infobulle se pose où elle ne cache rien : à gauche du cadre « bord », à la hauteur de « r ».
+function B.BulleAGauche(r, bord) local b, h = bord:GetTop(), r:GetTop() GameTooltip:SetOwner(r, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("TOPRIGHT", bord, "TOPLEFT", -10, B.Connu(b) and B.Connu(h) and b and h and math.min(0, h - b) or 0) end
 function B.Ombre(p, a)
   local t = p:CreateTexture(nil, "BACKGROUND", nil, -8)
   t:SetTexture(B.IMG .. "nuit")

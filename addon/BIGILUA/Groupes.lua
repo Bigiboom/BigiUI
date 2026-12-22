@@ -37,8 +37,8 @@ B.ModuleFenetre("groupes", function()
         local chef = L.GetSearchResultLeaderInfo(id) or {}
         local n = L.GetSearchResultMemberCounts(id) or {}
         local noms = {}
-        for k, a in ipairs(r.activityIDs or {}) do if k <= 2 then local i = L.GetActivityInfoTable(a) noms[k] = i and i.shortName ~= "" and i.shortName or i and i.fullName end end
-        l[#l + 1] = { id = id, acts_ = r.activityIDs or {}, chef = r.leaderName, membres = r.numMembers or 1, texte_ = r.comment, titre_ = r.name, but = table.concat(noms, ", ") .. (#(r.activityIDs or {}) > 2 and " +" .. #r.activityIDs - 2 or ""), code = chef.classFilename, niv = chef.level, age = r.age or 0,
+        for k, a in ipairs(r.activityIDs or {}) do do local i = L.GetActivityInfoTable(a) noms[k] = i and i.shortName ~= "" and i.shortName or i and i.fullName end end
+        l[#l + 1] = { id = id, acts_ = r.activityIDs or {}, chef = r.leaderName, membres = r.numMembers or 1, texte_ = r.comment, titre_ = r.name, but = (noms[1] or "") .. (#(r.activityIDs or {}) > 1 and "  |cffa9b8c1+ " .. #r.activityIDs - 1 .. "|r" or ""), buts = table.concat(noms, "\n"), code = chef.classFilename, niv = chef.level, age = r.age or 0,
           TANK = n.TANK or 0, HEALER = n.HEALER or 0, DAMAGER = (n.DAMAGER or 0) + (n.NOROLE or 0), amis = (r.numBNetFriends or 0) + (r.numCharFriends or 0) + (r.numGuildMates or 0) }
       end
     end
@@ -123,13 +123,13 @@ B.ModuleFenetre("groupes", function()
     r.titre_ = B.Texte(r, 26, "LEFT", "Light") r.titre_:SetPoint("BOTTOMLEFT", 26, 12) r.titre_:SetTextColor(.86, .91, .94)
     r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
     r.t = B.Texte(r, 23, "LEFT", "Light") r.t:SetPoint("TOPLEFT", 40, -12) r.t:SetSize(r.large - 444, 28) r.t:SetWordWrap(false)
-    r.c = B.Texte(r, 18, "LEFT") r.c:SetPoint("TOPLEFT", 34, -44) r.c:SetSize(150, 21) r.c:SetWordWrap(false)
-    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 190, -45) r.s:SetSize(r.large - 604, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.82, .88, .91)
-    r:HookScript("OnEnter", function() local d = r.donnee if d and d.texte_ and d.texte_ ~= "" then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(d.texte_, 1, 1, 1, 1, true) GameTooltip:Show() end end)
+    r.c = B.Texte(r, 18, "LEFT") r.c:SetPoint("TOPLEFT", 34, -44) r.c:SetSize(122, 21) r.c:SetWordWrap(false)
+    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 160, -45) r.s:SetSize(210, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.82, .88, .91)
+    r:HookScript("OnEnter", function() local d = r.donnee if d and not d.marche then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(d.buts, 1, 1, 1, 1, true) if d.texte_ and d.texte_ ~= "" then GameTooltip:AddLine(d.texte_, .8, .85, .88, true) end GameTooltip:Show() end end)
     r:HookScript("OnLeave", function() GameTooltip:Hide() end)
     r.p = {}
     for k = 1, 5 do local x = CreateFrame("Frame", nil, r) x:SetSize(36, 34) x:SetPoint("RIGHT", -388 + k * 32, 11) x.x = B.Lamelle(x, 1, 1, 1, 1) x.i = B.Image(x, "shield", 19) x.i:SetPoint("CENTER") r.p[k] = x end
-    r.q = B.Texte(r, 16, "RIGHT") r.q:SetPoint("BOTTOMRIGHT", -230, 14) r.q:SetSize(230, 19) r.q:SetWordWrap(false)
+    r.q = B.Texte(r, 16, "RIGHT") r.q:SetPoint("BOTTOMRIGHT", -230, 14) r.q:SetSize(252, 19) r.q:SetWordWrap(false)
     r.b = B.Bouton(r, 172, 40, "", function() local d = r.donnee if not d or not d.chef then return end if d.membres == 1 and not IsInGroup() then C_PartyInfo.InviteUnit(d.chef) else f.temoin:Hide() ChatFrameUtil.SendTell(d.chef) end end, true) r.b:SetPoint("RIGHT", -20, 0)
     r.nb = B.Texte(r, 26, "RIGHT", "Light") r.nb:SetPoint("RIGHT", -226, 0)
   end, function(r, d)
@@ -141,11 +141,11 @@ B.ModuleFenetre("groupes", function()
     local k = 0
     for _, x in ipairs(ROLES) do for _ = 1, d[x[1]] do k = k + 1 if r.p[k] then r.p[k].x:SetVertexColor(x[4][1], x[4][2], x[4][3], 1) r.p[k].i:SetTexture(B.IMG .. x[3]) r.p[k].i:SetVertexColor(.03, .04, .06, 1) end end end
     for i = 1, 5 do r.p[i]:SetShown(not grand) if i > k then r.p[i].x:SetVertexColor(.72, .82, .88, .34) r.p[i].i:SetVertexColor(1, 1, 1, 0) end end
-    -- Ce qui manque, en toutes lettres ; ton rôle d'abord, en doré.
+    -- Ce qui manque, en toutes lettres ; en doré si tu peux y prendre une place.
     local t, h, g = d.TANK == 0, d.HEALER == 0, 3 - d.DAMAGER
-    local places = g == 1 and "1 place de dégâts" or g .. " places de dégâts"
-    local toi = t and roles.tank and "Manque un tank" or h and roles.healer and "Manque un soigneur" or g > 0 and roles.dps and places
-    r.q:SetText(grand and "" or toi or t and h and "Manque tank et soin" or t and "Manque un tank" or h and "Manque un soigneur" or g > 0 and places or "Complet")
+    local toi = t and roles.tank or h and roles.healer or g > 0 and roles.dps
+    local m = {} if t then m[1] = "1 tank" end if h then m[#m + 1] = "1 soin" end if g > 0 then m[#m + 1] = g .. " dégâts" end
+    r.q:SetText(grand and "" or #m == 0 and "Complet" or d.membres == 1 and "Joueur disponible" or "Cherche " .. table.concat(m, ", "))
     if toi then r.q:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else r.q:SetTextColor(.78, .84, .88) end
     r.b.t:SetText(d.membres == 1 and not IsInGroup() and "Inviter ce joueur" or "Contacter")
   end, 1, 10, "droit")

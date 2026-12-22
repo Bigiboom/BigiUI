@@ -15,6 +15,8 @@ SUBIT = function(v) VIE = v EV('UNIT_HEALTH', 'player') end
 PLANS = {
     "personnage": ("", [("", .4), ("TOUCHE('C')", 1.6), ("GLISSE(880, 700, .5)", .8), ("GLISSE(840, 480, .8)", 1), ("GLISSE(1300, 760, .4) EV('PLAYER_EQUIPMENT_CHANGED', 5, false)", 1.2), ("NS.fenetres.perso.segments.Va(3)", 1.4), ("TOUCHE('P9')", 1.3), ("FERME('grimoire')", .6)]),
     "sacs": ("", [("", .3), ("OpenAllBags()", 1.5), ("GLISSE(1500, 470, .5)", .7), ("GLISSE(1720, 470, .7)", .9), ("GLISSE(1560, 330, .5)", .8), ("CloseAllBags()", .6)]),
+    "plein_verrou": ("", [("", .3), ("TOUCHE('N')", 1.7), ("SUR((function() for _, f in ipairs(CADRES) do if type(f.n) == 'table' and f.verrou and f.shown and not f.n.isAvailable and f.px > 1000 then return f end end end)(), .4)", 1.5)]),
+    "plein_objet": ("", [("", .3), ("TOUCHE('C')", 1.2), ("OpenAllBags()", 1), ("GLISSE(1500, 640, .4)", 1.5)]),
     "talents": ("", [("", .3), ("TOUCHE('N')", 1.7), ("SUR((function() for _, f in ipairs(CADRES) do if type(f.n) == 'table' and f.n.ID == 5 then return f end end end)(), .6)", .7), ("CLIQUE()", .6), ("CLIQUE()", .6), ("CLIQUE()", .9), ("GLISSE(640, 480, .4)", 1.7), ("GLISSE(700, 210, .4)", 1.7), ("FERME('talents')", .5)]),
     "grimoire": ("", [("", .3), ("TOUCHE('P9')", 1), ("SUR(NS.fenetres.grimoire.familles.rangs[3], .4)", .5), ("CLIQUE()", 1.3), ("GLISSE(900, 700, .5)", .8), ("GLISSE(1300, 520, .6)", .9), ("FERME('grimoire')", .5)]),
     "journal": ("", [("", .3), ("TOUCHE('L')", 1.7), ("SUR(NS.fenetres.journal.liste.rangs[4], .5)", .7), ("CLIQUE()", 1.6), ("GLISSE(760, 560, .5)", .7), ("FERME('journal')", .5)]),

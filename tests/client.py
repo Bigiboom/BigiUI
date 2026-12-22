@@ -26,5 +26,5 @@ def monte(film=False, avant=""):
     for f in (dessin.ADDON / "BIGILUA.toc").read_text(encoding="utf-8").splitlines():
         if f.strip().endswith(".lua"): rt.eval("function(s, n) assert(loadstring(s, n))('BIGILUA', NS) end")((dessin.ADDON / f.strip()).read_text(encoding="utf-8"), "@" + f.strip())
     rt.execute("SOURIS = { 960, 620 } EV('PLAYER_LOGIN') EV('PLAYER_ENTERING_WORLD') EV('UPDATE_BINDINGS') AVANCE(6) if BIGILUAFenetre then BIGILUAFenetre:Hide() end AVANCE(8)")
-    if film: rt.execute("FILM = true")
+    if film: rt.execute("FILM = true\n" + (P / "tests/infobulle.lua").read_text(encoding="utf-8"))
     return rt

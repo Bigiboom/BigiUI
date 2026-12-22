@@ -314,7 +314,7 @@ B.ModuleFenetre("banque", function()
     b.l = B.Texte(b.c, 17, "CENTER", "SemiBold") b.l:SetPoint("CENTER") b.l:SetTextColor(.82, .88, .91)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp") b:RegisterForDrag("LeftButton")
     local function leve(_, v) b.c:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.c.Eveil(v) end
-    b:SetScript("OnEnter", function() B.Ressort(b.c, "m_z", 1, leve, 420, 20) B.Jumeaux(b.o and b.o.itemID) if b.o then GameTooltip:SetOwner(b, "ANCHOR_RIGHT") GameTooltip:SetBagItem(b.sac, b.i) GameTooltip:Show() end end)
+    b:SetScript("OnEnter", function() B.Ressort(b.c, "m_z", 1, leve, 420, 20) B.Jumeaux(b.o and b.o.itemID) if b.o then B.BulleAGauche(b, f.ecrin) GameTooltip:SetBagItem(b.sac, b.i) GameTooltip:Show() end end)
     b:SetScript("OnLeave", function() B.Ressort(b.c, "m_z", 0, leve, 300, 26) B.Jumeaux() GameTooltip:Hide() end)
     local function saisit() C_Container.PickupContainerItem(b.sac, b.i) end
     b:SetScript("OnClick", function(_, s)
@@ -395,7 +395,7 @@ B.ModuleFenetre("banque", function()
   B.Hote(f)
   -- Un écrin de velours cerclé de laiton : les objets se posent dedans.
   local ec = f.Bloc(780, 776, "TOPLEFT", 560, -138, { duree = .3, prof = -5 })
-  B.Ombre(ec, .9)
+  B.Ombre(ec, .9) f.ecrin = ec
   ec.i = ec:CreateTexture(nil, "BACKGROUND", nil, 0) ec.i:SetTexture(B.IMG .. "ecrin") ec.i:SetAllPoints()
   local v = f.Bloc(720, 760, "TOPLEFT", 592, -170, { duree = .3, prof = -5 })
   f.types = B.Segments(v, { "Personnage", "Compte" }, function(i) quoi = i == 2 and Enum.BankType.Account or Enum.BankType.Character f.Coffre() maj(nil, true) f.zone.Haut() end, 19) f.types:SetPoint("TOPLEFT", 4, 0) f.types.Va(1, true)

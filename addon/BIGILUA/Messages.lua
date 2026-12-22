@@ -281,11 +281,15 @@ B.modules[#B.modules + 1] = { "messages", function()
       if not d.bnet then
         g[1] = { "Inviter", function() C_PartyInfo.InviteUnit(d.nom) end }
         if not ami then g[#g + 1] = { "Ajouter en ami", function() C_FriendList.AddFriend(d.nom) end } end
-        g[#g + 1] = { d.sur and "Confirmer" or "Ignorer", function() if not d.sur then d.sur = true w.Va(w.actif) C_Timer.After(3, function() d.sur = nil if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) else d.sur = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
       end
       g[#g + 1] = { "Copier", function() local l = {} for i = math.max(1, #d.l - 30), #d.l do local x = d.l[i] l[#l + 1] = "[" .. heure(x.t) .. "] " .. (x.m == 1 and "Moi" or titre(d)) .. " : " .. net(x.s) end w.Copie(table.concat(l, "  ")) end }
+      -- Ignorer se tient à l'écart des gestes courants.
+      if not d.bnet then
+        g[#g + 1] = { d.sur and "Confirmer" or "Ignorer", function() if not d.sur then d.sur = true w.Va(w.actif) C_Timer.After(3, function() d.sur = nil if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) else d.sur = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
+        g[#g].loin = true
+      end
       local px = 24
-      for k, b in ipairs(w.gestes) do b:SetShown(g[k] ~= nil) if g[k] then b.agit = g[k][2] b.t:SetText(g[k][1]) local lt = (b.t:GetStringWidth() or 60) + 4 b:SetWidth(lt) b:SetPoint("BOTTOMLEFT", px, 12) px = px + lt + 18 end end
+      for k, b in ipairs(w.gestes) do b:SetShown(g[k] ~= nil) if g[k] then b.agit = g[k][2] b.t:SetText(g[k][1]) local lt = (b.t:GetStringWidth() or 60) + 4 if g[k].loin then px = math.max(px, w:GetWidth() - lt - 34) end b:SetWidth(lt) b:SetPoint("BOTTOMLEFT", px, 12) px = px + lt + 18 end end
       w.but_, w.y = 0, 0
       w.Onglets() w.Compose() M.Signale()
     end

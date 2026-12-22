@@ -97,7 +97,7 @@ B.ModuleFenetre("marchand", function()
   hote(f)
   -- La carte de la maison : une ardoise encadrée, les prix alignés à droite.
   local ar = f.Bloc(860, 760, "TOPLEFT", 476, -166, { duree = .3, prof = -5 })
-  B.Ombre(ar, .9)
+  B.Ombre(ar, .9) f.ardoise = ar
   ar.i = ar:CreateTexture(nil, "BACKGROUND", nil, 0) ar.i:SetTexture(B.IMG .. "ardoise") ar.i:SetAllPoints()
   local bs = f.Bloc(700, 40, "TOPLEFT", 516, -200, { delai = .08, prof = -5 })
   f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
@@ -112,7 +112,7 @@ B.ModuleFenetre("marchand", function()
     -- Le trait de craie qui mène au prix.
     r.craie = r:CreateTexture(nil, "BACKGROUND", nil, 2) r.craie:SetColorTexture(.8, .86, .86, .22) r.craie:SetHeight(1) r.craie:SetPoint("BOTTOMLEFT", 82, 5) r.craie:SetPoint("BOTTOMRIGHT", -12, 5)
     r:SetScript("OnClick", function() if r.donnee then achete(r.donnee) end end)
-    r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
+    r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o) B.BulleAGauche(r, f.ardoise) if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
   end, function(r, o)
     r.c.Met(o.texture, o.q, o.stackCount)
     nomme(r, o.name, o.q)

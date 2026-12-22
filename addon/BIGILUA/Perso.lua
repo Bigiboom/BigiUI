@@ -48,7 +48,8 @@ local function poseCase(e)
   b.usure:SetSize(60, 3)
   b.usure:SetPoint("BOTTOMLEFT", 164, 2)
   b:RegisterForClicks("LeftButtonUp")
-  local function bulle() GameTooltip:SetOwner(b, "ANCHOR_RIGHT") if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() end
+  -- Sous les chiffres : lire un objet ne cache ni la liste, ni les caractéristiques.
+  local function bulle() GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1416, 56) if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() end
   local function prend() if not HandleModifiedItemClick(GetInventoryItemLink("player", id)) then PickupInventoryItem(id) end end
   b:HookScript("OnEnter", function()
     relie(b)

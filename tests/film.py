@@ -16,7 +16,7 @@ def joue(nom):
     import client, dessin, scenarios
     avant, etapes = scenarios.PLANS[nom]
     rt = client.monte(); g = rt.globals(); rendu, avance = g.RENDU, g.AVANCE
-    rt.execute(scenarios.OUTILS + avant); rt.execute("CLICVU = -9 FILM = true for _, f in ipairs(CADRES) do f.survol = nil end")
+    rt.execute(scenarios.OUTILS + avant); rt.execute((client.P / "tests/infobulle.lua").read_text(encoding="utf-8")); rt.execute("CLICVU = -9 FILM = true for _, f in ipairs(CADRES) do f.survol = nil end")
     images = []
     def capte(s):
         for _ in range(max(1, round(s * IPS))):

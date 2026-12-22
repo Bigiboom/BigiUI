@@ -128,13 +128,14 @@ B.ModuleFenetre("métiers", function()
       a.t:ClearAllPoints() a.n:ClearAllPoints()
       if math.abs(cx) > .3 then
         local d = cx > 0 and "LEFT" or "RIGHT"
-        a.t:SetJustifyH(d) a.n:SetJustifyH(d) a.t:SetPoint(d, a, "CENTER", cx > 0 and 46 or -46, 11) a.n:SetPoint(d, a, "CENTER", cx > 0 and 46 or -46, -11)
+        a.t:SetPoint("CENTER") a.n:SetJustifyH(d) a.n:SetPoint(d, a, "CENTER", cx > 0 and 46 or -46, 0)
       else
-        a.t:SetJustifyH("CENTER") a.n:SetJustifyH("CENTER") a.t:SetPoint("CENTER", a, "CENTER", 0, sy > 0 and 72 or -50) a.n:SetPoint("CENTER", a, "CENTER", 0, sy > 0 and 51 or -71)
+        a.t:SetJustifyH("CENTER") a.n:SetJustifyH("CENTER") a.t:SetPoint("CENTER") a.n:SetPoint("CENTER", a, "CENTER", 0, sy > 0 and 51 or -51)
       end
       local assez = (a_ or 0) >= e.quantityRequired
       a.c.Met(image, qa) a.c.i:SetDesaturated(not assez)
-      a.t:SetText(nom or "…") a.t:SetTextColor(B.Qualite(qa))
+      a.t:SetText("")
+      local l = f.fiche_[k] if l then l.c.Met(image, qa) l.t:SetText(nom or "…") l.t:SetTextColor(B.Qualite(qa)) l.n:SetText((assez and "|cff9fe8b0" or "|cffff8a80") .. (a_ or 0) .. "|r / " .. e.quantityRequired) l.id = x.itemID l:Show() end
       a.n:SetText((assez and "|cff9fe8b0" or "|cffff8a80") .. (a_ or 0) .. "|r / " .. e.quantityRequired)
       a.halo:SetAlpha(assez and .34 or 0)
       if assez then a.fil:SetColorTexture(cr, cg, cb, .6) else a.fil:SetColorTexture(.6, .7, .78, .16) end
@@ -142,6 +143,7 @@ B.ModuleFenetre("métiers", function()
       if not neuf and not a.m_o then a.m_o = 1 end
       if not neuf and a.m_o == 1 then place(a, 1) end
     end
+    for k = #utiles + 1, #f.fiche_ do f.fiche_[k]:Hide() end f.desc:ClearAllPoints() f.desc:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -64 - 40 * math.min(8, #utiles))
     for k = #utiles + 1, #astres do astres[k]:Hide() astres[k].fil:Hide() end
     if neuf then
       f.cuit = false demoule()
@@ -248,8 +250,8 @@ B.ModuleFenetre("métiers", function()
   -- Le temps qui reste, et ce qui vient d'être fait.
   f.cuisson = B.BarreRonde(f.ciel, G, nil, 0) f.cuisson:SetSize(150, 8) f.cuisson:SetPoint("CENTER", 0, -86) f.cuisson:SetAlpha(0) f.cuisson:SetFrameLevel(f.moule:GetFrameLevel() + 5)
   f.reste = B.Texte(f.cuisson, 22, "CENTER", "SemiBold") f.reste:SetPoint("TOP", f.cuisson, "BOTTOM", 0, -7)
-  f.gagne = CreateFrame("Frame", nil, f.ciel) f.gagne:SetSize(260, 40) f.gagne:SetFrameLevel(f.moule:GetFrameLevel() + 6) f.gagne:SetAlpha(0)
-  f.gagne.t = B.Texte(f.gagne, 40, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
+  f.gagne = CreateFrame("Frame", nil, f.ciel) f.gagne:SetSize(460, 40) f.gagne:SetFrameLevel(f.moule:GetFrameLevel() + 6) f.gagne:SetAlpha(0)
+  f.gagne.t = B.Texte(f.gagne, 28, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
   f.objet:SetFrameLevel(f.moule:GetFrameLevel() + 4)
   -- L'établi
   f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1, prof = -14 })
@@ -259,6 +261,18 @@ B.ModuleFenetre("métiers", function()
   f.agir = f.Bloc(640, 60, "TOPLEFT", 700, -884, { dy = -20, delai = .1, prof = -10 })
   f.nom = B.Texte(e, 38, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(400)
   f.chance = B.Texte(e, 18, "LEFT") f.chance:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -10)
+  -- La recette se lit d'un trait : composant, ce que tu as, ce qu'il faut.
+  local ent = B.Texte(e, 17, "LEFT") ent:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -24) ent:SetText("Composants") ent:SetTextColor(.78, .85, .89)
+  local sac = B.Texte(e, 17, "RIGHT") sac:SetPoint("TOPRIGHT", ent, "TOPLEFT", 390, 0) sac:SetText("en sac / requis") sac:SetTextColor(.78, .85, .89)
+  f.fiche_ = {}
+  for k = 1, 8 do
+    local l = CreateFrame("Frame", nil, e) f.fiche_[k] = l l:SetSize(390, 38) l:SetPoint("TOPLEFT", ent, "BOTTOMLEFT", 0, -6 - (k - 1) * 40)
+    local tr = l:CreateTexture(nil, "BACKGROUND") tr:SetColorTexture(1, 1, 1, .1) tr:SetHeight(1) tr:SetPoint("BOTTOMLEFT") tr:SetPoint("BOTTOMRIGHT")
+    l.c = B.Case(l, 30) l.c:SetPoint("LEFT")
+    l.t = B.Texte(l, 18, "LEFT") l.t:SetPoint("LEFT", 42, 0) l.t:SetSize(240, 22) l.t:SetWordWrap(false)
+    l.n = B.Texte(l, 18, "RIGHT", "SemiBold") l.n:SetPoint("RIGHT") l.n:SetSize(100, 22)
+    l:EnableMouse(true) l:SetScript("OnEnter", function() if l.id then GameTooltip:SetOwner(l, "ANCHOR_LEFT") GameTooltip:SetItemByID(l.id) GameTooltip:Show() end end) l:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
   f.desc = B.Texte(e, 18, "LEFT") f.desc:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -16) f.desc:SetWidth(390) f.desc:SetSpacing(4) f.desc:SetTextColor(.82, .88, .91)
   f.besoin = B.Texte(e, 18, "LEFT") f.besoin:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 0, -22) f.besoin:SetWidth(390)
   local c = CreateFrame("Frame", nil, f.agir) c:SetSize(176, 52) c:SetPoint("LEFT") f.compte = c
@@ -316,8 +330,8 @@ B.ModuleFenetre("métiers", function()
     elseif n == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then
       fini() demoule(true) f.serie = true
       B.Tween(f.soleil, "m_o", 1, 0, .7, function(_, v) f.soleil:SetAlpha(.3 + .35 * v) end)
-      f.gagne.t:SetText("+" .. (x and B.Connu(x.quantity) and x.quantity or 1))
-      B.Tween(f.gagne, "m_o", 0, 1, .75, function(_, v) f.gagne:SetPoint("CENTER", 0, 92 + 34 * B.Sortie(v * 2)) f.gagne:SetAlpha(math.min(1, v * 9, (1 - v) * 4)) end, 0, function(q) return q end)
+      f.gagne.t:SetText("+" .. (x and B.Connu(x.quantity) and x.quantity or 1) .. " " .. (f.nom:GetText() or ""))
+      B.Tween(f.gagne, "m_o", 0, 1, .95, function(_, v) f.gagne:SetPoint("CENTER", 0, 92 + 34 * B.Sortie(v * 2)) f.gagne:SetAlpha(math.min(1, v * 9, (1 - v) * 4)) end, 0, function(q) return q end)
       B.Tween(f.onde, "m_o", 0, 1, .24, function(_, v) f.onde:SetSize(170 + 130 * v, 170 + 130 * v) f.onde:SetAlpha(1 - v * v) end)
       B.Tween(f.objet, "m_i", 0, 1, .6, function(_, v) f.objet:SetScale(1.16 - .16 * v) end)
       if x and x.itemID then B.Vol(C_Item.GetItemIconByID(x.itemID), f.objet, .1, 1.8) end
