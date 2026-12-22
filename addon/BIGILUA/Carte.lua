@@ -89,15 +89,17 @@ B.ModuleFenetre("carte", function()
   V.cadre = vue
   vue:Hide() vue:SetClipsChildren(true) vue:EnableMouse(true) vue:EnableMouseWheel(true)
   local function plan(n) local c = CreateFrame("Frame", nil, vue) c:SetAllPoints() c:EnableMouse(false) c.rang = n return c end
-  local C = { fond = plan(0), monde = plan(1), nuit = plan(2), base = plan(3), pieces = plan(4), sol = plan(5), villes = plan(6), grottes = plan(7), plan = plan(8), voile = plan(9), noms = plan(10), pions = plan(12), moi = plan(17) }
-  local function niveaux() local n = vue:GetFrameLevel() for _, c in pairs(C) do c:SetFrameLevel(n + 1 + c.rang) end end
+  -- Chaque couche de dessins occupe deux niveaux : le sien et celui de ses feuilles. À niveau égal, le jeu choisit l'ordre lui-même.
+  local C = { fond = plan(0), monde = plan(1), nuit = plan(3), base = plan(4), pieces = plan(6), sol = plan(8), villes = plan(9), grottes = plan(11), plan = plan(13), voile = plan(15), noms = plan(16), pions = plan(18), moi = plan(24) }
+  local function niveaux() local n = vue:GetFrameLevel() for _, c in pairs(C) do c:SetFrameLevel(n + 1 + c.rang) end if V.feuilles then for _, f in ipairs(V.feuilles) do f:SetFrameLevel(f:GetParent():GetFrameLevel() + 1) end end end
   B.Aplat(C.fond, .055, .085, .105, 1)
   local nuit = B.Aplat(C.nuit, .03, .055, .075, 1) nuit:SetAlpha(0)
   -- Une feuille : une carte entière dans ses propres pixels. Déplacer la vue ne touche que son échelle et son coin.
   local feuilles = {}
+  V.feuilles, V.couches = feuilles, C
   local function feuille(couche, r, lw, lh)
     local f = CreateFrame("Frame", nil, couche)
-    f:SetSize(lw, lh) f:EnableMouse(false) f:Hide()
+    f:SetSize(lw, lh) f:EnableMouse(false) f:SetFrameLevel(couche:GetFrameLevel() + 1) f:Hide()
     f.r, f.lw, f.lh, f.op = r, lw, lh, 0
     feuilles[#feuilles + 1] = f
     return f
@@ -190,6 +192,15 @@ B.ModuleFenetre("carte", function()
     end
     for k, t in pairs(tuiles) do if not garde[k] then t:Hide() tuiles[k] = nil libres[#libres + 1] = t end end
     C.sol:SetAlpha(op) C.sol:SetShown(op > 0)
+    -- Contrôle noté au journal, une fois par session : tuiles demandées, images réellement chargées, niveaux.
+    if op >= 1 and not V.controle then
+      V.controle = true
+      C_Timer.After(2, B.Garde("contrôle du relief", function()
+        local n, pretes = 0, 0
+        for _, t in pairs(tuiles) do n = n + 1 if t.IsObjectLoaded and t:IsObjectLoaded() then pretes = pretes + 1 end end
+        B.Note("relief", ("%d tuiles, %d chargées, zoom %.1f, niveaux %d sur %d"):format(n, pretes, V.e, C.sol:GetFrameLevel(), C.pieces:GetFrameLevel() + 1))
+      end))
+    end
   end
   -- Grottes : d'abord celles qui ont leur propre dessin, puis celles dessinées comme sur la minicarte.
   local grottes = {}
@@ -453,7 +464,7 @@ B.ModuleFenetre("carte", function()
     local function vu(r) return r[3] > x0 and r[1] < x1 and r[4] > y0 and r[2] < y1 end
     for _, f in ipairs(feuilles) do f.op = 0 end
     local parTuile = V.unite and SOL * V.unite * e or 0
-    local relief = not V.plan and filtre("Relief") and lisse((parTuile - 150) / 65) or 0
+    local relief = not V.plan and filtre("Relief") and lisse((parTuile - 100) / 40) or 0
     if V.plan then
       if V.plan.f then V.plan.f.op = 1 end
       nuit:SetAlpha(1)
@@ -774,7 +785,7 @@ B.ModuleFenetre("carte", function()
   f.hote = CreateFrame("Frame", nil, B.Racine("BIGILUACarteGrande")) f.hote:SetAllPoints() f.hote:SetFrameStrata("HIGH") f.hote:SetFrameLevel(7) f.hote:Hide()
   f:HookScript("OnUpdate", function() f.hote:SetAlpha(f:GetAlpha()) end)
   f:HookScript("OnHide", function() f.hote:Hide() if vue:GetParent() == f.hote then vue:Hide() end end)
-  local flanc = CreateFrame("Frame", nil, f.hote) flanc:SetAllPoints() flanc:SetFrameLevel(34) flanc:EnableMouse(false)
+  local flanc = CreateFrame("Frame", nil, f.hote) flanc:SetAllPoints() flanc:SetFrameLevel(44) flanc:EnableMouse(false)
   local cote = flanc:CreateTexture(nil, "BACKGROUND") cote:SetTexture(B.BLANC) cote:SetPoint("TOPLEFT") cote:SetPoint("BOTTOMLEFT") cote:SetWidth(660)
   cote:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .97), CreateColor(.02, .03, .042, 0))
   local haut = flanc:CreateTexture(nil, "BACKGROUND") haut:SetTexture(B.BLANC) haut:SetPoint("TOPLEFT") haut:SetPoint("TOPRIGHT") haut:SetHeight(120)
