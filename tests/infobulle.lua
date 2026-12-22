@@ -5,13 +5,13 @@ local fond = B.Carte(t, 8, .03, .045, .065, .95, "BACKGROUND", -8) B.Bord(t, 8, 
 local l = {}
 local function vide() for _, x in ipairs(l) do x:SetText("") x.serre = nil end t.k = 0 end
 local function ligne(s, r, g, b) t.k = t.k + 1 local x = l[t.k] if not x then x = B.Texte(t, t.k == 1 and 20 or 16, "LEFT") l[t.k] = x end x:SetText(s) x:SetTextColor(r or 1, g or .82, b or 0) end
-function t:SetOwner(o, a) t.de, t.ou = o, a t.shown = false vide() end
+function t:SetOwner(o, a) t.de, t.ou = o, a t.shown = false t.large = 0 vide() end
 function t:SetText(s, r, g, b) vide() ligne(s, r, g, b) end
 function t:AddLine(s, r, g, b) ligne(s, r, g, b) end
-function t:SetMinimumWidth() end
+function t:SetMinimumWidth(v) t.large = v end
 function t:Show()
-  local w, y = 0, 12
-  for i = 1, t.k do w = math.max(w, math.min(340, l[i]:GetStringWidth())) end
+  local w, y = (t.large or 0) - 30, 12
+  for i = 1, t.k do w = math.max(w, math.min(math.max(340, w), l[i]:GetStringWidth())) end
   for i = 1, t.k do l[i]:ClearAllPoints() l[i]:SetWidth(w + 4) l[i]:SetPoint("TOPLEFT", 14, -y) y = y + l[i]:GetStringHeight() + 5 end
   t:SetSize(w + 30, y + 8)
   if t.ou == "ANCHOR_NONE" then t.shown = true return end

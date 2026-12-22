@@ -196,9 +196,9 @@ B.ModuleFenetre("talents", function()
   local function permis() return not InCombatLockdown() and groupe == C_SpecializationInfo.GetActiveSpecGroup() end
   local function bulle(b)
     local n, d = b.n, definition(b.n)
-    -- Sous le premier arbre, au-dessus des autres : l'arbre que tu lis reste entier.
-    GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints()
-    if b.rangee == 1 then GameTooltip:SetPoint("TOPLEFT", f.arbre, "TOPLEFT", b.px + 40, -HAUT + 6) else GameTooltip:SetPoint("BOTTOMLEFT", f.arbre, "TOPLEFT", b.px + 40, -(b.rangee - 1) * HAUT - 6) end
+    -- Une place fixe au-dessus des colonnes : aucun talent n'est jamais caché.
+    GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f.arbre, "TOPLEFT", 480, 26)
+    GameTooltip:SetMinimumWidth(560)
     if d and d.spellID then GameTooltip:SetSpellByID(d.spellID) elseif d then GameTooltip:SetText(d.overrideName or "", 1, 1, 1) end
     GameTooltip:AddLine("Rang " .. n.currentRank .. " sur " .. n.maxRanks, .557, .863, .91)
     if not n.meetsEdgeRequirements then GameTooltip:AddLine("Il manque le talent relié.", 1, .5, .45) elseif not n.isAvailable then GameTooltip:AddLine(b.seuil or "Pas assez de points dans cet arbre.", 1, .5, .45) end
@@ -237,7 +237,7 @@ B.ModuleFenetre("talents", function()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local function taille(_, v) b.c:SetScale((b.gros or 1) * (1 + .2 * v)) b.tour:SetAlpha(math.max(0, math.min(1, v))) end
     b:SetScript("OnEnter", function() b.vise = true b:SetFrameLevel(f.arbre:GetFrameLevel() + 9) B.Ressort(b, "m_z", 1, taille, 420, 18) chemin(b) bulle(b) end)
-    b:SetScript("OnLeave", function() b.vise = false b:SetFrameLevel(f.arbre:GetFrameLevel() + 4) B.Ressort(b, "m_z", 0, taille, 300, 24) chemin() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function() b.vise = false b:SetFrameLevel(f.arbre:GetFrameLevel() + 4) B.Ressort(b, "m_z", 0, taille, 300, 24) chemin() GameTooltip:SetMinimumWidth(0) GameTooltip:Hide() end)
     function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("CENTER", f.arbre, "TOPLEFT", b.px + 46 * (1 - v), -b.py) end
     b:SetScript("OnClick", B.Garde("talent", function(_, bouton)
       if not permis() then return end

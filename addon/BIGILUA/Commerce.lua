@@ -79,7 +79,8 @@ B.ModuleFenetre("marchand", function()
     f.titre:SetText(UnitName("npc") or "Marchand")
     f.liste.Donne(rachat and rachats() or achats(), neuf)
     f.nombre:SetShown(not rachat) f.xt:SetShown(not rachat)
-    f.or_:SetText(B.Argent(GetMoney()))
+    -- Sacs ouverts : ton argent y est déjà écrit.
+    f.or_:SetText(B.SacsOuverts and B.SacsOuverts() and "" or B.Argent(GetMoney()))
     local repare = CanMerchantRepair()
     f.reparer:SetShown(repare or false)
     if repare then

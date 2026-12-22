@@ -206,9 +206,11 @@ B.ModuleFenetre("social", function()
   end
   -- Un seul geste pour ne voir que les joueurs connectés.
   f.seuls = CreateFrame("Button", nil, bs) f.seuls:SetSize(150, 34) f.seuls:SetPoint("LEFT", f.segments, "RIGHT", 22, 0) f.seuls:Hide()
-  f.seuls.p = CreateFrame("Frame", nil, f.seuls) f.seuls.p:SetSize(22, 16) f.seuls.p:SetPoint("LEFT") f.seuls.p.x = B.Lamelle(f.seuls.p, 1, 1, 1, 1)
-  f.seuls.t = B.Texte(f.seuls, 17, "LEFT") f.seuls.t:SetPoint("LEFT", 30, 0) f.seuls.t:SetText("En ligne")
-  function f.seuls.Peint() if enligne then f.seuls.p.x:SetVertexColor(.56, .88, .64, 1) f.seuls.t:SetTextColor(1, 1, 1) else f.seuls.p.x:SetVertexColor(.5, .6, .66, .55) f.seuls.t:SetTextColor(.82, .88, .91) end end
+  f.seuls.p = CreateFrame("Frame", nil, f.seuls) f.seuls.p:SetSize(38, 16) f.seuls.p:SetPoint("LEFT") f.seuls.p.x = B.Lamelle(f.seuls.p, 1, 1, 1, 1)
+  -- Un interrupteur : à droite et vert, le tri est actif.
+  f.seuls.k = CreateFrame("Frame", nil, f.seuls.p) f.seuls.k:SetSize(18, 16) f.seuls.k.x = B.Lamelle(f.seuls.k, 1, 1, 1, 1)
+  f.seuls.t = B.Texte(f.seuls, 17, "LEFT") f.seuls.t:SetPoint("LEFT", 48, 0) f.seuls.t:SetText("En ligne")
+  function f.seuls.Peint() f.seuls.k:ClearAllPoints() f.seuls.k:SetPoint(enligne and "RIGHT" or "LEFT") if enligne then f.seuls.p.x:SetVertexColor(.56, .88, .64, 1) f.seuls.t:SetTextColor(1, 1, 1) else f.seuls.p.x:SetVertexColor(.5, .6, .66, .55) f.seuls.t:SetTextColor(.82, .88, .91) end end
   f.seuls:SetScript("OnClick", function() enligne = not enligne PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) maj(nil, true) end)
   function f.entete.Peint(vue)
     if vue then f.entete:SetShown(vue ~= 6 and vue ~= 5) end

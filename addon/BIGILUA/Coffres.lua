@@ -79,7 +79,7 @@ B.ModuleFenetre("courrier", function()
       local corps = GetInboxText(i)
       f.corps:SetText(corps or "") f.zone.Hauteur((f.corps:GetStringHeight() or 0) + 10) f.zone.Haut()
       -- La lettre se déplie : une lame de lumière descend et découvre la page.
-      B.Tween(f.pli, "m_o", 0, 1, .7, function(_, v) f.pli:SetHeight(math.max(1, 652 * v)) f.fil:SetAlpha(math.sin(math.min(1, v) * math.pi)) end)
+      B.Tween(f.pli, "m_o", 0, 1, .7, function(_, v) f.pli:SetHeight(math.max(1, 652 * v)) f.gestes:SetAlpha(math.min(1, .3 + v * 2)) f.fil:SetAlpha(math.sin(math.min(1, v) * math.pi)) end)
     end
     local n, reste_ = 0, 0
     -- Pendant qu'on vide une lettre, chaque objet garde sa place : la rangée ne se resserre pas sous la souris.
@@ -211,10 +211,12 @@ B.ModuleFenetre("courrier", function()
     c:SetScript("OnClick", function() local d = lettres()[p.i] if d and d.cr > 0 then prend(p.i) elseif d and c.image then B.Vol(c.image, c) TakeInboxItem(p.i, c.k) end end)
     f.pieces[k] = c
   end
-  f.somme = B.Texte(f.pli, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
-  f.prendre = B.Bouton(f.pli, 200, 42, "Tout prendre", function() prend(p.i) end, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
-  f.repondre = B.Bouton(f.pli, 140, 42, "Répondre", function() local d = lettres()[p.i] if not d then return end f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
-  f.jeter = B.Bouton(f.pli, 140, 42, "Supprimer", function()
+  -- Les gestes ne sont pas pris dans le pli : lisibles et cliquables tout de suite.
+  f.gestes = CreateFrame("Frame", nil, p) f.gestes:SetAllPoints(p)
+  f.somme = B.Texte(f.gestes, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
+  f.prendre = B.Bouton(f.gestes, 200, 42, "Tout prendre", function() prend(p.i) end, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
+  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() local d = lettres()[p.i] if not d then return end f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
+  f.jeter = B.Bouton(f.gestes, 140, 42, "Supprimer", function()
     local i = p.i local d = lettres()[i]
     if not d then return end
     -- Une lettre qui contient encore quelque chose demande un second clic.
