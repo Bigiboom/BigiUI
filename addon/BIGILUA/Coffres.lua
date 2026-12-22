@@ -359,7 +359,7 @@ B.ModuleFenetre("banque", function()
       local cle, id = x[1] * 1000 + x[2], x[3] and x[3].itemID or 0
       vus[cle] = id
       if not neuf and avant and id ~= 0 and avant[cle] ~= nil and avant[cle] ~= id then B.Tween(b, "m_n", 1, 0, .5, function(_, v) b.halo:SetAlpha(v) end) end
-      if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) b.c.eteint = x[3].isLocked b.c.Eveil(b:IsMouseOver() and 1 or 0) b.l:SetText("") else b.c.Met(nil) b.l:SetText("+" .. libres) end
+      if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) b.c.eteint = x[3].isLocked b.c.Eveil(b:IsMouseOver() and 1 or 0) b.l:SetText("") else b.c.Met(nil) b.l:SetText(libres .. "\nlibres") end
       local v = (filtre == "" or x[3] and (x[3].itemName or ""):lower():find(filtre, 1, true)) and 1 or .13
       -- À l'ouverture, les objets apparaissent depuis la fente du coffre, vers les bords.
       if neuf then local d = math.abs((k - 1) % COL - (COL - 1) / 2) b:SetAlpha(0) B.Tween(b, "m_e", 0, 1, .2, function(_, e) b:SetAlpha(e * v) b.c:SetPoint("CENTER", ((COL - 1) / 2 - (k - 1) % COL) * 14 * (1 - e), 0) end,  d * .012) else b:SetAlpha(v) end

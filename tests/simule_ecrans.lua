@@ -60,7 +60,7 @@ C_TradeSkillUI = { IsDataSourceChanging = function() return false end, GetChildP
   GetRecipeRequirements = function() return { { name = "Aiguille", met = true } } end,
   GetRecipeSchematic = function(i) local l = {} for k = 1, RECETTES[i].comp do l[k] = { reagentType = 1, required = true, quantityRequired = k * 2, reagents = { { itemID = 40 + i * 6 + k } }, dataSlotIndex = k } end return { quantityMin = 1, quantityMax = 1, recipeType = 1, reagentSlotSchematics = l } end,
   CraftRecipe = function(i, n) note("fabrique " .. i .. "x" .. (n or 1)) end, CloseTradeSkill = function() note("ferme métier") METIER = nil EV("TRADE_SKILL_CLOSE") end }
-C_Item.GetItemNameByID = function(i) return ({ "Rouleau de soie", "Fil fin", "Teinture bleue", "Poussière étrange", "Perle irisée", "Cuir léger" })[i % 6 + 1] end C_Item.GetItemIconByID = function(i) return i > 700 and i < 1100 and (i - 700) * 5 or i * 3 end C_Item.GetItemCount = function(i) local x = RECETTES[math.floor((i - 41) / 6)] return x and x.n == 0 and i % 6 == 0 and 1 or 14 + i % 9 end
+C_Item.GetItemNameByID = function(i) return ({ "Rouleau de soie", "Fil fin", "Teinture bleue", "Poussière étrange", "Perle irisée", "Cuir léger" })[i % 6 + 1] end C_Item.GetItemIconByID = function(i) return i > 700 and i < 1100 and (i - 700) * 5 or i * 3 end C_Item.GetItemCount = function(i) local x = RECETTES[math.floor((i - 41) / 6)] if not x then return 14 + i % 9 end local q = ((i - 41) % 6 + 1) * 2 if x.n == 0 then return q == 2 and 1 or q + i % 5 end return q * x.n + i % q end
 C_CurrencyInfo.GetCurrencyInfo = C_CurrencyInfo.GetCurrencyInfo or function() return { name = "Monnaie", iconFileID = 3, quantity = 5 } end
 -- Social
 BNET_CLIENT_WOW, WOW_PROJECT_ID = "WoW", 18
@@ -101,3 +101,16 @@ function GetNumGroupMembers() return RAID and 20 or 0 end
 function GetRaidRosterInfo(i) local m = MEMBRES_RAID[i] return m[1], i == 1 and 2 or i == 2 and 1 or 0, math.ceil(i / 5), 60, "Classe", m[2], "Orgrimmar", i ~= 9, false, nil, false, "DAMAGER" end
 MEMBRES_RAID = {} for i, n in ipairs({ "Elyan", "Lunécume", "Rokhan", "Kharzog", "Zulma", "Tisseciel", "Vermeil", "Aubépine", "Sombrelame", "Gelure", "Marchevent", "Orage", "Silène", "Taniel", "Brisefer", "Corail", "Nuage", "Hallebarde", "Mirabelle", "Quartz" }) do MEMBRES_RAID[i] = { n, ({ "WARRIOR", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "DRUID" })[i % 7 + 1] } end
 function M:GetEffectiveAlpha() local a, f = 1, self while f do a = a * (f.alpha or 1) f = f.parent end return a end
+
+-- Ce que le jeu accroche à ses propres cadres : totems, enchantements d'arme, véhicule, humeur du familier.
+TOTEMS, ARMES, VOL, HUMEUR = {}, nil, false, 3
+function GetTotemInfo(i) local t = TOTEMS[i] if COMBAT and t then return secret(true), secret("Totem"), secret(t[1]), secret(t[2]), secret(t[3]) end if t then return true, "Totem", t[1], t[2], t[3] end return false, "", 0, 0, 0 end
+function DestroyTotem(i) TOTEMS[i] = nil end
+function GetWeaponEnchantInfo() if ARMES then return true, ARMES[1] * 1000, 40, 1, ARMES[2] ~= nil, (ARMES[2] or 0) * 1000, 0, 2 end return false end
+function CanExitVehicle() return VOL ~= false end
+function UnitOnTaxi() return VOL == "vol" end
+function TaxiRequestEarlyLanding() APPELS[#APPELS + 1] = "se pose" end
+function VehicleExit() APPELS[#APPELS + 1] = "descend" end
+function HasPetUI() return true, true end
+C_PetInfo = C_PetInfo or {} C_PetInfo.GetPetHappiness = function() return HUMEUR, 125, 1 end C_PetInfo.GetPetFoodTypes = function() return { "Viande", "Poisson" } end
+C_ActionBar = C_ActionBar or {} C_ActionBar.GetVehicleBarIndex = function() return 16 end C_ActionBar.GetOverrideBarIndex = function() return 18 end

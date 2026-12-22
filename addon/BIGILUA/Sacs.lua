@@ -27,7 +27,7 @@ local function case(sac, i)
   b.trait = B.Bord(b.vue, 8, .82, .94, 1, 1) b.trait:SetAlpha(0)
   b.halo = B.Lumiere(b, "lueur", 110, 110, B.GLACE, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)
   b.neuf = B.Carte(b.vue, 8, 1, 1, 1, 1, "OVERLAY", 4) b.neuf:SetAlpha(0)
-  b.libre = B.Texte(b.vue, 17, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
+  b.libre = B.Texte(b.vue, 14, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
   -- La tuile se soulève sous la souris.
   local function leve(_, v) b.vue:SetPoint("CENTER", 0, 5 * v) b.vue:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.vue.Eveil(v) end
   b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle]) end)
@@ -122,7 +122,7 @@ local function maj(_, neuf)
         local b = case(r.vide[1], r.vide[2])
         b.op = filtre == "" and 1 or .13
         pose(b, n, y)
-        b.vue.Met(nil) b.libre:SetText("+" .. libres)
+        b.vue.Met(nil) b.libre:SetText(libres .. "\nlibres")
         if b.Cooldown then b.Cooldown:Hide() end
       end
       y = y + math.ceil(n / COL) * RANG + 9
@@ -162,6 +162,8 @@ B.ModuleFenetre("sacs", function()
   for i = 1, 13 do jeu[#jeu + 1] = _G["ContainerFrame" .. i] end
   for _, w in ipairs(jeu) do B.Fantome(w) end
   function B.SacsOuverts() for _, w in ipairs(jeu) do if w:IsShown() then return true end end return false end
+  -- La petite fenêtre « combien en prendre ? » du jeu passerait derrière nos sacs.
+  if StackSplitFrame then StackSplitFrame:SetFrameStrata("FULLSCREEN_DIALOG") end
   local prevu
   local function suit()
     if prevu then return end

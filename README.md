@@ -17,14 +17,16 @@ Une interface complète pour **World of Warcraft: Forever**, pensée pour donner
 | Personnage | Ton héros en 3D dans le lieu de sa spécialité. Chaque emplacement est écrit. Un fil relie chaque objet à l'endroit du corps où il se porte. |
 | Talents | Un paysage par spécialité : le volcan du Feu, les cristaux des Arcanes, la glace du Givre. Survoler un talent éclaire le chemin qui y mène. |
 | Messages privés | De vraies fenêtres de discussion : onglets, historique, recherche, liens à copier. Elles ne prennent jamais la main pendant que tu joues. |
-| Grimoire, quêtes | Un seul grand écran, on glisse de l'un à l'autre. |
+| Grimoire | Un livre ouvert, dont les pages se tournent. |
+| Quêtes | Un avis épinglé sur la carte. |
 | Marchand, maître | Le personnage se tient devant toi, l'objet acheté vole vers ton sac. |
 | Sacs, banque | Rangés par usage. Un clic droit passe un objet de l'un à l'autre, et le même objet s'éclaire des deux côtés. |
 | Courrier | La lettre se déplie dans la lumière. « Tout ramasser », en haut, dit ce qui t'attend et vide la boîte, sans jamais payer un contre remboursement. |
-| Métiers | Les composants tournent autour de l'objet et l'alimentent quand tu le fabriques, avec le temps restant. |
+| Métiers | Chaque métier a son atelier : la couture devant sa fenêtre ronde, l'alchimie et son chaudron, la forge. Les composants tournent autour de l'objet et l'alimentent quand tu le fabriques. |
 | Groupes | Tu allumes ton rôle, tu choisis tes donjons, et chaque groupe dit le rôle qui lui manque. |
 | Amis, guilde, raid | Une étoile par joueur connecté. |
 | Collections | Ta monture ou ta mascotte en grand, au centre. |
+| Petits rappels | Totems, poisons et huiles d'arme avec leur temps restant, humeur du familier, bouton pour descendre d'un vol ou d'un véhicule. |
 | Pause (Échap) | Ton personnage, l'heure, et quelques mots. |
 | Butin | Plus l'objet est rare, plus la lumière est haute. |
 | Moments | Lieu découvert, quête finie, niveau gagné : un grand titre, puis plus rien. |
@@ -45,7 +47,7 @@ Les réglages s'ouvrent depuis le menu en bas à droite. L'option « Animations 
 
 ## État
 
-Version 0.8.0, en développement. Les tests passent dans le simulateur ; la 0.8 n'a pas encore été jouée en vrai.
+Version 0.9.0, en développement. Les tests passent dans le simulateur ; la 0.9 n'a pas encore été jouée en vrai.
 
 Si l'addon **WIM** est actif, la messagerie de BIGILUA lui laisse la place : désactive WIM pour l'essayer.
 

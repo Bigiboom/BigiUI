@@ -195,7 +195,7 @@ B.ModuleFenetre("social", function()
   B.Nuit(f, 1500, 940, 0, -130, .9)
   local bl = f.Bloc(1150, 690, "TOPLEFT", 118, -254, { duree = .3, prof = -5 })
   -- Un tableau : une ligne par joueur, des colonnes qui se lisent d'un trait et se trient d'un clic.
-  local COLONNES = { { "nom", "Nom", 34, 300 }, { "niv", "Niveau", 350, 76 }, { "sous", "Lieu", 440, 316 }, { "rang", "Rang", 784, 140 }, { "info", "Métier et note", 934, 196 } }
+  local COLONNES = { { "nom", "Nom", 34, 250 }, { "niv", "Niveau", 296, 76 }, { "sous", "Lieu", 384, 230 }, { "rang", "Rang", 626, 126 }, { "info", "Métier et note", 764, 366 } }
   f.entete = CreateFrame("Frame", nil, bl) f.entete:SetSize(1150, 30) f.entete:SetPoint("TOPLEFT")
   for _, c in ipairs(COLONNES) do
     local b = CreateFrame("Button", nil, f.entete) b:SetSize(c[4], 28) b:SetPoint("LEFT", c[3], 0) c.b = b
@@ -222,7 +222,7 @@ B.ModuleFenetre("social", function()
     r.t, r.n, r.s, r.q, r.o = col(1, 20), col(2, 20, "SemiBold"), col(3, 18), col(4, 17), col(5, 17)
     -- La souris sur un nom allume son étoile, et l'inverse montre le nom.
     local function etoile(v) for _, e in ipairs(etoiles) do if e:IsShown() and e.d == r.donnee then B.Ressort(e, "m_z", v, function(_, x) e.p:SetSize(22 + 34 * x, 22 + 34 * x) e.g:SetSize(70 + 70 * x, 70 + 70 * x) end) end end end
-    r:HookScript("OnEnter", function() etoile(1) end) r:HookScript("OnLeave", function() etoile(0) end)
+    r:HookScript("OnEnter", function() etoile(1) local x = r.o:IsTruncated() if B.Connu(x) and x then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(r.o:GetText(), 1, 1, 1, 1, true) GameTooltip:Show() end end) r:HookScript("OnLeave", function() etoile(0) GameTooltip:Hide() end)
     r:SetScript("OnClick", function() if r.donnee then f.Choisit(r.donnee) end end)
   end, function(r, d)
     local a, b, c = B.Classe(d.code)

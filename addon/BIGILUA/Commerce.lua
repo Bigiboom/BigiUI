@@ -117,7 +117,7 @@ B.ModuleFenetre("marchand", function()
     r.c.Met(o.texture, o.q, o.stackCount)
     nomme(r, o.name, o.q)
     r.s:SetText(sur == o.i and not o.rachat and "|cffe9bd77Encore un clic|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "  |cffa9b8c1reste " .. o.numAvailable .. "|r" or ""))
-    r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .35 or 1
+    r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .6 or 1
     if o.isUsable then r.c.i:SetVertexColor(1, 1, 1) else r.c.i:SetVertexColor(1, .35, .3) end
   end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")

@@ -160,6 +160,8 @@ B.modules[#B.modules + 1] = { "messages", function()
           local e = b.e_ or 1
           b:ClearAllPoints() b:SetPoint(b.moi and "BOTTOMRIGHT" or "BOTTOMLEFT", b.moi and 60 * (1 - e) or -60 * (1 - e), y) b:SetAlpha(math.max(0, math.min(1, e)) * math.max(.12, math.min(1, (h - y) / 50)))
           b.h_:ClearAllPoints() b.h_:SetPoint(b.moi and "BOTTOMRIGHT" or "BOTTOMLEFT", w.fils_, b.moi and "BOTTOMRIGHT" or "BOTTOMLEFT", b.moi and -4 or 4, y + b.haute + 4)
+          -- L'heure s'efface avant de toucher l'en-tête : jamais une ligne coupée en deux.
+          b.h_:SetAlpha(math.max(0, math.min(1, (h - y - b.haute - 20) / 14)))
         end
       end
     end

@@ -105,7 +105,7 @@ B.ModuleFenetre("groupes", function()
   local bc = f.Bloc(370, 560, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
   f.cats = B.Sommaire(bc, 370, 560, 62, 32, function(_, d) cat = d.id prises = {} message = "" maj(nil, true) end) f.cats:SetPoint("TOPLEFT")
   local ba = f.Bloc(486, 620, "TOPLEFT", 480, -262, { duree = .3, prof = -5 })
-  f.acts = B.Liste(ba, 486, 620, 44, function(r)
+  f.acts = B.Liste(ba, 486, 594, 44, function(r)
     r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
     r.v = CreateFrame("Frame", nil, r) r.v:SetSize(14, 44) r.v:SetPoint("LEFT") B.Lamelle(r.v, G[1], G[2], G[3], 1)
     r.t = B.Texte(r, 19, "LEFT") r.t:SetPoint("LEFT", 26, 0) r.t:SetSize(r.large - 110, 22) r.t:SetWordWrap(false)
@@ -113,7 +113,7 @@ B.ModuleFenetre("groupes", function()
     r:SetScript("OnClick", function() local d = r.donnee if d then prises[d.id] = not prises[d.id] or nil PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) maj() end end)
   end, function(r, d)
     r.t:SetText(d.nom) r.n:SetText(d.bas > 0 and d.bas .. (d.haut > d.bas and " à " .. d.haut or "") or "")
-    r.opacite = d.bon and 1 or .5
+    r.opacite = d.bon and 1 or .74
     r.v:SetAlpha(prises[d.id] and 1 or 0) if prises[d.id] then r.fond:SetVertexColor(G[1], G[2], G[3], .32) else r.fond:SetVertexColor(.04, .055, .075, .7) end
   end, 1, 6, "droit")
   f.acts:SetPoint("TOPLEFT")

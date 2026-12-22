@@ -68,7 +68,7 @@ B.ModuleFenetre("métiers", function()
     a.halo = B.Lumiere(a, "lueur", 170, 170, G, .4, "BACKGROUND") a.halo:SetPoint("CENTER")
     a.c = B.Case(a, 70) a.c:SetPoint("CENTER")
     a.t = B.Texte(a, 17, "CENTER") a.t:SetSize(150, 20) a.t:SetWordWrap(false)
-    a.n = B.Texte(a, 17, "CENTER", "SemiBold") a.n:SetSize(150, 20)
+    a.n = B.Texte(a, 20, "CENTER", "SemiBold") a.n:SetSize(150, 20)
     a:SetScript("OnEnter", function() B.Ressort(a, "m_z", 1, function(_, v) a.c:SetScale(1 + .14 * v) end, 420, 20) if a.id then GameTooltip:SetOwner(a, "ANCHOR_RIGHT") GameTooltip:SetItemByID(a.id) GameTooltip:Show() end end)
     a:SetScript("OnLeave", function() B.Ressort(a, "m_z", 0, function(_, v) a.c:SetScale(1 + .14 * v) end) GameTooltip:Hide() end)
     astres[k] = a
@@ -170,6 +170,8 @@ B.ModuleFenetre("métiers", function()
     if TS.IsDataSourceChanging() then return end
     local p = courant()
     local l = appris()
+    -- Le lieu suit le métier : on ne coud pas devant une forge.
+    if f.temoin:IsShown() then local e = B.Atelier(p) B.Fond(e, 0, nil, true) f.fer:SetTexture(B.IMG .. (e[1] == "couture" and "tambour" or "cadran")) end
     f.titre:SetText(p and p.professionName or "Métiers")
     f.detail:SetText(p and p.skillLevel .. " / " .. p.maxSkillLevel .. ((p.skillModifier or 0) > 0 and "  |cff9fe8b0+" .. p.skillModifier .. "|r" or "") or #l == 0 and "aucun appris" or "")
     f.Montre(f.liste_, p ~= nil) f.Montre(f.accueil, p == nil) f.Montre(f.barre, p ~= nil)
@@ -229,9 +231,9 @@ B.ModuleFenetre("métiers", function()
   f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -70) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.82, .88, .91)
   -- L'orbite
   f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -152, { duree = .5, prof = -10 })
-  f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10)
+  f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10) f.ciel:SetScale(.84)
   -- Un cadran de fer gravé : chaque composant a sa place sur la gorge, l'objet naît au centre.
-  local fer = f.ciel:CreateTexture(nil, "BACKGROUND", nil, -2) fer:SetTexture(B.IMG .. "cadran") fer:SetSize(500, 500) fer:SetPoint("CENTER")
+  local fer = f.ciel:CreateTexture(nil, "BACKGROUND", nil, -2) fer:SetTexture(B.IMG .. "cadran") fer:SetSize(500, 500) fer:SetPoint("CENTER") f.fer = fer
   f.soleil = B.Lumiere(f.ciel, "lueur", 620, 620, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER")
   f.orbite = B.Lumiere(f.ciel, "orbite", RAYON * 2, RAYON * 2, G, .3, "BACKGROUND", 1) f.orbite:SetPoint("CENTER")
   f.ronde = B.Lumiere(f.ciel, "orbitefuite", RAYON * 2, RAYON * 2, G, .5, "BACKGROUND", 2) f.ronde:SetPoint("CENTER")
@@ -251,7 +253,7 @@ B.ModuleFenetre("métiers", function()
   f.cuisson = B.BarreRonde(f.ciel, G, nil, 0) f.cuisson:SetSize(150, 8) f.cuisson:SetPoint("CENTER", 0, -86) f.cuisson:SetAlpha(0) f.cuisson:SetFrameLevel(f.moule:GetFrameLevel() + 5)
   f.reste = B.Texte(f.cuisson, 22, "CENTER", "SemiBold") f.reste:SetPoint("TOP", f.cuisson, "BOTTOM", 0, -7)
   f.gagne = CreateFrame("Frame", nil, f.ciel) f.gagne:SetSize(460, 40) f.gagne:SetFrameLevel(f.moule:GetFrameLevel() + 6) f.gagne:SetAlpha(0)
-  f.gagne.t = B.Texte(f.gagne, 28, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
+  f.gagne.t = B.Texte(f.gagne, 32, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
   f.objet:SetFrameLevel(f.moule:GetFrameLevel() + 4)
   -- L'établi
   f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1, prof = -14 })

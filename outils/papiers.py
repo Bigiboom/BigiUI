@@ -62,4 +62,12 @@ def cadran(n=1024):
     # Graduations : douze grandes, soixante petites, frappées dans le métal.
     for nb, d0, d1, l in ((60, .905, .94, .0028), (12, .87, .945, .006), (24, .43, .46, .003)): t = np.abs(((a / 6.2832 * nb + .5) % 1) - .5) / nb * 6.2832 * d; o -= .62 * np.exp(-(t / l) ** 2) * lisse(d0 - .004, d0, d) * lisse(d1 + .004, d1, d)
     o *= 1 - .45 * lisse(.35, 0, d); o += .35 * np.exp(-((d - .985) / .006) ** 2) * (.5 - .5 * np.sin(a)); ecrit("cadran", m * np.clip(o, .1, 2)[..., None], lisse(.996, .990, d) * .94)
-if __name__ == "__main__": page(); lettre(); ardoise(); ecrin(); cadran()
+def tambour(n=1024):
+    """Tambour à broder : un cercle de bois, la toile tendue dedans, un point de croix sur le bord."""
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n * 2 - 1; d, a = np.hypot(x, y), np.arctan2(y, x)
+    tr = .5 + .25 * np.sin(x * n * .55) * np.sin(y * n * .55) + .12 * np.sin(x * n * .27 + 3 * nuage(n, 5)); t = np.float32((.50, .43, .36))[None, None] * (.62 + .25 * tr + .10 * nuage(n, 6) - .28 * lisse(.45, .82, d) - .3 * lisse(.42, .0, d))[..., None]
+    for nb, q, w, c in ((72, .735, .020, (.62, .20, .20)), (36, .44, .016, (.28, .42, .46))):
+        u = (a / 6.2832 * nb) % 1 - .5; h = (d - q) / w; k = np.exp(-((np.abs(np.abs(u * 2) - np.abs(h)) / .22) ** 2)) * (np.abs(h) < 1) * (np.abs(u) < .42); t = t * (1 - k[..., None] * .85) + np.float32(c)[None, None] * k[..., None] * .85
+    v = np.float32((.44, .27, .15))[None, None] * (1 + .14 * np.sin(a * 40 + 6 * nuage(n, 5) + d * 90) + .10 * nuage(n, 30))[..., None]; e = np.clip((d - .83) / .15, 0, 1); rel = (.45 + .85 * np.sin(e * np.pi) ** 1) * (1 - .4 * np.sin(a)); rel *= 1 - .7 * np.exp(-((e - .5) / .035) ** 2)
+    k = lisse(.828, .834, d)[..., None]; im = t * (1 - .55 * np.exp(-np.clip(.83 - d, 0, 1) / .03))[..., None] * (1 - k) + v * rel[..., None] * k; ecrit("tambour", im * .72, lisse(.985, .978, d) * .97)
+if __name__ == "__main__": page(); lettre(); ardoise(); ecrin(); cadran(); tambour()

@@ -94,17 +94,24 @@ B.ModuleFenetre("grimoire", function()
   local om = flanc:CreateTexture(nil, "BACKGROUND", nil, 2) om:SetColorTexture(.12, .06, .03)
   local bord = flanc:CreateTexture(nil, "BACKGROUND", nil, 3) bord:SetColorTexture(1, .95, .82) bord:SetWidth(2)
   local porte = flanc:CreateTexture(nil, "BACKGROUND", nil, 0) porte:SetTexture(B.IMG .. "fuite") porte:SetVertexColor(.08, .04, .02)
-  for k = 1, 2 do encres[k] = CreateFrame("Frame", nil, livre) encres[k]:SetAllPoints() encres[k]:SetFrameLevel(livre:GetFrameLevel() + 3) end
+  local pans = {}
+  for k = 1, 2 do
+    local p = CreateFrame("Frame", nil, livre) pans[k] = p p:SetClipsChildren(true) p:SetPoint(k == 1 and "TOPRIGHT" or "TOPLEFT", livre, "TOP") p:SetSize(LP, HP) p:SetFrameLevel(livre:GetFrameLevel() + 3)
+    encres[k] = CreateFrame("Frame", nil, p) encres[k]:SetPoint("TOPLEFT", livre) encres[k]:SetSize(LP * 2, HP)
+  end
+  chapitre:SetParent(encres[1]) rien:SetParent(encres[1]) folio:SetParent(encres[2])
+  local function repose() for k = 1, 2 do pans[k]:SetWidth(LP) pans[k]:SetFrameLevel(livre:GetFrameLevel() + 3) encres[k]:SetAlpha(1) end end
   local LB, HB = LP * .949, HP * .951
   local function tourne(sens)
     local depart, arrivee = sens > 0 and 2 or 1, sens > 0 and 1 or 2
     if not B.db.anims then remplit() return end
     -- Une page déjà en vol se pose d'abord.
-    if vol:IsShown() then remplit() end
-    remplit(depart) vol:Show()
-    B.Tween(vol, "m_p", 0, 1, .32, function(_, v)
+    if vol:IsShown() then remplit() repose() end
+    remplit(depart) vol:Show() vol.pose = false
+    local pan, encre = pans[arrivee], encres[arrivee]
+    B.Tween(vol, "m_p", 0, 1, .3, function(_, v)
       -- La feuille quitte la page de départ, se dresse sur la reliure, se couche de l'autre côté.
-      local x = math.cos(math.min(1, v / .86) * math.pi) * sens
+      local x = math.cos(v * math.pi) * sens
       local l, d = math.max(1, math.abs(x) * LB), x > 0
       local ici, la = d and "LEFT" or "RIGHT", d and "RIGHT" or "LEFT"
       feuil:SetTexCoord(d and 0 or .949, d and .949 or 0, .02, .971)
@@ -112,11 +119,14 @@ B.ModuleFenetre("grimoire", function()
       om:ClearAllPoints() om:SetAllPoints(feuil) om:SetAlpha(.5 * (1 - math.abs(x)))
       bord:ClearAllPoints() bord:SetPoint("TOP" .. la, feuil, "TOP" .. la) bord:SetPoint("BOTTOM" .. la, feuil, "BOTTOM" .. la) bord:SetAlpha(.8 * (1 - math.abs(x)))
       local p = math.min(70, LB - l) porte:SetTexCoord(d and 0 or 1, d and 1 or 0, 0, 1) porte:ClearAllPoints() porte:SetPoint("TOP" .. ici, feuil, "TOP" .. la) porte:SetSize(math.max(1, p), HB) porte:SetAlpha(.55)
-      -- Posée, elle montre sa page.
-      flanc:SetAlpha(v < .86 and 1 or 1 - (v - .86) / .14)
-      if v >= .86 and not vol.pose then vol.pose = true remplit(arrivee) end
-      if v < .86 then vol.pose = false end
-    end, 0, B.Douce, function() vol.pose = false remplit() vol:Hide() end)
+      -- L'ancienne page s'éteint sous l'ombre ; la nouvelle est écrite sur la feuille qui se couche.
+      if v < .5 then encre:SetAlpha(1 - math.max(0, v - .2) / .3)
+      else
+        if not vol.pose then vol.pose = true remplit(arrivee) encre:SetAlpha(1) pan:SetFrameLevel(vol:GetFrameLevel() + 4) end
+        pan:SetWidth(math.max(1, l))
+      end
+      if v > .9 then flanc:SetAlpha((1 - v) / .1) else flanc:SetAlpha(1) end
+    end, 0, B.Douce, function() repose() remplit() vol:Hide() end)
   end
   local function va_(n) n = math.max(1, math.min(pages(), n)) if n == page then return end local s = n > page and 1 or -1 page = n if B.LachePrise then B.LachePrise() end PlaySound(SOUNDKIT.IG_ABILITY_PAGE_TURN) tourne(s) end
   function f.sorts.Roule(_, sens) va_(page - sens) end
@@ -186,7 +196,9 @@ B.ModuleFenetre("talents", function()
   local function permis() return not InCombatLockdown() and groupe == C_SpecializationInfo.GetActiveSpecGroup() end
   local function bulle(b)
     local n, d = b.n, definition(b.n)
-    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    -- Sous le premier arbre, au-dessus des autres : l'arbre que tu lis reste entier.
+    GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints()
+    if b.rangee == 1 then GameTooltip:SetPoint("TOPLEFT", f.arbre, "TOPLEFT", b.px + 40, -HAUT + 6) else GameTooltip:SetPoint("BOTTOMLEFT", f.arbre, "TOPLEFT", b.px + 40, -(b.rangee - 1) * HAUT - 6) end
     if d and d.spellID then GameTooltip:SetSpellByID(d.spellID) elseif d then GameTooltip:SetText(d.overrideName or "", 1, 1, 1) end
     GameTooltip:AddLine("Rang " .. n.currentRank .. " sur " .. n.maxRanks, .557, .863, .91)
     if not n.meetsEdgeRequirements then GameTooltip:AddLine("Il manque le talent relié.", 1, .5, .45) elseif not n.isAvailable then GameTooltip:AddLine(b.seuil or "Pas assez de points dans cet arbre.", 1, .5, .45) end
@@ -297,7 +309,7 @@ B.ModuleFenetre("talents", function()
       local colonne = (n.posX - g[1]) / math.max(1, g[2] - g[1]) - .5
       local y = (g[3] - .5) * HAUT + colonne * (HAUT - 84)
       local x = X0 + 30 + (n.posY - y0) / math.max(1, y1 - y0) * (LARGE - 60)
-      b.n, b.px, b.py, pose[n.ID] = n, x, y, b
+      b.n, b.px, b.py, b.rangee, pose[n.ID] = n, x, y, g[3], b
       local nom = arbres[g[3]] and arbres[g[3]].displayName b.seuil = nom and "Demande " .. (vus[n.posY] - 1) * 5 .. " points en " .. nom .. "."
       b:ClearAllPoints()
       if neuf then B.Tween(b, "m_a", 0, 1, .2, b.Entre, (x - X0) / LARGE * .1) b.Entre(nil, 0) else b.Entre(nil, 1) end
@@ -353,7 +365,7 @@ B.ModuleFenetre("talents", function()
     end end
     for i = k + 1, #traits do local t = traits[i] t.actif, t.sert = false, false for _, l in ipairs(t.l) do l:Hide() end t.g:Hide() t.f:Hide() end
     for _, b in ipairs(noeuds) do b.m_d = 1 end
-    for _, b in ipairs(noeuds) do if b.vise and b:IsShown() then chemin(b) end end
+    for _, b in ipairs(noeuds) do if b.vise and b:IsShown() then chemin(b) bulle(b) end end
     local depense = {}
     for _, g in ipairs(#ids > 0 and C_Traits.GetGroupCurrencyInfo(config, ids) or {}) do depense[g.traitNodeGroupID] = g.currencyInfos[1] and g.currencyInfos[1].spent or 0 end
     for i, a in ipairs(arbres) do

@@ -2,7 +2,7 @@
 ## Title: BIGILUA
 ## Notes: Interface épurée. Les Lames, la roue, les cadres, les quêtes, les plaques, les fenêtres.
 ## Author: BigiTools
-## Version: 0.8.0
+## Version: 0.9.0
 ## OptionalDeps: OpenMap, BigiTools
 ## SavedVariables: BIGILUA_DB
 
@@ -14,6 +14,7 @@ Cadres.lua
 Roue.lua
 Barres.lua
 Groupe.lua
+Annexes.lua
 Plaques.lua
 Monde.lua
 Quetes.lua

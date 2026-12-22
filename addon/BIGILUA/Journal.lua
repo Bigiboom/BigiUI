@@ -41,14 +41,14 @@ B.ModuleFenetre("journal", function()
         b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 146, 10) b.t:SetSize(700, 22) b.t:SetWordWrap(false)
         b.j = B.BarreRonde(b, G, nil, 60) b.j:SetSize(700, 10) b.j:SetPoint("LEFT", 142, -16)
         b.halo = B.Lumiere(b, "lueur", 260, 110, G, .22, "BACKGROUND") b.halo:SetPoint("CENTER", b, "LEFT", 80, 0)
-        function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("TOPLEFT", 70 * (1 - v), -b.y) end
+        function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("TOPLEFT", 24 * (1 - v), -b.y) end
         f.buts[i] = b
       end
       b:SetShown(o[i] ~= nil)
       if o[i] then
         b.y = y y = y + 72
         b:ClearAllPoints()
-        if neuf then B.Tween(b, "m_e", 0, 1, .5, b.Entre, .08 + i * .06) b.Entre(nil, 0) else b.Entre(nil, 1) end
+        if neuf then B.Tween(b, "m_e", 0, 1, .28, b.Entre, i * .03) b.Entre(nil, 0) else b.Entre(nil, 1) end
         local a, m = o[i].numFulfilled or 0, math.max(1, o[i].numRequired or 1)
         -- Le compte est déjà en grand à gauche : on l'enlève du texte.
         b.t:SetText(((o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
@@ -57,7 +57,7 @@ B.ModuleFenetre("journal", function()
         B.Encre(b.n, 1, k) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetAlpha(0)
         B.Encre(b.t, 1, o[i].finished and k or nil)
         b.j:SetMinMaxValues(0, m)
-        if neuf then B.Tween(b.j, "m_v", 0, a, .9, function(_, v) b.j:SetValue(v) end, .15 + i * .06) else b.j.m_v = a b.j:SetValue(a) end
+        if neuf then B.Tween(b.j, "m_v", 0, a, .35, function(_, v) b.j:SetValue(v) end, .04) else b.j.m_v = a b.j:SetValue(a) end
       end
     end
     -- Récompenses.

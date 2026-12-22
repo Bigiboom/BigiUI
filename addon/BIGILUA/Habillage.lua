@@ -233,7 +233,7 @@ module("fenêtres", function()
     if B.db.fenetres then for _, n in ipairs({ "MerchantFrame", "LootFrame", "ClassTrainerFrame", "ContainerFrameCombinedBags" }) do EXCLUES[n] = true end end
     for nom in pairs(UIPanelWindows) do prend(nom) end
     for _, nom in ipairs({ "PlayerSpellsFrame", "ProfessionsFrame", "ProfessionsBookFrame", "LegacySystemFrame", "PVEFrame", "LFGParentFrame", "CommunitiesFrame", "CollectionsJournal", "FriendsFrame", "BankFrame", "GameMenuFrame", "SettingsPanel",
-      "ContainerFrameCombinedBags", "LootFrame", "GroupLootHistoryFrame", "ReadyCheckFrame", "TimeManagerFrame", "AddonList", "StackSplitFrame", "LFGDungeonReadyDialog", "LFDRoleCheckPopup", "QuestLogPopupDetailFrame", "OpenMailFrame", "KeyBindingFrame" }) do prend(nom) end
+      "ContainerFrameCombinedBags", "LootFrame", "GroupLootHistoryFrame", "ReadyCheckFrame", "TimeManagerFrame", "AddonList", "StackSplitFrame", "GroupLootFrame1", "GroupLootFrame2", "GroupLootFrame3", "GroupLootFrame4", "LFGListInviteDialog", "PVPReadyDialog", "LFGDungeonReadyDialog", "LFDRoleCheckPopup", "QuestLogPopupDetailFrame", "OpenMailFrame", "KeyBindingFrame" }) do prend(nom) end
     for i = 1, 4 do prend("StaticPopup" .. i) end
     if not B.db.fenetres then for i = 1, 13 do prend("ContainerFrame" .. i) end end
   end

@@ -18,6 +18,8 @@ local LIEUX = {
   savane = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 66, 5, 32, { .12, .04, .05 }, true }, grains = "poussiere", c = { 1, .7, .38 }, foyers = { { .664, .57, 800, BOUGIE, .16 } } },
   cretes = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 60, 6, 34, { .04, .08, .1 }, true }, grains = "poussiere", c = { .6, .84, .88 }, brume = { .7, .8, .85, .2 } },
   forge = { grains = "braise", c = { 1, .62, .32 }, foyers = { { .523, .62, 900, FEU, .2 }, { .523, .72, 380, FEU, .3 } } },
+  couture = { grains = "poussiere", c = { 1, .78, .62 }, foyers = { { .526, .46, 900, { 1, .66, .5 }, .16 } } },
+  alchimie = { grains = "monte", c = { .56, .95, .7 }, foyers = { { .526, .76, 620, { .4, 1, .6 }, .3 } }, brume = { .3, .9, .6, .12 } },
   coffre = { grains = "poussiere", c = { 1, .8, .42 }, foyers = { { .93, .48, 760, { 1, .76, .36 }, .24 } } },
   poste = { couloir = { 90, 240 }, acteurs = { "lettre", 9, 70, 26, 46, { 1, .93, .86 } }, grains = "plume", c = { 1, .74, .62 }, brume = { 1, .75, .75, .16 } },
   portail = { grains = "monte", c = { .66, .68, 1 }, foyers = { { .664, .48, 700, { .45, .5, 1 }, .34 } }, tourne = { .664, .48, 520, { .75, .8, 1 }, .5 } },
@@ -38,6 +40,9 @@ local SPES = {
   HUNTER = { { "savane" }, { "cretes" }, { "nature" } }, ROGUE = { { "ruse" }, { "sang", { .9, .8, .9 }, { 1, .5, .42 } }, { "lune", { .85, .7, 1 }, { .74, .62, 1 } } }, PRIEST = { { "acier", { .95, .95, 1 }, { .8, .9, 1 } }, { "sacre" }, { "ombre" } },
   SHAMAN = { { "orage" }, { "feu", { 1, .85, .75 }, { 1, .62, .34 } }, { "nature", { .7, .95, 1 }, { .46, .9, .8 } } }, WARLOCK = { { "ombre", { .85, 1, .85 }, { .76, .6, 1 } }, { "gangre" }, { "feu", { 1, .8, .8 }, { 1, .5, .3 } } }, DRUID = { { "lune" }, { "savane", { 1, .85, .7 }, { 1, .64, .34 } }, { "nature" } },
 }
+-- Chaque métier a son lieu. Clé : identifiant du métier dans le jeu.
+local ATELIERS = { [197] = { "couture", .6 }, [165] = { "couture", .55, { 1, .86, .74 } }, [393] = { "couture", .5, { .9, .86, .8 } }, [171] = { "alchimie", .62 }, [129] = { "alchimie", .55, { .9, 1, 1 } }, [182] = { "nature", .6 }, [333] = { "arcane", .6 }, [185] = { "camp", .7 }, [356] = { "lune", .6 }, [186] = { "cretes", .6 } }
+function B.Atelier(p) return p and (ATELIERS[p.parentProfessionID or 0] or ATELIERS[p.professionID or 0]) or ECRANS.metiers end
 function B.Spe(i)
   local s = SPES[select(2, UnitClass("player"))] or SPES.MAGE
   s = s[(i - 1) % 3 + 1]

@@ -313,7 +313,45 @@ def marche():
         for u in np.linspace(0, 1, 12): x, y = a + (b - a) * u, ya + (yb - ya) * u + .09 * math.sin(u * math.pi); e = .011; t.formes([[(x - e, y), (x - e * .7, y - e), (x + e * .7, y - e), (x + e, y), (x + e * .7, y + e * 1.6), (x - e * .7, y + e * 1.6)]], "ffc870").halo(x, y, .035, "ff9a3c", .75)
         [cv2.line(m, *[(int((a + (b - a) * v) / R * L), int((ya + (yb - ya) * v + .09 * math.sin(v * math.pi) - .012) * H)) for v in (u, u + .02)], 1., S, cv2.LINE_AA) for u in np.arange(0, 1, .02)]
     return t.couvre(m * .8, "0c0608").crete(5, .96, .02, "0c0607", 5).braises(3, 60, "ffd090", 1.0, .2).fini(.9)
-TOUS = [feu, givre, arcane, sacre, ombre, nature, orage, sang, acier, lune, ruse, gangre, savane, cretes, forge, coffre, poste, portail, ciel, prairie, camp, biblio, carte, marche]
+def couture():
+    """L'atelier de couture au crépuscule : fenêtre ronde, étoffes pendues, bobines, mannequin."""
+    t = T("150d18", "2a171c", "1c1118", .55); br = bruit(12, 1, 26, 8, 4); x, y = .935, .46
+    t.ajoute((.4 + br) * np.exp(-np.hypot(X - x, Y - y) / .5), "5a3440", .7)
+    d = np.hypot(X - x, Y - y); v = lisse(.345, .34, d); ciel = np.clip((Y - .12) / .7, 0, 1)
+    t.couvre(v, C("2a3a78")[None, None] * (1 - ciel[..., None]) + C("f0a888")[None, None] * ciel[..., None]).ajoute(v * lisse(.5, .85, bruit(5, 1, 7, 9, 5)), "ffc8b0", .35).halo(x + .1, y - .1, .03, "fff4e0", .9)
+    b = []
+    for a in (0, math.pi / 4, math.pi / 2, 3 * math.pi / 4): u = (math.cos(a) * .345, math.sin(a) * .345); n = (-math.sin(a) * .0035, math.cos(a) * .0035); b.append([(x - u[0] + n[0], y - u[1] + n[1]), (x + u[0] + n[0], y + u[1] + n[1]), (x + u[0] - n[0], y + u[1] - n[1]), (x - u[0] - n[0], y - u[1] - n[1])])
+    t.formes(b, "170e12", (2, 2, "ffb890"), .5); an = lisse(.336, .340, d) * lisse(.378, .374, d); t.couvre(an, "2e1a16").ajoute(an * np.clip(.5 - np.sin(np.arctan2(Y - y, X - x)) * .6, 0, 1), "a86a48", .5); t.ajoute(flou(v, 60), "f0906a", .35)
+    r = np.random.default_rng(9)
+    # Étoffes pendues : plis verticaux, bas ondulé.
+    for x0, l, h, c in ((.02, .20, .66, "5c2436"), (.22, .13, .52, "8a5a34"), (.345, .12, .60, "2c4a56"), (1.36, .14, .58, "7a2c3e"), (1.49, .12, .70, "b08850"), (1.60, .18, .62, "34305e")):
+        u = (X - x0) / l; f = r.random() * 6; bas = h + .012 * np.sin(u * 9 + f) + .02 * u; m = lisse(-.01, .01, u) * lisse(1.01, .99, u) * lisse(bas + .003, bas - .003, Y)
+        pli = .5 + .5 * np.sin(u * 6.28 * 3.4 + f + .5 * np.sin(Y * 5 + f)); pr = np.clip(1.25 - np.abs(X - x) * .8, .25, 1); t.couvre(m, C(c)[None, None] * ((.22 + .85 * pli ** 1.5) * pr)[..., None]); t.ajoute(m * lisse(bas - .03, bas, Y), "ffd0a0", .10)
+    q = [[(0, .045), (0, .03), (R, .03), (R, .045)]]; t.formes(q, "120a0b", (0, 2, "d08a60"), .5)
+    # Table, bobines, mannequin.
+    q = [[(.42, .90), (.42, .872), (1.45, .872), (1.45, .90)], [(.47, 1), (.47, .9), (.50, .9), (.50, 1)], [(1.37, 1), (1.37, .9), (1.40, .9), (1.40, 1)], [(0, .985), (R, .985), (R, 1), (0, 1)]]
+    m = 1.62; q += [regulier(m, .60, .018, 14), [(m - .012, .615), (m + .012, .615), (m + .016, .65), (m + .075, .675), (m + .07, .74), (m + .043, .80), (m + .066, .87), (m + .05, .885), (m - .05, .885), (m - .066, .87), (m - .043, .80), (m - .07, .74), (m - .075, .675), (m - .016, .65)], [(m - .005, .885), (m + .005, .885), (m + .005, .97), (m + .06, .99), (m - .06, .99), (m - .005, .97)]]
+    t.formes(q, "0e0709", (-2, 2, "ff9a70"), .7)
+    for k, xx in enumerate((.50, .545, .585, 1.20, 1.25, 1.295, 1.335)):
+        c = ("c04a4a", "d8b060", "4a8a9a", "e0d0b0", "8a5ab0", "c8703a", "5a8a5a")[k]; h = .040 + .012 * (k % 3); t.formes([[(xx - .014, .872), (xx - .014, .872 - h), (xx + .014, .872 - h), (xx + .014, .872)]], C(c) * .55, (-1.5, 1, "ffe0c0"), .5).formes([[(xx - .018, .872), (xx - .018, .866), (xx + .018, .866), (xx + .018, .872)], [(xx - .018, .876 - h), (xx - .018, .87 - h), (xx + .018, .87 - h), (xx + .018, .876 - h)]], "2a1812", (0, 1, "ffc890"), .5)
+    return t.braises(11, 70, "ffd8b0", .8, .1, .8).fini(.95)
+def alchimie():
+    """Le laboratoire : voûte de pierre, chaudron qui luit, fioles sur les étagères."""
+    t = T("070d10", "10201c", "0a1614", .55); x, yb = .935, .93; br = bruit(21, 1, 20, 13, 5); d = np.hypot(X - x, Y - .7)
+    v = np.floor(Y * 13); j = np.minimum((Y * 13) % 1, 1 - (Y * 13) % 1); u = (X * 6.5 + (v % 2) * .5) % 1; k = np.minimum(np.minimum(u, 1 - u) * 2, j); mur = lisse(.02, .10, k) * (.45 + .8 * br)
+    t.ajoute(mur * np.exp(-d / .42), "4a9a78", .55).ajoute(mur, "22302e", .35); a = arche(x, yb, .36, .74, 28, 1.15); t.formes([[(p - x) * 1.14 + x, (q - yb) * 1.08 + yb] for p, q in a], "101b1a", (2, -2, "7ad0a0"), .4).formes([a], "06100f"); m = t.m
+    f = bruit(18, 1, 6, 9, 6); t.ajoute(m * lisse(.42, .95, f) * lisse(.15, .8, Y), "3ad08a", .5).ajoute(m * np.exp(-((X - x) / .16) ** 2 - ((Y - .74) / .22) ** 2), "9affb0", .8).ajoute(flou(m, 60), "2aa070", .25)
+    q = [[(x + math.cos(b) * .135, .82 + math.sin(b) * .105) for b in np.linspace(-.25, math.pi + .25, 30)], [(x - .15, .80), (x - .15, .782), (x + .15, .782), (x + .15, .80)], [(x - .10, .90), (x - .075, .91), (x - .10, .975), (x - .115, .975)], [(x + .10, .90), (x + .075, .91), (x + .10, .975), (x + .115, .975)], [(0, .97), (R, .965), (R, 1), (0, 1)]]
+    t.formes(q, "060b0b", (0, 3, "a8ffc0"), .8); el = np.exp(-(((X - x) / .125) ** 2 + ((Y - .779) / .012) ** 2) ** 2); t.ajoute(el, "c8ffc0", 1.2)
+    r = np.random.default_rng(31)
+    for x0, x1, y in ((.03, .42, .26), (.03, .42, .50), (.03, .42, .74), (1.40, 1.75, .70), (1.40, 1.75, .88)):
+        t.formes([[(x0 - .015, y + .016), (x0 - .015, y), (x1 + .015, y), (x1 + .015, y + .016)]], "0c0f0d", (0, 2, "88c8a0"), .4); xx = x0 + .02
+        while xx < x1 - .01:
+            l = .012 + r.random() * .013; h = .045 + r.random() * .07; c = ("4ad08a", "d8a040", "5a9ae0", "c05ac0", "d85a4a", "a0d850")[r.integers(6)]; pr = np.clip(1.2 - abs(xx - x) * 1.0, .28, .9)
+            g = [(xx - l, y), (xx - l, y - h * .55), (xx - l * .35, y - h * .72), (xx - l * .35, y - h), (xx + l * .35, y - h), (xx + l * .35, y - h * .72), (xx + l, y - h * .55), (xx + l, y)]
+            t.formes([g], C(c) * .22 * pr, (1.5, 1, "e8fff0"), .5 * pr); n = y - h * (.2 + r.random() * .3); t.ajoute(t.m * lisse(n - .004, n + .004, Y), c, .55 * pr); xx += l * 2 + .008 + r.random() * .02
+    return t.nuages(22, 5, 7, "5ae0a0", .16, .5, .9, .1, .8).braises(12, 110, "b0ffc0", 1.1, .15).fini(.95)
+TOUS = [feu, givre, arcane, sacre, ombre, nature, orage, sang, acier, lune, ruse, gangre, savane, cretes, forge, coffre, poste, portail, ciel, prairie, camp, biblio, carte, marche, couture, alchimie]
 def fait(n):
     D.mkdir(exist_ok=True); im = globals()[n](); cv2.imwrite(str(D / (n + ".png")), im[..., ::-1]); from PIL import Image; Image.fromarray(im).save(D / (n + ".tga")); (D / (n + ".png")).unlink(); return n, im
 if __name__ == "__main__":
