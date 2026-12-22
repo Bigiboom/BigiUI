@@ -1,0 +1,805 @@
+local _, B = ...
+-- Le langage visuel de BIGILUA. Forme signature : la lamelle, coupée à 12 degrés. Pas de fenêtres : des scènes posées sur le monde.
+B.FOND = { .05, .072, .095 }
+B.OR = { .914, .741, .467 }
+B.PENTE = math.tan(math.rad(12))
+local CLAMP = "CLAMPTOBLACKADDITIVE"
+
+-- Mouvement -----------------------------------------------------------------
+-- Une seule boucle pour tout l'addon, vide au repos. Trois façons de bouger :
+-- B.Anime glisse vers un but, B.Ressort y arrive avec de l'élan, B.Tween suit une courbe d'une durée fixe.
+local actives, nouvelles = {}, {}
+local moteur = CreateFrame("Frame")
+moteur:Hide()
+function B.Sortie(x) if x >= 1 then return 1 elseif x <= 0 then return 0 end return (1 - 2 ^ (-10 * x)) / .9990234375 end
+function B.Douce(x) if x >= 1 then return 1 elseif x <= 0 then return 0 end return x * x * (3 - 2 * x) end
+local function avance(a, o, cle, dt)
+  if a.t then
+    a.t = a.t + dt
+    if a.t < 0 then return a.de, false end
+    local x = math.min(1, a.t / a.duree)
+    return a.de + (a.but - a.de) * a.courbe(x), x >= 1
+  end
+  local v = o[cle] or 0
+  if a.k then
+    -- Pas de temps court : un ressort raide reste stable même à 20 images par seconde.
+    local vit, n = o[cle .. "_v"] or 0, math.max(1, math.ceil(dt / .008))
+    for _ = 1, n do local h = dt / n vit = vit + ((a.but - v) * a.k - vit * a.c) * h v = v + vit * h end
+    o[cle .. "_v"] = vit
+    if math.abs(v - a.but) < .003 and math.abs(vit) < .02 then o[cle .. "_v"] = 0 return a.but, true end
+    return v, false
+  end
+  v = B.Vers(v, a.but, dt, a.vitesse)
+  if math.abs(v - a.but) < .004 then return a.but, true end
+  return v, false
+end
+moteur:SetScript("OnUpdate", B.Garde("mouvements", function(s, dt)
+  for i = 1, #nouvelles do local n = nouvelles[i] nouvelles[i] = nil actives[n.o] = actives[n.o] or {} actives[n.o][n.cle] = n end
+  for o, k in pairs(actives) do
+    for cle, a in pairs(k) do
+      local v, fini = avance(a, o, cle, dt)
+      o[cle] = v
+      if fini then k[cle] = nil end
+      -- Une animation qui plante est retirée : elle ne fige jamais les autres.
+      local ok, err = pcall(a.f, o, v)
+      if ok and fini and a.apres then ok, err = pcall(a.apres, o) end
+      if not ok then if k[cle] == a then k[cle] = nil end B.Note("ERREUR animation " .. cle, tostring(err)) end
+    end
+    if not next(k) then actives[o] = nil end
+  end
+  if not next(actives) and #nouvelles == 0 then s:Hide() end
+end))
+local function lance(a) nouvelles[#nouvelles + 1] = a moteur:Show() end
+function B.Anime(o, cle, but, vitesse, f) lance({ o = o, cle = cle, but = but, vitesse = vitesse, f = f }) end
+function B.Ressort(o, cle, but, f, k, c) lance({ o = o, cle = cle, but = but, f = f, k = k or 320, c = c or 22 }) end
+function B.Tween(o, cle, de, but, duree, f, delai, courbe, apres) o[cle] = de lance({ o = o, cle = cle, de = de, but = but, duree = duree, t = -(delai or 0), f = f, courbe = courbe or B.Sortie, apres = apres }) end
+local function opaque(o, v) o:SetAlpha(v) end
+
+-- Formes --------------------------------------------------------------------
+-- Les lamelles sont étirées par le jeu : une image par proportion garde la coupe à 12 degrés à toute taille.
+local LN, L0, NB = math.log(1.22), math.log(.5), 26
+function B.Proportion(l, h) if l <= 0 or h <= 0 then return 5 end return math.max(1, math.min(NB, math.floor((math.log(l / h) - L0) / LN + 1.5))) end
+local suivis = setmetatable({}, { __mode = "k" })
+function B.Suit(p, f)
+  local l = suivis[p]
+  if not l then
+    l = {}
+    suivis[p] = l
+    p:HookScript("OnSizeChanged", function(_, w, h) local n = B.Proportion(w or p:GetWidth(), h or p:GetHeight()) if n ~= l.n then l.n = n for _, g in ipairs(l) do g(n) end end end)
+  end
+  l[#l + 1] = f
+  l.n = B.Proportion(p:GetWidth(), p:GetHeight())
+  f(l.n)
+end
+function B.Lamelle(p, r, g, b, a, couche, sous)
+  local t = p:CreateTexture(nil, couche or "BACKGROUND", nil, sous)
+  t:SetAllPoints()
+  B.Suit(p, function(n) t:SetTexture(B.IMG .. (p.miroir and "lamei" or "lame") .. n) end)
+  t:SetVertexColor(r, g, b, a)
+  return t
+end
+-- Panneau à deux coins coupés. Tailles disponibles : 3, 6, 8, 14.
+function B.Arrondi(t, r, image)
+  t:SetTexture(B.IMG .. (image or "coin") .. r)
+  t:SetTextureSliceMargins(r, r, r, r)
+  t:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
+  return t
+end
+function B.Carte(p, rayon, r, g, b, a, couche, sous)
+  local t = B.Arrondi(p:CreateTexture(nil, couche or "BACKGROUND", nil, sous), rayon)
+  t:SetAllPoints()
+  t:SetVertexColor(r, g, b, a)
+  return t
+end
+function B.Bord(p, rayon, r, g, b, a)
+  local t = B.Arrondi(p:CreateTexture(nil, "OVERLAY", nil, 1), rayon, "bord")
+  t:SetAllPoints()
+  t:SetVertexColor(r, g, b, a)
+  return t
+end
+function B.Ombre(p, a)
+  local t = p:CreateTexture(nil, "BACKGROUND", nil, -8)
+  t:SetTexture(B.IMG .. "ombre")
+  t:SetTextureSliceMargins(30, 30, 30, 30)
+  t:SetPoint("TOPLEFT", -26, 20)
+  t:SetPoint("BOTTOMRIGHT", 26, -32)
+  t:SetVertexColor(0, 0, 0, a or .7)
+  return t
+end
+-- Lumière : une image blanche ajoutée au décor.
+function B.Lumiere(p, nom, l, h, c, a, couche, sous)
+  local t = p:CreateTexture(nil, couche or "ARTWORK", nil, sous)
+  t:SetTexture(B.IMG .. nom)
+  t:SetBlendMode("ADD")
+  t:SetSize(l, h)
+  t:SetVertexColor(c[1], c[2], c[3], a or 1)
+  return t
+end
+-- Découpe des images de « p ». « carre » : icône à deux coins coupés ; sinon lamelle.
+function B.Masque(p, carre, ...)
+  local m = p:CreateMaskTexture()
+  if carre then m:SetTexture(B.IMG .. "masque", CLAMP, CLAMP) else B.Suit(p, function(n) m:SetTexture(B.IMG .. (p.miroir and "lamei" or "lame") .. n, CLAMP, CLAMP) end) end
+  m:SetAllPoints(p)
+  for _, t in ipairs({ ... }) do t:AddMaskTexture(m) end
+  return m
+end
+-- Barre en lamelle. Une seconde découpe suit le bout du remplissage : il reste oblique, sans jamais lire la valeur.
+local function bout(b, t, ...)
+  local m = b:CreateMaskTexture()
+  m:SetPoint("TOPRIGHT", t, "TOPRIGHT")
+  m:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT")
+  B.Suit(b, function() local l, h = b:GetWidth(), b:GetHeight() m:SetWidth(l + 2 * h + 1) m:SetTexture(B.IMG .. (b.miroir and "lamei" or "lame") .. B.Proportion(l + 2 * h + 1, h), CLAMP, CLAMP) end)
+  t:AddMaskTexture(m)
+  for _, x in ipairs({ ... }) do x:AddMaskTexture(m) end
+  return m
+end
+function B.BarreRonde(p, c, _, reflet)
+  local b = B.Barre(p, c)
+  b.fond = B.Lamelle(b, .02, .03, .04, .62)
+  local t = b:GetStatusBarTexture()
+  b.masque = B.Masque(b, false, t)
+  b.bout = bout(b, t)
+  if reflet then
+    b.reflet = b:CreateTexture(nil, "ARTWORK", nil, 3)
+    b.reflet:SetTexture(B.IMG .. "eclat")
+    b.reflet:SetBlendMode("ADD")
+    b.reflet:SetPoint("TOPRIGHT", t, "TOPRIGHT")
+    b.reflet:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT")
+    b.reflet:SetWidth(reflet)
+    b.reflet:SetVertexColor(1, 1, 1, .42)
+    b.reflet:AddMaskTexture(b.masque)
+    b.reflet:AddMaskTexture(b.bout)
+  end
+  return b
+end
+-- Traînée : la part de vie perdue reste claire un instant, puis fond. Le jeu anime, l'addon ne lit rien.
+function B.Trainee(b)
+  local t = B.Barre(b:GetParent(), { 1, .86, .78 })
+  t:SetAllPoints(b)
+  t:SetFrameLevel(math.max(1, b:GetFrameLevel() - 1))
+  t:GetStatusBarTexture():AddMaskTexture(b.masque)
+  t:SetAlpha(.8)
+  b.fond:Hide()
+  local f = b:GetParent():CreateTexture(nil, "BACKGROUND", nil, 2)
+  f:SetAllPoints(b)
+  B.Suit(b, function(n) f:SetTexture(B.IMG .. (b.miroir and "lamei" or "lame") .. n) end)
+  f:SetVertexColor(.02, .03, .04, .7)
+  b.trainee = t
+end
+function B.Vie(b, v, m)
+  b:SetMinMaxValues(0, m)
+  b:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
+  local t = b.trainee
+  if not t then return end
+  t:SetMinMaxValues(0, m)
+  C_Timer.After(.3, function() t:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut) end)
+end
+
+-- Éclat de lumière qui traverse une forme, une fois.
+function B.Reflet(p, l, h, masque)
+  local t = B.Lumiere(p, "rayon", h * 5, h * 1.6, { 1, 1, 1 }, .55, "OVERLAY", 5)
+  t:SetAlpha(0)
+  if masque then t:AddMaskTexture(masque) end
+  return function(duree) B.Tween(t, "m_x", 0, 1, duree or .55, function(_, v) t:SetPoint("CENTER", p, "LEFT", -h * 2 + (p:GetWidth() + h * 4) * v, 0) t:SetAlpha(math.sin(v * math.pi) * .55) end, 0, B.Douce) end
+end
+-- Survol : la lumière entre par la gauche.
+local function voile(b, v) b.voile:SetAlpha(v * (b.force or .3)) b.voile:SetWidth(math.max(1, b:GetWidth() * (.35 + .65 * v))) if b.tranche then b.tranche:SetAlpha(v) end end
+function B.Survol(b, _, force)
+  b.force = (force or .16) * 2.2
+  b.voile = b:CreateTexture(nil, "BACKGROUND", nil, 3)
+  b.voile:SetTexture(B.IMG .. "fuite")
+  b.voile:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  b.voile:SetPoint("TOPLEFT") b.voile:SetPoint("BOTTOMLEFT")
+  b.voile:SetAlpha(0)
+  B.Masque(b, false, b.voile)
+  b:HookScript("OnEnter", function() B.Anime(b, "m_v", 1, 16, voile) end)
+  b:HookScript("OnLeave", function() B.Anime(b, "m_v", 0, 8, voile) end)
+end
+function B.Allume(b, v) B.Anime(b, "m_v", v, v > 0 and 16 or 8, voile) end
+
+function B.Bouton(p, l, h, s, action, principal)
+  local b = CreateFrame("Button", nil, p)
+  b:SetSize(l, h)
+  local corps = CreateFrame("Frame", nil, b)
+  corps:SetSize(l, h)
+  corps:SetPoint("CENTER")
+  b:HookScript("OnSizeChanged", function(_, w, x) corps:SetSize(w, x) end)
+  local fond = B.Lamelle(corps, 1, 1, 1, .08)
+  local v = B.Lamelle(corps, 1, 1, 1, 1, "BACKGROUND", 2)
+  v:SetAlpha(0)
+  local passe = B.Reflet(corps, l, h, B.Masque(corps))
+  b.t = B.Texte(corps, 16, "CENTER")
+  b.t:SetPoint("CENTER")
+  b.t:SetText(s)
+  function b.Peint()
+    if principal and not b.eteint then
+      fond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .96)
+      b.t:SetTextColor(.02, .06, .08) b.t:SetShadowColor(0, 0, 0, 0)
+    else
+      fond:SetVertexColor(.6, .75, .85, b.eteint and .06 or .16)
+      b.t:SetTextColor(1, 1, 1, b.eteint and .4 or 1) b.t:SetShadowColor(0, 0, 0, .6)
+    end
+  end
+  local function lueur(_, x) v:SetAlpha(x) end
+  local function presse(_, x) corps:SetScale(1 - .05 * x) end
+  b:SetScript("OnEnter", function() if not b.eteint then B.Anime(b, "m_l", principal and .3 or .14, 16, lueur) passe() end end)
+  b:SetScript("OnLeave", function() B.Anime(b, "m_l", 0, 9, lueur) B.Ressort(b, "m_p", 0, presse) end)
+  b:SetScript("OnMouseDown", function() if not b.eteint then B.Anime(b, "m_p", 1, 34, presse) end end)
+  b:SetScript("OnMouseUp", function() B.Ressort(b, "m_p", 0, presse, 420, 16) end)
+  b:SetScript("OnClick", function(...) if not b.eteint then action(...) end end)
+  b.Peint()
+  return b
+end
+
+-- Onglets : du texte, et une lame de lumière qui glisse dessous en s'étirant.
+function B.Segments(p, noms, action, taille, ecart)
+  local s = CreateFrame("Frame", nil, p)
+  taille = taille or 16
+  local h = taille + 16
+  local lame = CreateFrame("Frame", nil, s)
+  lame:SetSize(40, 3)
+  B.Lamelle(lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+  local halo = B.Lumiere(s, "lueur", 40, 40, B.GLACE, .34, "BACKGROUND")
+  halo:SetPoint("CENTER", lame, "CENTER")
+  local bs, x = {}, 0
+  for i, n in ipairs(noms) do
+    local b = CreateFrame("Button", nil, s)
+    b.t = B.Texte(b, taille, "CENTER")
+    b.t:SetPoint("CENTER")
+    b.t:SetText(n)
+    b.large = math.max(24, (b.t:GetStringWidth() or 60) + 4)
+    b.x = x
+    b:SetSize(b.large, h)
+    b:SetPoint("LEFT", x, 0)
+    x = x + b.large + (ecart or 26)
+    b.c = 0
+    local function teinte(_, v) local k = .58 + .42 * v b.t:SetTextColor(k, k + .03 * (1 - v), k + .05 * (1 - v)) end
+    b.Teinte = teinte
+    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) s.Va(i) end)
+    b:SetScript("OnEnter", function() B.Anime(b, "m_t", 1, 16, teinte) end)
+    b:SetScript("OnLeave", function() B.Anime(b, "m_t", s.choisi == i and 1 or 0, 9, teinte) end)
+    bs[i] = b
+  end
+  s:SetSize(math.max(1, x - (ecart or 26)), h)
+  -- Le bord d'attaque part avant le bord de fuite : la lame s'étire puis se ramasse.
+  local function pose() local g, d = math.min(s.m_g, s.m_d), math.max(s.m_g, s.m_d) lame:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", g, 0) lame:SetSize(math.max(2, d - g), 3) halo:SetSize(math.max(2, d - g) * 1.5, 34) end
+  function s.Va(i, muet)
+    local avant = s.choisi
+    s.choisi = i
+    for k, b in ipairs(bs) do B.Anime(b, "m_t", k == i and 1 or 0, 14, b.Teinte) end
+    local g, d = bs[i].x, bs[i].x + bs[i].large
+    if not s.m_g then s.m_g, s.m_d = g, d pose() end
+    local droite = not avant or i >= avant
+    B.Anime(s, "m_g", g, droite and 11 or 24, pose) B.Anime(s, "m_d", d, droite and 24 or 11, pose)
+    if not muet then action(i) end
+  end
+  s.boutons = bs
+  return s
+end
+
+-- Liste à défilement fluide. « cree(ligne) » fabrique une ligne, « pose(ligne, donnee, rang) » la remplit.
+-- « penche » : les lignes descendent en suivant la coupe des lamelles.
+function B.Liste(p, l, h, haut, cree, pose, colonnes, ecart, penche)
+  local s = CreateFrame("Frame", nil, p)
+  colonnes, ecart = colonnes or 1, ecart or 0
+  local pente = penche and B.PENTE or 0
+  s:SetSize(l, h)
+  s:SetClipsChildren(true)
+  s:EnableMouseWheel(true)
+  s.y, s.but, s.donnees, s.depuis = 0, 0, {}, 0
+  local pas, large = haut + ecart, (l - 10 - h * pente - (colonnes - 1) * ecart) / colonnes
+  local rangs, premier = {}, nil
+  for i = 1, (math.ceil(h / pas) + 1) * colonnes do
+    local r = CreateFrame("Button", nil, s)
+    r:SetSize(large, haut)
+    r.large = large
+    cree(r)
+    rangs[i] = r
+  end
+  local rail = CreateFrame("Frame", nil, s)
+  rail:SetSize(2, 24)
+  local curseur = B.Aplat(rail, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1, "OVERLAY")
+  curseur:SetAlpha(0)
+  local function max() return math.max(0, math.ceil(#s.donnees / colonnes) * pas - ecart - h) end
+  local function dessine(force)
+    -- Une liste courte garde son bord gauche en bas : elle ne flotte pas loin du titre.
+    local bas = math.min(h, math.ceil(#s.donnees / colonnes) * pas - ecart)
+    local p0, t = math.floor(s.y / pas), GetTime() - s.depuis
+    for i, r in ipairs(rangs) do
+      local k = p0 * colonnes + i
+      local d = s.donnees[k]
+      if force or premier ~= p0 then r.donnee = d r:SetShown(d ~= nil) if d ~= nil then pose(r, d, k) end end
+      if d ~= nil then
+        local c, li = (i - 1) % colonnes, math.floor((k - 1) / colonnes)
+        -- À l'ouverture, les lignes entrent en cascade depuis la droite.
+        local e = B.Sortie((t - (li - p0) * .026 - c * .035) / .5)
+        local y = li * pas - s.y
+        local bord = math.max(0, math.min(1, (y + haut) / haut, (h - y) / haut))
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", s, "TOPLEFT", c * (large + ecart) + (bas - y - haut) * pente + 90 * (1 - e), -y)
+        r:SetAlpha(e * bord * (r.opacite or 1))
+      end
+    end
+    premier = p0
+    local m = max()
+    if m > 0 then
+      local hc = math.max(24, h * h / (h + m))
+      rail:SetSize(2, hc)
+      rail:ClearAllPoints()
+      rail:SetPoint("TOPRIGHT", s, "TOPRIGHT", 0, -(h - hc) * (s.y / m))
+    end
+  end
+  local vu = 0
+  s:SetScript("OnUpdate", B.Garde("liste", function(_, dt)
+    s.but = math.max(0, math.min(max(), s.but))
+    local bouge = math.abs(s.y - s.but) > .2
+    s.y = bouge and B.Vers(s.y, s.but, dt, 14) or s.but
+    vu = B.Vers(vu, not penche and max() > 0 and (bouge or s:IsMouseOver()) and .28 or 0, dt, 8)
+    curseur:SetAlpha(vu)
+    if bouge or GetTime() - s.depuis < 1.6 or s.sale then dessine(s.sale) s.sale = false end
+  end))
+  s.Roule = function(_, sens) if B.LachePrise then B.LachePrise() end s.but = s.but - sens * pas * 2 end
+  s:SetScript("OnMouseWheel", s.Roule)
+  -- « neuf » : nouvelle liste, on remonte en haut et les lignes se redéposent.
+  function s.Donne(d, neuf)
+    s.donnees = d
+    if neuf then s.y, s.but, s.depuis = 0, 0, GetTime() + (type(neuf) == "number" and neuf or 0) end
+    s.sale = true
+    dessine(true)
+  end
+  s.rangs = rangs
+  return s
+end
+
+-- Champ de recherche : une ligne, qui s'allume quand on écrit.
+function B.Recherche(p, l, action)
+  local e = CreateFrame("EditBox", nil, p)
+  e:SetSize(l, 30)
+  e:SetAutoFocus(false)
+  e:SetFont(B.POLICE, 16, "")
+  e:SetTextInsets(2, 12, 0, 0)
+  local trait = B.Aplat(e, .6, .72, .8, .3) trait:ClearAllPoints() trait:SetPoint("BOTTOMLEFT") trait:SetPoint("BOTTOMRIGHT") trait:SetHeight(1)
+  local vif = CreateFrame("Frame", nil, e) vif:SetPoint("BOTTOMLEFT") vif:SetSize(1, 3) B.Lamelle(vif, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) vif:SetAlpha(0)
+  local a = B.Texte(e, 16, "LEFT")
+  a:SetPoint("LEFT", 2, 0)
+  a:SetText("Rechercher")
+  a:SetTextColor(.56, .64, .7)
+  local function allume(_, v) vif:SetWidth(math.max(2, l * v)) vif:SetAlpha(math.min(1, v * 3)) end
+  e:SetScript("OnEditFocusGained", function() B.Anime(e, "m_f", 1, 12, allume) end)
+  e:SetScript("OnEditFocusLost", function() B.Anime(e, "m_f", 0, 12, allume) end)
+  e:SetScript("OnTextChanged", function(s) local t = s:GetText() or "" a:SetShown(t == "") action(t:lower()) end)
+  e:SetScript("OnEscapePressed", function(s) s:SetText("") s:ClearFocus() end)
+  e:SetScript("OnEnterPressed", function(s) s:ClearFocus() end)
+  return e
+end
+
+-- Couleurs de qualité du jeu, éclaircies : le bleu et le violet d'origine sont illisibles sur fond sombre.
+function B.Qualite(q)
+  local c = ITEM_QUALITY_COLORS[q or 1] or ITEM_QUALITY_COLORS[1]
+  return .22 + c.r * .78, .22 + c.g * .78, .22 + c.b * .78
+end
+-- Case d'objet. Avec une largeur et une hauteur : tuile oblique ; avec un seul côté : carré à deux coins coupés.
+-- La rareté est une lueur au pied de l'objet, pas un cadre de couleur.
+function B.Case(p, l, h)
+  local c = CreateFrame("Frame", nil, p)
+  local oblique = h ~= nil
+  h = h or l
+  c:SetSize(l, h)
+  c.fond = oblique and B.Lamelle(c, .6, .75, .85, .1) or B.Carte(c, 8, .6, .75, .85, .1)
+  c.i = c:CreateTexture(nil, "ARTWORK")
+  c.i:SetAllPoints()
+  local y = .08 + (1 - h / l) * .42
+  c.i:SetTexCoord(.08, .92, y, 1 - y)
+  c.m = B.Masque(c, not oblique, c.i)
+  c.g = B.Lumiere(c, "eclat", l, h, { 1, 1, 1 }, 1, "ARTWORK", 2)
+  c.g:SetTexture(B.BLANC)
+  c.g:ClearAllPoints() c.g:SetPoint("BOTTOMLEFT") c.g:SetPoint("BOTTOMRIGHT") c.g:SetHeight(h * .55)
+  c.g:AddMaskTexture(c.m)
+  c.g:Hide()
+  c.b = c:CreateTexture(nil, "OVERLAY", nil, 1)
+  c.b:SetTexture(B.BLANC)
+  c.b:SetPoint("BOTTOMLEFT") c.b:SetPoint("BOTTOMRIGHT") c.b:SetHeight(math.max(2, h * .06))
+  c.b:AddMaskTexture(c.m)
+  c.nb = B.Texte(c, 13, "RIGHT", "SemiBold")
+  c.nb:SetPoint("BOTTOMRIGHT", oblique and -h * B.PENTE - 1 or -3, 3)
+  function c.Met(image, qualite, nb)
+    c.i:SetTexture(image)
+    c.i:SetAlpha(image and 1 or 0)
+    c.nb:SetText(nb and nb > 1 and nb or "")
+    local r, g, b = B.Qualite(qualite)
+    local rare = image and qualite and qualite > 1
+    c.b:SetVertexColor(r, g, b, 1) c.b:SetAlpha(rare and 1 or 0)
+    c.g:SetGradient("VERTICAL", CreateColor(r, g, b, .5), CreateColor(r, g, b, 0)) c.g:SetShown(rare and true or false)
+  end
+  return c
+end
+
+-- Zone de texte à défilement.
+function B.Zone(p, l, h)
+  local z = CreateFrame("ScrollFrame", nil, p)
+  z:SetSize(l, h)
+  z.c = CreateFrame("Frame", nil, z)
+  z.c:SetSize(l, h)
+  z:SetScrollChild(z.c)
+  z:EnableMouseWheel(true)
+  z.y, z.but, z.max = 0, 0, 0
+  function z.Hauteur(v) z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) end
+  function z.Haut() z.y, z.but = 0, 0 z:SetVerticalScroll(0) end
+  z:SetScript("OnMouseWheel", function(_, s) z.but = math.max(0, math.min(z.max, z.but - s * 60)) B.Anime(z, "y", z.but, 14, function(_, v) z:SetVerticalScroll(v) end) end)
+  return z
+end
+-- Lien discret vers la fenêtre d'origine : rien de ce que le jeu propose n'est perdu.
+function B.Origine(f, bouton)
+  if not bouton then return end
+  local b = CreateFrame("Button", nil, f)
+  b:SetSize(130, 24)
+  b:SetPoint("BOTTOMLEFT", 212, 40)
+  local t = B.Texte(b, 15, "LEFT")
+  t:SetPoint("LEFT")
+  t:SetText("Version du jeu")
+  t:SetTextColor(.56, .64, .7)
+  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) B.Prise(b, { type1 = "click", clickbutton = bouton, sort = function() t:SetTextColor(.56, .64, .7) end, clic = function() f.temoin:Hide() end }) end)
+  b:SetScript("OnLeave", function() if InCombatLockdown() then t:SetTextColor(.56, .64, .7) end end)
+end
+function B.Argent(n) return C_CurrencyInfo.GetCoinTextureString(n or 0) end
+-- Un nombre qui monte jusqu'à sa valeur. Le texte du jeu reprend la main à la fin.
+function B.Compte(t, texte, duree)
+  t.fin = texte
+  local n = B.Connu(texte) and tonumber((tostring(texte):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%D", "")))
+  if not n or n < 10 or tostring(texte):find("[%%.,]%d*%s*%%?$") then t:SetText(texte) return end
+  B.Tween(t, "m_n", 0, 1, duree or .9, function(_, v) t:SetText(v >= 1 and t.fin or BreakUpLargeNumbers(math.floor(n * v))) end, .1)
+end
+
+-- Un seul bouton sécurisé, posé sous la souris hors combat : lancer un sort du grimoire, utiliser un bijou équipé.
+-- Placé en coordonnées d'écran, jamais accroché à une fenêtre : elle resterait sinon bloquée en combat.
+local prise
+function B.LachePrise()
+  if not prise or not prise.o or InCombatLockdown() then return end
+  local o = prise.o
+  prise.o = nil
+  prise:Hide()
+  prise:ClearAllPoints()
+  if o.sort then o.sort() end
+end
+function B.Prise(cadre, o)
+  if InCombatLockdown() then return end
+  if not prise then
+    prise = CreateFrame("Button", "BIGILUAPrise", UIParent, "SecureActionButtonTemplate")
+    prise:SetFrameStrata("TOOLTIP")
+    prise:RegisterForClicks("AnyUp")
+    prise:RegisterForDrag("LeftButton")
+    prise:SetAttribute("useOnKeyDown", false)
+    prise:EnableMouseWheel(true)
+    prise:SetScript("OnEnter", function() if prise.o and prise.o.entre then prise.o.entre() end end)
+    prise:SetScript("OnLeave", function() B.LachePrise() end)
+    prise:SetScript("OnDragStart", function() if prise.o and prise.o.glisse then prise.o.glisse() end end)
+    prise:SetScript("OnReceiveDrag", function() if prise.o and prise.o.recoit then prise.o.recoit() end end)
+    prise:SetScript("PostClick", function(_, b) if prise.o and prise.o.clic then prise.o.clic(b) end end)
+    prise:SetScript("OnMouseWheel", function(_, s) local r = prise.o and prise.o.roule if r then r(nil, s) end end)
+    prise:RegisterEvent("PLAYER_REGEN_DISABLED")
+    prise:SetScript("OnEvent", function() B.LachePrise() end)
+  end
+  B.LachePrise()
+  local e = cadre:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  prise.o = o
+  for _, k in ipairs({ "type1", "type2", "spell", "item", "clickbutton" }) do prise:SetAttribute(k, o[k]) end
+  prise:SetSize(cadre:GetWidth() * e, cadre:GetHeight() * e)
+  prise:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (cadre:GetLeft() or 0) * e, (cadre:GetBottom() or 0) * e)
+  prise:Show()
+end
+
+-- Scènes --------------------------------------------------------------------
+B.fenetres = {}
+local decor
+local ORDRE = { "perso", "grimoire", "talents", "journal" }
+local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes" }
+-- Le décor commun : le monde s'assombrit, un faisceau passe, des poussières flottent, la navigation reste en place d'un écran à l'autre.
+local function construitDecor()
+  local r = B.Racine("BIGILUADecor")
+  decor = CreateFrame("Frame", nil, r)
+  decor:SetAllPoints(r)
+  decor:SetFrameStrata("HIGH")
+  decor:SetFrameLevel(1)
+  decor:Hide()
+  local voiles = {}
+  for _, n in ipairs({ "voile", "cote", "coinbas" }) do
+    local t = decor:CreateTexture(nil, "BACKGROUND")
+    t:SetTexture(B.IMG .. n)
+    t:SetVertexColor(.022, .034, .046)
+    if n == "cote" then t:SetPoint("TOPLEFT") t:SetPoint("BOTTOMLEFT") t:SetWidth(1500) elseif n == "coinbas" then t:SetPoint("BOTTOMRIGHT") t:SetSize(1250, 1080) else t:SetAllPoints() end
+    t:SetAlpha(0)
+    t.v = 0
+    voiles[n] = t
+  end
+  local aube = B.Lumiere(decor, "lueur", 1900, 1300, B.GLACE, .13, "BACKGROUND", 2)
+  aube:SetPoint("CENTER", decor, "BOTTOMLEFT", 420, 260)
+  decor.aube = aube
+  local rayons = {}
+  for i = 1, 2 do rayons[i] = B.Lumiere(decor, "rayon", i == 1 and 1500 or 700, 1200, B.GLACE, i == 1 and .2 or .12, "ARTWORK") rayons[i]:SetAlpha(0) end
+  function decor.Eclair(sens)
+    if not B.db.anims then return end
+    for i, t in ipairs(rayons) do
+      B.Tween(t, "m_x", 0, 1, i == 1 and .75 or 1, function(_, v) t:SetPoint("CENTER", decor, "CENTER", sens * (-1300 + 2600 * v), 0) t:SetAlpha(math.sin(v * math.pi) ^ 1.3 * (i == 1 and .22 or .14)) end, (i - 1) * .09, B.Douce)
+    end
+  end
+  local grains = {}
+  for i = 1, 26 do
+    local g = B.Lumiere(decor, "point", 1, 1, B.GLACE, 1, "ARTWORK", 1)
+    g.x, g.y, g.s, g.v, g.f = math.random() * 1920, math.random() * 1080, 4 + math.random() ^ 2 * 13, 8 + math.random() * 22, math.random() * 6.28
+    g:SetSize(g.s, g.s)
+    grains[i] = g
+  end
+  -- Navigation : les quatre grands écrans n'en font qu'un.
+  local nav = CreateFrame("Frame", nil, decor)
+  nav:SetFrameLevel(40)
+  nav:SetSize(600, 40)
+  nav:SetPoint("TOP", 0, -26)
+  local cles, noms = {}, {}
+  for i, k in ipairs(ORDRE) do if B.fenetres[k] then cles[#cles + 1] = k noms[#noms + 1] = NOMS[i] end end
+  if #cles > 0 then
+    decor.nav = B.Segments(nav, noms, function(i) B.fenetres[cles[i]].temoin:Show() end, 19, 44)
+    decor.nav:SetPoint("CENTER")
+  end
+  decor.cles = cles
+  local t = 0
+  decor:SetScript("OnUpdate", B.Garde("décor", function(_, dt)
+    t = t + dt
+    local combat, plein, cote, coin = InCombatLockdown(), 0, 0, 0
+    for _, f in pairs(B.fenetres) do
+      if f.temoin:IsShown() then
+        if f.o.scene == "plein" then plein = combat and .5 or .95 elseif f.o.scene == "cote" then cote = combat and .5 or .96 end
+        if f.o.cle == "sacs" then coin = combat and .7 or .96 end
+      end
+    end
+    local reste = 0
+    for n, v in pairs({ voile = plein, cote = plein > 0 and 0 or cote, coinbas = plein > 0 and 0 or coin }) do
+      local x = voiles[n]
+      x.v = B.Vers(x.v, v, dt, v > x.v and 13 or 9)
+      if x.v < .004 then x.v = 0 end
+      x:SetAlpha(x.v)
+      reste = math.max(reste, x.v)
+    end
+    local s = math.max(voiles.voile.v, voiles.cote.v)
+    aube:SetAlpha(s * (.11 + .02 * math.sin(t * .7)))
+    for _, g in ipairs(grains) do
+      g.y = g.y + g.v * dt
+      g.x = g.x + math.sin(t * .4 + g.f) * 7 * dt
+      if g.y > 1100 then g.y, g.x = -20, math.random() * 1920 end
+      g:SetPoint("CENTER", decor, "BOTTOMLEFT", g.x, g.y)
+      g:SetAlpha(B.db.anims and s * (.16 + .16 * math.sin(t * 1.1 + g.f)) * (1 - math.min(1, g.x / 1500) * .6) or 0)
+    end
+    nav:SetAlpha(voiles.voile.v) nav:SetShown(voiles.voile.v > .02)
+    if reste == 0 then decor:Hide() end
+  end))
+end
+-- o : cle, titre, l, h, point, x, y, scene (« plein », « cote » ou rien), ouvre(f), ferme(f), maj(f)
+function B.Fen(o)
+  local r = B.Racine("BIGILUARacine_" .. o.cle, "tailleFenetres", "fen_" .. o.cle)
+  if o.scene then o.l, o.h = 1920, 1080 end
+  -- Témoin sans image : Échap le ferme tout de suite, le dessin s'efface ensuite.
+  local j = CreateFrame("Frame", "BIGILUAFen_" .. o.cle, UIParent)
+  j:Hide()
+  UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAFen_" .. o.cle
+  local a = CreateFrame("Frame", nil, r)
+  a:SetSize(o.l, o.h)
+  a:SetPoint(o.point or "CENTER", r, o.point or "CENTER", o.x or 0, o.y or 0)
+  a:SetFrameStrata(o.scene and "HIGH" or "DIALOG")
+  if o.scene then a:SetFrameLevel(10) end
+  local f = CreateFrame("Frame", nil, a)
+  f:SetSize(o.l, o.h)
+  f:SetPoint("CENTER")
+  f:EnableMouse(not o.scene)
+  f:SetAlpha(0)
+  f:Hide()
+  f.t, f.p, f.px, f.py, f.gx, f.blocs, f.fin = 0, 0, 0, 0, 0, {}, .4
+  -- Un bloc entre avec son propre décalage, et flotte à sa propre profondeur sous la souris.
+  function f.Bloc(l, h, point, x, y, e)
+    local b = CreateFrame("Frame", nil, f)
+    b:SetSize(l, h)
+    e = e or {}
+    b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.prof, b.vu = point, x, y, e.dx or 0, e.dy or 0, e.delai or 0, e.duree or .55, e.prof or 0, 1
+    b:SetPoint(point, f, point, x, y)
+    f.fin = math.max(f.fin, b.delai + b.duree)
+    f.blocs[#f.blocs + 1] = b
+    return b
+  end
+  -- Un bloc s'efface ou revient sans fermer la scène.
+  function f.Montre(b, v) if b.but ~= v then b.but = v B.Anime(b, "vu", v and 1 or 0, 14, function() f.sale = true end) end end
+  if o.scene then
+    local bt = f.Bloc(1100, 90, "TOPLEFT", 118, -92, { dx = -70, duree = .6 })
+    f.titre = B.Texte(bt, 60, "LEFT", "Light")
+    f.titre:SetPoint("TOPLEFT")
+    f.detail = B.Texte(bt, 18, "LEFT") f.detail:SetPoint("BOTTOMLEFT", f.titre, "BOTTOMRIGHT", 22, 11) f.detail:SetTextColor(.64, .71, .75)
+    local x = CreateFrame("Button", nil, f)
+    x:SetSize(80, 24)
+    x:SetPoint("BOTTOMLEFT", 122, 40)
+    x.t = B.Texte(x, 15, "LEFT") x.t:SetPoint("LEFT") x.t:SetText("Fermer") x.t:SetTextColor(.56, .64, .7)
+    x:SetScript("OnEnter", function() x.t:SetTextColor(1, 1, 1) end)
+    x:SetScript("OnLeave", function() x.t:SetTextColor(.56, .64, .7) end)
+    x:SetScript("OnClick", function() j:Hide() end)
+  else
+    f.titre = B.Texte(f, 38, "LEFT", "Light")
+    f.titre:SetPoint("TOPLEFT", 0, 0)
+    local x = CreateFrame("Button", nil, f)
+    x:SetSize(34, 34)
+    x:SetPoint("TOPRIGHT", 0, -4)
+    x.i = B.Image(x, "x", 18) x.i:SetPoint("CENTER") x.i:SetAlpha(.6)
+    x:SetScript("OnEnter", function() B.Ressort(x, "m_r", 1, function(_, v) x.i:SetRotation(v * 1.5708) x.i:SetAlpha(.6 + .4 * math.min(1, math.max(0, v))) end) end)
+    x:SetScript("OnLeave", function() B.Ressort(x, "m_r", 0, function(_, v) x.i:SetRotation(v * 1.5708) x.i:SetAlpha(.6 + .4 * math.min(1, math.max(0, v))) end) end)
+    x:SetScript("OnClick", function() j:Hide() end)
+    -- Le titre déplace la fenêtre ; clic droit : elle retourne à sa place.
+    local t = CreateFrame("Button", nil, f)
+    t:SetPoint("TOPLEFT")
+    t:SetSize(o.l - 60, 44)
+    t:RegisterForDrag("LeftButton")
+    t:RegisterForClicks("RightButtonUp")
+    local place = "fen_" .. o.cle
+    local function pose() local d = B.db.places[place] or { 0, 0 } r:ClearAllPoints() r:SetPoint("BOTTOM", UIParent, "BOTTOM", d[1], d[2]) end
+    t:SetScript("OnDragStart", function()
+      local x0, y0 = GetCursorPosition()
+      local d, e = B.db.places[place] or { 0, 0 }, r:GetEffectiveScale()
+      t:SetScript("OnUpdate", function() local x1, y1 = GetCursorPosition() B.db.places[place] = { d[1] + (x1 - x0) / e, d[2] + (y1 - y0) / e } pose() end)
+    end)
+    t:SetScript("OnDragStop", function() t:SetScript("OnUpdate", nil) end)
+    t:SetScript("OnClick", function() B.db.places[place] = nil pose() end)
+  end
+  f.titre:SetText(o.titre)
+  f:SetScript("OnUpdate", B.Garde("scène " .. o.titre, function(_, dt)
+    local ouvert, vif = j:IsShown(), B.db.anims
+    if ouvert then f.t = f.t + (vif and dt or 9) f.p = math.min(1, f.p + dt / .12) else f.p = math.max(0, f.p - dt / .17) end
+    if not ouvert and f.p == 0 then f.t = 0 f:Hide() return end
+    local bouge = f.t < f.fin + .05 or not ouvert or f.sale or f.p < 1
+    if o.scene and vif then
+      local x, y = GetCursorPosition()
+      x, y = x / math.max(1, UIParent:GetWidth() * UIParent:GetEffectiveScale()) * 2 - 1, y / math.max(1, UIParent:GetHeight() * UIParent:GetEffectiveScale()) * 2 - 1
+      local a, b = B.Vers(f.px, x, dt, 5), B.Vers(f.py, y, dt, 5)
+      if math.abs(a - f.px) + math.abs(b - f.py) > .0004 then bouge = true f.px, f.py = a, b end
+    end
+    if not bouge then return end
+    f.sale = false
+    local q = ouvert and 0 or 1 - f.p
+    local glisse = ouvert and (f.sens or 0) * 150 * (1 - B.Sortie(f.t / .55)) or -(f.sens or 0) * 110 * q
+    f:SetAlpha(ouvert and f.p or f.p * f.p)
+    for _, b in ipairs(f.blocs) do
+      local e = B.Sortie((f.t - b.delai) / b.duree)
+      local k = 1 - e + q * .35
+      b:SetAlpha(e * b.vu)
+      b:SetPoint(b.point, f, b.point, b.x + b.dx * k + glisse - f.px * b.prof, b.y + b.dy * k - f.py * b.prof * .6)
+    end
+  end))
+  f.temoin, f.o = j, o
+  j:SetScript("OnShow", B.Garde("ouvrir " .. o.titre, function()
+    if not decor then construitDecor() end
+    f.sens = 0
+    if o.scene then
+      local moi, lui
+      for i, k in ipairs(ORDRE) do if k == o.cle then moi = i end end
+      -- D'un écran à l'autre : l'ancien part d'un côté, le nouveau arrive de l'autre.
+      for k, g in pairs(B.fenetres) do if g ~= f and g.o.scene and g.temoin:IsShown() then for i, c in ipairs(ORDRE) do if c == k then lui = i end end if moi and lui then f.sens = moi > lui and 1 or -1 end g.sens = f.sens g.temoin:Hide() end end
+      decor.Eclair(f.sens < 0 and -1 or 1)
+      for i, k in ipairs(decor.cles) do if k == o.cle then decor.nav.Va(i, true) end end
+    end
+    decor:Show()
+    f.t = 0
+    if o.scene then local s = math.min(1, r:GetWidth() / 1860) a:SetScale(s > 0 and s or 1) end
+    f:Show() f:Raise()
+    PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+    if o.ouvre then o.ouvre(f) end
+    if o.maj then o.maj(f, true) end
+    B.Note("fenêtre " .. o.titre, "ouverte" .. (InCombatLockdown() and " en combat" or ""))
+  end))
+  j:SetScript("OnHide", B.Garde("fermer " .. o.titre, function() B.LachePrise() GameTooltip:Hide() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) if o.ferme then o.ferme(f) end end))
+  -- Plusieurs événements dans la même image : une seule mise à jour.
+  function f.Rafraichit()
+    if not j:IsShown() or f.attend then return end
+    f.attend = true
+    C_Timer.After(.05, B.Garde("mise à jour " .. o.titre, function() f.attend = false if j:IsShown() and o.maj then o.maj(f) end end))
+  end
+  if o.evs then
+    local e = CreateFrame("Frame")
+    for _, n in ipairs(o.evs) do e:RegisterEvent(n) end
+    e:SetScript("OnEvent", function() f.Rafraichit() end)
+  end
+  B.fenetres[o.cle] = f
+  return f
+end
+-- Modèle vivant du jeu, sans cadre : on le tourne en glissant.
+function B.Modele(p, l, h, unite)
+  local z = CreateFrame("Frame", nil, p)
+  z:SetSize(l, h)
+  z.m = CreateFrame("PlayerModel", nil, z)
+  z.m:SetAllPoints()
+  z:EnableMouse(true)
+  local angle, depart, elan = 0, nil, 0
+  z:SetScript("OnMouseDown", function() depart = GetCursorPosition() elan = 0 end)
+  z:SetScript("OnMouseUp", function() depart = nil end)
+  -- Lâché en mouvement, il continue sur son élan.
+  z:SetScript("OnUpdate", function(_, dt)
+    if depart then local x = GetCursorPosition() elan = (x - depart) / 90 / math.max(.001, dt) angle = angle + (x - depart) / 90 depart = x z.m:SetFacing(angle)
+    elseif math.abs(elan) > .02 then elan = elan * math.exp(-dt * 4) angle = angle + elan * dt z.m:SetFacing(angle) end
+  end)
+  -- Le jeu refuse parfois de montrer un personnage : la fenêtre s'ouvre quand même, sans lui.
+  function z.Montre() local ok, e = pcall(z.m.SetUnit, z.m, unite) if not ok then B.Note("modèle " .. unite, tostring(e)) end z.m:SetFacing(angle) end
+  function z.Tourne() if not B.db.anims then return end B.Tween(z, "m_a", -1.1, 0, 1.1, function(_, v) if not depart then angle = v z.m:SetFacing(v) end end) end
+  return z
+end
+-- Socle de lumière sous un personnage.
+function B.Socle(p, l, c)
+  local s = CreateFrame("Frame", nil, p)
+  s:SetSize(l, l * .24)
+  s.a = B.Lumiere(s, "socle", l, l * .24, c, .7, "BACKGROUND") s.a:SetPoint("CENTER")
+  s.b = B.Lumiere(s, "lueur", l * 1.5, l * .5, c, .5, "BACKGROUND") s.b:SetPoint("CENTER")
+  s.c = B.Lumiere(s, "cone", l * .95, l * 1.1, c, .22, "BACKGROUND") s.c:SetPoint("BOTTOM", 0, l * .1)
+  function s.Teinte(r, g, b) s.a:SetVertexColor(r, g, b, .7) s.b:SetVertexColor(r, g, b, .5) s.c:SetVertexColor(r, g, b, .22) end
+  function s.Nait() B.Tween(s, "m_s", 0, 1, .9, function(_, v) s.a:SetSize(math.max(1, l * (.4 + .6 * v)), math.max(1, l * .24 * (.4 + .6 * v))) s:SetAlpha(v) end, .1) end
+  local t = 0
+  s:SetScript("OnUpdate", function(_, dt) t = t + dt s.c:SetAlpha(.18 + .04 * math.sin(t * 1.3)) end)
+  return s
+end
+-- Une icône quitte sa place et rejoint le sac, en arc.
+local vols = {}
+function B.Vol(image, depuis, delai, taille)
+  local but = BIGILUAMenu_backpack
+  if not image or not but or not B.db.anims then return end
+  local v
+  for _, x in ipairs(vols) do if x.libre then v = x break end end
+  if not v then
+    if #vols >= 12 then return end
+    v = CreateFrame("Frame", nil, UIParent)
+    v:SetFrameStrata("TOOLTIP")
+    v:SetSize(52, 46)
+    v.g = B.Lumiere(v, "lueur", 120, 120, B.GLACE, .6, "BACKGROUND") v.g:SetPoint("CENTER")
+    v.c = B.Case(v, 52, 46) v.c:SetPoint("CENTER")
+    vols[#vols + 1] = v
+  end
+  local e = UIParent:GetEffectiveScale()
+  local x0, y0
+  if depuis and depuis.GetCenter then x0, y0 = depuis:GetCenter() if x0 then local k = depuis:GetEffectiveScale() / e x0, y0 = x0 * k, y0 * k end end
+  if not x0 then x0, y0 = UIParent:GetWidth() / 2, UIParent:GetHeight() * .42 end
+  local x1, y1 = but:GetCenter()
+  if not x1 then return end
+  local k = but:GetEffectiveScale() / e
+  x1, y1 = x1 * k, y1 * k
+  v.libre = false
+  v.c.Met(image)
+  v:SetAlpha(0) v:Show()
+  local haut = 90 + math.random() * 60
+  B.Tween(v, "m_t", 0, 1, .62, function(_, t)
+    v:ClearAllPoints()
+    v:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + math.sin(t * math.pi) * haut)
+    v:SetScale(1)
+    v.c:SetScale((taille or 1.15) * (1 - .6 * t))
+    v:SetAlpha(math.min(1, t * 8, (1 - t) * 9))
+  end, delai or 0, B.Douce, function() v.libre = true v:Hide() if B.SacRecoit then B.SacRecoit() end end)
+end
+-- Une grande scène est ouverte : les cadres de combat lui laissent la place, sauf en combat.
+function B.Occupe()
+  if InCombatLockdown() then return false end
+  if B.fenetre and B.fenetre:IsShown() then return true end
+  for _, f in pairs(B.fenetres) do if f.o.scene and f.temoin:IsShown() then return true end end
+  return false
+end
+function B.Bascule(cle, vue)
+  local f = B.fenetres[cle]
+  if not f then return end
+  if vue and f.segments and (not f.temoin:IsShown() or f.segments.choisi ~= vue) then f.temoin:Show() f.segments.Va(vue) else f.temoin:SetShown(not f.temoin:IsShown()) end
+end
+-- La fenêtre de Blizzard reste ouverte pour le jeu (vendre, valider), mais ne se voit plus et ne prend plus de clic.
+local fantome = CreateFrame("Frame", nil, UIParent)
+fantome:SetAlpha(0)
+fantome:SetScale(.01) -- sur le parent : Blizzard remet parfois l'échelle de ses propres fenêtres
+function B.Fantome(f) if f then f:SetParent(fantome) end end
+
+-- Les touches du jeu (personnage, grimoire, sacs…) ouvrent les fenêtres BIGILUA. Appelé hors combat, avec les raccourcis des lames.
+local TOUCHES = { TOGGLECHARACTER0 = { "perso", 1 }, TOGGLECHARACTER2 = { "perso", 3 }, TOGGLECHARACTER4 = { "perso", 4 }, TOGGLECURRENCY = { "perso", 5 }, TOGGLESPELLBOOK = { "grimoire" }, TOGGLETALENTS = { "talents" }, TOGGLEQUESTLOG = { "journal" }, OPENALLBAGS = { "sacs" }, TOGGLEBACKPACK = { "sacs" } }
+function B.Raccourcis(proprio)
+  for commande, c in pairs(TOUCHES) do
+    if B.fenetres[c[1]] then
+      local nom = "BIGILUAOuvre_" .. commande
+      if not _G[nom] then CreateFrame("Button", nom, UIParent):SetScript("OnClick", function() B.Bascule(c[1], c[2]) end) end
+      for _, k in ipairs({ GetBindingKey(commande) }) do SetOverrideBindingClick(proprio, false, k, nom) end
+    end
+  end
+end
+-- Module de fenêtre : absent si le joueur préfère celles du jeu.
+function B.ModuleFenetre(nom, f) B.modules[#B.modules + 1] = { nom, function() if B.db.fenetres then f() end end } end

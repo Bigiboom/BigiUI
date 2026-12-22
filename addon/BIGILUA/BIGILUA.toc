@@ -1,0 +1,28 @@
+## Interface: 16001
+## Title: BIGILUA
+## Notes: Interface épurée. Les Lames, la roue, les cadres, les quêtes, les plaques, les fenêtres.
+## Author: BigiTools
+## Version: 0.6.0
+## OptionalDeps: OpenMap, BigiTools
+## SavedVariables: BIGILUA_DB
+
+Socle.lua
+Kit.lua
+Lames.lua
+Cadres.lua
+Roue.lua
+Barres.lua
+Groupe.lua
+Plaques.lua
+Monde.lua
+Quetes.lua
+Habillage.lua
+Sacs.lua
+Perso.lua
+Savoir.lua
+Journal.lua
+Commerce.lua
+Moments.lua
+Menu.lua
+Fenetre.lua
+Placer.lua

@@ -1,0 +1,251 @@
+local _, B = ...
+-- Une fenêtre du jeu reste ouverte derrière, invisible : c'est elle qui autorise vendre, acheter et ramasser.
+local function ligne(r, h)
+  r.fond = r:CreateTexture(nil, "BACKGROUND", nil, 1)
+  r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() r.fond:SetVertexColor(.6, .75, .85, .16)
+  B.Masque(r, false, r.fond)
+  B.Survol(r, nil, .26)
+  r.c = B.Case(r, h * 1.2, h) r.c:SetPoint("LEFT")
+  r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("TOPLEFT", h * 1.2 + 12, -h / 2 + 21) r.t:SetSize(r.large - h * 1.2 - 40, 21) r.t:SetWordWrap(false)
+  r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", h * 1.2 + 8, -h / 2 - 3) r.s:SetSize(r.large - h * 1.2 - 40, 18) r.s:SetWordWrap(false) r.s:SetTextColor(.64, .71, .75)
+  local function zoom(_, v) r.c:SetScale(1 + .08 * v) end
+  r:HookScript("OnEnter", function() B.Ressort(r, "m_i", 1, zoom, 420, 18) end)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:HookScript("OnLeave", function() B.Ressort(r, "m_i", 0, zoom) GameTooltip:Hide() ResetCursor() end)
+end
+-- Le personnage à qui l'on parle, debout à gauche.
+local function hote(f)
+  local b = f.Bloc(620, 830, "TOPLEFT", 0, -190, { dx = -110, duree = .75, prof = 9 })
+  local s = B.Socle(b, 440, B.OR) s:SetPoint("BOTTOM", -10, 10)
+  local h = B.Lumiere(b, "lueur", 900, 900, B.OR, .2, "BACKGROUND") h:SetPoint("CENTER", -10, 0)
+  f.hote = B.Modele(b, 520, 750, "npc") f.hote:SetPoint("BOTTOM", -10, 44) f.hote:SetFrameLevel(b:GetFrameLevel() + 3)
+  f.socle = s
+end
+local function nomme(r, nom, q) r.t:SetText(nom or "") r.t:SetTextColor(B.Qualite(q)) end
+
+B.ModuleFenetre("marchand", function()
+  local f, sur, nombre = nil, nil, 1
+  local maj
+  local function achats()
+    local l = {}
+    for i = 1, GetMerchantNumItems() do
+      local o = C_MerchantFrame.GetItemInfo(i)
+      if o and o.name then
+        o.i, o.prix = i, {}
+        local lien = GetMerchantItemLink(i)
+        o.q = lien and C_Item.GetItemQualityByID(lien)
+        if o.price > 0 then o.prix[1] = B.Argent(o.price) end
+        if o.hasExtendedCost then for k = 1, GetMerchantItemCostInfo(i) do local t, n = GetMerchantItemCostItem(i, k) if t then o.prix[#o.prix + 1] = n .. " |T" .. t .. ":14|t" end end end
+        l[#l + 1] = o
+      end
+    end
+    return l
+  end
+  local function rachats()
+    local l = {}
+    for i = GetNumBuybackItems(), 1, -1 do
+      local nom, t, prix, nb = GetBuybackItemInfo(i)
+      if nom then local lien = GetBuybackItemLink(i) l[#l + 1] = { i = i, rachat = true, name = nom, texture = t, stackCount = nb, prix = { B.Argent(prix) }, numAvailable = -1, isUsable = true, isPurchasable = true, q = lien and C_Item.GetItemQualityByID(lien) } end
+    end
+    return l
+  end
+  -- L'objet regardé, en grand : on voit ce qu'on achète.
+  local function montre(o)
+    if not o then return end
+    local v = f.vitrine
+    v.o = o
+    v.c.Met(o.texture, o.q, o.stackCount)
+    v.t:SetText(o.name) v.t:SetTextColor(B.Qualite(o.q))
+    v.p:SetText(table.concat(o.prix, "  "))
+    v.s:SetText(o.numAvailable == 0 and "Épuisé" or not o.isUsable and "Tu ne peux pas l'utiliser" or o.numAvailable > 0 and "Il en reste " .. o.numAvailable or "")
+    local r, g, b = B.Qualite(o.q)
+    v.halo:SetVertexColor(r, g, b, .4)
+    f.Montre(v, true)
+    B.Tween(v, "m_i", 0, 1, .4, function(_, x) v.k:SetScale(.86 + .14 * x) v.k:SetAlpha(x) end)
+    v.passe(.7)
+  end
+  local function achete(o)
+    if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
+    if o.rachat then BuybackItem(o.i) return end
+    -- Un objet contre des jetons ou très cher : un second clic confirme.
+    if (o.hasExtendedCost or o.price >= 50000) and sur ~= o.i then sur = o.i maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    sur = nil
+    B.Vol(o.texture, f.liste.vise and f.liste.vise.c, 0, 1.3)
+    if nombre > 1 and not o.hasExtendedCost then BuyMerchantItem(o.i, math.min(nombre, GetMerchantItemMaxStack(o.i) or 1)) else BuyMerchantItem(o.i) end
+  end
+  function maj(_, neuf)
+    local rachat = f.segments.choisi == 2
+    f.titre:SetText(UnitName("npc") or "Marchand")
+    f.liste.Donne(rachat and rachats() or achats(), neuf)
+    f.nombre:SetShown(not rachat) f.xt:SetShown(not rachat)
+    f.or_:SetText(B.Argent(GetMoney()))
+    local repare = CanMerchantRepair()
+    f.reparer:SetShown(repare or false)
+    if repare then
+      local cout, possible = GetRepairAllCost()
+      f.reparer.t:SetText(cout > 0 and "Réparer   " .. B.Argent(cout) or "Tout est réparé")
+      f.reparer.eteint = not possible or cout == 0 or cout > GetMoney() f.reparer.Peint()
+    end
+    local gris = C_MerchantFrame.IsSellAllJunkEnabled() and C_MerchantFrame.GetNumJunkItems() or 0
+    f.gris.t:SetText(gris > 0 and "Vendre le gris (" .. gris .. ")" or "Rien de gris à vendre")
+    f.gris.eteint = gris == 0 f.gris.Peint()
+  end
+  f = B.Fen({ cle = "marchand", titre = "Marchand", scene = "cote", ferme = function() sur = nil CloseMerchant() end, maj = B.Garde("marchand", maj),
+    ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() f.vitrine.vu, f.vitrine.but = 0, false end,
+    evs = { "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "UPDATE_INVENTORY_DURABILITY" } })
+  hote(f)
+  local bs = f.Bloc(700, 40, "TOPLEFT", 600, -196, { dx = -50, delai = .08 })
+  f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
+  local quantites = { 1, 5, 10, 20 }
+  f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.56, .64, .7)
+  f.nombre = B.Segments(bs, { "1", "5", "10", "20" }, function(i) nombre = quantites[i] end) f.nombre:SetPoint("LEFT", 338, 0) f.nombre.Va(1, true)
+  local bl = f.Bloc(560, 594, "TOPLEFT", 480, -256, { duree = .3, prof = -5 })
+  f.liste = B.Liste(bl, 560, 594, 54, function(r)
+    ligne(r, 54)
+    r:SetScript("OnClick", function() if r.donnee then achete(r.donnee) end end)
+    r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
+  end, function(r, o)
+    r.c.Met(o.texture, o.q, o.stackCount)
+    nomme(r, o.name, o.q)
+    r.s:SetText(sur == o.i and not o.rachat and "|cffe9bd77Clique encore pour confirmer|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "   |cff8fa0aareste " .. o.numAvailable .. "|r" or ""))
+    r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .35 or 1
+    if o.isUsable then r.c.i:SetVertexColor(1, 1, 1) else r.c.i:SetVertexColor(1, .35, .3) end
+  end, 1, 6, true)
+  f.liste:SetPoint("TOPLEFT")
+  local v = f.Bloc(290, 420, "TOPLEFT", 1040, -300, { dx = 50, delai = .12, prof = -12 })
+  f.vitrine = v
+  v.halo = B.Lumiere(v, "lueur", 460, 460, B.OR, .4, "BACKGROUND") v.halo:SetPoint("CENTER", v, "TOP", 0, -100)
+  v.k = CreateFrame("Frame", nil, v) v.k:SetSize(212, 180) v.k:SetPoint("TOP", 0, -10)
+  v.c = B.Case(v.k, 212, 180) v.c:SetPoint("CENTER")
+  v.passe = B.Reflet(v.k, 212, 180, B.Masque(v.k))
+  v.t = B.Texte(v, 25, "CENTER", "Light") v.t:SetPoint("TOP", 0, -208) v.t:SetWidth(290)
+  v.p = B.Texte(v, 20, "CENTER", "SemiBold") v.p:SetPoint("TOP", v.t, "BOTTOM", 0, -10)
+  v.s = B.Texte(v, 18, "CENTER") v.s:SetPoint("TOP", v.p, "BOTTOM", 0, -8) v.s:SetTextColor(1, .6, .55)
+  local bb = f.Bloc(760, 44, "TOPLEFT", 484, -916, { dy = -24, delai = .2 })
+  f.reparer = B.Bouton(bb, 230, 42, "Réparer", function() RepairAllItems() PlaySound(SOUNDKIT.ITEM_REPAIR) f.Rafraichit() end, true) f.reparer:SetPoint("LEFT")
+  f.gris = B.Bouton(bb, 210, 42, "Vendre le gris", function() C_MerchantFrame.SellAllJunkItems() end) f.gris:SetPoint("LEFT", 238, 0)
+  f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 474, 0)
+  B.Fantome(MerchantFrame)
+  local e = CreateFrame("Frame")
+  e:RegisterEvent("MERCHANT_SHOW") e:RegisterEvent("MERCHANT_CLOSED")
+  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.temoin:Show() else f.temoin:Hide() end end))
+end)
+
+-- Butin : des lamelles arrivent à droite. Plus c'est rare, plus la lumière est haute. Ramassé, l'objet vole jusqu'au sac.
+B.ModuleFenetre("butin", function()
+  local f, dernier
+  local HB = 58
+  local function contenu()
+    local l = {}
+    for i = 1, GetNumLootItems() do
+      if GetLootSlotType(i) ~= 0 then
+        local t, nom, nb, _, q, bloque, quete = GetLootSlotInfo(i)
+        l[#l + 1] = { i = i, texture = t, nom = nom and nom:gsub("\n", " "), nb = nb, q = q, quete = quete, bloque = bloque }
+      end
+    end
+    return l
+  end
+  local function maj(_, neuf)
+    local l = contenu()
+    if #l == 0 and not neuf then f.temoin:Hide() return end
+    f.liste.Donne(l, neuf)
+    if neuf then
+      for k, r in ipairs(f.liste.rangs) do
+        local d = l[k]
+        r.jet:SetAlpha(0)
+        if d and (d.q or 1) > 1 then
+          local a, b, c = B.Qualite(d.q)
+          r.jet:SetVertexColor(a, b, c)
+          B.Tween(r, "m_j", 0, 1, 1.1, function(_, v) r.jet:SetSize(90, 40 + 110 * d.q * B.Sortie(v)) r.jet:SetAlpha(math.sin(math.min(1, v * 1.02) * math.pi) ^ .7) end, .1 + k * .06, B.Douce)
+        end
+      end
+    end
+  end
+  f = B.Fen({ cle = "butin", titre = "Butin", l = 420, h = 440, point = "RIGHT", x = -250, y = -60, maj = B.Garde("butin", maj), evs = { "LOOT_SLOT_CLEARED", "LOOT_SLOT_CHANGED" }, ferme = function() CloseLoot() end })
+  local fond = f:CreateTexture(nil, "BACKGROUND") fond:SetTexture(B.IMG .. "lueur") fond:SetPoint("CENTER", f, "TOP", 0, -170) fond:SetSize(1000, 900) fond:SetVertexColor(.01, .016, .025, .95)
+  f.liste = B.Liste(f, 420, 380, HB, function(r)
+    ligne(r, HB)
+    r.nuit = B.Lamelle(r, .04, .06, .08, .8)
+    r.jet = B.Lumiere(r, "cone", 90, 60, B.OR, 1, "OVERLAY", 4) r.jet:SetPoint("BOTTOM", r.c, "BOTTOM", 0, 2) r.jet:SetAlpha(0)
+    r:SetScript("OnClick", function() local d = r.donnee if d and not HandleModifiedItemClick(GetLootSlotLink(d.i)) then dernier = GetTime() B.Vol(d.texture, r.c) LootSlot(d.i) end end)
+    r:HookScript("OnEnter", function() if r.donnee and GetLootSlotLink(r.donnee.i) then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetLootItem(r.donnee.i) GameTooltip:Show() end end)
+  end, function(r, d)
+    r.c.Met(d.texture, d.q, d.nb) nomme(r, d.nom, d.q)
+    r.s:SetText(d.quete and "|cffe9bd77Objet de quête|r" or d.bloque and "Réservé au groupe" or "") r.opacite = d.bloque and .5 or 1
+    r.t:ClearAllPoints() if d.quete or d.bloque then r.t:SetPoint("TOPLEFT", HB * 1.2 + 12, -HB / 2 + 21) else r.t:SetPoint("LEFT", HB * 1.2 + 10, 0) end
+  end, 1, 6, true)
+  f.liste:SetPoint("TOPLEFT", 0, -56)
+  B.Fantome(LootFrame)
+  local e, ouvert = CreateFrame("Frame"), false
+  e:RegisterEvent("LOOT_OPENED") e:RegisterEvent("LOOT_CLOSED")
+  e:SetScript("OnEvent", B.Garde("butin", function(_, n, auto)
+    ouvert = n == "LOOT_OPENED"
+    if not ouvert then f.temoin:Hide()
+    elseif auto then
+      -- Ramassage automatique : pas de fenêtre, les objets filent du centre de l'écran vers le sac. Elle ne s'ouvre que s'il reste quelque chose.
+      for k, d in ipairs(contenu()) do if k <= 6 then B.Vol(d.texture, nil, (k - 1) * .09) end end
+      C_Timer.After(.6, B.Garde("reste du butin", function() if ouvert and GetNumLootItems() > 0 then f.temoin:Show() end end))
+    else f.temoin:Show() end
+  end))
+end)
+
+B.ModuleFenetre("maître", function()
+  local f, suite, sur, demande = nil, false, nil, nil
+  local function services()
+    local l, prix, possibles = {}, 0, 0
+    for i = 1, GetNumTrainerServices() do
+      local nom, etat, t, niveau = GetTrainerServiceInfo(i)
+      if nom and etat ~= "used" and etat ~= "header" then
+        local cout, metier = GetTrainerServiceCost(i)
+        l[#l + 1] = { i = i, nom = nom, t = t, niveau = niveau or 0, cout = cout or 0, metier = metier, ok = etat == "available" }
+        if etat == "available" then prix, possibles = prix + (cout or 0), possibles + 1 end
+      end
+    end
+    table.sort(l, function(a, b) if a.ok ~= b.ok then return a.ok end if a.niveau ~= b.niveau then return a.niveau < b.niveau end return a.i < b.i end)
+    return l, prix, possibles
+  end
+  local function maj(_, neuf)
+    f.titre:SetText(UnitName("npc") or "Maître")
+    local l, prix, n = services()
+    f.liste.Donne(l, neuf)
+    f.vide:SetShown(#l == 0)
+    f.or_:SetText(B.Argent(GetMoney()))
+    f.tout.t:SetText(n == 0 and "Rien à apprendre ici" or n == 1 and "Apprendre   " .. B.Argent(prix) or "Tout apprendre (" .. n .. ")   " .. B.Argent(prix))
+    f.tout.eteint = n == 0 or l[1].cout > GetMoney() f.tout.Peint()
+    -- « Tout apprendre » : un sort à la fois, au rythme des réponses du serveur. Un nouveau métier se choisit à la main.
+    if suite then
+      local o = nil
+      for _, s in ipairs(l) do if s.ok and not s.metier and s.cout <= GetMoney() then o = s break end end
+      -- Deux évènements peuvent arriver pour un même achat : on n'achète jamais deux fois le même sort.
+      if not o then suite = false elseif demande ~= o.nom .. n then demande = o.nom .. n BuyTrainerService(o.i) end
+    end
+  end
+  f = B.Fen({ cle = "maitre", titre = "Maître", scene = "cote", ferme = function() suite, sur = false, nil CloseTrainer() end, maj = B.Garde("maître", maj), evs = { "TRAINER_UPDATE", "PLAYER_MONEY" },
+    ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() end })
+  hote(f)
+  local bl = f.Bloc(640, 680, "TOPLEFT", 480, -216, { duree = .3, prof = -5 })
+  f.liste = B.Liste(bl, 640, 680, 58, function(r)
+    ligne(r, 58)
+    r:SetScript("OnClick", function()
+      local o = r.donnee
+      if not o or not o.ok or o.cout > GetMoney() then return end
+      if o.metier and sur ~= o.i then sur = o.i maj() return end
+      sur = nil BuyTrainerService(o.i)
+    end)
+    r:HookScript("OnEnter", function() if r.donnee then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetTrainerService(r.donnee.i) GameTooltip:Show() end end)
+  end, function(r, o)
+    r.c.Met(o.t) r.c.i:SetDesaturated(not o.ok) r.t:SetText(o.nom) r.opacite = o.ok and 1 or .5
+    r.s:SetText(sur == o.i and "|cffe9bd77Nouveau métier : clique encore|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76il te manque un prérequis|r"))
+  end, 1, 6, true)
+  f.liste:SetPoint("TOPLEFT")
+  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tu as déjà tout appris ici.") f.vide:SetTextColor(.64, .71, .75)
+  local bb = f.Bloc(760, 44, "TOPLEFT", 484, -916, { dy = -24, delai = .2 })
+  f.tout = B.Bouton(bb, 320, 42, "Tout apprendre", function() suite, demande = true, nil maj() end, true) f.tout:SetPoint("LEFT")
+  f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 346, 0)
+  local e = CreateFrame("Frame")
+  for _, n in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "ADDON_LOADED" }) do e:RegisterEvent(n) end
+  e:SetScript("OnEvent", B.Garde("maître", function(_, n)
+    if ClassTrainerFrame and not f.efface then f.efface = true B.Fantome(ClassTrainerFrame) end
+    if n == "TRAINER_SHOW" then f.temoin:Show() elseif n == "TRAINER_CLOSED" then f.temoin:Hide() end
+  end))
+end)

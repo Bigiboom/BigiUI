@@ -1,0 +1,351 @@
+local _, B = ...
+local AB = C_ActionBar
+local LARGE, PLEIN, ECART, HAUT, BAS = 28, 62, 4, 52, 68
+local BARRES = { { "ACTIONBUTTON", 1 }, { "MULTIACTIONBAR1BUTTON", 61 }, { "MULTIACTIONBAR2BUTTON", 49 }, { "MULTIACTIONBAR3BUTTON", 25 },
+  { "MULTIACTIONBAR4BUTTON", 37 }, { "MULTIACTIONBAR5BUTTON", 145 }, { "MULTIACTIONBAR6BUTTON", 157 }, { "MULTIACTIONBAR7BUTTON", 169 } }
+B.BARRES = BARRES
+local MODS = { "SHIFT", "CTRL", "ALT" }
+local COURT = { BUTTON3 = "S3", BUTTON4 = "S4", BUTTON5 = "S5", SPACE = "Esp", MOUSEWHEELUP = "M+", MOUSEWHEELDOWN = "M-" }
+
+local vue, sec, tete, lames, slots, pages, nb = nil, nil, nil, {}, {}, {}, 0
+local ouvert, page, bonus = 0, "", 1
+local ligne = {}
+local coeur = 0 -- nombre de lames de la page sans modificateur : c'est elle qui est centrée
+
+-- Postures (druide, voleur, guerrier) : la barre 1 change de page.
+local function reel(slot) return slot <= 12 and (bonus - 1) * 12 + slot or slot end
+
+-- Un bouton sécurisé par emplacement : c'est lui que les touches actionnent, en combat aussi.
+local function bouton(slot)
+  local b = slots[slot]
+  if b then return b end
+  b = CreateFrame("Button", "BIGILUAEmplacement" .. slot, tete, "SecureActionButtonTemplate")
+  b:SetSize(1, 1)
+  b:SetPoint("BOTTOMLEFT", tete, "BOTTOMLEFT")
+  b:EnableMouse(false)
+  b:RegisterForClicks("AnyDown", "AnyUp")
+  b:SetAttribute("type", "action")
+  b:SetAttribute("action", slot)
+  b:SetAttribute("base", slot)
+  if slot <= 12 then b:SetAttribute("_childupdate-page", [[ self:SetAttribute("action", (tonumber(message) - 1) * 12 + self:GetAttribute("base")) ]]) end
+  b:SetScript("PostClick", function(_, _, down)
+    if down then for _, l in ipairs(lames) do if l.slot == slot then l.eclat = GetTime() end end end
+  end)
+  slots[slot] = b
+  return b
+end
+
+local function charge(l)
+  local s = l.slot and reel(l.slot)
+  local a = s and AB.HasAction(s)
+  l.vide = not a
+  l.nombre:SetText(a and (AB.IsConsumableAction(s) or ((AB.GetActionCharges(s) or {}).maxCharges or 0) > 1) and AB.GetActionDisplayCount(s) or "")
+  if not a then l.reste:Hide() l.icone:SetTexture(nil) l.barre:SetMinMaxValues(0, 1) l.barre:SetValue(1) return end
+  l.icone:SetTexture(AB.GetActionTexture(s))
+  local i = AB.GetActionCooldown(s)
+  l.froid = i and i.isActive and not i.isOnGCD
+  l.reste:SetShown(l.froid and true or false)
+  if l.froid then
+    l.lien:SetDuration(AB.GetActionCooldownDuration(s, true))
+    l.barre:SetTimerDuration(AB.GetActionCooldownDuration(s, true), Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
+    B.Note("recharge", "affichée" .. (InCombatLockdown() and " en combat" or " hors combat"))
+  else
+    l.barre:SetMinMaxValues(0, 1)
+    l.barre:SetValue(1)
+  end
+end
+local function teinte(l)
+  if l.vide then return end
+  local u, mana = AB.IsUsableAction(reel(l.slot))
+  l.icone:SetDesaturated(l.froid or not (u or mana))
+  if l.froid or not (u or mana) then l.icone:SetVertexColor(.6, .6, .6) elseif mana then l.icone:SetVertexColor(.4, .55, 1) else l.icone:SetVertexColor(1, 1, 1) end
+end
+local function tout() for i = 1, nb do charge(lames[i]) teinte(lames[i]) end end
+
+local function changePage(p)
+  if not pages[p] or not next(pages[p]) then p = "" end
+  page = p
+  for i = 1, nb do
+    local l, e = lames[i], pages[p][i]
+    l.slot = e and e.slot
+    l.loin = nil
+    l.touche:SetText(e and e.nom or "")
+    if p == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end
+  end
+  tout()
+end
+-- Un sort ou un objet tenu à la souris : les lames s'ouvrent pour le recevoir. Lu à chaque image, jamais mémorisé.
+local TENU = { spell = true, item = true, macro = true, petaction = true, mount = true, companion = true, battlepet = true, equipmentset = true, flyout = true }
+local function modificateur() return IsShiftKeyDown() and "SHIFT" or IsControlKeyDown() and "CTRL" or IsAltKeyDown() and "ALT" or "" end
+
+local function lame(i)
+  local l = CreateFrame("Frame", nil, vue)
+  l.barre = B.Barre(l, { 1, 1, 1 })
+  l.barre:SetAllPoints(l)
+  l.barre:SetOrientation("VERTICAL")
+  local t = l.barre:GetStatusBarTexture()
+  t:SetAlpha(0)
+  -- L'icône est coupée à la hauteur de la barre invisible : elle repousse avec la recharge sans que l'addon lise la durée.
+  local coupe = CreateFrame("Frame", nil, l)
+  coupe:SetClipsChildren(true)
+  coupe:SetPoint("TOPLEFT", t, "TOPLEFT")
+  coupe:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT")
+  l.icone = coupe:CreateTexture(nil, "ARTWORK")
+  l.icone:SetSize(66, 66)
+  l.icone:SetPoint("BOTTOM", l, "BOTTOM")
+  l.icone:SetTexCoord(.07, .93, .07, .93)
+  l.lueur = coupe:CreateTexture(nil, "OVERLAY")
+  l.lueur:SetAllPoints(l)
+  l.lueur:SetColorTexture(1, 1, 1)
+  l.lueur:SetBlendMode("ADD")
+  l.lueur:SetAlpha(0)
+  -- Coins arrondis, et l'emplacement en creux qui reste visible pendant la recharge.
+  l.creux = B.Lamelle(l, .02, .03, .04, .72)
+  B.Masque(l, false, l.icone, l.lueur)
+  -- Touche pressée : un jet de lumière monte de la lame.
+  l.jet = B.Lumiere(l, "cone", 90, 150, B.GLACE, 1, "BACKGROUND", -1) l.jet:SetPoint("BOTTOM", l, "BOTTOM", 10, 0) l.jet:SetAlpha(0)
+  l.touche = B.Texte(vue, 14, "CENTER")
+  -- Temps restant au milieu de la lame, écrit par le jeu.
+  local t2 = CreateFrame("Frame", nil, l)
+  t2:SetAllPoints()
+  l.reste = B.Texte(t2, 17, "CENTER")
+  l.reste:SetPoint("CENTER")
+  l.lien = C_DurationUtil.CreateDurationTextBinding()
+  local f = C_StringUtil.CreateSecondsFormatter()
+  f:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)
+  l.lien:SetFormatter(f)
+  l.lien:SetFontString(l.reste)
+  l.lien:SetEnabled(true)
+  l.nombre = B.Texte(coupe, 12, "RIGHT")
+  l.nombre:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", -1, 2)
+  l.eclat, l.l, l.z = -9, LARGE, 0
+  -- Zone de clic fixe : WoW interdit de bouger un vrai bouton en combat, seul le dessin bouge.
+  local c = CreateFrame("Button", "BIGILUALame" .. i, tete, "SecureActionButtonTemplate")
+  c:RegisterForClicks("AnyDown", "AnyUp")
+  c:SetAttribute("type", "action")
+  c:SetAttribute("_childupdate-page", [[ local b = self:GetAttribute("base") if b and b <= 12 then self:SetAttribute("action", (tonumber(message) - 1) * 12 + b) end ]])
+  c:SetScript("PostClick", function(_, _, down) if down then l.eclat = GetTime() end end)
+  c:SetScript("OnEnter", function(s)
+    if l.vide or not l.slot then return end
+    GameTooltip:SetOwner(s, "ANCHOR_NONE")
+    GameTooltip:SetPoint("BOTTOM", vue, "BOTTOM", 0, BAS + 110)
+    GameTooltip:SetAction(reel(l.slot))
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  l.clic = c
+  return l
+end
+
+local function rempli(slot)
+  if AB.HasAction(slot) then return true end
+  if slot <= 12 then for p = 7, 10 do if AB.HasAction((p - 1) * 12 + slot) then return true end end end
+end
+-- Les lames viennent des raccourcis du joueur : une par touche seule, puis une page par Maj, Ctrl, Alt.
+local function construit()
+  if InCombatLockdown() then B.aRefaire = true return end
+  ClearOverrideBindings(tete)
+  pages = { [""] = {}, SHIFT = {}, CTRL = {}, ALT = {} }
+  local base, reste = {}, {}
+  for _, b in ipairs(BARRES) do
+    for i = 1, 12 do
+      local slot = b[2] + i - 1
+      for _, k in ipairs({ GetBindingKey(b[1] .. i) }) do
+        local mod, nue = k:match("^(%u+)%-(.+)$")
+        if not pages[mod or ""] or (nue and nue:find("%u+%-.")) then mod = "autre" elseif not mod then nue = k end
+        local e = { slot = slot, nue = nue, nom = COURT[nue] or nue }
+        if not mod then
+          if not base[nue] then local p = pages[""] p[#p + 1] = e base[nue] = #p end
+        elseif mod ~= "autre" then reste[#reste + 1] = { mod, e } end
+        bouton(slot)
+        SetOverrideBindingClick(tete, false, k, "BIGILUAEmplacement" .. slot, "LeftButton")
+      end
+    end
+  end
+  nb = #pages[""]
+  local fin = { SHIFT = nb, CTRL = nb, ALT = nb }
+  for _, r in ipairs(reste) do
+    local i = base[r[2].nue]
+    if not i then fin[r[1]] = fin[r[1]] + 1 i = fin[r[1]] end
+    pages[r[1]][i] = r[2]
+  end
+  nb = math.max(nb, fin.SHIFT, fin.CTRL, fin.ALT)
+  -- Une place vide sur toutes les pages disparaît : pas de trou dans la rangée.
+  local n = 0
+  for i = 1, nb do
+    local plein = false
+    for _, p in pairs(pages) do if p[i] and rempli(p[i].slot) then plein = true end end
+    if plein and n < 24 then
+      n = n + 1
+      if n ~= i then for _, p in pairs(pages) do p[n], p[i] = p[i], nil end end
+    else for _, p in pairs(pages) do p[i] = nil end end
+  end
+  for i = n + 1, #lames do
+    lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot = nil
+    lames[i].clic:Hide()
+  end
+  nb = n
+  coeur = 0
+  for i = 1, nb do if pages[""][i] then coeur = i end end
+  if coeur == 0 then coeur = nb end
+  local large = coeur * (LARGE + ECART)
+  for i = 1, nb do
+    lames[i] = lames[i] or lame(i)
+    local c = lames[i].clic
+    c:Show()
+    c:ClearAllPoints()
+    c:SetSize(LARGE + ECART, HAUT + 26)
+    c:SetPoint("BOTTOM", tete, "BOTTOM", (i - .5) * (LARGE + ECART) - large / 2, BAS - 22)
+    local e = pages[""][i]
+    c:SetAttribute("base", e and e.slot or nil)
+    c:SetAttribute("type", e and "action" or nil)
+    c:SetAttribute("action", e and reel(e.slot) or nil)
+    for _, m in ipairs(MODS) do
+      local p, x = pages[m][i], m:lower()
+      c:SetAttribute(x .. "-type1", p and "action" or next(pages[m]) and "" or nil)
+      c:SetAttribute(x .. "-action1", p and p.slot or nil)
+    end
+  end
+  B.pages = pages
+  B.Note("lames", nb .. " lames, " .. #reste .. " raccourcis avec modificateur")
+  changePage(modificateur())
+  if B.RoueRemplit then B.RoueRemplit() end
+  B.Raccourcis(tete)
+end
+
+local function vieDe(u, barre)
+  barre:SetMinMaxValues(0, UnitHealthMax(u))
+  barre:SetValue(UnitHealth(u), Enum.StatusBarInterpolation.ExponentialEaseOut)
+end
+local function vie()
+  vieDe("player", ligne.vie)
+  ligne.mana:SetMinMaxValues(0, UnitPowerMax("player"))
+  ligne.mana:SetValue(UnitPower("player"), Enum.StatusBarInterpolation.ExponentialEaseOut)
+end
+local function dessine(_, dt)
+  local mx, my = B.Souris(vue)
+  mx = mx - vue:GetWidth() / 2
+  local combat = InCombatLockdown()
+  -- Après un Alt+Tab, le jeu oublie de dire que la touche est relâchée : on regarde nous-mêmes.
+  local m = modificateur()
+  if m ~= page and (m == "" or pages[m] and next(pages[m])) then changePage(m) end
+  local tenu = TENU[GetCursorInfo() or ""] or false
+  local demi = coeur * (LARGE + ECART) / 2
+  local pres = mx > -demi - 50 and mx < (page == "" and coeur or nb) * (LARGE + ECART) - demi + 50 and my < BAS + 90
+  local veut = (combat or pres or tenu or page ~= "" or B.db.lamesFixes) and 1 or 0
+  ouvert = B.Vers(ouvert, veut, dt, veut > ouvert and 11 or 4)
+  if ouvert < .004 then ouvert = 0 end
+  -- Trace : si les lames restent ouvertes au repos, le journal dit pourquoi.
+  if veut == 1 and not combat then
+    ligne.depuis = (ligne.depuis or 0) + dt
+    if ligne.depuis > 10 then B.Note("lames ouvertes au repos", "souris " .. tostring(pres) .. ", objet tenu " .. tostring(tenu) .. ", page « " .. page .. " », option " .. tostring(B.db.lamesFixes)) end
+  else ligne.depuis = 0 end
+  local t, total = GetTime(), -ECART
+  for i = 1, nb do
+    local l = lames[i]
+    local z = pres and math.max(0, 1 - math.abs(mx - ((i - .5) * (LARGE + ECART) - demi)) / 64) or 0
+    l.z = B.Vers(l.z, z, dt, 18)
+    local e = math.max(0, 1 - (t - l.eclat) / .4)
+    l.e = e * e
+    l.l = LARGE + (PLEIN - LARGE) * math.max(l.z, l.e)
+    if i <= coeur then total = total + l.l + ECART end
+  end
+  local x = -total / 2
+  for i = 1, nb do
+    local l = lames[i]
+    -- L'ouverture part du centre et gagne les bords.
+    local o = math.max(0, math.min(1, ouvert * 1.9 - math.abs(i - (nb + 1) / 2) / math.max(1, nb / 2) * .9))
+    l:SetSize(l.l, math.max(.1, (HAUT + 14 * math.max(l.z, l.e)) * o))
+    l:ClearAllPoints()
+    l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
+    l:SetAlpha(l.vide and 0 or o)
+    l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
+    l.lueur:SetAlpha(l.e * .5)
+    l.jet:SetAlpha(l.e) l.jet:SetSize(110, 130 + 190 * (1 - l.e))
+    l.touche:ClearAllPoints()
+    l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
+    l.touche:SetAlpha(l.vide and 0 or o * .9)
+    x = x + l.l + ECART
+  end
+  local w = 190 + (math.max(total, 300) - 190) * ouvert
+  for _, b in ipairs({ ligne.vie, ligne.mana }) do b:SetWidth(w) end
+  ligne.vie:ClearAllPoints() ligne.vie:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS)
+  ligne.mana:ClearAllPoints() ligne.mana:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS - 6)
+  B.ouvert = ouvert
+  -- Au repos il ne reste rien : la vie manquante se lit sur ton cadre.
+  ligne.vie:SetAlpha(ouvert)
+  ligne.mana:SetAlpha(ouvert)
+  ligne.dock:SetSize(math.max(total, 200) + 24, 34 + HAUT * ouvert + 14)
+  ligne.dock:SetAlpha(ouvert)
+end
+
+B.modules[#B.modules + 1] = { "lames", function()
+  vue = B.Racine("BIGILUAVue", "tailleLames", "lames")
+  sec = B.Racine("BIGILUASecurise", "tailleLames", "lames")
+  B.Poignee("lames", "Les lames", vue, "BOTTOM", 0, BAS - 24, 600, 90)
+  tete = CreateFrame("Frame", "BIGILUATete", sec, "SecureHandlerStateTemplate")
+  tete:SetAllPoints(sec)
+  tete:SetAttribute("_onstate-page", [[ control:ChildUpdate("page", newstate) self:CallMethod("Posture", newstate) ]])
+  tete.Posture = B.Garde("posture", function(_, p) bonus = tonumber(p) or 1 tout() end)
+
+  for _, n in ipairs({ "MainActionBar", "MainMenuBar", "StatusTrackingBarManager" }) do B.Cacher(_G[n], true) end
+  for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar",
+    "PlayerFrame", "TargetFrame", "PlayerCastingBarFrame" }) do B.Cacher(_G[n]) end
+
+  -- Le socle de verre qui porte les lames.
+  ligne.dock = CreateFrame("Frame", nil, vue)
+  ligne.dock:SetPoint("BOTTOM", vue, "BOTTOM", 0, BAS - 34)
+  ligne.dock:SetFrameLevel(1)
+  B.Ombre(ligne.dock, .4)
+  B.Lamelle(ligne.dock, B.FOND[1], B.FOND[2], B.FOND[3], .5)
+  ligne.vie = B.BarreRonde(vue, B.VIE, 3, 30) ligne.vie:SetHeight(4)
+  ligne.mana = B.BarreRonde(vue, B.GLACE, 3) ligne.mana:SetHeight(4)
+
+  construit()
+  RegisterStateDriver(tete, "page", "[bonusbar:1]7;[bonusbar:2]8;[bonusbar:3]9;[bonusbar:4]10;1")
+
+  local e = CreateFrame("Frame")
+  for _, n in ipairs({ "UPDATE_BINDINGS", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "MODIFIER_STATE_CHANGED", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN",
+    "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "PLAYER_ENTERING_WORLD" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER" }) do e:RegisterUnitEvent(n, "player") end
+  -- Nos propres redirections déclenchent aussi UPDATE_BINDINGS : une seule reconstruction à la fois.
+  local function refais()
+    if B.enCours then return end
+    B.enCours, B.aRefaire = true, false
+    C_Timer.After(.3, B.Garde("raccourcis", function() construit() C_Timer.After(.2, function() B.enCours = false end) end))
+  end
+  e:SetScript("OnEvent", B.Garde("lames", function(_, n)
+    if n == "UPDATE_BINDINGS" or (n == "PLAYER_REGEN_ENABLED" and B.aRefaire) then
+      refais()
+      if n == "PLAYER_REGEN_ENABLED" then tout() vie() end
+    elseif n == "MODIFIER_STATE_CHANGED" then
+      local m = modificateur()
+      if m ~= page then changePage(m) if InCombatLockdown() then B.Note("page en combat", m) end end
+    elseif n:find("^UNIT_") then vie()
+    else
+      tout()
+      vie()
+      if n == "ACTIONBAR_SLOT_CHANGED" then if InCombatLockdown() then B.aRefaire = true else refais() end end
+      if n == "PLAYER_REGEN_DISABLED" then B.Note("vie en combat", issecretvalue(UnitHealth("player")) and "secrète, affichée quand même" or "lisible") end
+    end
+  end))
+  -- La fin d'une recharge n'envoie pas toujours d'événement.
+  C_Timer.NewTicker(.2, B.Garde("recharges", function()
+    for i = 1, nb do
+      local l = lames[i]
+      -- Trop loin de la cible : la touche passe au rouge.
+      local p = nil
+      if l.slot and not l.vide then p = AB.IsActionInRange(reel(l.slot), "target") end
+      local loin = B.Connu(p) and p == false
+      if loin ~= l.loin then
+        l.loin = loin
+        if loin then l.touche:SetTextColor(1, .3, .25) elseif page == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end
+      end
+      if l.froid and not l.vide then
+        local c = AB.GetActionCooldown(reel(l.slot))
+        if not (c.isActive and not c.isOnGCD) then charge(l) teinte(l) l.eclat = GetTime() - .12 end
+      end
+    end
+  end))
+  vie()
+  vue:SetScript("OnUpdate", B.Garde("dessin des lames", dessine))
+end }

@@ -1,0 +1,6 @@
+# Code de Blizzard et maquettes avec ses images : jamais distribués.
+reference/
+maquettes/
+__pycache__/
+*.pyc
+Thumbs.db

@@ -1,0 +1,157 @@
+local _, B = ...
+-- Journal : tes quêtes à gauche, la quête choisie à droite. La carte reste à OpenMap.
+B.ModuleFenetre("journal", function()
+  local f, choisie, sur, maj = nil, nil, false, nil
+  local function quetes()
+    local l, trouve, titre = {}, false, nil
+    for i = 1, (C_QuestLog.GetNumQuestLogEntries()) do
+      local q = C_QuestLog.GetInfo(i)
+      if q and q.isHeader then titre = { titre = q.title, replie = q.isCollapsed, index = i } l[#l + 1] = titre
+      elseif q and not q.isHidden and not q.isTask then
+        q.index = i
+        q.prete = C_QuestLog.IsComplete(q.questID)
+        q.suivie = C_QuestLog.GetQuestWatchType(q.questID) ~= nil
+        l[#l + 1] = q
+        if q.questID == choisie then trouve = true end
+      end
+    end
+    for i = #l, 1, -1 do if l[i].titre and not l[i].replie and (not l[i + 1] or l[i + 1].titre and not l[i + 1].questID) then table.remove(l, i) end end
+    if not trouve then choisie = nil for _, q in ipairs(l) do if q.questID then choisie = q.questID break end end end
+    return l
+  end
+  local function detail(q, neuf)
+    f.Montre(f.fiche, q ~= nil) f.actions:SetShown(q ~= nil) f.vide:SetShown(q == nil)
+    if not q then return end
+    if C_QuestLog.GetSelectedQuest() ~= q.questID then C_QuestLog.SetSelectedQuest(q.questID) end
+    local recit, resume = GetQuestLogQuestText(q.index)
+    f.nom:SetText(q.title)
+    local n = C_QuestLog.GetQuestDifficultyLevel(q.questID)
+    local c = GetQuestDifficultyColor(n)
+    f.niv:SetText("Niveau " .. n .. ((q.suggestedGroup or 0) > 1 and "   groupe de " .. q.suggestedGroup or "")) f.niv:SetTextColor(c.r, c.g, c.b)
+    f.resume:SetText(resume or "")
+    local y = (f.resume:GetStringHeight() or 20) + 30
+    local o = C_QuestLog.GetQuestObjectives(q.questID) or {}
+    -- Chaque objectif est une étape : son compte en grand, sa lame qui se remplit.
+    for i = 1, math.max(#o, #f.buts) do
+      local b = f.buts[i]
+      if not b then
+        b = CreateFrame("Frame", nil, f.zone.c) b:SetSize(880, 64)
+        b.n = B.Texte(b, 42, "RIGHT", "Light") b.n:SetPoint("RIGHT", b, "LEFT", 118, 2)
+        b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 146, 10) b.t:SetSize(700, 22) b.t:SetWordWrap(false)
+        b.j = B.BarreRonde(b, B.GLACE, nil, 60) b.j:SetSize(700, 10) b.j:SetPoint("LEFT", 142, -16)
+        b.halo = B.Lumiere(b, "lueur", 260, 110, B.GLACE, .22, "BACKGROUND") b.halo:SetPoint("CENTER", b, "LEFT", 80, 0)
+        function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("TOPLEFT", 70 * (1 - v), -b.y) end
+        f.buts[i] = b
+      end
+      b:SetShown(o[i] ~= nil)
+      if o[i] then
+        b.y = y y = y + 72
+        b:ClearAllPoints()
+        if neuf then B.Tween(b, "m_e", 0, 1, .5, b.Entre, .08 + i * .06) b.Entre(nil, 0) else b.Entre(nil, 1) end
+        local a, m = o[i].numFulfilled or 0, math.max(1, o[i].numRequired or 1)
+        -- Le compte est déjà en grand à gauche : on l'enlève du texte.
+        b.t:SetText(((o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
+        b.n:SetText(m > 1 and a .. "|cff7d8d98/" .. m .. "|r" or o[i].finished and "1" or "0")
+        local k = o[i].finished and { .56, .88, .64 } or B.GLACE
+        b.n:SetTextColor(k[1], k[2], k[3]) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetVertexColor(k[1], k[2], k[3], .22)
+        if o[i].finished then b.t:SetTextColor(k[1], k[2], k[3]) else b.t:SetTextColor(1, 1, 1) end
+        b.j:SetMinMaxValues(0, m)
+        if neuf then B.Tween(b.j, "m_v", 0, a, .9, function(_, v) b.j:SetValue(v) end, .15 + i * .06) else b.j.m_v = a b.j:SetValue(a) end
+      end
+    end
+    -- Récompenses.
+    local r = {}
+    for i = 1, GetNumQuestLogChoices(q.questID) or 0 do local nom, icone, nb, ql = GetQuestLogChoiceInfo(i) r[#r + 1] = { icone, ql, nb, "choice", i, nom } end
+    for i = 1, GetNumQuestLogRewards(q.questID) or 0 do local nom, icone, nb, ql = GetQuestLogRewardInfo(i, q.questID) r[#r + 1] = { icone, ql, nb, "reward", i, nom } end
+    local gain = {}
+    local xp, or_ = GetQuestLogRewardXP(q.questID) or 0, GetQuestLogRewardMoney(q.questID) or 0
+    if xp > 0 then gain[#gain + 1] = BreakUpLargeNumbers(xp) .. " XP" end
+    if or_ > 0 then gain[#gain + 1] = B.Argent(or_) end
+    y = y + 12
+    f.gain:ClearAllPoints() f.gain:SetPoint("TOPLEFT", 2, -y) f.gain:SetText(#gain > 0 and table.concat(gain, "      ") or #r > 0 and "Récompenses" or "")
+    if #gain > 0 or #r > 0 then y = y + 36 end
+    for i = 1, math.max(#r, #f.prix) do
+      local b = f.prix[i]
+      if not b then
+        b = CreateFrame("Button", nil, f.zone.c) b:SetSize(68, 58) b.c = B.Case(b, 68, 58) b.c:SetPoint("CENTER")
+        local function leve(_, v) b.c:SetScale(1 + .12 * v) end
+        b:SetScript("OnEnter", function() B.Ressort(b, "m_z", 1, leve, 420, 18) GameTooltip:SetOwner(b, "ANCHOR_RIGHT") GameTooltip:SetQuestLogItem(b.o[4], b.o[5], choisie) GameTooltip:Show() end)
+        b:SetScript("OnLeave", function() B.Ressort(b, "m_z", 0, leve) GameTooltip:Hide() end)
+        f.prix[i] = b
+      end
+      b:SetShown(r[i] ~= nil)
+      if r[i] then b.o = r[i] b.c.Met(r[i][1], r[i][2], r[i][3]) b:ClearAllPoints() b:SetPoint("TOPLEFT", (i - 1) * 64, -y) end
+    end
+    if #r > 0 then y = y + 78 end
+    f.recit:ClearAllPoints() f.recit:SetPoint("TOPLEFT", 2, -y) f.recit:SetText(recit or "")
+    f.zone.Hauteur(y + (f.recit:GetStringHeight() or 100) + 20)
+    f.suivre.t:SetText(q.suivie and "Ne plus suivre" or "Suivre")
+    f.partager.eteint = not (C_QuestLog.IsPushableQuest(q.questID) and IsInGroup()) f.partager.Peint()
+    f.lacher.t:SetText(sur and "Oui, abandonner" or "Abandonner")
+    f.lacher.eteint = not C_QuestLog.CanAbandonQuest(q.questID) f.lacher.Peint()
+  end
+  local courante, montree
+  function maj(_, neuf)
+    local l = quetes()
+    f.liste.Donne(l, neuf)
+    courante = nil
+    for _, q in ipairs(l) do if q.questID and q.questID == choisie then courante = q end end
+    -- Nouvelle quête choisie : la fiche se rejoue.
+    local change = neuf or montree ~= choisie
+    montree = choisie
+    if change and not neuf then B.Tween(f.fiche, "vu", 0, 1, .3, function() f.sale = true end) end
+    detail(courante, change)
+    local _, nb = C_QuestLog.GetNumQuestLogEntries()
+    f.detail:SetText(nb .. " en cours")
+  end
+  f = B.Fen({ cle = "journal", titre = "Quêtes", scene = "plein", maj = B.Garde("journal", maj), evs = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "GROUP_ROSTER_UPDATE" } })
+  local bl = f.Bloc(500, 720, "TOPLEFT", 112, -210, { duree = .3 })
+  f.liste = B.Liste(bl, 500, 720, 40, function(r)
+    r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 2, 0) r.lame:SetSize(6, 28) B.Lamelle(r.lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+    r.g = B.Lumiere(r, "fuite", 400, 36, B.GLACE, .22, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0)
+    B.Survol(r, nil, .13)
+    r.t = B.Texte(r, 18, "LEFT") r.t:SetHeight(22) r.t:SetWordWrap(false)
+    r.n = B.Texte(r, 17, "RIGHT", "SemiBold") r.n:SetPoint("RIGHT", -20, 0)
+    r.m_s = 0
+    function r.Choix(_, v) local a = math.max(0, math.min(1, v)) r.lame:SetAlpha(a) r.g:SetAlpha(a * .24) if r.donnee and not r.donnee.titre then r.t:SetPoint("LEFT", 14 + 14 * v, 0) end end
+    r:SetScript("OnClick", function()
+      local q = r.donnee
+      if q.titre then if q.replie then ExpandQuestHeader(q.index) else CollapseQuestHeader(q.index) end maj() return end
+      if IsShiftKeyDown() then if q.suivie then C_QuestLog.RemoveQuestWatch(q.questID) else C_QuestLog.AddQuestWatch(q.questID) end end
+      choisie, sur = q.questID, false f.zone.Haut() maj()
+    end)
+  end, function(r, q)
+    r.t:ClearAllPoints()
+    r.t:SetFont(q.titre and B.POLICE:gsub("Medium", "Light") or B.POLICE, q.titre and 24 or 18, "")
+    r.t:SetWidth(q.titre and 400 or 330)
+    r.t:SetText((q.suivie and "|cff8edce8•|r " or "") .. (q.titre or q.title))
+    if q.titre then r.m_s = 0 r.Choix(nil, 0) r.t:SetPoint("LEFT", 4, -4) r.t:SetTextColor(.64, .71, .75) r.n:SetText(q.replie and "+" or "")
+    else
+      r.t:SetPoint("LEFT", 14, 0)
+      B.Ressort(r, "m_s", q.questID == choisie and 1 or 0, r.Choix)
+      if q.prete then r.t:SetTextColor(.56, .88, .64) else r.t:SetTextColor(1, 1, 1) end
+      local c = GetQuestDifficultyColor(q.level) r.n:SetText(q.prete and "à rendre" or q.level)
+      if q.prete then r.n:SetTextColor(.56, .88, .64) else r.n:SetTextColor(c.r, c.g, c.b) end
+    end
+  end, 1, 3, true)
+  f.liste:SetPoint("TOPLEFT")
+  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("LEFT", 700, 60) f.vide:SetText("Aucune quête en cours.") f.vide:SetTextColor(.64, .71, .75)
+  f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 80, delai = .08, prof = -6 })
+  f.nom = B.Texte(f.fiche, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, 0) f.nom:SetSize(930, 56) f.nom:SetWordWrap(false)
+  f.niv = B.Texte(f.fiche, 18, "LEFT") f.niv:SetPoint("TOPLEFT", 3, -60)
+  local trait = B.Lumiere(f.fiche, "fuite", 900, 2, B.GLACE, .8) trait:SetPoint("TOPLEFT", 0, -92)
+  f.zone = B.Zone(f.fiche, 940, 580) f.zone:SetPoint("TOPLEFT", 0, -112)
+  local z = f.zone.c
+  f.resume = B.Texte(z, 20, "LEFT") f.resume:SetPoint("TOPLEFT", 2, 0) f.resume:SetWidth(860) f.resume:SetSpacing(5)
+  f.gain = B.Texte(z, 24, "LEFT", "Light") f.gain:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
+  f.recit = B.Texte(z, 17, "LEFT") f.recit:SetWidth(820) f.recit:SetSpacing(6) f.recit:SetTextColor(.64, .71, .75)
+  f.buts, f.prix = {}, {}
+  f.actions = CreateFrame("Frame", nil, f.fiche) f.actions:SetPoint("BOTTOMLEFT", 0, 8) f.actions:SetSize(900, 40)
+  f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")
+  f.partager = B.Bouton(f.actions, 140, 40, "Partager", function() QuestLogPushQuest(courante.index) end) f.partager:SetPoint("LEFT", 176, 0)
+  f.lacher = B.Bouton(f.actions, 180, 40, "Abandonner", function()
+    if not sur then sur = true maj() C_Timer.After(4, function() if sur then sur = false f.Rafraichit() end end) return end
+    sur = false
+    C_QuestLog.SetSelectedQuest(choisie) C_QuestLog.SetAbandonQuest() C_QuestLog.AbandonQuest()
+  end) f.lacher:SetPoint("LEFT", 322, 0)
+end)
