@@ -9,6 +9,7 @@ local COURT = { BUTTON3 = "S3", BUTTON4 = "S4", BUTTON5 = "S5", SPACE = "Esp", M
 
 local vue, sec, tete, lames, slots, pages, nb = nil, nil, nil, {}, {}, {}, 0
 local ouvert, page, bonus = 0, "", 1
+local TENUE = .28 -- durée d'éclairage après un appui, supérieure à l'intervalle entre deux appuis rapides
 local ligne = {}
 local coeur = 0 -- nombre de lames de la page sans modificateur : c'est elle qui est centrée
 
@@ -35,6 +36,25 @@ local function bouton(slot)
   return b
 end
 
+-- isOnGCD n'est fiable que pendant SPELL_UPDATE_COOLDOWN : l'état est relevé à cet instant et réutilisé ailleurs.
+-- Sans cela, la recharge globale serait prise pour la recharge du sort.
+local recharge, releveA = {}, 0
+local function releve()
+  releveA = GetTime()
+  for _, p in pairs(pages) do for _, e in pairs(p) do
+    local s = reel(e.slot)
+    if AB.HasAction(s) then local i = AB.GetActionCooldown(s) recharge[s] = i and i.isActive and not i.isOnGCD or false else recharge[s] = nil end
+  end end
+end
+local function enRecharge(s)
+  local i = AB.GetActionCooldown(s)
+  if not (i and i.isActive) then recharge[s] = false return false end
+  if recharge[s] == nil then recharge[s] = not i.isOnGCD
+  -- Toujours active alors que la recharge globale est terminée : vraie recharge (objets, dont l'événement peut manquer).
+  elseif not recharge[s] and GetTime() - releveA > 1.7 then recharge[s] = true end
+  return recharge[s]
+end
+
 local function charge(l)
   local s = l.slot and reel(l.slot)
   local a = s and AB.HasAction(s)
@@ -42,8 +62,9 @@ local function charge(l)
   l.nombre:SetText(a and (AB.IsConsumableAction(s) or ((AB.GetActionCharges(s) or {}).maxCharges or 0) > 1) and AB.GetActionDisplayCount(s) or "")
   if not a then l.reste:Hide() l.icone:SetTexture(nil) l.barre:SetMinMaxValues(0, 1) l.barre:SetValue(1) return end
   l.icone:SetTexture(AB.GetActionTexture(s))
-  local i = AB.GetActionCooldown(s)
-  l.froid = i and i.isActive and not i.isOnGCD
+  local avant = l.froid
+  l.froid = enRecharge(s)
+  if l.froid and not avant then l.debut = GetTime() end
   l.reste:SetShown(l.froid and true or false)
   if l.froid then
     l.lien:SetDuration(AB.GetActionCooldownDuration(s, true))
@@ -244,9 +265,10 @@ local function dessine(_, dt)
     local l = lames[i]
     local z = pres and math.max(0, 1 - math.abs(mx - ((i - .5) * (LARGE + ECART) - demi)) / 64) or 0
     l.z = B.Vers(l.z, z, dt, 18)
-    local e = math.max(0, 1 - (t - l.eclat) / .4)
-    l.e = e * e
-    l.l = LARGE + (PLEIN - LARGE) * math.max(l.z, l.e)
+    -- Appui : éclairage seul, sans changement de largeur. Des appuis rapprochés prolongent l'éclairage au lieu de le relancer.
+    l.e = B.Vers(l.e or 0, t - l.eclat < TENUE and 1 or 0, dt, t - l.eclat < TENUE and 30 or 8)
+    if l.e < .004 then l.e = 0 end
+    l.l = LARGE + (PLEIN - LARGE) * l.z
     if i <= coeur then total = total + l.l + ECART end
   end
   local x = -total / 2
@@ -254,13 +276,13 @@ local function dessine(_, dt)
     local l = lames[i]
     -- L'ouverture part du centre et gagne les bords.
     local o = math.max(0, math.min(1, ouvert * 1.9 - math.abs(i - (nb + 1) / 2) / math.max(1, nb / 2) * .9))
-    l:SetSize(l.l, math.max(.1, (HAUT + 14 * math.max(l.z, l.e)) * o))
+    l:SetSize(l.l, math.max(.1, (HAUT + math.max(14 * l.z, 5 * l.e)) * o))
     l:ClearAllPoints()
     l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
     l:SetAlpha(l.vide and 0 or o)
     l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
-    l.lueur:SetAlpha(l.e * .5)
-    l.jet:SetAlpha(l.e) l.jet:SetSize(110, 130 + 190 * (1 - l.e))
+    l.lueur:SetAlpha(l.e * .38)
+    l.jet:SetAlpha(l.e * .7) l.jet:SetSize(80, 150)
     l.touche:ClearAllPoints()
     l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
     l.touche:SetAlpha(l.vide and 0 or o * .9)
@@ -325,6 +347,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       if m ~= page then changePage(m) if InCombatLockdown() then B.Note("page en combat", m) end end
     elseif n:find("^UNIT_") then vie()
     else
+      if n == "SPELL_UPDATE_COOLDOWN" then releve() end
       tout()
       vie()
       if n == "ACTIONBAR_SLOT_CHANGED" then if InCombatLockdown() then B.aRefaire = true else refais() end end
@@ -343,9 +366,9 @@ B.modules[#B.modules + 1] = { "lames", function()
         l.loin = loin
         if loin then l.touche:SetTextColor(1, .3, .25) elseif page == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end
       end
-      if l.froid and not l.vide then
-        local c = AB.GetActionCooldown(reel(l.slot))
-        if not (c.isActive and not c.isOnGCD) then charge(l) teinte(l) l.eclat = GetTime() - .12 end
+      if not l.froid and l.slot and not l.vide and enRecharge(reel(l.slot)) then charge(l) teinte(l)
+      elseif l.froid and not l.vide then
+        if not enRecharge(reel(l.slot)) then charge(l) teinte(l) if GetTime() - (l.debut or 0) > 2 then l.eclat = GetTime() - .1 end end
       end
     end
   end))
