@@ -12,7 +12,7 @@ local function sources(t)
   for i, j in ipairs(J) do
     local v = (t == "Interrupts" or t == "Dispels") and math.max(0, 6 - i) or math.floor(j[3] * (PART[t] or 1))
     tout, haut = tout + v, math.max(haut, v)
-    l[i] = { name = s(j[1]), sourceGUID = s(i == 1 and "Player-player" or "Player-" .. j[1]), classFilename = j[2], isLocalPlayer = j[5] or false, totalAmount = s(v), amountPerSecond = s(math.floor(j[4] * (PART[t] or 1))), deathRecapID = 0 }
+    l[i] = { name = s(j[1]), sourceGUID = s(i == 1 and "Player-player" or "Player-" .. j[1]), classFilename = j[2], isLocalPlayer = j[5] or false, totalAmount = s(v), amountPerSecond = s(j[4] * (PART[t] or 1) + 1 / 3), deathRecapID = 0 }
   end
   return l, haut, tout
 end
@@ -35,7 +35,7 @@ C_DamageMeter = {
 C_DeathRecap = { HasRecapEvents = function(id) return id == 7 end, GetRecapMaxHealth = function() return 5000 end, GetRecapEvents = function() return { { spellId = 133, spellName = "Marteau de fureur", sourceName = "Ragnaros", amount = 3200, currentHP = 0, timestamp = 100 }, { spellId = 116, spellName = "Lave", sourceName = "Ragnaros", amount = 1400, currentHP = 3200, timestamp = 98.4 }, { spellName = nil, sourceName = "Fils des flammes", amount = 400, currentHP = 4600, timestamp = 96 } } end }
 local MENACES = { player = { false, 1, 82, 90, 41000 }, party1 = { true, 3, 100, 100, 50000 }, party2 = { false, 0, 34, 40, 17000 } }
 function UnitDetailedThreatSituation(u) local m = MENACES[u] if m then return s(m[1]), s(m[2]), s(m[3]), s(m[4]), s(m[5]) end end
-function AbbreviateNumbers(v) local c = issecretvalue(v) if c then v = CLAIR[v] end local r = v >= 1e6 and ("%.1f M"):format(v / 1e6) or v >= 1e4 and ("%.0f k"):format(v / 1e3) or ("%.0f"):format(v) r = r:gsub("%.", ",") return c and secret(r) or r end
+function AbbreviateNumbers(v) local c = issecretvalue(v) if c then v = CLAIR[v] end local r = v >= 1e6 and ("%.1f M"):format(v / 1e6) or v >= 1e4 and ("%.0f k"):format(v / 1e3) or ("%.0f"):format(v) if v < 1e4 then r = tostring(v) end r = r:gsub("%.", ",") return c and secret(r) or r end
 for c, v in pairs({ WARRIOR = { .78, .61, .43 }, HUNTER = { .67, .83, .45 }, WARLOCK = { .53, .53, .93 }, ROGUE = { 1, .96, .41 }, SHAMAN = { 0, .44, .87 }, PRIEST = { 1, 1, 1 }, PALADIN = { .96, .55, .73 } }) do RAID_CLASS_COLORS[c] = RAID_CLASS_COLORS[c] or { r = v[1], g = v[2], b = v[3] } end
 AddonCompartmentFrame = { registeredAddons = { { text = "BigiTools", icon = 134400, func = function() AUTRE = true end }, { text = "DBM", icon = 134401, func = function() end } } }
 if not Minimap then Minimap = CreateFrame("Frame", "Minimap", UIParent) end

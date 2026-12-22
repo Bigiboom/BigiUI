@@ -163,7 +163,7 @@ local function touches(p)
 end
 
 local function reglages(p)
-  local function option(cle) return function() return B.db[cle] end, function(v) B.db[cle] = v end end
+  local function option(cle, suite) return function() return B.db[cle] end, function(v) B.db[cle] = v if suite then suite() end end end
   for i, o in ipairs({
     { "Mon cadre toujours visible", "Sinon : combat, cible, blessure ou souris.", option("cadreFixe") },
     { "Groupe toujours visible", "Sinon : combat, blessé ou souris.", option("groupeFixe") },
@@ -180,8 +180,9 @@ local function reglages(p)
     { "Discussion épurée", "Au prochain rechargement.", option("discussion") },
     { "Messages privés en fenêtre", "Comme WIM. Au rechargement.", option("messagerie") },
     { "Messages ouverts en combat", "Sinon une pastille attend au bord.", option("messagesCombat") },
+    { "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", option("camera", B.Camera) },
     { "Fenêtres du jeu habillées", "Au prochain rechargement.", option("habillage") },
-  }) do coche(p, 0, -2 - (i - 1) * 37, o[1], o[2], o[3], o[4]) end
+  }) do coche(p, 0, -2 - (i - 1) * 35, o[1], o[2], o[3], o[4]) end
   local x = 370
   texte(p, 17, x, -8, "Touche de la roue")
   local b = bouton(p, 110, 34, "", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k B.RoueTouche() end) end)
@@ -291,6 +292,13 @@ function B.Fenetre(n)
   B.FenetreMaj()
 end
 
+-- Recul maximal de la caméra. Le curseur du jeu s'arrête à 2, le moteur accepte 4 ; le jeu peut baisser la valeur à la déconnexion, elle est donc reposée à chaque connexion.
+function B.Camera()
+  local cle = "cameraDistanceMaxZoomFactor"
+  C_CVar.SetCVar(cle, B.db.camera and "4" or C_CVar.GetCVarDefault(cle) or "1.9")
+  B.Note("caméra", "recul maximal " .. tostring(C_CVar.GetCVar(cle)))
+end
+B.modules[#B.modules + 1] = { "caméra", function() if B.db.camera then B.Camera() end end }
 B.modules[#B.modules + 1] = { "fenêtre", function()
   if B.db.vu then return end
   C_CVar.SetCVar("combinedBags", "1")

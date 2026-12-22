@@ -211,7 +211,7 @@ C_ActionBar.GetActionCharges = function(s) return { currentCharges = secret(2), 
 C_ActionBar.GetActionDisplayCount = function() return secret("12") end
 C_Container = { GetContainerNumFreeSlots = function() return 5 end, GetContainerNumSlots = function() return 16 end }
 CVARS = {}
-C_CVar = { GetCVarBool = function(k) return CVARS[k] == "1" end, SetCVar = function(k, v) CVARS[k] = v end }
+C_CVar = { GetCVarDefault = function() return '1.9' end, GetCVar = function(k) return CVARS[k] end, GetCVarBool = function(k) return CVARS[k] == "1" end, SetCVar = function(k, v) CVARS[k] = v end }
 C_UI = { Reload = function() RECHARGE = true end }
 UISpecialFrames, BINDING_NAME_MOVEFORWARD = {}, "Avancer"
 function UnitXP() return XP end function UnitXPMax() return 100000 end function UnitLevel(u) return u == "player" and NIVEAU or 57 end function GetMaxLevelForPlayerExpansion() return 60 end

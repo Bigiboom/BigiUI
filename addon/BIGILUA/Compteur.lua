@@ -73,10 +73,10 @@ B.modules[#B.modules + 1] = { "compteur", function()
     if m.menace then t:SetFormattedText("%.0f %%", x.totalAmount)
     elseif m.mort then t:SetText(x.deathTimeSeconds and B.Connu(x.deathTimeSeconds) and chrono(x.deathTimeSeconds) or "")
     elseif m.compte then t:SetFormattedText("%.0f", x.totalAmount)
-    elseif m.ps == 1 then t:SetFormattedText("%s", abrege(x.amountPerSecond))
+    elseif m.ps == 1 then t:SetFormattedText("%.0f", x.amountPerSecond)
     elseif m.ps then
-      if total and B.Connu(total) and B.Connu(x.totalAmount) and total > 0 then t:SetFormattedText("%s  |cffd3e0e7%s  %.0f %%|r", abrege(x.totalAmount), abrege(x.amountPerSecond), x.totalAmount / total * 100)
-      else t:SetFormattedText("%s  |cffd3e0e7%s|r", abrege(x.totalAmount), abrege(x.amountPerSecond)) end
+      if total and B.Connu(total) and B.Connu(x.totalAmount) and total > 0 then t:SetFormattedText("%s  |cffd3e0e7%.0f  %.0f %%|r", abrege(x.totalAmount), x.amountPerSecond, x.totalAmount / total * 100)
+      else t:SetFormattedText("%s  |cffd3e0e7%.0f|r", abrege(x.totalAmount), x.amountPerSecond) end
     else t:SetText(abrege(x.totalAmount)) end
   end
   local function nomSession()
@@ -341,7 +341,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
     if m.menace then
       for _, x in ipairs(l) do if B.Connu(x.name) and B.Connu(choix.nom) and x.name == choix.nom then cs = { { "Menace", ("%s"), x.brut and abrege(x.brut) or "" } } end end
     elseif not m.ennemi then
-      cs = { { "Dégâts", "%s", abrege(chiffre("DamageDone")) }, { "DPS", "%s", abrege(chiffre("Dps", true)) }, { "Soins", "%s", abrege(chiffre("HealingDone")) }, { "HPS", "%s", abrege(chiffre("Hps", true)) },
+      cs = { { "Dégâts", "%s", abrege(chiffre("DamageDone")) }, { "DPS", "%.0f", chiffre("Dps", true) }, { "Soins", "%s", abrege(chiffre("HealingDone")) }, { "HPS", "%.0f", chiffre("Hps", true) },
         { "Subis", "%s", abrege(chiffre("DamageTaken")) }, { "Évitables", "%s", abrege(chiffre("AvoidableDamageTaken")) }, { "Interruptions", "%.0f", chiffre("Interrupts") }, { "Dissipations", "%.0f", chiffre("Dispels") } }
     end
     for i, c in ipairs(d.f) do c:SetShown(cs[i] ~= nil) if cs[i] then c.n:SetText(cs[i][1]) c.v:SetFormattedText(cs[i][2], cs[i][3]) end end
@@ -370,7 +370,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
     C_ChatInfo.SendChatMessage(m.nom .. ", " .. nomSession():lower() .. (duree(s) and " (" .. duree(s) .. ")" or ""), canal)
     for i = 1, math.min(5, #s.combatSources) do
       local x = s.combatSources[i]
-      if B.Connu(x.name) then C_ChatInfo.SendChatMessage(("%d. %s : %s"):format(i, x.name, m.mort and chrono(x.deathTimeSeconds) or m.compte and tostring(x.totalAmount) or m.ps == 1 and abrege(x.amountPerSecond) or abrege(x.totalAmount) .. (m.ps and " (" .. abrege(x.amountPerSecond) .. " par seconde)" or "")), canal) end
+      if B.Connu(x.name) then C_ChatInfo.SendChatMessage(("%d. %s : %s"):format(i, x.name, m.mort and chrono(x.deathTimeSeconds) or m.compte and tostring(x.totalAmount) or m.ps == 1 and ("%.0f"):format(x.amountPerSecond) or abrege(x.totalAmount) .. (m.ps and (" (%.0f par seconde)"):format(x.amountPerSecond) or "")), canal) end
     end
   end
   maj = B.Garde("compteur", function(neuf) petit() K.Grand(neuf) end)
