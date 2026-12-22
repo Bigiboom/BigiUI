@@ -26,7 +26,25 @@ B.modules[#B.modules + 1] = { "messages", function()
   B.Messages = M
   local comptes, dernierRecu, dernierEcrit, poses = {}, nil, nil, {}
   local pastilles
-  local function complet(nom) if nom:find("-", 1, true) then return nom end local r = GetNormalizedRealmName() return r and nom .. "-" .. r or nom end
+  -- WoW Forever n'a pas de nom de serveur : il est vide, et un tiret seul rendrait le joueur introuvable.
+  local function complet(nom)
+    nom = nom:gsub("%-+$", "")
+    if nom:find("-", 1, true) then return nom end
+    local r = GetNormalizedRealmName()
+    return r and r ~= "" and nom .. "-" .. r or nom
+  end
+  -- Jusqu'à la 0.9.1, des conversations ont été rangées sous « Nom- » : on les remet sous le vrai nom.
+  local abimees = {}
+  for k, c in pairs(base) do if not c.bnet and k:find("%-$") then abimees[#abimees + 1] = k end end
+  for _, k in ipairs(abimees) do
+    local c = base[k]
+    base[k] = nil
+    c.nom = complet(c.nom)
+    local cle = c.nom:lower()
+    local d = base[cle]
+    if d then for _, x in ipairs(d.l) do c.l[#c.l + 1] = x end table.sort(c.l, function(a, b) return a.t < b.t end) c.vu = (c.vu or 0) + (d.vu or 0) end
+    base[cle] = c
+  end
   local function conv(cle, nom, bnet)
     local c = base[cle]
     if not c then c = { nom = nom, bnet = bnet, l = {} } base[cle] = c end

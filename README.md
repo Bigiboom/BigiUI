@@ -47,7 +47,7 @@ Les réglages s'ouvrent depuis le menu en bas à droite. L'option « Animations 
 
 ## État
 
-Version 0.9.1, en développement. Les tests passent dans le simulateur ; la 0.9 n'a pas encore été jouée en vrai.
+Version 0.9.2, en développement. Les tests passent dans le simulateur ; la 0.9 n'a pas encore été jouée en vrai.
 
 Si l'addon **WIM** est actif, la messagerie de BIGILUA lui laisse la place : désactive WIM pour l'essayer.
 

@@ -186,9 +186,10 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     for i = 1, 2 do if groupes[i]:IsShown() then for _, c in ipairs(groupes[i].l) do if UnitExists(c.u) then c:SetAlphaFromBoolean((UnitInRange(c.u)), 1, .45) end end end end
   end))
   e:SetScript("OnUpdate", B.Garde("affichage du groupe", function(_, dt)
-    for _, k in ipairs(groupes) do
+    for i, k in ipairs(groupes) do
       if k:IsShown() then
-        local montre = InCombatLockdown() or B.db.groupeFixe or k:IsMouseOver(60, -60, -60, 60)
+        -- « Toujours visible » vaut pour le groupe et le raid ; familier et focus gardent leur effacement.
+        local montre = InCombatLockdown() or B.db.groupeFixe and i <= 2 or k:IsMouseOver(60, -60, -60, 60)
         if not montre then for _, c in ipairs(k.l) do if c.blesse and UnitExists(c.u) then montre = true end end end
         k.o = B.Vers(k.o, montre and 1 or 0, dt, montre and 12 or 3)
         k:SetAlpha(k.o)

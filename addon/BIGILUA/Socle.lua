@@ -133,7 +133,9 @@ ev:SetScript("OnEvent", function(_, e, a, b)
     B.db.journal = B.attente or {}
     -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
     if (B.db.version or 0) < 4 then B.db.cadreFixe, B.db.menu, B.db.tailleCarte, B.db.version = nil, nil, nil, 4 end
-    for k, v in pairs({ roue = "T", menu = false, lamesFixes = false, degatsCombat = true, cadreFixe = false, groupeFixe = false, quetes = true, fenetres = true, anims = true, moments = true, plaques = true, habillage = true, discussion = true, messagerie = true, messagesCombat = true, tailleMessages = 1,
+    -- Le groupe et le raid restent affichés : c'est le réglage de départ, y compris pour qui avait déjà l'addon.
+    if B.db.version < 5 then B.db.groupeFixe, B.db.version = nil, 5 end
+    for k, v in pairs({ roue = "T", menu = false, lamesFixes = false, degatsCombat = true, cadreFixe = false, groupeFixe = true, quetes = true, fenetres = true, anims = true, moments = true, plaques = true, habillage = true, discussion = true, messagerie = true, messagesCombat = true, tailleMessages = 1,
       tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, places = {} }) do
       if B.db[k] == nil then B.db[k] = v end
     end
