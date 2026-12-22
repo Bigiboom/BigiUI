@@ -453,7 +453,7 @@ B.ModuleFenetre("carte", function()
     local function vu(r) return r[3] > x0 and r[1] < x1 and r[4] > y0 and r[2] < y1 end
     for _, f in ipairs(feuilles) do f.op = 0 end
     local parTuile = V.unite and SOL * V.unite * e or 0
-    local relief = not V.plan and filtre("Relief") and lisse((parTuile - 250) / 190) or 0
+    local relief = not V.plan and filtre("Relief") and lisse((parTuile - 150) / 65) or 0
     if V.plan then
       if V.plan.f then V.plan.f.op = 1 end
       nuit:SetAlpha(1)
@@ -859,7 +859,7 @@ B.ModuleFenetre("carte", function()
     local o = B.Image(b, "orbite", 44, "BORDER") o:SetPoint("CENTER") o:SetVertexColor(.6, .75, .82) o:SetAlpha(.4)
     return b
   end
-  local suisG = bouton(1, "viseur", "Suivre le personnage", function() V.Suis() V.be = max(V.be, 14) end)
+  local suisG = bouton(1, "viseur", "Suivre le personnage", function() V.Suis() V.be = max(V.be, 12.5) end)
   bouton(2, "reduit", "Petit format, pour continuer à jouer", function() B.CarteOuvre("petite") end)
   bouton(3, "mappe", "Monde entier", function() if V.plan then V.Plan() end V.Va(W / 2, H / 2, 0) end)
   bouton(4, "scroll-text", "Ouvrir la carte du jeu", function() if InCombatLockdown() then return end f.temoin:Hide() ToggleWorldMap() end)
