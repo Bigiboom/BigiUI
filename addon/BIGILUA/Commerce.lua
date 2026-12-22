@@ -7,7 +7,7 @@ local function ligne(r, h)
   B.Survol(r, nil, .26)
   r.c = B.Case(r, h * 1.2, h) r.c:SetPoint("LEFT")
   r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("TOPLEFT", h * 1.2 + 12, -h / 2 + 21) r.t:SetSize(r.large - h * 1.2 - 40, 21) r.t:SetWordWrap(false)
-  r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", h * 1.2 + 8, -h / 2 - 3) r.s:SetSize(r.large - h * 1.2 - 40, 18) r.s:SetWordWrap(false) r.s:SetTextColor(.64, .71, .75)
+  r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", h * 1.2 + 8, -h / 2 - 3) r.s:SetSize(r.large - h * 1.2 - 40, 18) r.s:SetWordWrap(false) r.s:SetTextColor(.73, .8, .84)
   local function zoom(_, v) r.c:SetScale(1 + .08 * v) end
   r:HookScript("OnEnter", function() B.Ressort(r, "m_i", 1, zoom, 420, 18) end)
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -21,6 +21,7 @@ local function hote(f)
   f.hote = B.Modele(b, 520, 750, "npc") f.hote:SetPoint("BOTTOM", -10, 44) f.hote:SetFrameLevel(b:GetFrameLevel() + 3)
   f.socle = s
 end
+B.Ligne, B.Hote = ligne, hote
 local function nomme(r, nom, q) r.t:SetText(nom or "") r.t:SetTextColor(B.Qualite(q)) end
 
 B.ModuleFenetre("marchand", function()
@@ -90,14 +91,14 @@ B.ModuleFenetre("marchand", function()
     f.gris.t:SetText(gris > 0 and "Vendre le gris (" .. gris .. ")" or "Rien de gris à vendre")
     f.gris.eteint = gris == 0 f.gris.Peint()
   end
-  f = B.Fen({ cle = "marchand", titre = "Marchand", scene = "cote", ferme = function() sur = nil CloseMerchant() end, maj = B.Garde("marchand", maj),
+  f = B.Fen({ cle = "marchand", titre = "Marchand", scene = "cote", ferme = function() sur = nil f.Quitte() end, maj = B.Garde("marchand", maj),
     ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() f.vitrine.vu, f.vitrine.but = 0, false end,
     evs = { "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "UPDATE_INVENTORY_DURABILITY" } })
   hote(f)
   local bs = f.Bloc(700, 40, "TOPLEFT", 600, -196, { dx = -50, delai = .08 })
   f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
   local quantites = { 1, 5, 10, 20 }
-  f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.56, .64, .7)
+  f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.66, .73, .78)
   f.nombre = B.Segments(bs, { "1", "5", "10", "20" }, function(i) nombre = quantites[i] end) f.nombre:SetPoint("LEFT", 338, 0) f.nombre.Va(1, true)
   local bl = f.Bloc(560, 594, "TOPLEFT", 480, -256, { duree = .3, prof = -5 })
   f.liste = B.Liste(bl, 560, 594, 54, function(r)
@@ -125,10 +126,10 @@ B.ModuleFenetre("marchand", function()
   f.reparer = B.Bouton(bb, 230, 42, "Réparer", function() RepairAllItems() PlaySound(SOUNDKIT.ITEM_REPAIR) f.Rafraichit() end, true) f.reparer:SetPoint("LEFT")
   f.gris = B.Bouton(bb, 210, 42, "Vendre le gris", function() C_MerchantFrame.SellAllJunkItems() end) f.gris:SetPoint("LEFT", 238, 0)
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 474, 0)
-  B.Fantome(MerchantFrame)
+  B.Relais(f, { cadre = function() return MerchantFrame end, tsm = "VENDORING", ferme = CloseMerchant })
   local e = CreateFrame("Frame")
   e:RegisterEvent("MERCHANT_SHOW") e:RegisterEvent("MERCHANT_CLOSED")
-  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.temoin:Show() else f.temoin:Hide() end end))
+  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.Ouvre() else f.Finit() end end))
 end)
 
 -- Butin : des lamelles arrivent à droite. Plus c'est rare, plus la lumière est haute. Ramassé, l'objet vole jusqu'au sac.
@@ -238,7 +239,7 @@ B.ModuleFenetre("maître", function()
     r.s:SetText(sur == o.i and "|cffe9bd77Nouveau métier : clique encore|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76il te manque un prérequis|r"))
   end, 1, 6, true)
   f.liste:SetPoint("TOPLEFT")
-  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tu as déjà tout appris ici.") f.vide:SetTextColor(.64, .71, .75)
+  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tu as déjà tout appris ici.") f.vide:SetTextColor(.73, .8, .84)
   local bb = f.Bloc(760, 44, "TOPLEFT", 484, -916, { dy = -24, delai = .2 })
   f.tout = B.Bouton(bb, 320, 42, "Tout apprendre", function() suite, demande = true, nil maj() end, true) f.tout:SetPoint("LEFT")
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 346, 0)

@@ -1,0 +1,158 @@
+local _, B = ...
+-- Groupes : choisir une destination, voir les groupes qui se forment, proposer le sien.
+local L = C_LFGList
+local ROLES = { { "TANK", "Tank", "shield", { .42, .66, 1 } }, { "HEALER", "Soin", "sparkles", { .45, .95, .6 } }, { "DAMAGER", "Dégâts", "swords", { 1, .5, .42 } } }
+local function muet() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
+
+B.ModuleFenetre("groupes", function()
+  local f, cat, prises, cherche, message, roles = nil, nil, {}, false, "", { tank = false, healer = false, dps = true }
+  local function categories()
+    local l = {}
+    for _, c in ipairs(L.GetAvailableCategories() or {}) do local i = L.GetLfgCategoryInfo(c) if i and i.name then l[#l + 1] = { id = c, nom = i.name } end end
+    return l
+  end
+  local function activites()
+    local l, moi = {}, UnitLevel("player")
+    if not cat then return l end
+    for _, a in ipairs(L.GetAvailableActivities(cat) or {}) do
+      local i = L.GetActivityInfoTable(a)
+      if i then
+        local bas, haut = (i.minLevelSuggestion or 0) > 0 and i.minLevelSuggestion or i.minLevel or 0, i.maxLevelSuggestion or 0
+        l[#l + 1] = { id = a, nom = i.shortName ~= "" and i.shortName or i.fullName, bas = bas, haut = haut, places = i.maxNumPlayers, bon = moi >= bas and (haut == 0 or moi <= haut + 2), ordre = i.orderIndex or 0 }
+      end
+    end
+    -- Ce qui est à ta portée d'abord.
+    table.sort(l, function(a, b) if a.bon ~= b.bon then return a.bon end if a.bas ~= b.bas then return a.bas < b.bas end return a.nom < b.nom end)
+    return l
+  end
+  local function choix() local l = {} for a in pairs(prises) do l[#l + 1] = a end table.sort(l) return l end
+  local function resultats()
+    local l = {}
+    if muet() then return l end
+    local _, ids = L.GetFilteredSearchResults()
+    for _, id in ipairs(ids or {}) do
+      local r = L.GetSearchResultInfo(id)
+      if r and not r.isDelisted and not r.hasSelf then
+        local chef = L.GetSearchResultLeaderInfo(id) or {}
+        local n = L.GetSearchResultMemberCounts(id) or {}
+        local noms = {}
+        for k, a in ipairs(r.activityIDs or {}) do if k <= 2 then local i = L.GetActivityInfoTable(a) noms[k] = i and i.shortName ~= "" and i.shortName or i and i.fullName end end
+        l[#l + 1] = { id = id, chef = r.leaderName, membres = r.numMembers or 1, texte_ = r.comment, titre_ = r.name, but = table.concat(noms, ", ") .. (#(r.activityIDs or {}) > 2 and " +" .. #r.activityIDs - 2 or ""), code = chef.classFilename, niv = chef.level, age = r.age or 0,
+          TANK = n.TANK or 0, HEALER = n.HEALER or 0, DAMAGER = (n.DAMAGER or 0) + (n.NOROLE or 0), amis = (r.numBNetFriends or 0) + (r.numCharFriends or 0) + (r.numGuildMates or 0) }
+      end
+    end
+    table.sort(l, function(a, b) if a.amis ~= b.amis then return a.amis > b.amis end return a.age < b.age end)
+    return l
+  end
+  local function attente()
+    local l = {}
+    for i = 1, GetMaxBattlefieldID() do
+      local etat, carte = GetBattlefieldStatus(i)
+      if etat == "queued" then l[#l + 1] = "En file : " .. (carte or "") elseif etat == "confirm" then l[#l + 1] = "|cffe9bd77Ton champ de bataille est prêt : " .. (carte or "") .. "|r" end
+    end
+    return table.concat(l, "   ")
+  end
+  local function maj(_, neuf)
+    local cs = categories()
+    if not cat and cs[1] then cat = cs[1].id end
+    f.cats.Donne(cs)
+    for k, c in ipairs(cs) do if c.id == cat then f.cats.Va(k) end end
+    f.acts.Donne(activites(), neuf)
+    local r = resultats()
+    f.liste.Donne(r, neuf == true or neuf == "res")
+    local n, inscrit = #choix(), L.HasActiveEntryInfo()
+    f.detail:SetText(#r > 0 and #r .. (#r > 1 and " groupes" or " groupe") or "")
+    f.vide:SetText(#r > 0 and "" or #cs == 0 and "La recherche de groupe n'est pas ouverte à ton personnage." or muet() and "Le jeu cache les groupes pendant un combat de boss." or cherche and "Recherche…" or message ~= "" and message or "Choisis une ou plusieurs destinations,\npuis cherche.")
+    f.lancer.t:SetText(n > 1 and "Chercher (" .. n .. ")" or n == 1 and "Chercher" or "Tout chercher")
+    f.proposer.t:SetText(inscrit and "Retirer mon annonce" or "Proposer mon groupe")
+    f.proposer.eteint = not inscrit and n == 0 f.proposer.Peint()
+    f.lancer.eteint = #cs == 0 f.lancer.Peint()
+    local x = L.HasActiveEntryInfo() and "|cff9fe8b0Ton annonce est en ligne.|r" or ""
+    f.etat:SetText(x .. (x ~= "" and "   " or "") .. attente())
+    for k, b in ipairs(f.roles) do B.Anime(b, "m_r", roles[({ "tank", "healer", "dps" })[k]] and 1 or 0, 12, b.Teinte) end
+  end
+  local function envoieRoles()
+    C_LFGListRoles.SetRoles({ tank = roles.tank, healer = roles.healer, dps = roles.dps })
+    if IsInGroup() then UnitSetRole("player", roles.tank and "TANK" or roles.healer and "HEALER" or "DAMAGER") end
+  end
+  f = B.Fen({ cle = "groupes", titre = "Groupes", scene = "plein", maj = B.Garde("groupes", maj), evs = { "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "LFG_LIST_AVAILABILITY_UPDATE", "UPDATE_BATTLEFIELD_STATUS", "GROUP_ROSTER_UPDATE", "LFG_LIST_ROLE_UPDATE" },
+    ouvre = function() L.RequestAvailableActivities() local r = C_LFGListRoles.GetRoles() if r then roles = { tank = r.tank, healer = r.healer, dps = r.dps } end end })
+  -- Les rôles : trois faisceaux qu'on allume.
+  local br = f.Bloc(420, 190, "TOPLEFT", 1380, -84, { dx = 60, delai = .08, prof = -12 })
+  f.roles = {}
+  for k, x in ipairs(ROLES) do
+    local b = CreateFrame("Button", nil, br) b:SetSize(120, 150) b:SetPoint("LEFT", (k - 1) * 134, 0)
+    b.cone = B.Lumiere(b, "cone", 150, 170, x[4], 1, "BACKGROUND") b.cone:SetPoint("BOTTOM", 0, 26)
+    b.sol = B.Lumiere(b, "socle", 120, 30, x[4], 1, "BACKGROUND") b.sol:SetPoint("BOTTOM", 0, 20)
+    b.i = B.Image(b, x[3], 46) b.i:SetPoint("CENTER", 0, 4)
+    b.t = B.Texte(b, 18, "CENTER") b.t:SetPoint("BOTTOM") b.t:SetText(x[2])
+    b.m_r = 0
+    function b.Teinte(_, v) b.cone:SetAlpha(.06 + .5 * v) b.sol:SetAlpha(.12 + .8 * v) local g = .5 b.i:SetVertexColor(g + (x[4][1] - g) * v, g + (x[4][2] - g) * v, g + (x[4][3] - g) * v) b.i:SetSize(42 + 8 * v, 42 + 8 * v) b.t:SetTextColor(.55 + .45 * v, .6 + .4 * v, .64 + .36 * v) end
+    b.Teinte(nil, 0)
+    b:SetScript("OnClick", function() local c = ({ "tank", "healer", "dps" })[k] roles[c] = not roles[c] if not (roles.tank or roles.healer or roles.dps) then roles[c] = true end envoieRoles() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) maj() end)
+    f.roles[k] = b
+  end
+  local bc = f.Bloc(370, 560, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
+  f.cats = B.Sommaire(bc, 370, 560, 62, 32, function(_, d) cat = d.id prises = {} message = "" maj(nil, true) end) f.cats:SetPoint("TOPLEFT")
+  local ba = f.Bloc(486, 620, "TOPLEFT", 480, -262, { duree = .3, prof = -5 })
+  f.acts = B.Liste(ba, 486, 620, 44, function(r)
+    r.fond = B.Lamelle(r, .6, .75, .85, .08) B.Survol(r, nil, .28)
+    r.v = CreateFrame("Frame", nil, r) r.v:SetSize(14, 44) r.v:SetPoint("LEFT") B.Lamelle(r.v, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+    r.t = B.Texte(r, 19, "LEFT") r.t:SetPoint("LEFT", 26, 0) r.t:SetSize(r.large - 110, 22) r.t:SetWordWrap(false)
+    r.n = B.Texte(r, 17, "RIGHT") r.n:SetPoint("RIGHT", -18, 0) r.n:SetTextColor(.73, .8, .84)
+    r:SetScript("OnClick", function() local d = r.donnee if d then prises[d.id] = not prises[d.id] or nil PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) maj() end end)
+  end, function(r, d)
+    r.t:SetText(d.nom) r.n:SetText(d.bas > 0 and d.bas .. (d.haut > d.bas and " à " .. d.haut or "") or "")
+    r.opacite = d.bon and 1 or .5
+    r.v:SetAlpha(prises[d.id] and 1 or 0) if prises[d.id] then r.fond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .32) else r.fond:SetVertexColor(.6, .75, .85, .08) end
+  end, 1, 6, true)
+  f.acts:SetPoint("TOPLEFT")
+  -- Les groupes : chaque place prise est une lame allumée de la couleur du rôle.
+  local bl = f.Bloc(850, 620, "TOPLEFT", 960, -290, { duree = .3, prof = -8 })
+  f.liste = B.Liste(bl, 850, 600, 88, function(r)
+    r.fond = B.Lamelle(r, .6, .75, .85, .09) B.Survol(r, nil, .28)
+    r.t = B.Texte(r, 23, "LEFT", "Light") r.t:SetPoint("TOPLEFT", 40, -12) r.t:SetSize(r.large - 350, 28) r.t:SetWordWrap(false)
+    r.c = B.Texte(r, 18, "LEFT") r.c:SetPoint("TOPLEFT", 34, -44) r.c:SetSize(150, 21) r.c:SetWordWrap(false)
+    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 190, -45) r.s:SetSize(r.large - 500, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.73, .8, .84)
+    r:HookScript("OnEnter", function() local d = r.donnee if d and d.texte_ and d.texte_ ~= "" then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(d.texte_, 1, 1, 1, 1, true) GameTooltip:Show() end end)
+    r:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    r.p = {}
+    for k = 1, 5 do local x = CreateFrame("Frame", nil, r) x:SetSize(24, 40) x:SetPoint("RIGHT", -296 + k * 24, 0) x.x = B.Lamelle(x, 1, 1, 1, 1) r.p[k] = x end
+    r.b = B.Bouton(r, 130, 40, "", function() local d = r.donnee if not d or not d.chef then return end if d.membres == 1 and not IsInGroup() then C_PartyInfo.InviteUnit(d.chef) else f.temoin:Hide() ChatFrameUtil.SendTell(d.chef) end end, true) r.b:SetPoint("RIGHT", -20, 0)
+    r.nb = B.Texte(r, 26, "RIGHT", "Light") r.nb:SetPoint("RIGHT", -180, 0)
+  end, function(r, d)
+    r.t:SetText(d.but) r.c:SetText(d.chef or "") r.c:SetTextColor(B.Classe(d.code)) r.s:SetText(d.texte_ or "")
+    local grand = d.membres > 5 r.nb:SetText(grand and d.membres or "")
+    local k = 0
+    for _, x in ipairs(ROLES) do for _ = 1, d[x[1]] do k = k + 1 if r.p[k] then r.p[k].x:SetVertexColor(x[4][1], x[4][2], x[4][3], 1) end end end
+    for i = 1, 5 do r.p[i]:SetShown(not grand) if i > k then r.p[i].x:SetVertexColor(.6, .75, .85, 1) r.p[i].x:SetAlpha(.12) end end
+    r.b.t:SetText(d.membres == 1 and not IsInGroup() and "Inviter" or "Écrire")
+  end, 1, 10, true)
+  f.liste:SetPoint("TOPLEFT")
+  f.vide = B.Texte(bl, 28, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 60, -120) f.vide:SetSpacing(8) f.vide:SetTextColor(.73, .8, .84)
+  local bb = f.Bloc(1000, 48, "TOPLEFT", 484, -912, { dy = -24, delai = .2 })
+  f.lancer = B.Bouton(bb, 220, 46, "Chercher", function()
+    cherche, message = true, ""
+    local l = choix()
+    L.Search(cat, 0, 0, nil, false, nil, #l > 0 and l or nil)
+    B.Tween(f, "m_b", 0, 1, .9, function(_, v) f.balaie:SetPoint("CENTER", bl, "LEFT", 850 * v, 0) f.balaie:SetAlpha(math.sin(v * math.pi) * .5) end, 0, B.Douce)
+    maj()
+  end, true) f.lancer:SetPoint("LEFT")
+  f.proposer = B.Bouton(bb, 240, 46, "Proposer mon groupe", function()
+    if L.HasActiveEntryInfo() then L.RemoveListing() return end
+    if IsInGroup() and not UnitIsGroupLeader("player") then message = "Seul le chef du groupe peut proposer le groupe." maj() return end
+    envoieRoles()
+    L.CreateListing({ activityIDs = choix(), newPlayerFriendly = false, generalPlaystyle = Enum.LFGEntryGeneralPlaystyle.None, voiceMode = Enum.LFGVoiceMode and Enum.LFGVoiceMode.None or 0 })
+  end) f.proposer:SetPoint("LEFT", 232, 0)
+  f.etat = B.Texte(bb, 18, "LEFT") f.etat:SetPoint("LEFT", 496, 0)
+  -- Pendant la recherche, une lame de lumière balaie la liste.
+  f.balaie = B.Lumiere(bl, "rayon", 420, 800, B.GLACE, 1, "OVERLAY", 5) f.balaie:SetAlpha(0)
+  B.Origine(f, LFDMicroButton)
+  local e = CreateFrame("Frame")
+  e:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED") e:RegisterEvent("LFG_LIST_SEARCH_FAILED")
+  e:SetScript("OnEvent", B.Garde("groupes", function(_, n)
+    cherche = false
+    message = n == "LFG_LIST_SEARCH_FAILED" and "La recherche a échoué. Attends quelques secondes et recommence." or "Aucun groupe pour l'instant.\nPropose le tien."
+    if f.temoin:IsShown() then maj(nil, "res") end
+  end))
+end)

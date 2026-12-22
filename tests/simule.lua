@@ -408,7 +408,7 @@ function RENDU()
           if FILM and f.lien and f.lien.t0 then o.texte = secondes((DUREES[f.lien.quoi] or 8) - (T - f.lien.t0)) end
         elseif f.genre == "PlayerModel" and f.unite3d then
           o.genre, o.c, o.dist, o.angle = "image", f.teinte or { 1, 1, 1 }, f.dist3d, f.angle3d
-          o.image = ((f.zoom3d or 0) > .5 or t - b < 160) and "VISAGE" or f.unite3d == "player" and "MODELE:joueur" or "MODELE:pnj"
+          o.image = ((f.zoom3d or 0) > .5 or t - b < 160) and "VISAGE" or f.unite3d == "player" and "MODELE:joueur" or f.unite3d:find("^bete") and "MODELE:bete" or "MODELE:pnj"
         elseif f.genre == "Texture" and (f.aplat or f.texture) then
           o.genre, o.image, o.c = f.aplat and "aplat" or "image", f.texture, produit(f.aplat, f.teinte)
         elseif f.genre == "StatusBar" and f.barre then

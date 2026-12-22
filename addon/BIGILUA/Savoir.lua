@@ -45,7 +45,7 @@ B.ModuleFenetre("grimoire", function()
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 0, 0) r.lame:SetSize(8, 38) B.Lamelle(r.lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) r.lame:SetAlpha(0)
     r.g = B.Lumiere(r, "fuite", 300, 46, B.GLACE, .2, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0) r.g:SetAlpha(0)
     r.t = B.Texte(r, 36, "LEFT", "Light") r.t:SetSize(300, 44) r.t:SetWordWrap(false)
-    r.n = B.Texte(r, 17, "LEFT") r.n:SetPoint("LEFT", r.t, "LEFT", 0, 0) r.n:SetTextColor(.56, .64, .7)
+    r.n = B.Texte(r, 17, "LEFT") r.n:SetPoint("LEFT", r.t, "LEFT", 0, 0) r.n:SetTextColor(.66, .73, .78)
     r.m_s = 0
     function r.Choix(_, v) r.t:SetPoint("LEFT", 4 + 26 * v, 0) local a = math.max(0, math.min(1, v)) r.lame:SetAlpha(a) r.g:SetAlpha(a * .24) local k = .5 + .5 * v r.t:SetTextColor(k, k + .05 * (1 - v), k + .09 * (1 - v)) end
     r:SetScript("OnEnter", function() if r.rang ~= choix then B.Ressort(r, "m_s", .4, r.Choix) end end)
@@ -235,7 +235,7 @@ B.ModuleFenetre("talents", function()
     local m = C_Traits.GetTreeCurrencyInfo(config, arbre, false)[1]
     local reste = m and m.quantity or 0
     f.detail:SetText(reste == 0 and "Aucun point à placer" or reste == 1 and "1 point à placer" or reste .. " points à placer")
-    if reste > 0 then f.detail:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else f.detail:SetTextColor(.64, .71, .75) end
+    if reste > 0 then f.detail:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else f.detail:SetTextColor(.73, .8, .84) end
     local attente = C_Traits.ConfigHasStagedChanges(config)
     f.valider:SetShown(attente) f.annuler:SetShown(attente)
     f.activer:SetShown(groupe ~= C_SpecializationInfo.GetActiveSpecGroup())

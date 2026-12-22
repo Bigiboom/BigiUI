@@ -2,10 +2,10 @@ local _, B = ...
 -- Chaque icône relaie le clic au bouton d'origine du jeu, par un clic sécurisé : valable en combat aussi.
 local ENTREES = {
   { "user", "Personnage, réputation, honneur", "CharacterMicroButton", "perso" }, { "book-open", "Grimoire", "SpellbookMicroButton", "grimoire" }, { "sparkles", "Talents", "TalentMicroButton", "talents" },
-  { "hammer", "Métiers", "ProfessionMicroButton" }, { "trophy", "Héritage", "LegacyMicroButton" }, { "scroll-text", "Quêtes", "QuestLogMicroButton", "journal" },
-  { "castle", "Donjons et groupes", "LFDMicroButton" }, { "shield", "Guilde", "GuildMicroButton" }, { "users", "Amis", "QuickJoinToastButton" },
-  { "paw-print", "Collections", "CollectionsMicroButton" }, { "store", "Boutique", "StoreMicroButton" }, { "life-buoy", "Aide", "HelpMicroButton" },
-  { "menu", "Menu du jeu", "MainMenuMicroButton" }, { "backpack", "Sacs", "MainMenuBarBackpackButton", "sacs" }, { "settings", "Réglages BIGILUA" },
+  { "hammer", "Métiers", "ProfessionMicroButton", "metiers" }, { "trophy", "Héritage", "LegacyMicroButton" }, { "scroll-text", "Quêtes", "QuestLogMicroButton", "journal" },
+  { "castle", "Donjons et groupes", "LFDMicroButton", "groupes" }, { "shield", "Guilde", "GuildMicroButton", "social", 2 }, { "users", "Amis", "QuickJoinToastButton", "social", 1 },
+  { "paw-print", "Collections", "CollectionsMicroButton", "collections" }, { "store", "Boutique", "StoreMicroButton" }, { "life-buoy", "Aide", "HelpMicroButton" },
+  { "menu", "Menu du jeu", "MainMenuMicroButton", "pause" }, { "backpack", "Sacs", "MainMenuBarBackpackButton", "sacs" }, { "settings", "Réglages BIGILUA" },
 }
 local PAS = 34
 
@@ -37,7 +37,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
       b.i:SetPoint("CENTER")
       b.cle, b.titre, b.z = e[1], e[2], 0
       b:RegisterForClicks("AnyUp")
-      if mienne then b:SetScript("OnClick", function() B.Bascule(e[4]) end)
+      if mienne then b:SetScript("OnClick", function() B.Bascule(e[4], e[5]) end)
       elseif cible then
         b:SetAttribute("useOnKeyDown", false)
         b:SetAttribute("type", "click")

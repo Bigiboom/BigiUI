@@ -45,6 +45,8 @@ class Scene:
         g = np.clip((yy / S - 250) / 1000, 0, 1); s.c *= (1.1 - .5 * g)[..., None]
         c = np.where(s.a[..., None] > 1e-3, s.c / np.maximum(s.a, 1e-3)[..., None], 0); c = 1 - np.exp(-1.3 * np.clip(c, 0, None)); c = np.clip(c, 0, 1) ** .92
         e = np.exp(-(((xx / S - 450) / 240) ** 2 + ((yy / S - sol) / 17) ** 2) * 1.4) * .6; a = s.a + e * (1 - s.a); c = c * (s.a / np.maximum(a, 1e-3))[..., None]
+        # Les halos s'éteignent avant le bord de l'image.
+        a = a * np.clip(np.minimum(np.minimum(xx, W - xx), yy) / S / 90, 0, 1) ** .8
         im = np.dstack((c[..., ::-1], a)); im = cv2.resize(im, (W // S, H // S), interpolation=cv2.INTER_AREA); D.mkdir(exist_ok=True)
         cv2.imwrite(str(D / (nom + ".png")), np.clip(im * 255, 0, 255).astype(np.uint8))
 def plis(cx, haut, bas, n, amp, evase=1.0, dephase=0.0):
@@ -149,7 +151,33 @@ def pnj():
     s.piece(forme([(352, 322), (400, 298), (450, 292), (500, 298), (548, 322), (546, 346), (500, 322), (450, 314), (400, 322), (354, 346)]), (.36, .24, .14), 14, brillant=.2)
     s.lueur(250, 420, 260, (.5, .32, .12), .10, True)
     s.fini("pnj")
+def loup():
+    """Un loup assis, de face : tient lieu de monture et de mascotte."""
+    s = Scene(); POIL, SOMBRE, CLAIRE = (.27, .32, .40), (.13, .16, .22), (.62, .66, .70); m = lambda l: [[(450 + k * x, y) for x, y in l] for k in (-1, 1)]
+    # Queue, dos, cuisses.
+    s.piece(forme([(610, 1120), (700, 1060), (790, 1080), (820, 1160), (770, 1226), (660, 1236), (590, 1200)]), SOMBRE, 60, plis(700, 1000, 1240, 16, 9, .8), grain=.3)
+    for q in m([(60, 760), (190, 800), (262, 920), (280, 1080), (240, 1210), (120, 1236), (60, 1160)]): s.piece(forme(q), SOMBRE, 110, plis(450, 700, 1240, 18, 8, 1), grain=.3)
+    for q in m([(128, 1170), (232, 1166), (262, 1210), (250, 1244), (134, 1246), (112, 1214)]): s.piece(forme(q), POIL, 30, grain=.25)
+    # Poitrail en touffes, pattes avant.
+    s.piece(forme(symetrie([(450, 520), (330, 560), (276, 700), (290, 860), (330, 1010), (390, 1080)])), POIL, 130, plis(450, 500, 1080, 17, 11, .9), grain=.35)
+    for q in m([(30, 900), (128, 880), (124, 1040), (112, 1160), (128, 1212), (116, 1246), (30, 1248), (22, 1160)]): s.piece(forme(q), POIL, 44, plis(450, 880, 1240, 14, 4, .4), grain=.3)
+    for q in m([(24, 1196), (120, 1192), (134, 1224), (118, 1250), (26, 1252)]): s.piece(forme(q), CLAIRE, 20, grain=.2, ombre=.4)
+    s.piece(forme([(450, 610), (530, 640), (566, 720), (530, 760), (548, 830), (500, 850), (496, 930), (450, 1000), (404, 930), (400, 850), (352, 830), (370, 760), (334, 720), (370, 640)]), CLAIRE, 70, plis(450, 560, 1000, 15, 12, .7), grain=.35, ombre=.4)
+    # Collier de selle.
+    anneau(s, 316, 584, 668, 40, CUIR, 70); anneau(s, 318, 582, 664, 8, OR_, 70, ombre=.1); anneau(s, 322, 578, 704, 8, OR_, 70, ombre=.1)
+    s.piece(forme([(450, 716), (486, 764), (450, 816), (414, 764)], False), OR_, 18, brillant=.9); s.piece(forme([(450, 738), (470, 764), (450, 794), (430, 764)], False), (.3, .7, 1), 14, brillant=1.3, ombre=.2); s.lueur(450, 764, 40, (.3, .7, 1), .7)
+    # Tête : collerette, oreilles, crâne, joues, museau.
+    s.piece(forme(symetrie([(450, 300), (330, 330), (286, 440), (262, 500), (300, 540), (296, 600), (350, 620), (380, 672)])), SOMBRE, 80, plis(450, 280, 690, 20, 10, .9), grain=.35)
+    for q in m([(56, 340), (76, 250), (118, 168), (150, 250), (160, 350), (120, 400)]): s.piece(forme(q), POIL, 34, grain=.25)
+    for q in m([(82, 340), (96, 270), (118, 214), (134, 280), (138, 340), (112, 372)]): s.piece(forme(q), (.10, .08, .10), 20, ombre=.2)
+    s.piece(forme(symetrie([(450, 306), (372, 330), (334, 410), (344, 490), (394, 560), (414, 620)])), POIL, 90, plis(450, 290, 640, 14, 5, .6), grain=.28)
+    for q in m([(20, 470), (92, 440), (112, 480), (84, 550), (30, 610), (4, 600)]): s.piece(forme(q), CLAIRE, 34, plis(450, 430, 640, 12, 4, .5), grain=.25, ombre=.25)
+    s.piece(forme(symetrie([(450, 420), (418, 450), (402, 540), (404, 600), (426, 634)])), (.46, .50, .56), 44, grain=.2, ombre=.4)
+    s.piece(forme([(450, 556), (418, 562), (414, 584), (436, 608), (450, 612), (464, 608), (486, 584), (482, 562)]), (.03, .03, .04), 18, brillant=1.0, ombre=.3)
+    for q in m([(28, 448), (58, 428), (78, 434), (62, 456), (36, 462)]): s.piece(forme(q), (.03, .03, .04), 9, ombre=0)
+    for x in (398, 502): s.lueur(x, 446, 5, (.6, .95, 1), 2.6); s.lueur(x, 446, 16, (.2, .65, 1), .55)
+    s.fini("bete")
 if __name__ == "__main__":
     import sys
     from multiprocessing import Process
-    ps = [Process(target=f) for f in (mage, pnj)]; [p.start() for p in ps]; [p.join() for p in ps]; sys.exit(max(p.exitcode for p in ps))
+    ps = [Process(target=f) for f in (mage, pnj, loup)]; [p.start() for p in ps]; [p.join() for p in ps]; sys.exit(max(p.exitcode for p in ps))

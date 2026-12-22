@@ -2,7 +2,7 @@
 ## Title: BIGILUA
 ## Notes: Interface épurée. Les Lames, la roue, les cadres, les quêtes, les plaques, les fenêtres.
 ## Author: BigiTools
-## Version: 0.6.0
+## Version: 0.7.0
 ## OptionalDeps: OpenMap, BigiTools
 ## SavedVariables: BIGILUA_DB
 
@@ -22,6 +22,12 @@ Perso.lua
 Savoir.lua
 Journal.lua
 Commerce.lua
+Coffres.lua
+Metiers.lua
+Social.lua
+Groupes.lua
+Collections.lua
+Pause.lua
 Moments.lua
 Menu.lua
 Fenetre.lua

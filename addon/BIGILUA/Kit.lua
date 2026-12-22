@@ -352,7 +352,7 @@ function B.Liste(p, l, h, haut, cree, pose, colonnes, ecart, penche)
 end
 
 -- Champ de recherche : une ligne, qui s'allume quand on écrit.
-function B.Recherche(p, l, action)
+function B.Recherche(p, l, action, invite)
   local e = CreateFrame("EditBox", nil, p)
   e:SetSize(l, 30)
   e:SetAutoFocus(false)
@@ -361,9 +361,9 @@ function B.Recherche(p, l, action)
   local trait = B.Aplat(e, .6, .72, .8, .3) trait:ClearAllPoints() trait:SetPoint("BOTTOMLEFT") trait:SetPoint("BOTTOMRIGHT") trait:SetHeight(1)
   local vif = CreateFrame("Frame", nil, e) vif:SetPoint("BOTTOMLEFT") vif:SetSize(1, 3) B.Lamelle(vif, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) vif:SetAlpha(0)
   local a = B.Texte(e, 16, "LEFT")
-  a:SetPoint("LEFT", 2, 0)
-  a:SetText("Rechercher")
-  a:SetTextColor(.56, .64, .7)
+  a:SetPoint("LEFT", 2, 0) e.guide = a
+  a:SetText(invite or "Rechercher")
+  a:SetTextColor(.66, .73, .78)
   local function allume(_, v) vif:SetWidth(math.max(2, l * v)) vif:SetAlpha(math.min(1, v * 3)) end
   e:SetScript("OnEditFocusGained", function() B.Anime(e, "m_f", 1, 12, allume) end)
   e:SetScript("OnEditFocusLost", function() B.Anime(e, "m_f", 0, 12, allume) end)
@@ -437,9 +437,9 @@ function B.Origine(f, bouton)
   local t = B.Texte(b, 15, "LEFT")
   t:SetPoint("LEFT")
   t:SetText("Version du jeu")
-  t:SetTextColor(.56, .64, .7)
-  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) B.Prise(b, { type1 = "click", clickbutton = bouton, sort = function() t:SetTextColor(.56, .64, .7) end, clic = function() f.temoin:Hide() end }) end)
-  b:SetScript("OnLeave", function() if InCombatLockdown() then t:SetTextColor(.56, .64, .7) end end)
+  t:SetTextColor(.66, .73, .78)
+  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) B.Prise(b, { type1 = "click", clickbutton = bouton, sort = function() t:SetTextColor(.66, .73, .78) end, clic = function() f.temoin:Hide() end }) end)
+  b:SetScript("OnLeave", function() if InCombatLockdown() then t:SetTextColor(.66, .73, .78) end end)
 end
 function B.Argent(n) return C_CurrencyInfo.GetCoinTextureString(n or 0) end
 -- Un nombre qui monte jusqu'à sa valeur. Le texte du jeu reprend la main à la fin.
@@ -482,7 +482,7 @@ function B.Prise(cadre, o)
   B.LachePrise()
   local e = cadre:GetEffectiveScale() / UIParent:GetEffectiveScale()
   prise.o = o
-  for _, k in ipairs({ "type1", "type2", "spell", "item", "clickbutton" }) do prise:SetAttribute(k, o[k]) end
+  for _, k in ipairs({ "type1", "type2", "spell", "item", "clickbutton", "macrotext", "toy" }) do prise:SetAttribute(k, o[k]) end
   prise:SetSize(cadre:GetWidth() * e, cadre:GetHeight() * e)
   prise:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (cadre:GetLeft() or 0) * e, (cadre:GetBottom() or 0) * e)
   prise:Show()
@@ -491,8 +491,8 @@ end
 -- Scènes --------------------------------------------------------------------
 B.fenetres = {}
 local decor
-local ORDRE = { "perso", "grimoire", "talents", "journal" }
-local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes" }
+local ORDRE = { "perso", "grimoire", "talents", "journal", "metiers", "groupes", "social", "collections" }
+local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes", "Métiers", "Groupes", "Social", "Collections" }
 -- Le décor commun : le monde s'assombrit, un faisceau passe, des poussières flottent, la navigation reste en place d'un écran à l'autre.
 local function construitDecor()
   local r = B.Racine("BIGILUADecor")
@@ -529,15 +529,15 @@ local function construitDecor()
     g:SetSize(g.s, g.s)
     grains[i] = g
   end
-  -- Navigation : les quatre grands écrans n'en font qu'un.
+  -- Navigation : les huit grands écrans n'en font qu'un.
   local nav = CreateFrame("Frame", nil, decor)
   nav:SetFrameLevel(40)
-  nav:SetSize(600, 40)
+  nav:SetSize(1100, 40)
   nav:SetPoint("TOP", 0, -26)
   local cles, noms = {}, {}
   for i, k in ipairs(ORDRE) do if B.fenetres[k] then cles[#cles + 1] = k noms[#noms + 1] = NOMS[i] end end
   if #cles > 0 then
-    decor.nav = B.Segments(nav, noms, function(i) B.fenetres[cles[i]].temoin:Show() end, 19, 44)
+    decor.nav = B.Segments(nav, noms, function(i) B.fenetres[cles[i]].temoin:Show() end, 19, 38)
     decor.nav:SetPoint("CENTER")
   end
   decor.cles = cles
@@ -568,7 +568,8 @@ local function construitDecor()
       g:SetPoint("CENTER", decor, "BOTTOMLEFT", g.x, g.y)
       g:SetAlpha(B.db.anims and s * (.16 + .16 * math.sin(t * 1.1 + g.f)) * (1 - math.min(1, g.x / 1500) * .6) or 0)
     end
-    nav:SetAlpha(voiles.voile.v) nav:SetShown(voiles.voile.v > .02)
+    local n = decor.seule and 0 or voiles.voile.v
+    nav:SetAlpha(n) nav:SetShown(n > .02)
     if reste == 0 then decor:Hide() end
   end))
 end
@@ -609,13 +610,13 @@ function B.Fen(o)
     local bt = f.Bloc(1100, 90, "TOPLEFT", 118, -92, { dx = -70, duree = .6 })
     f.titre = B.Texte(bt, 60, "LEFT", "Light")
     f.titre:SetPoint("TOPLEFT")
-    f.detail = B.Texte(bt, 18, "LEFT") f.detail:SetPoint("BOTTOMLEFT", f.titre, "BOTTOMRIGHT", 22, 11) f.detail:SetTextColor(.64, .71, .75)
+    f.detail = B.Texte(bt, 18, "LEFT") f.detail:SetPoint("BOTTOMLEFT", f.titre, "BOTTOMRIGHT", 22, 11) f.detail:SetTextColor(.73, .8, .84)
     local x = CreateFrame("Button", nil, f)
     x:SetSize(80, 24)
     x:SetPoint("BOTTOMLEFT", 122, 40)
-    x.t = B.Texte(x, 15, "LEFT") x.t:SetPoint("LEFT") x.t:SetText("Fermer") x.t:SetTextColor(.56, .64, .7)
+    x.t = B.Texte(x, 15, "LEFT") x.t:SetPoint("LEFT") x.t:SetText("Fermer") x.t:SetTextColor(.66, .73, .78)
     x:SetScript("OnEnter", function() x.t:SetTextColor(1, 1, 1) end)
-    x:SetScript("OnLeave", function() x.t:SetTextColor(.56, .64, .7) end)
+    x:SetScript("OnLeave", function() x.t:SetTextColor(.66, .73, .78) end)
     x:SetScript("OnClick", function() j:Hide() end)
   else
     f.titre = B.Texte(f, 38, "LEFT", "Light")
@@ -677,7 +678,8 @@ function B.Fen(o)
       -- D'un écran à l'autre : l'ancien part d'un côté, le nouveau arrive de l'autre.
       for k, g in pairs(B.fenetres) do if g ~= f and g.o.scene and g.temoin:IsShown() then for i, c in ipairs(ORDRE) do if c == k then lui = i end end if moi and lui then f.sens = moi > lui and 1 or -1 end g.sens = f.sens g.temoin:Hide() end end
       decor.Eclair(f.sens < 0 and -1 or 1)
-      for i, k in ipairs(decor.cles) do if k == o.cle then decor.nav.Va(i, true) end end
+      decor.seule = true
+      for i, k in ipairs(decor.cles) do if k == o.cle then decor.seule = false decor.nav.Va(i, true) end end
     end
     decor:Show()
     f.t = 0
@@ -720,6 +722,8 @@ function B.Modele(p, l, h, unite)
   end)
   -- Le jeu refuse parfois de montrer un personnage : la fenêtre s'ouvre quand même, sans lui.
   function z.Montre() local ok, e = pcall(z.m.SetUnit, z.m, unite) if not ok then B.Note("modèle " .. unite, tostring(e)) end z.m:SetFacing(angle) end
+  -- Une créature par son apparence : monture, mascotte.
+  function z.Image(n) local ok, e = pcall(z.m.SetDisplayInfo, z.m, n) if not ok then B.Note("modèle par apparence", tostring(e)) end z.m:SetFacing(angle) end
   function z.Tourne() if not B.db.anims then return end B.Tween(z, "m_a", -1.1, 0, 1.1, function(_, v) if not depart then angle = v z.m:SetFacing(v) end end) end
   return z
 end
@@ -791,7 +795,9 @@ fantome:SetScale(.01) -- sur le parent : Blizzard remet parfois l'échelle de se
 function B.Fantome(f) if f then f:SetParent(fantome) end end
 
 -- Les touches du jeu (personnage, grimoire, sacs…) ouvrent les fenêtres BIGILUA. Appelé hors combat, avec les raccourcis des lames.
-local TOUCHES = { TOGGLECHARACTER0 = { "perso", 1 }, TOGGLECHARACTER2 = { "perso", 3 }, TOGGLECHARACTER4 = { "perso", 4 }, TOGGLECURRENCY = { "perso", 5 }, TOGGLESPELLBOOK = { "grimoire" }, TOGGLETALENTS = { "talents" }, TOGGLEQUESTLOG = { "journal" }, OPENALLBAGS = { "sacs" }, TOGGLEBACKPACK = { "sacs" } }
+local TOUCHES = { TOGGLECHARACTER0 = { "perso", 1 }, TOGGLECHARACTER2 = { "perso", 3 }, TOGGLECHARACTER4 = { "perso", 4 }, TOGGLECURRENCY = { "perso", 5 }, TOGGLESPELLBOOK = { "grimoire" }, TOGGLETALENTS = { "talents" }, TOGGLEQUESTLOG = { "journal" }, OPENALLBAGS = { "sacs" }, TOGGLEBACKPACK = { "sacs" },
+  TOGGLEPROFESSIONBOOK = { "metiers" }, TOGGLESOCIAL = { "social", 1 }, TOGGLEFRIENDSTAB = { "social", 1 }, TOGGLEGUILDTAB = { "social", 2 }, TOGGLEWHOTAB = { "social", 3 }, TOGGLERAIDTAB = { "social", 4 }, TOGGLEGROUPFINDER = { "groupes" },
+  TOGGLECOLLECTIONS = { "collections" }, TOGGLECOLLECTIONSMOUNTJOURNAL = { "collections", 1 }, TOGGLECOLLECTIONSPETJOURNAL = { "collections", 2 }, TOGGLECOLLECTIONSTOYBOX = { "collections", 3 } }
 function B.Raccourcis(proprio)
   for commande, c in pairs(TOUCHES) do
     if B.fenetres[c[1]] then
@@ -801,5 +807,69 @@ function B.Raccourcis(proprio)
     end
   end
 end
+-- Fenêtre du jeu relayée par la nôtre : elle reste ouverte sans se voir, car la fermer couperait la session (courrier, banque, métier).
+-- o : cadre() -> fenêtre du jeu, tsm = nom chez TradeSkillMaster, ferme() = fin de session. Si TSM affiche la sienne, la nôtre s'efface sans rien couper.
+function B.Relais(f, o)
+  local function tsm()
+    if not (o.tsm and TSM_API and TSM_API.IsUIVisible) then return false end
+    local ok, v = pcall(TSM_API.IsUIVisible, o.tsm)
+    return ok and v or false
+  end
+  local function prend() local c = o.cadre() if c and not f.rendu and not InCombatLockdown() then B.Fantome(c) end end
+  function f.Ouvre()
+    f.session, f.cede, f.rendu = true, false, false
+    prend()
+    C_Timer.After(0, B.Garde("relais", function() if not f.session then return end prend() if tsm() then f.cede = true else f.temoin:Show() end end))
+  end
+  function f.Finit() f.session, f.cede, f.rendu = false, false, false f.temoin:Hide() prend() end
+  -- Appelé quand NOTRE fenêtre se ferme : la session ne se termine que si le joueur l'a voulu.
+  function f.Quitte() if f.session and not f.rendu and not f.cede then f.session = false o.ferme() end end
+  C_Timer.NewTicker(.4, B.Garde("relais TSM", function()
+    if not f.session or f.rendu then return end
+    local v = tsm()
+    if v and f.temoin:IsShown() then f.cede = true f.temoin:Hide() elseif not v and f.cede then f.cede = false f.temoin:Show() end
+  end))
+  local b = CreateFrame("Button", nil, f)
+  b:SetSize(130, 24) b:SetPoint("BOTTOMLEFT", 212, 40)
+  local t = B.Texte(b, 15, "LEFT") t:SetPoint("LEFT") t:SetText("Version du jeu") t:SetTextColor(.66, .73, .78)
+  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() t:SetTextColor(.66, .73, .78) end)
+  b:SetScript("OnClick", function() local c = o.cadre() if c and f.session and not InCombatLockdown() then f.rendu = true c:SetParent(UIParent) f.temoin:Hide() end end)
+  f.versJeu = b
+  prend()
+end
+-- Champ d'écriture. « lignes » : plusieurs lignes sur cette hauteur.
+function B.Champ(p, l, invite, max, lignes)
+  local e = B.Recherche(p, l, function() end, invite)
+  if max then e:SetMaxLetters(max) end
+  if lignes then
+    e:SetMultiLine(true) e:SetHeight(lignes) e:SetTextInsets(2, 12, 4, 4)
+    e.guide:ClearAllPoints() e.guide:SetPoint("TOPLEFT", 2, -6)
+    e:SetScript("OnEnterPressed", function(s) s:Insert("\n") end)
+  end
+  e:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+  return e
+end
+-- Sommaire : de grandes lettres, une lame devant le choix en cours. Donnée : { nom, n }.
+function B.Sommaire(p, l, h, haut, taille, action)
+  local s
+  s = B.Liste(p, l, h, haut, function(r)
+    r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT") r.lame:SetSize(8, haut * .6) B.Lamelle(r.lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) r.lame:SetAlpha(0)
+    r.g = B.Lumiere(r, "fuite", l * .8, haut * .72, B.GLACE, .2, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0) r.g:SetAlpha(0)
+    r.t = B.Texte(r, taille, "LEFT", "Light") r.t:SetSize(l - 40, taille + 8) r.t:SetWordWrap(false)
+    r.n = B.Texte(r, 17, "LEFT") r.n:SetTextColor(.66, .73, .78)
+    r.m_s = 0
+    function r.Choix(_, v) r.t:SetPoint("LEFT", 4 + 26 * v, 0) local o = math.max(0, math.min(1, v)) r.lame:SetAlpha(o) r.g:SetAlpha(o * .24) local k = .55 + .45 * v r.t:SetTextColor(k, k + .05 * (1 - v), k + .09 * (1 - v)) end
+    r:SetScript("OnEnter", function() if r.rang ~= s.choisi then B.Ressort(r, "m_s", .4, r.Choix) end end)
+    r:SetScript("OnLeave", function() if r.rang ~= s.choisi then B.Ressort(r, "m_s", 0, r.Choix) end end)
+    r:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) s.Va(r.rang) action(r.rang, r.donnee) end)
+  end, function(r, d, k)
+    r.rang = k r.t:SetText(d.nom)
+    r.n:SetPoint("LEFT", r.t, "LEFT", (r.t:GetStringWidth() or 100) + 14, -taille * .2) r.n:SetText(d.n or "")
+    B.Ressort(r, "m_s", k == s.choisi and 1 or 0, r.Choix)
+  end, 1, 6)
+  function s.Va(k) s.choisi = k for _, r in ipairs(s.rangs) do if r.donnee then B.Ressort(r, "m_s", r.rang == k and 1 or 0, r.Choix) end end end
+  return s
+end
+function B.Classe(fichier) local c = fichier and RAID_CLASS_COLORS[fichier] if c then return .2 + c.r * .8, .2 + c.g * .8, .2 + c.b * .8 end return .75, .82, .86 end
 -- Module de fenêtre : absent si le joueur préfère celles du jeu.
 function B.ModuleFenetre(nom, f) B.modules[#B.modules + 1] = { nom, function() if B.db.fenetres then f() end end } end

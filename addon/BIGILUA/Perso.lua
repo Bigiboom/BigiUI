@@ -41,7 +41,7 @@ local function poseCase(e)
   b.c = B.Case(b, 42, HL)
   b.c:SetPoint("LEFT")
   b.t = B.Texte(b, 18, "LEFT") b.t:SetPoint("LEFT", 54, 0) b.t:SetSize(236, 21) b.t:SetWordWrap(false)
-  b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.64, .71, .75)
+  b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.73, .8, .84)
   b.usure = B.BarreRonde(b, B.ROUGE)
   b.usure:SetSize(60, 3)
   b.usure:SetPoint("BOTTOMLEFT", 54, 2)
@@ -276,7 +276,7 @@ B.ModuleFenetre("personnage", function()
   f.grands = {}
   for i = 1, 2 do
     local g = { t = B.Texte(f.chiffres, 18, "LEFT"), v = B.Texte(f.chiffres, 52, "LEFT", "Light") }
-    g.t:SetPoint("TOPLEFT", (i - 1) * 190, 0) g.t:SetTextColor(.64, .71, .75)
+    g.t:SetPoint("TOPLEFT", (i - 1) * 190, 0) g.t:SetTextColor(.73, .8, .84)
     g.v:SetPoint("TOPLEFT", (i - 1) * 190 - 2, -18)
     f.grands[i] = g
   end

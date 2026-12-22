@@ -135,22 +135,15 @@ local function boutonTexte(b)
   local onglet = b.LeftActive
   -- Repeindre une image de Blizzard efface son nom d'atlas et casse son code : on la rend invisible et on pose la nôtre.
   for _, k in ipairs({ "LeftActive", "MiddleActive", "RightActive" }) do efface(b[k]) end
-  local f = b:CreateTexture(nil, "BACKGROUND", nil, -7)
-  f:SetPoint("TOPLEFT", 1, -1)
-  f:SetPoint("BOTTOMRIGHT", -1, 1)
-  B.Arrondi(f, 6)
+  B.Lamelle(b, .6, .75, .85, onglet and .08 or .2, "BACKGROUND", -7)
   if onglet then
-    f:SetVertexColor(1, 1, 1, .06)
-    local a = B.Arrondi(b:CreateTexture(nil, "BACKGROUND", nil, -6), 6)
-    a:SetAllPoints(f)
-    a:SetVertexColor(.557, .863, .91, .28)
+    -- L'onglet ouvert : une lueur et un trait de lumière.
+    local a = B.Lamelle(b, B.GLACE[1], B.GLACE[2], B.GLACE[3], .3, "BACKGROUND", -6)
     local function suit() a:SetShown(onglet:IsShown()) end
     for _, m in ipairs({ "Show", "Hide", "SetShown" }) do hooksecurefunc(onglet, m, suit) end
     suit()
-  else f:SetVertexColor(1, 1, 1, .1) end
-  local s = b:CreateTexture(nil, "HIGHLIGHT")
-  s:SetAllPoints(f)
-  B.Arrondi(s, 6):SetVertexColor(.557, .863, .91, .2)
+  end
+  B.Lamelle(b, B.GLACE[1], B.GLACE[2], B.GLACE[3], .42, "HIGHLIGHT")
 end
 local function croix(b)
   for _, k in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do if b[k] then efface(b[k](b)) end end
@@ -208,6 +201,8 @@ module("fenêtres", function()
   local suivies, vues = {}, {}
   -- La carte du monde est à OpenMap, les quêtes ont leur barre.
   local EXCLUES = { WorldMapFrame = true, QuestFrame = true, GossipFrame = true, CinematicFrame = true, EditModeManagerFrame = true }
+  -- Une fenêtre que nos écrans remplacent reste ouverte, invisible : inutile de l'habiller.
+  local function cachee(w) return (w:GetEffectiveAlpha() or 1) < .01 end
   local passe = B.Garde("fenêtre du jeu", function(w) parcourt(w, 0) end)
   local function prend(nom)
     local w = _G[nom]
@@ -215,8 +210,22 @@ module("fenêtres", function()
     suivies[nom] = w
     B.Ombre(w)
     B.Carte(w, 14, FOND[1], FOND[2], FOND[3], .97, "BACKGROUND", -7)
-    B.Bord(w, 14, 1, 1, 1, .1)
-    local function montre() passe(w) C_Timer.After(.05, function() passe(w) end) if not vues[nom] then vues[nom] = true B.Note("fenêtre " .. nom, "habillée") end end
+    -- La même lumière que nos écrans : une lueur de fond, un filet en haut, une lame qui passe à l'ouverture.
+    local j = CreateFrame("Frame", nil, w) j:SetAllPoints() j:SetFrameLevel(math.min(9000, w:GetFrameLevel() + 60)) j:EnableMouse(false)
+    local fond = B.Lumiere(w, "lueur", 10, 10, B.GLACE, .1, "BACKGROUND", -6) fond:ClearAllPoints() fond:SetAllPoints()
+    local filet = B.Lumiere(j, "fuite", 10, 2, B.GLACE, .9, "OVERLAY") filet:SetPoint("TOPLEFT", 14, 0)
+    local lame = B.Lumiere(j, "rayon", 10, 10, B.GLACE, .5, "OVERLAY", 2) lame:SetAlpha(0)
+    local coupe = j:CreateMaskTexture() coupe:SetTexture(B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") coupe:SetAllPoints() lame:AddMaskTexture(coupe)
+    local function eclaire()
+      local l, h = w:GetWidth(), w:GetHeight()
+      if not B.Connu(l) or l < 60 then return end
+      lame:SetSize(h * .7, h * 1.4)
+      B.Tween(j, "m_e", 0, 1, .7, function(_, v)
+        filet:SetWidth(math.max(1, (l - 28) * v)) fond:SetAlpha(.1 * v)
+        lame:SetPoint("CENTER", j, "LEFT", -h * .3 + (l + h * .6) * v, 0) lame:SetAlpha(math.sin(v * math.pi) * .4)
+      end, 0, B.Douce)
+    end
+    local function montre() if cachee(w) then return end eclaire() passe(w) C_Timer.After(.05, function() passe(w) end) if not vues[nom] then vues[nom] = true B.Note("fenêtre " .. nom, "habillée") end end
     w:HookScript("OnShow", montre)
     if w:IsShown() then montre() end
   end
@@ -233,5 +242,5 @@ module("fenêtres", function()
   e:RegisterEvent("ADDON_LOADED")
   e:SetScript("OnEvent", B.Garde("recherche des fenêtres", cherche))
   -- Les listes se remplissent après l'ouverture : une passe légère, hors combat, tant que la fenêtre est ouverte.
-  C_Timer.NewTicker(.4, function() if not InCombatLockdown() then for _, w in pairs(suivies) do if w:IsVisible() then passe(w) end end end end)
+  C_Timer.NewTicker(.4, function() if not InCombatLockdown() then for _, w in pairs(suivies) do if w:IsVisible() and not cachee(w) then passe(w) end end end end)
 end)

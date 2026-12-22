@@ -6,7 +6,7 @@ sys.path.insert(0, sys.argv[1])
 from lupa import lua51
 P = pathlib.Path(__file__).resolve().parents[1]
 rt = lua51.LuaRuntime(encoding="utf-8", unpack_returned_tuples=True)
-noms = {"SetOwner", "SetAction", "AddMessage", "SetQuestItem", "SetUnit", "AddLine", "SetMinimumWidth", "SetShapeshift", "SetPetAction", "SetSpellBookItem", "SetInventoryItem", "SetLootItem", "SetMerchantItem", "SetBuybackItem", "SetTrainerService", "SetQuestLogItem", "SetSpellByID", "SetFacing"}
+noms = {"SetOwner", "SetAction", "AddMessage", "SetQuestItem", "SetUnit", "AddLine", "SetMinimumWidth", "SetShapeshift", "SetPetAction", "SetSpellBookItem", "SetInventoryItem", "SetLootItem", "SetMerchantItem", "SetBuybackItem", "SetTrainerService", "SetQuestLogItem", "SetSpellByID", "SetFacing", "SetInboxItem", "SetSendMailItem", "SetBagItem", "SetItemByID", "Insert"}
 for f in pathlib.Path(sys.argv[2]).glob("*.lua"): noms |= set(re.findall(r'Name = "(\w+)",\s*\n\s*Type = "Function"', f.read_text(encoding="utf-8", errors="replace")))
 rt.globals().METHODES = rt.table_from({n: True for n in noms})
 import dessin
@@ -15,7 +15,7 @@ rt.globals().MESURE = dessin.mesure
 VISAGE, TIRAGES = 0, []
 def image(nom):
     if len(sys.argv) > 3: TIRAGES.append((nom, sys.argv[3], VISAGE, [dessin.aplatis(o) for o in rt.eval("RENDU()").values()]))
-for n in ("simule", "simule_fenetres"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
+for n in ("simule", "simule_fenetres", "simule_ecrans"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
 # Un clavier de joueur chargé : 1-6, A E R F, boutons souris, page Maj, touches lettres seules.
 rt.execute("""
 local b = { "1","2","3","4","5","6","A","E","R","F","BUTTON5","BUTTON4" } for i, k in ipairs(b) do LIAISONS["ACTIONBUTTON" .. i] = k end
@@ -99,7 +99,7 @@ ok("groupe en combat, valeurs secrètes", "EV('UNIT_HEALTH', 'party1') EV('UNIT_
 rt.execute("GROUPE = {} for i = 1, 25 do GROUPE['raid' .. i] = { 'Joueur' .. i, 1200 + i * 150, ({ 'WARRIOR', 'PRIEST', 'HUNTER', 'SHAMAN', 'DRUID', 'ROGUE', 'MAGE' })[i % 7 + 1], vise = i == 7 } end BIGILUARaid.shown, BIGILUAGroupe.shown = true, false for i = 1, 40 do _G['BIGILUAUnite_raid' .. i].shown = i <= 25 end EV('GROUP_ROSTER_UPDATE') EV('PLAYER_TARGET_CHANGED') AVANCE(1)"); image("raid")
 rt.execute("FROID = {} INCANTE = nil COMBAT = false EV('UNIT_SPELLCAST_STOP', 'player') EV('PLAYER_REGEN_ENABLED') GROUPE = nil CIBLE = false INCANTE = nil VIE = 5000 NS.db.lamesFixes = false BIGILUARaid.shown = false EV('NAME_PLATE_UNIT_REMOVED', 'target') CharacterFrame:Show() AVANCE(1)")
 ok("fenêtre du jeu habillée", "local w = CharacterFrame return w.NineSlice.alpha == 0 and w.Bg.alpha == 0 and w.decor.alpha == 0 and CharacterFrameBouton.Left.alpha == 0 and CharacterFrameCloseButton.normale.alpha == 0 and CharacterCase.normale.alpha == 0 and CharacterChamp.Left.alpha == 0")
-ok("le papier des lettres reste", "return CharacterFrame.papier.alpha == 1")
+image("habillee"); ok("le papier des lettres reste", "return CharacterFrame.papier.alpha == 1")
 ok("polices remplacées", "return true")
 rt.execute("CharacterFrame:Hide() NS.Deplacer() AVANCE(.3)"); image("deplacer")
 ok("déplacer un élément", "for _, f in ipairs(CADRES) do if f.shown and f.scripts.OnDragStart and f.scripts.OnClick and f.parent == BIGILUAGroupeRacine then SOURIS = { 100, 500 } f.scripts.OnDragStart(f) SOURIS = { 181, 460 } f.scripts.OnUpdate(f) f.scripts.OnDragStop(f) local d = NS.db.places.groupe local p = BIGILUAGroupeRacine.points[1] f.scripts.OnClick(f) return d[1] == 80 and d[2] == -40 and p[4] == 80 and NS.db.places.groupe == nil end end return 'zone absente'")
@@ -132,6 +132,36 @@ rt.execute("PNJ = nil EV('LOOT_OPENED', false) AVANCE(1)"); image("f-butin")
 ok("butin : ramasser, puis la fenêtre se ferme seule", CLIQUE + "local l = NS.fenetres.butin.liste for i = 1, 4 do clique(l, 1) AVANCE(.2) end AVANCE(1) return not NS.fenetres.butin.shown or APPELS[#APPELS]")
 rt.execute("PNJ = 'Maîtresse Jaina' EV('TRAINER_SHOW') AVANCE(1)"); image("f-maitre")
 ok("maître : tout apprendre", "NS.fenetres.maitre.tout.scripts.OnClick(NS.fenetres.maitre.tout) AVANCE(2) local n = 0 for _ in pairs(APPRIS) do n = n + 1 end BIGILUAFen_maitre:Hide() AVANCE(1) return n == 3 or n")
+# ---- 0.7
+rt.execute("DERNIER = function() return APPELS[#APPELS] end VU = function(t) for _, a in ipairs(APPELS) do if a == t then return true end end return 'jamais : ' .. t .. ' / ' .. tostring(DERNIER()) end ACT = function(b) b.scripts.OnClick(b, 'LeftButton') end PNJ = nil APPELS = {}")
+ok("courrier : ouvre avec les sacs", "EV('MAIL_SHOW') AVANCE(1.2) return NS.fenetres.courrier.shown and NS.fenetres.sacs.shown")
+ok("courrier : lire puis tout prendre", CLIQUE + "clique(NS.fenetres.courrier.liste, 1) AVANCE(1) if NS.fenetres.courrier.corps.texte == '' then return 'vide' end ACT(NS.fenetres.courrier.prendre) return VU('ramasse lettre 1')"); image("e-courrier")
+ok("courrier : un contre-remboursement demande deux clics", CLIQUE + "clique(NS.fenetres.courrier.liste, 3) AVANCE(.2) local n = #APPELS ACT(NS.fenetres.courrier.prendre) if #APPELS > n then return 'payé trop tôt' end AVANCE(.1) ACT(NS.fenetres.courrier.prendre) return VU('prend 3/1')")
+ok("courrier : jeter une lettre pleine demande deux clics", CLIQUE + "COURRIER[3].pieces[1] = { 5, 1, 1 } EV('MAIL_INBOX_UPDATE') AVANCE(.2) clique(NS.fenetres.courrier.liste, 3) local n = #APPELS ACT(NS.fenetres.courrier.jeter) if #APPELS > n then return 'trop tôt' end ACT(NS.fenetres.courrier.jeter) return VU('renvoie 3')")
+ok("courrier : tout ramasser ne paie jamais", "table.insert(COURRIER, { de = 'X', objet = 'Y', argent = 0, cr = 900, reste = 3, pieces = { { 5, 1, 1 } } }) ACT(NS.fenetres.courrier.tout) AVANCE(3) return COURRIER[#COURRIER].pieces[1] ~= nil and COURRIER[2].argent == 0")
+ok("courrier : envoyer", "local f = NS.fenetres.courrier f.segments.Va(2) AVANCE(.5) ACT(f.envoyer) if f.avis.texte == '' then return 'sans destinataire' end f.a:SetText('Rokhan') f.suj:SetText('Or') f.pieces_[1]:SetText('2') ACT(f.envoyer) return VU('envoie Rokhan|Or|20000|0')"); image("e-ecrire")
+ok("courrier : fermer prévient le jeu", "BIGILUAFen_courrier:Hide() CloseAllBags() AVANCE(1) return VU('ferme courrier')")
+ok("courrier : s'efface devant TSM sans couper la session", "APPELS = {} TSMVU = true TSM_API = { IsUIVisible = function(n) return n == 'MAILING' and TSMVU end } EV('MAIL_SHOW') AVANCE(1) if NS.fenetres.courrier.shown then return 'affiché' end if VU('ferme courrier') == true then return 'coupé' end TSMVU = false AVANCE(1) local r = NS.fenetres.courrier.shown TSM_API = nil CloseMail() AVANCE(1) CloseAllBags() return r and not NS.fenetres.courrier.shown")
+rt.execute("PNJ = 'Banquière Ondine' EV('BANKFRAME_OPENED') AVANCE(2)"); image("e-banque")
+ok("banque : retirer, puis fermer", "for _, f in ipairs(CADRES) do if rawget(f, 'sac') == 6 and rawget(f, 'o') and f.shown then f.scripts.OnClick(f, 'RightButton') break end end local a = DERNIER() NS.fenetres.banque.types.Va(2) AVANCE(1) BIGILUAFen_banque:Hide() CloseAllBags() AVANCE(1) return a:find('^sort 6/') and VU('ferme banque') or a")
+ok("métiers : l'accueil lance un métier par le bouton sûr", "PNJ = nil NS.fenetres.metiers.temoin:Show() AVANCE(1.2) local c = NS.fenetres.metiers.cartes[1] c.scripts.OnEnter(c) return BIGILUAPrise.shown and BIGILUAPrise.attrs.type1 == 'spell' and BIGILUAPrise.attrs.spell == 'Couture'"); image("e-metiers-accueil")
+rt.execute("NS.LachePrise() METIER = 1 EV('TRADE_SKILL_SHOW') AVANCE(1.5)"); ok("métiers : la première recette et ses composants sont là", "local f, n = NS.fenetres.metiers, 0 for _, c in ipairs(f.ciel.enfants) do if c.genre == 'Button' and c.shown and c.alpha > .9 then n = n + 1 end end return f.nom.texte ~= nil and f.nom.texte ~= '' and n >= 3 or n")
+image("e-metiers")
+ok("métiers : fabriquer deux fois", "local f = NS.fenetres.metiers for _, r in ipairs(f.liste.rangs) do if r.donnee and r.donnee.id == 7 then r.scripts.OnClick(r) end end for _, b in ipairs(CADRES) do if type(b.t) == 'table' and b.t.texte == '+' and b.parent == f.compte then ACT(b) end end ACT(f.faire) EV('TRADE_SKILL_CRAFT_BEGIN', 1) AVANCE(1) EV('TRADE_SKILL_ITEM_CRAFTED_RESULT', { itemID = 9 }) AVANCE(1) return VU('fabrique 7x2')")
+ok("métiers : changer de recette pendant une fabrication efface l'empreinte", "local f = NS.fenetres.metiers EV('TRADE_SKILL_CRAFT_BEGIN', 1) AVANCE(.4) if f.moule.alpha < .5 then return 'pas d\\'empreinte' end for _, r in ipairs(f.liste.rangs) do if r.donnee and r.donnee.id == 4 then r.scripts.OnClick(r) end end AVANCE(1) return f.moule.alpha == 0 and f.objet.alpha == 1")
+ok("métiers : fermer termine la session", "BIGILUAFen_metiers:Hide() AVANCE(1) return VU('ferme métier') == true and not NS.fenetres.metiers.shown")
+for i, n in enumerate(["amis", "guilde", "qui", "raid", "ignores"], 1): rt.execute("QUI = true NS.fenetres.social.temoin:Show() NS.fenetres.social.segments.Va(%d) AVANCE(1.4)" % i); image("e-" + n)
+ok("social : inviter un ami Battle.net", "local f = NS.fenetres.social f.segments.Va(1) AVANCE(.5) for _, r in ipairs(f.liste.rangs) do if r.donnee and r.donnee.nom == 'Lunécume' then r.scripts.OnClick(r) end end AVANCE(.6) ACT(f.actions[2]) return VU('invite bnet 58')"); image("e-fiche")
+ok("social : combat de boss, la guilde est cachée sans erreur", "BOSS = true NS.fenetres.social.segments.Va(2) AVANCE(.5) BOSS = false return NS.fenetres.social.vide.texte:find('combat de boss') ~= nil")
+ok("social : chercher un joueur", "local f = NS.fenetres.social f.segments.Va(3) f.chercher:SetText('Tarides') f.chercher.scripts.OnEnterPressed(f.chercher) EV('WHO_LIST_UPDATE') AVANCE(.5) local r = VU('qui Tarides') BIGILUAFen_social:Hide() AVANCE(1) return r")
+ok("groupes : chercher et proposer", CLIQUE + "local f = NS.fenetres.groupes f.temoin:Show() AVANCE(1) clique(f.acts, 1) ACT(f.lancer) local a = VU('cherche 2 208') if a ~= true then return a end TROUVES = true EV('LFG_LIST_SEARCH_RESULTS_RECEIVED') AVANCE(1.4) ACT(f.proposer) return VU('propose 208')"); image("e-groupes")
+ok("collections : appeler une monture", "BIGILUAFen_groupes:Hide() local f = NS.fenetres.collections f.temoin:Show() AVANCE(1.5) ACT(f.agir) AVANCE(.6) return VU('monture 1') == true and not f.shown")
+rt.execute("NS.fenetres.collections.temoin:Show() AVANCE(1.5)"); image("e-montures")
+ok("collections : un jouet passe par le bouton sûr", "local f = NS.fenetres.collections f.segments.Va(3) AVANCE(1.2) f.agir.scripts.OnEnter(f.agir) local r = BIGILUAPrise.shown and BIGILUAPrise.attrs.type1 == 'toy' and type(BIGILUAPrise.attrs.toy) == 'number' NS.LachePrise() return r"); image("e-jouets")
+ok("pause : Échap montre notre écran", "BIGILUAFen_collections:Hide() AVANCE(1) GameMenuFrame:Show() AVANCE(1.5) return NS.fenetres.pause.shown and not GameMenuFrame.shown and GameMenuFrame.alpha == 1"); image("e-pause")
+ok("pause : quitter passe par une macro sûre", "for _, b in ipairs(CADRES) do if type(b.t) == 'table' and b.t.texte == 'Quitter le jeu' then b.scripts.OnEnter(b) end end local r = BIGILUAPrise.attrs.macrotext == '/quit' and BIGILUAPrise.shown NS.LachePrise() BIGILUAFen_pause:Hide() AVANCE(1) return r")
+ok("pause : en combat, le menu du jeu reste", "COMBAT = true GameMenuFrame:Show() AVANCE(.5) local r = GameMenuFrame.shown and not NS.fenetres.pause.shown COMBAT = false GameMenuFrame:Hide() return r")
+ok("les nouveaux écrans s'ouvrent en combat sans erreur", "COMBAT = true for _, k in ipairs({ 'metiers', 'social', 'groupes', 'collections' }) do NS.fenetres[k].temoin:Show() AVANCE(.6) NS.fenetres[k].temoin:Hide() AVANCE(.4) end COMBAT = false return true")
 ok("barre de défilement de Blizzard intacte", "CharacterFrame:Show() AVANCE(1) CharacterFrame:Hide() return true")
 ok("aucune erreur dans le journal", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') then return l end end return true")
 rt.execute("collectgarbage() collectgarbage('stop') MEM = collectgarbage('count')")

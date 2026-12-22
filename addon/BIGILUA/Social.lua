@@ -1,0 +1,233 @@
+local _, B = ...
+-- Social : amis, guilde, recherche de joueurs, raid et ignorés dans un seul écran. En haut, chaque joueur connecté est une étoile de la couleur de sa classe.
+local function muet() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
+local function classe(id) local c = id and C_CreatureInfo.GetClassInfo(id) return c and c.classFile end
+-- Les amis n'ont qu'un nom de classe traduit : on retrouve son code.
+local codes
+local function code(nom)
+  if not codes then codes = {} for _, t in ipairs({ LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {} }) do for k, v in pairs(t) do codes[v] = k end end end
+  return nom and codes[nom]
+end
+local function propre(nom) return type(nom) == "string" and Ambiguate(nom, "none") or nom end
+
+B.ModuleFenetre("social", function()
+  local f, choisi, filtre, sur, dires, qui, attente = nil, nil, "", nil, {}, "", false
+  local function amis()
+    local l, en = {}, 0
+    for i = 1, (BNGetNumFriends()) do
+      local a = C_BattleNet.GetFriendAccountInfo(i)
+      if a then
+        local j = a.gameAccountInfo or {}
+        local ici = j.isOnline and j.clientProgram == BNET_CLIENT_WOW and j.wowProjectID == WOW_PROJECT_ID
+        -- Le nom Battle.net est protégé par le jeu : on l'affiche, on ne le lit pas.
+        l[#l + 1] = { cle = "b" .. i, nom = ici and j.characterName or a.battleTag or "Ami Battle.net", vrai = a.accountName, sous = ici and (j.areaName or "") or j.isOnline and (j.richPresence or "Dans un autre jeu") or "Hors ligne", niv = ici and j.characterLevel, code = ici and j.classFilename, en = j.isOnline or false, ici = ici, absent = a.isAFK or a.isDND, note = a.note, jeu = j.gameAccountID, compte = a.bnetAccountID, bnet = true, perso = ici and j.characterName }
+      end
+    end
+    for i = 1, C_FriendList.GetNumFriends() do
+      local a = C_FriendList.GetFriendInfoByIndex(i)
+      if a and a.name then l[#l + 1] = { cle = "f" .. a.name, nom = a.name, sous = a.connected and (a.area or "") or "Hors ligne", niv = a.connected and a.level, code = code(a.className), en = a.connected, ici = a.connected, absent = a.afk or a.dnd, note = a.notes, perso = a.name, ami = true } end
+    end
+    return l
+  end
+  local function guilde()
+    local l, id = {}, C_Club.GetGuildClubId()
+    if not id or muet() then return l end
+    local P = Enum.ClubMemberPresence
+    for _, m in ipairs(C_Club.GetClubMembers(id) or {}) do
+      local a = C_Club.GetMemberInfo(id, m)
+      if a and B.Connu(a.name) then
+        local en = a.presence == P.Online or a.presence == P.Away or a.presence == P.Busy or a.presence == P.OnlineMobile
+        l[#l + 1] = { cle = "g" .. m, nom = propre(a.name), sous = en and (a.presence == P.OnlineMobile and "Sur l'application" or a.zone or "") or "Hors ligne", niv = a.level, code = classe(a.classID), en = en, ici = en and a.presence ~= P.OnlineMobile, absent = a.presence == P.Away or a.presence == P.Busy, note = a.memberNote, rang = a.guildRank, ordre = a.guildRankOrder, guid = a.guid, perso = a.name, moi = a.isSelf, membre = true, prof = a.profession1Name and a.profession1Name .. " " .. (a.profession1Rank or "") .. (a.profession2Name and ", " .. a.profession2Name .. " " .. (a.profession2Rank or "") or "") }
+      end
+    end
+    return l
+  end
+  local function trouves()
+    local l = {}
+    for i = 1, (C_FriendList.GetNumWhoResults()) do
+      local a = C_FriendList.GetWhoInfo(i)
+      if a and B.Connu(a.fullName) then l[#l + 1] = { cle = "q" .. i, nom = propre(a.fullName), sous = (a.area or "") .. ((a.fullGuildName or "") ~= "" and "   <" .. a.fullGuildName .. ">" or ""), niv = a.level, code = a.filename, en = true, ici = true, perso = a.fullName } end
+    end
+    return l
+  end
+  local function raid()
+    local l = {}
+    for i = 1, GetNumGroupMembers() do
+      if IsInRaid() then
+        local nom, rang, groupe, niv, _, c, zone, en, mort = GetRaidRosterInfo(i)
+        if nom then l[#l + 1] = { cle = "r" .. i, nom = nom, sous = "Groupe " .. groupe .. "   " .. (mort and "Mort" or zone or ""), niv = niv, code = c, en = en, ici = en, perso = nom, i = i, groupe = groupe, rang = rang == 2 and "Chef" or rang == 1 and "Assistant" or nil, raid = true } end
+      end
+    end
+    return l
+  end
+  local function ignores()
+    local l = {}
+    for i = 1, C_FriendList.GetNumIgnores() do local n = C_FriendList.GetIgnoreName(i) if n then l[#l + 1] = { cle = "i" .. n, nom = n, sous = "Ignoré", en = false, ignore = true, perso = n } end end
+    return l
+  end
+  local SOURCES = { amis, guilde, trouves, raid, ignores }
+  -- Le ciel : une étoile par joueur connecté. La souris révèle son nom.
+  local etoiles = {}
+  local function ciel(l, neuf)
+    local n = 0
+    for _, d in ipairs(l) do
+      if d.en and n < 90 then
+        n = n + 1
+        local e = etoiles[n]
+        if not e then
+          e = CreateFrame("Button", nil, f.ciel) e:SetSize(26, 26)
+          e.g = B.Lumiere(e, "lueur", 70, 70, B.GLACE, .5, "BACKGROUND") e.g:SetPoint("CENTER")
+          e.p = B.Lumiere(e, "point", 22, 22, B.GLACE, 1, "ARTWORK") e.p:SetPoint("CENTER")
+          e:SetScript("OnEnter", function() B.Ressort(e, "m_z", 1, function(_, v) e.p:SetSize(22 + 20 * v, 22 + 20 * v) end) f.nomme:ClearAllPoints() f.nomme:SetPoint("BOTTOM", e, "TOP", 0, 4) f.nomme:SetText(e.d.nom) f.nomme:SetTextColor(B.Classe(e.d.code)) end)
+          e:SetScript("OnLeave", function() B.Ressort(e, "m_z", 0, function(_, v) e.p:SetSize(22 + 20 * v, 22 + 20 * v) end) f.nomme:SetText("") end)
+          e:SetScript("OnClick", function() f.Choisit(e.d) end)
+          -- Position fixe par rang, répartie sans hasard : le ciel ne saute pas d'une mise à jour à l'autre.
+          e.x_, e.y_ = 30 + (n * 0.618034 % 1) * 1060, 18 + (n * 0.381966 * 7 % 1) * 96
+          etoiles[n] = e
+        end
+        e.d = d
+        local r, g, b = B.Classe(d.code)
+        e.p:SetVertexColor(r, g, b) e.g:SetVertexColor(r, g, b) e.g:SetAlpha(d.absent and .12 or .42) e.p:SetAlpha(d.absent and .4 or 1)
+        e:SetPoint("BOTTOMLEFT", e.x_, e.y_) e:Show()
+        if neuf then local k = n e:SetAlpha(0) B.Tween(e, "m_e", 0, 1, .6, function(_, v) e:SetAlpha(v) e:SetPoint("BOTTOMLEFT", e.x_ , e.y_ - 40 * (1 - v)) end, .1 + k * .02) else e:SetAlpha(1) end
+      end
+    end
+    for k = n + 1, #etoiles do etoiles[k]:Hide() end
+  end
+  local function panneau()
+    local d, vue = choisi, f.segments.choisi
+    f.Montre(f.fiche, d ~= nil) f.Montre(f.salon, d == nil and vue == 2)
+    f.fiche:SetShown(d ~= nil) f.salon:SetShown(d == nil and vue == 2)
+    if not d then return end
+    f.fnom:SetText(d.nom) f.fnom:SetTextColor(B.Classe(d.code))
+    f.fvrai:SetText(d.vrai or d.rang or "")
+    f.flieu:SetText((d.niv and "Niveau " .. d.niv .. "   " or "") .. (d.sous or ""))
+    f.fnote:SetText((d.prof and d.prof .. "\n\n" or "") .. ((d.note or "") ~= "" and "« " .. d.note .. " »" or ""))
+    local lib, act = {}, {}
+    local function a(t, g) lib[#lib + 1] = t act[#act + 1] = g end
+    if not d.moi and not d.ignore then
+      if d.en then a("Chuchoter", function() f.temoin:Hide() if d.bnet then ChatFrameUtil.SendBNetTell(d.vrai) else ChatFrameUtil.SendTell(d.perso) end end) end
+      if d.ici then a("Inviter dans le groupe", function() if d.bnet and d.jeu then C_BattleNet.InviteFriend(d.jeu) else C_PartyInfo.InviteUnit(d.perso) end end) end
+      if not d.ami and not d.bnet then a("Ajouter en ami", function() C_FriendList.AddFriend(d.perso) end) end
+      if not d.membre and d.ici and IsInGuild() and CanGuildInvite() then a("Inviter dans la guilde", function() C_GuildInfo.Invite(d.perso) end) end
+      if d.ami then a(sur == d.cle and "Confirmer le retrait" or "Retirer de mes amis", function() if sur ~= d.cle then sur = d.cle panneau() return end sur, choisi = nil, nil C_FriendList.RemoveFriend(d.perso) end) end
+      if not d.bnet and not d.membre then a("Ignorer", function() C_FriendList.AddIgnore(d.perso) end) end
+    elseif d.ignore then a("Ne plus ignorer", function() choisi = nil C_FriendList.DelIgnore(d.perso) f.Rafraichit() end) end
+    if d.membre and not d.moi and d.guid and d.ordre then
+      for _, x in ipairs({ { "Promouvoir", -1 }, { "Rétrograder", 1 } }) do
+        local o = d.ordre + x[2]
+        if o >= 1 and C_GuildInfo.IsGuildRankAssignmentAllowed(d.guid, o) then a(x[1], function() C_GuildInfo.SetGuildRankOrder(d.guid, o) C_GuildInfo.GuildRoster() end) end
+      end
+    end
+    for k, b in ipairs(f.actions) do b:SetShown(lib[k] ~= nil) b.agit = act[k] if lib[k] then b.t:SetText(lib[k]) end end
+  end
+  local function maj(_, neuf)
+    local vue = f.segments.choisi
+    local l = SOURCES[vue]()
+    local en = 0
+    for _, d in ipairs(l) do if d.en then en = en + 1 end if choisi and choisi.cle == d.cle then choisi = d end end
+    local g = vue == 2 and GetGuildInfo("player")
+    f.titre:SetText(vue == 2 and (g or "Guilde") or ({ "Amis", "", "Recherche", "Raid", "Ignorés" })[vue])
+    f.detail:SetText(vue == 5 and #l or vue == 3 and (#l > 0 and #l .. " trouvés" or "") or #l > 0 and en .. " en ligne sur " .. #l or "")
+    local t = {}
+    for _, d in ipairs(l) do if filtre == "" or vue == 3 or (d.nom .. " " .. (d.sous or "")):lower():find(filtre, 1, true) then t[#t + 1] = d end end
+    if vue ~= 3 then table.sort(t, function(a, b) if a.en ~= b.en then return a.en or false end if (a.groupe or 0) ~= (b.groupe or 0) then return a.groupe < b.groupe end if (a.niv or 0) ~= (b.niv or 0) then return (a.niv or 0) > (b.niv or 0) end return a.nom < b.nom end) end
+    ciel(l, neuf)
+    f.liste.Donne(t, neuf)
+    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoute un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde pendant un combat de boss." or not IsInGuild() and "Tu n'as pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Écris un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Tu n'es pas dans un raid." or "Tu n'ignores personne.")
+    if vue == 2 then
+      local id = C_Club.GetGuildClubId()
+      local c = id and C_Club.GetClubInfo(id)
+      f.mot:SetText(f.jour or c and c.broadcast or "")
+      f.dires:SetText(table.concat(dires, "\n"))
+    end
+    panneau()
+  end
+  f = B.Fen({ cle = "social", titre = "Social", scene = "plein", maj = B.Garde("social", maj), evs = { "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_LIST_SIZE_CHANGED", "IGNORELIST_UPDATE", "GROUP_ROSTER_UPDATE", "CLUB_MEMBER_PRESENCE_UPDATED", "CLUB_MEMBER_UPDATED", "GUILD_RANKS_UPDATE", "PLAYER_GUILD_UPDATE" },
+    ouvre = function()
+      choisi, sur = nil, nil
+      C_FriendList.ShowFriends()
+      if IsInGuild() then C_GuildInfo.GuildRoster() local id = C_Club.GetGuildClubId() if id then C_Club.FocusMembers(id) end end
+    end,
+    ferme = function() local id = C_Club.GetGuildClubId() if id then C_Club.UnfocusMembers(id) end end })
+  function f.Choisit(d) if choisi and choisi.cle == d.cle then choisi = nil else choisi = d end sur = nil f.liste.Donne(f.liste.donnees) panneau() if choisi then B.Tween(f.fiche, "m_i", 0, 1, .4, function(_, v) f.fnom:SetPoint("TOPLEFT", 40 * (1 - v), 0) f.soleil:SetAlpha(.3 * v) end) local r, g, b = B.Classe(choisi.code) f.soleil:SetVertexColor(r, g, b) end end
+  f.ciel = f.Bloc(1120, 130, "TOPLEFT", 640, -76, { duree = .4, prof = -16 })
+  f.nomme = B.Texte(f, 18, "CENTER")
+  local bs = f.Bloc(1100, 40, "TOPLEFT", 122, -186, { dx = -50, delai = .06 })
+  f.segments = B.Segments(bs, { "Amis", "Guilde", "Chercher un joueur", "Raid", "Ignorés" }, function() choisi, filtre = nil, "" f.chercher:SetText("") maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
+  -- Un seul champ : il filtre, ajoute un ami, ou lance la recherche du jeu.
+  local bc = f.Bloc(560, 40, "TOPLEFT", 800, -190, { dx = 40, delai = .1 })
+  f.chercher = B.Recherche(bc, 330, function(t) filtre = t if f.segments.choisi ~= 3 then f.liste.Donne({}) maj() end end, "Filtrer, ou un nom à ajouter") f.chercher:SetPoint("LEFT")
+  local function lance()
+    local t = strtrim(f.chercher:GetText() or "")
+    local v = f.segments.choisi
+    if v == 3 then
+      -- Sans cela, le jeu ouvrirait sa propre fenêtre de résultats.
+      if LFGWhoListFrame then LFGWhoListFrame:UnregisterEvent("WHO_LIST_UPDATE") end
+      attente = true C_FriendList.SetWhoToUi(true) C_FriendList.SendWho(t, Enum.SocialWhoOrigin.Social) maj()
+    elseif t ~= "" then
+      if v == 1 then C_FriendList.AddFriend(t) elseif v == 5 then C_FriendList.AddIgnore(t) elseif v == 2 then C_GuildInfo.Invite(t) elseif v == 4 then C_PartyInfo.InviteUnit(t) end
+      f.chercher:SetText("")
+    end
+    f.chercher:ClearFocus()
+  end
+  f.chercher:SetScript("OnEnterPressed", lance)
+  f.lancer = B.Bouton(bc, 120, 36, "Valider", lance) f.lancer:SetPoint("LEFT", 346, 0)
+  local bl = f.Bloc(1150, 690, "TOPLEFT", 118, -254, { duree = .3, prof = -5 })
+  f.liste = B.Liste(bl, 1150, 690, 62, function(r)
+    r.fond = B.Lamelle(r, .6, .75, .85, .08) B.Survol(r, nil, .28)
+    r.v = CreateFrame("Frame", nil, r) r.v:SetSize(18, 62) r.v:SetPoint("LEFT") r.v.x = B.Lamelle(r.v, 1, 1, 1, 1)
+    r.g = B.Lumiere(r, "fuite", 200, 62, B.GLACE, .3, "BACKGROUND", 2) r.g:SetPoint("LEFT") B.Masque(r, false, r.g)
+    r.t = B.Texte(r, 21, "LEFT") r.t:SetPoint("TOPLEFT", 36, -10) r.t:SetSize(r.large - 130, 24) r.t:SetWordWrap(false)
+    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 31, -34) r.s:SetSize(r.large - 80, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.73, .8, .84)
+    r.n = B.Texte(r, 26, "RIGHT", "Light") r.n:SetPoint("RIGHT", -28, 0)
+    -- La souris sur un nom allume son étoile, et l'inverse montre le nom.
+    local function etoile(v) for _, e in ipairs(etoiles) do if e:IsShown() and e.d == r.donnee then B.Ressort(e, "m_z", v, function(_, x) e.p:SetSize(22 + 34 * x, 22 + 34 * x) e.g:SetSize(70 + 70 * x, 70 + 70 * x) end) end end end
+    r:HookScript("OnEnter", function() etoile(1) end) r:HookScript("OnLeave", function() etoile(0) end)
+    r:SetScript("OnClick", function() if r.donnee then f.Choisit(r.donnee) end end)
+  end, function(r, d)
+    local a, b, c = B.Classe(d.code)
+    r.v.x:SetVertexColor(a, b, c, 1) r.v.x:SetAlpha(d.en and 1 or .3) r.g:SetVertexColor(a, b, c) r.g:SetAlpha(d.en and .26 or 0)
+    r.t:SetText(d.nom .. (d.absent and "   |cffe9bd77absent|r" or "")) r.t:SetTextColor(a, b, c) r.s:SetText(d.sous) r.n:SetText(d.niv or "")
+    r.opacite = d.en and 1 or .45
+    if choisi and choisi.cle == d.cle then r.fond:SetVertexColor(a, b, c, .3) else r.fond:SetVertexColor(.6, .75, .85, .08) end
+  end, 2, 8, true)
+  f.liste:SetPoint("TOPLEFT")
+  f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -20) f.vide:SetTextColor(.73, .8, .84)
+  -- La fiche d'un joueur
+  f.fiche = f.Bloc(430, 700, "TOPLEFT", 1380, -260, { dx = 60, prof = -12 })
+  f.soleil = B.Lumiere(f.fiche, "lueur", 900, 700, B.GLACE, .3, "BACKGROUND") f.soleil:SetPoint("CENTER", f.fiche, "TOPLEFT", 150, -30)
+  f.fnom = B.Texte(f.fiche, 50, "LEFT", "Light") f.fnom:SetPoint("TOPLEFT") f.fnom:SetSize(430, 58) f.fnom:SetWordWrap(false)
+  f.fvrai = B.Texte(f.fiche, 19, "LEFT") f.fvrai:SetPoint("TOPLEFT", 2, -64) f.fvrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
+  f.flieu = B.Texte(f.fiche, 19, "LEFT") f.flieu:SetPoint("TOPLEFT", 2, -94) f.flieu:SetWidth(420) f.flieu:SetTextColor(.76, .82, .86)
+  f.fnote = B.Texte(f.fiche, 18, "LEFT") f.fnote:SetPoint("TOPLEFT", 2, -140) f.fnote:SetWidth(410) f.fnote:SetTextColor(.73, .8, .84)
+  f.actions = {}
+  for k = 1, 7 do local b b = B.Bouton(f.fiche, 290, 44, "", function() if b.agit then b.agit() end end, k == 1) b:SetPoint("TOPLEFT", (5 - k) * 11, -256 - (k - 1) * 52) f.actions[k] = b end
+  -- Le salon de guilde
+  f.salon = f.Bloc(440, 700, "TOPLEFT", 1380, -260, { dx = 60, delai = .1, prof = -12 })
+  local tm = B.Texte(f.salon, 19, "LEFT") tm:SetPoint("TOPLEFT") tm:SetText("Message du jour") tm:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
+  f.mot = B.Texte(f.salon, 24, "LEFT", "Light") f.mot:SetPoint("TOPLEFT", 0, -32) f.mot:SetSize(440, 130) f.mot:SetSpacing(4) f.mot:SetJustifyV("TOP")
+  local td = B.Texte(f.salon, 19, "LEFT") td:SetPoint("TOPLEFT", 0, -186) td:SetText("Discussion") td:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  local cd = CreateFrame("Frame", nil, f.salon) cd:SetPoint("TOPLEFT", 0, -218) cd:SetSize(440, 400) cd:SetClipsChildren(true)
+  f.dires = B.Texte(cd, 18, "LEFT") f.dires:SetPoint("BOTTOMLEFT") f.dires:SetWidth(436) f.dires:SetSpacing(5)
+  local parle = B.Recherche(f.salon, 430, function() end, "Écrire à la guilde") parle:SetPoint("TOPLEFT", 0, -634) parle:SetMaxLetters(255)
+  parle:SetScript("OnEnterPressed", function(s) local t = strtrim(s:GetText() or "") if t ~= "" then C_ChatInfo.SendChatMessage(t, "GUILD") s:SetText("") else s:ClearFocus() end end)
+  parle:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+  B.Origine(f, GuildMicroButton)
+  local e = CreateFrame("Frame")
+  for _, n in ipairs({ "CHAT_MSG_GUILD", "GUILD_MOTD", "GUILD_ROSTER_UPDATE", "WHO_LIST_UPDATE" }) do e:RegisterEvent(n) end
+  e:SetScript("OnEvent", B.Garde("social", function(_, n, x, y, ...)
+    if n == "GUILD_MOTD" then if B.Connu(x) then f.jour = x end
+    elseif n == "GUILD_ROSTER_UPDATE" then if x and f.temoin:IsShown() then C_GuildInfo.GuildRoster() end
+    elseif n == "WHO_LIST_UPDATE" then attente = false C_FriendList.SetWhoToUi(false) if LFGWhoListFrame then C_Timer.After(0, function() LFGWhoListFrame:RegisterEvent("WHO_LIST_UPDATE") end) end
+    -- Un message secret (combat de boss) n'est pas gardé.
+    elseif B.Connu(x) and B.Connu(y) then
+      local guid = select(10, ...)
+      local c = B.Connu(guid) and guid and select(2, GetPlayerInfoByGUID(guid))
+      local r, g, b = B.Classe(c)
+      dires[#dires + 1] = ("|cff%02x%02x%02x%s|r  %s"):format(r * 255, g * 255, b * 255, propre(y), x)
+      if #dires > 40 then table.remove(dires, 1) end
+    end
+    f.Rafraichit()
+  end))
+end)

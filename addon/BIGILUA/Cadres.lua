@@ -259,7 +259,7 @@ local function cadre(vue, sec, unite, cote)
   c.pv = surTexte(t, 17, dehors, sens * 14)
   c.pct = B.Texte(t, 48, dedans, "Light")
   c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 24, -5)
-  local pc = B.Texte(t, 17, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.64, .71, .75)
+  local pc = B.Texte(t, 17, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.73, .8, .84)
   c.signe = pc
   c.energie = B.BarreRonde(c, B.GLACE, 3, 30)
   c.energie.miroir = lui

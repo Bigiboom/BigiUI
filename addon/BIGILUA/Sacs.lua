@@ -26,7 +26,7 @@ local function case(sac, i)
   b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil)
   b.halo = B.Lumiere(b, "lueur", 110, 110, B.GLACE, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)
   b.neuf = B.Carte(b.vue, 8, 1, 1, 1, 1, "OVERLAY", 4) b.neuf:SetAlpha(0)
-  b.libre = B.Texte(b.vue, 17, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.64, .71, .75)
+  b.libre = B.Texte(b.vue, 17, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.73, .8, .84)
   -- La tuile se soulève sous la souris.
   local function leve(_, v) b.vue:SetPoint("CENTER", 0, 5 * v) b.vue:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) end
   b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) end)
@@ -50,7 +50,7 @@ local function bande(k)
   b = CreateFrame("Frame", nil, f.corps)
   b:SetSize(LARGEUR, 24)
   b.t = B.Texte(b, 17, "LEFT") b.t:SetPoint("LEFT") b.t:SetText(FAMILLES[k])
-  b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.56, .64, .7)
+  b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.66, .73, .78)
   b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .5) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
   function b.Entre(_, v) b:SetAlpha(v) b.l:SetWidth(math.max(1, (LARGEUR - 190) * v)) end
   bandes[k] = b
@@ -131,7 +131,7 @@ local function maj(_, neuf)
   for _, b in pairs(cases) do if not vues[b] then b:Hide() end end
   for _, b in pairs(bandes) do if not vues[b] then b:Hide() end end
   f.place:SetText(libres .. (libres > 1 and " places" or " place"))
-  if libres < 4 then f.place:SetTextColor(1, .5, .45) f.jauge:SetStatusBarColor(.95, .43, .46) else f.place:SetTextColor(.64, .71, .75) f.jauge:SetStatusBarColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
+  if libres < 4 then f.place:SetTextColor(1, .5, .45) f.jauge:SetStatusBarColor(.95, .43, .46) else f.place:SetTextColor(.73, .8, .84) f.jauge:SetStatusBarColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
   f.jauge:SetMinMaxValues(0, math.max(1, total))
   local plein = total - libres
   B.Tween(f.jauge, "m_v", neuf and 0 or f.jauge.m_v or plein, plein, .7, function(_, v) f.jauge:SetValue(v) end)

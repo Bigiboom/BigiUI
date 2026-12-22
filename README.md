@@ -4,7 +4,7 @@ Une interface complète pour **World of Warcraft: Forever**, pensée pour donner
 
 ![Démonstration](docs/demo.gif)
 
-[Voir la vidéo complète (57 s)](docs/demo.mp4)
+[Voir la vidéo complète (1 min 47)](docs/demo.mp4)
 
 > Ces images viennent du simulateur du projet, pas du jeu : décor flouté, personnages provisoires, icônes tirées au hasard. En jeu, ce sont tes vrais personnages et tes vrais objets.
 
@@ -18,7 +18,13 @@ Une interface complète pour **World of Warcraft: Forever**, pensée pour donner
 | Talents | Trois courants horizontaux. Chaque point fait avancer la lumière. |
 | Grimoire, quêtes | Un seul grand écran, on glisse de l'un à l'autre. |
 | Marchand, maître | Le personnage se tient devant toi, l'objet acheté vole vers ton sac. |
-| Sacs | Rangés par usage. |
+| Sacs, banque | Rangés par usage. Un clic droit passe un objet de l'un à l'autre. |
+| Courrier | La lettre se déplie dans la lumière. « Tout ramasser » vide la boîte, sans jamais payer un contre remboursement. |
+| Métiers | Les composants tournent autour de l'objet et le rejoignent quand tu le fabriques. |
+| Groupes | Tu allumes ton rôle, tu choisis tes donjons, chaque place prise est une lame de couleur. |
+| Amis, guilde, raid | Une étoile par joueur connecté. |
+| Collections | Ta monture ou ta mascotte en grand, au centre. |
+| Pause (Échap) | Ton personnage, l'heure, et quelques mots. |
 | Butin | Plus l'objet est rare, plus la lumière est haute. |
 | Moments | Lieu découvert, quête finie, niveau gagné : un grand titre, puis plus rien. |
 
@@ -36,7 +42,14 @@ Les réglages s'ouvrent depuis le menu en bas à droite. L'option « Animations 
 
 ## État
 
-Version 0.6.0, en développement. Les tests passent dans le simulateur ; la 0.6 n'a pas encore été jouée en vrai. Courrier, banque, hôtel des ventes, métiers, guilde, amis, donjons et collections sont seulement recolorés pour l'instant.
+Version 0.7.0, en développement. Les tests passent dans le simulateur ; la 0.7 n'a pas encore été jouée en vrai.
+
+Ce qui garde la fenêtre du jeu, habillée aux couleurs de l'addon :
+
+- **Hôtel des ventes** : TSM et Auctionator s'installent dans cette fenêtre, la remplacer les casserait.
+- **Échange entre joueurs** : le jeu interdit aux addons d'y saisir de l'or et de valider.
+- **Garde-robe et héritage** : accessibles par « Version du jeu » dans Collections.
+- **Menu du jeu en combat** : le jeu interdit alors de fermer ses fenêtres.
 
 ## Développer
 

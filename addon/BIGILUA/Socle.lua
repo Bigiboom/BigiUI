@@ -137,7 +137,7 @@ ev:SetScript("OnEvent", function(_, e, a, b)
       tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, places = {} }) do
       if B.db[k] == nil then B.db[k] = v end
     end
-    B.Note("version", "0.6.0, client " .. tostring((GetBuildInfo())))
+    B.Note("version", "0.7.0, client " .. tostring((GetBuildInfo())))
     for _, m in ipairs(B.modules) do B.Garde(m[1], m[2])() end
   elseif e == "ADDON_ACTION_BLOCKED" or e == "ADDON_ACTION_FORBIDDEN" then
     if a == "BIGILUA" then B.Note("BLOQUÉ " .. tostring(b), e .. (InCombatLockdown() and " en combat" or "")) end

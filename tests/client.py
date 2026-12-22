@@ -7,7 +7,7 @@ DOC = os.environ.get("BIGILUA_DOC") or str(BT / "ref/wow-ui-forever/Interface/Ad
 sys.path[:0] = [PYLUA, str(P / "tests")]
 from lupa import lua51
 import dessin
-NOMS = {"SetOwner", "SetAction", "AddMessage", "SetQuestItem", "SetUnit", "AddLine", "SetMinimumWidth", "SetShapeshift", "SetPetAction", "SetSpellBookItem", "SetInventoryItem", "SetLootItem", "SetMerchantItem", "SetBuybackItem", "SetTrainerService", "SetQuestLogItem", "SetSpellByID", "SetFacing"}
+NOMS = {"SetOwner", "SetAction", "AddMessage", "SetQuestItem", "SetUnit", "AddLine", "SetMinimumWidth", "SetShapeshift", "SetPetAction", "SetSpellBookItem", "SetInventoryItem", "SetLootItem", "SetMerchantItem", "SetBuybackItem", "SetTrainerService", "SetQuestLogItem", "SetSpellByID", "SetFacing", "SetInboxItem", "SetSendMailItem", "SetBagItem", "SetItemByID", "Insert"}
 LIAISONS = """
 local b = { "1","2","3","4","5","6","A","E","R","F","BUTTON5","BUTTON4" } for i, k in ipairs(b) do LIAISONS["ACTIONBUTTON" .. i] = k end
 b = { "SHIFT-SPACE","CTRL-SPACE","SHIFT-A","SHIFT-E","SHIFT-R","G","W","SHIFT-1","SHIFT-2","SHIFT-3","SHIFT-4","V" } for i, k in ipairs(b) do LIAISONS["MULTIACTIONBAR1BUTTON" .. i] = k end
@@ -21,7 +21,7 @@ def monte(film=False, avant=""):
     noms = set(NOMS)
     for f in pathlib.Path(DOC).glob("*.lua"): noms |= set(re.findall(r'Name = "(\w+)",\s*\n\s*Type = "Function"', f.read_text(encoding="utf-8", errors="replace")))
     g = rt.globals(); g.METHODES = rt.table_from({n: True for n in noms}); g.MESURE = dessin.mesure
-    for n in ("simule", "simule_fenetres"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
+    for n in ("simule", "simule_fenetres", "simule_ecrans"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
     rt.execute(LIAISONS + avant + "\nBIGILUA_DB = { vu = true, version = 99 } NS = {}")
     for f in (dessin.ADDON / "BIGILUA.toc").read_text(encoding="utf-8").splitlines():
         if f.strip().endswith(".lua"): rt.eval("function(s, n) assert(loadstring(s, n))('BIGILUA', NS) end")((dessin.ADDON / f.strip()).read_text(encoding="utf-8"), "@" + f.strip())
