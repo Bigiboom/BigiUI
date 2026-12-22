@@ -114,3 +114,4 @@ function VehicleExit() APPELS[#APPELS + 1] = "descend" end
 function HasPetUI() return true, true end
 C_PetInfo = C_PetInfo or {} C_PetInfo.GetPetHappiness = function() return HUMEUR, 125, 1 end C_PetInfo.GetPetFoodTypes = function() return { "Viande", "Poisson" } end
 C_ActionBar = C_ActionBar or {} C_ActionBar.GetVehicleBarIndex = function() return 16 end C_ActionBar.GetOverrideBarIndex = function() return 18 end
+function GetTotemTimeLeft(i) local t = TOTEMS[i] local v = t and t[1] + t[2] - GetTime() or 0 if COMBAT then return secret(v) end return v end

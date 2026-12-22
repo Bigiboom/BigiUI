@@ -2,7 +2,7 @@ local _, B = ...
 -- Ce que le jeu accrochait aux cadres que BIGILUA remplace : descendre d'un vol ou d'un véhicule, totems, poisons et huiles d'arme, humeur du familier.
 B.modules[#B.modules + 1] = { "annexes", function()
   local r = B.Racine("BIGILUAAnnexes", "tailleCadres", "annexes")
-  B.Poignee("annexes", "Totems et enchantements d'arme", r, "BOTTOMRIGHT", -430, 344, 6 * 42, 38)
+  B.Poignee("annexes", "Totems et enchantements d'arme", r, "BOTTOMRIGHT", -430, 356, 6 * 42, 38)
   local cases = {}
   local function case(k)
     local c = cases[k]
@@ -20,7 +20,7 @@ B.modules[#B.modules + 1] = { "annexes", function()
     return c
   end
   -- Quatre totems, puis la main droite et la main gauche. Chacun garde sa case tant qu'il est actif.
-  local function pose() local x = 0 for k = 6, 1, -1 do local c = cases[k] if c and c:IsShown() then c:ClearAllPoints() c:SetPoint("BOTTOMRIGHT", r, "BOTTOM", -430 - x, 344) x = x + 42 end end end
+  local function pose() local x = 0 for k = 6, 1, -1 do local c = cases[k] if c and c:IsShown() then c:ClearAllPoints() c:SetPoint("BOTTOMRIGHT", r, "BOTTOM", -430 - x, 356) x = x + 42 end end end
   local function totems()
     for i = 1, 4 do
       local a, _, debut, duree, image = GetTotemInfo(i)
@@ -31,6 +31,10 @@ B.modules[#B.modules + 1] = { "annexes", function()
         -- En combat le jeu peut cacher ces valeurs à l'addon : il les affiche alors lui-même.
         if connu then c.c.Met(image) c:SetAlpha(1) else c.c.i:SetTexture(image) c.c.i:SetAlpha(1) c:SetAlphaFromBoolean(a, 1, 0) end
         if B.Connu(debut) and B.Connu(duree) then if duree > 0 then c.cd:SetCooldown(debut, duree) else c.cd:Clear() end elseif GetTotemDuration and c.cd.SetCooldownFromDurationObject then local o = GetTotemDuration(i) if o then c.cd:SetCooldownFromDurationObject(o) end end
+        -- Le jeu sait écrire ce temps même quand l'addon n'a pas le droit de le lire.
+        local reste = GetTotemTimeLeft and GetTotemTimeLeft(i)
+        if reste ~= nil then c.t:SetFormattedText("%.0f s", reste) else c.t:SetText("") end
+        if B.Connu(reste) and reste < 10 then c.t:SetTextColor(1, .54, .5) else c.t:SetTextColor(.86, .91, .94) end
         c:Show()
       end
     end
@@ -82,12 +86,15 @@ B.modules[#B.modules + 1] = { "annexes", function()
     local COULEURS = { { 1, .38, .32 }, { 1, .8, .36 }, { .5, .92, .56 } }
     local h = CreateFrame("Frame", nil, p) h:SetSize(24, 24) h:SetPoint("RIGHT", p, "LEFT", -6, 0) h:SetFrameLevel(p:GetFrameLevel() + 6)
     h.i = B.Image(h, "rond", 13, "OVERLAY") h.i:SetPoint("CENTER") h.l = B.Lumiere(h, "lueur", 40, 40, { 1, 1, 1 }, .5, "ARTWORK") h.l:SetPoint("CENTER") h:Hide()
+    -- Content : une pastille suffit. Sinon c'est écrit, pour penser à le nourrir.
+    h.t = B.Texte(h, 15, "RIGHT", "SemiBold") h.t:SetPoint("RIGHT", h, "LEFT", -2, 0)
     local function humeur()
       local n = C_PetInfo.GetPetHappiness()
       local _, chasseur = HasPetUI()
       local c = B.Connu(n) and chasseur and COULEURS[n]
       h:SetShown(c and true or false)
-      if c then h.n = n h.i:SetVertexColor(c[1], c[2], c[3]) h.l:SetVertexColor(c[1], c[2], c[3]) end
+      -- Le cadre du familier s'efface au repos ; l'alerte, elle, reste.
+      if c then h:SetParent(n < 3 and p:GetParent() or p) h:SetFrameLevel(p:GetFrameLevel() + 6) h.t:SetText(n < 3 and (n == 1 and "Mécontent, à nourrir" or "À nourrir") or "") h.t:SetTextColor(c[1], c[2], c[3]) h.n = n h.i:SetVertexColor(c[1], c[2], c[3]) h.l:SetVertexColor(c[1], c[2], c[3]) end
     end
     h:EnableMouse(true)
     h:SetScript("OnEnter", function()

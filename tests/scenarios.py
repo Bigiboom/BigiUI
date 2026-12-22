@@ -15,7 +15,7 @@ SUBIT = function(v) VIE = v EV('UNIT_HEALTH', 'player') end
 PLANS = {
     "personnage": ("", [("", .4), ("TOUCHE('C')", 1.6), ("GLISSE(880, 700, .5)", .8), ("GLISSE(840, 480, .8)", 1), ("GLISSE(1300, 760, .4) EV('PLAYER_EQUIPMENT_CHANGED', 5, false)", 1.2), ("NS.fenetres.perso.segments.Va(3)", 1.4), ("TOUCHE('P9')", 1.3), ("FERME('grimoire')", .6)]),
     "sacs": ("", [("", .3), ("OpenAllBags()", 1.5), ("GLISSE(1500, 470, .5)", .7), ("GLISSE(1720, 470, .7)", .9), ("GLISSE(1560, 330, .5)", .8), ("CloseAllBags()", .6)]),
-    "plein_annexes": ("TOTEMS = { { GetTime(), 120, 5 }, { GetTime(), 90, 9 }, { GetTime(), 60, 7 }, { GetTime(), 60, 12 } } ARMES = { 1700, 40 } VOL = 'vol'", [("", .3), ("EV('PLAYER_TOTEM_UPDATE') EV('PLAYER_CONTROL_LOST') EV('UNIT_PET')", 2.2)]),
+    "plein_annexes": ("TOTEMS = { { GetTime(), 120, 5 }, { GetTime(), 90, 9 }, { GetTime(), 60, 7 }, { GetTime(), 60, 12 } } ARMES = { 1700, 40 } VOL, HUMEUR = 'vol', 1 GROUPE = GROUPE or {} GROUPE.pet = { 'Croc', 4200, 'HUNTER' } if BIGILUAUnite_pet then BIGILUAUnite_pet:Show() end", [("", .3), ("EV('PLAYER_TOTEM_UPDATE') EV('PLAYER_CONTROL_LOST') EV('UNIT_PET')", 2.2)]),
     "plein_alchimie": ("PROFS_TEST = 171", [("", .3), ("METIER = 3 EV('TRADE_SKILL_SHOW')", 3)]),
     "plein_verrou": ("", [("", .3), ("TOUCHE('N')", 1.7), ("SUR((function() for _, f in ipairs(CADRES) do if type(f.n) == 'table' and f.verrou and f.shown and not f.n.isAvailable and f.px > 1000 then return f end end end)(), .4)", 1.5)]),
     "plein_objet": ("", [("", .3), ("TOUCHE('C')", 1.2), ("OpenAllBags()", 1), ("GLISSE(1500, 640, .4)", 1.5)]),

@@ -159,9 +159,9 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   for _, n in ipairs(B.EV_SORT) do s:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "focus") end
   s:SetScript("OnEvent", B.Garde("incantation du focus", function() B.Incante(focus) end))
   local y = B.Racine("BIGILUAFamilier", "tailleCadres", "familier")
-  local pet = unite(y, "pet", 120, 28)
+  local pet = unite(y, "pet", 168, 28)
   pet:SetPoint("BOTTOMRIGHT", y, "BOTTOM", -430, 300)
-  B.Poignee("familier", "Familier", y, "BOTTOMRIGHT", -430, 300, 120, 28)
+  B.Poignee("familier", "Familier", y, "BOTTOMRIGHT", -430, 300, 168, 28)
   groupes[#groupes + 1] = { l = { pet }, o = 0, SetAlpha = function(_, a) pet:SetAlpha(a) end, IsMouseOver = function(_, ...) return pet:IsMouseOver(...) end, IsShown = function() return pet:IsShown() end }
 
   for _, n in ipairs({ "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "PetFrame", "FocusFrame" }) do B.Cacher(_G[n]) end
