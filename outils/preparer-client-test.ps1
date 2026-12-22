@@ -17,9 +17,6 @@ if (-not $ouvert) { foreach ($n in Get-ChildItem $test -Force | Where-Object { $
 $addon = "$test\Interface\AddOns\BIGILUA"
 robocopy "$projet\addon\BIGILUA" $addon /E /PURGE /NJH /NJS /NP /NFL /NDL | Out-Null
 if ($LASTEXITCODE -ge 8) { throw 'Installation de l''addon impossible' }
-# OpenMap : la carte du monde choisie, copiee telle quelle.
-$carte = "$vrai\Interface\AddOns\OpenMap"
-if (Test-Path $carte) { robocopy $carte "$test\Interface\AddOns\OpenMap" /E /NJH /NJS /NP /NFL /NDL | Out-Null; if ($LASTEXITCODE -ge 8) { throw 'Copie d''OpenMap impossible' } }
 $conf = "$test\WTF\Config.wtf"
 if (-not (Test-Path $conf)) {
   # Reglages d'image et de son du vrai jeu, sans compte ni cache, et aucune synchronisation avec le serveur.
@@ -32,5 +29,5 @@ New-Item -ItemType Directory -Force $b | Out-Null
 if (-not (Test-Path -LiteralPath "$b\bindings-cache.wtf")) { Copy-Item -LiteralPath "$vrai\WTF\Account\$compte\bindings-cache.wtf" -Destination $b }
 $v = foreach ($d in $vrai, $test) { (Get-FileHash "$d\Wow.exe").Hash }
 if ($v[0] -ne $v[1]) { throw 'Versions differentes' }
-if ($ouvert) { "Addon installe, client encore ouvert : relance-le" } else { "Client de test pret : $test\Wow.exe" }
+if ($ouvert) { "Addon installe, client encore ouvert : a relancer" } else { "Client de test pret : $test\Wow.exe" }
 exit 0

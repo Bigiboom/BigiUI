@@ -98,11 +98,12 @@ def visages(): return sorted((P / "maquettes/visages").glob("*.jpg"))
 @lru_cache(400)
 def source(nom):
     """(couleurs ou None si tout blanc, opacité), en 0..1."""
-    if nom.startswith("ICONE:"): im = Image.open(icones()[int(nom[6:]) % len(icones())])
+    if nom.startswith("CARTE:"): im = Image.open(pathlib.Path(os.environ["BIGILUA_CARTE"]) / (nom[6:] + ".blp"))
+    elif nom.startswith("ICONE:"): im = Image.open(icones()[int(nom[6:]) % len(icones())])
     elif nom.startswith("VISAGE:"): im = Image.open(visages()[int(nom[7:])])
     elif nom.startswith("MODELE:"): im = Image.open(P / "tests/modeles" / (nom[7:] + ".png"))
     else:
-        f = ADDON / next((d for d in ("Decors", "Procs") if (ADDON / d / (nom + ".tga")).exists()), "Images") / nom
+        f = ADDON / next((d for d in ("Decors", "Procs", "Zones") if (ADDON / d / (nom + ".tga")).exists()), "Images") / nom
         if not f.suffix: f = f.with_name(f.name + ".tga") if f.with_name(f.name + ".tga").exists() else f.with_name(f.name + ".png")
         if not f.exists(): raise FileNotFoundError("image absente de l'addon : %s" % f)
         im = Image.open(f)
@@ -254,6 +255,12 @@ def element(im, o, k, VISAGE):
         if o.get("quart"):  # image couchée d'un quart de tour
             cc, a = texture(n, h, w, o["e"] * k, tc); a = np.ascontiguousarray(np.rot90(a, -1)); cc = np.ascontiguousarray(np.rot90(cc, -1)) if cc is not None else None
         else: cc, a = texture(n, w, h, o["e"] * k, tc)
+    elif isinstance(nom, (int, float)) and os.environ.get("BIGILUA_CARTE") and (pathlib.Path(os.environ["BIGILUA_CARTE"]) / ("%d.blp" % nom)).exists():
+        n = "CARTE:%d" % nom
+        if tc and (tc[1] > 1.001 or tc[2] < -.001):  # image plus petite que son cadre
+            iw, ih = max(1, round(w / tc[1])), max(1, round(h / (1 - tc[2]))); q, b = texture(n, iw, ih, 1); cc, a = np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.float32); o0 = h - ih; cc[o0:o0 + ih, :iw], a[o0:o0 + ih, :iw] = (1 if q is None else q)[:h - o0, :w], b[:h - o0, :w]
+        else: cc, a = texture(n, w, h, 1, tc)
+    elif isinstance(nom, (int, float)) and nom > 1e5: return  # image du client, absente ici
     elif isinstance(nom, (int, float)) or s.isdigit(): cc, a = texture("ICONE:%d" % (int(float(nom)) % len(icones())), w, h, 1, tc)
     else: return  # image de Blizzard : pas dessinée ici
     if o.get("fade") and cc is not None: q = (cc @ np.float32([.3, .59, .11]))[..., None]; cc = cc + (q - cc) * o["fade"]

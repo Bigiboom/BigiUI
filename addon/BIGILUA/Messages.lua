@@ -1,7 +1,7 @@
 local _, B = ...
 -- Messages privés : une fenêtre par conversation, ou des onglets que l'on détache. Le message reçu ouvre sa fenêtre sans prendre le clavier.
 -- Pendant un combat de boss, le jeu protège les messages : ils restent alors dans la discussion normale.
-local JOURS, MAX, VUS = 14, 500, 60
+local JOURS, MAX, VUS = 730, 3000, 60
 local L0, H0 = 460, 380
 local function muet() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
 local function libre() return not muet() and not InCombatLockdown() end
@@ -14,7 +14,7 @@ local function liens(s) if s:find("|H", 1, true) then return s end return (s:gsu
 B.modules[#B.modules + 1] = { "messages", function()
   if not B.db.messagerie then return end
   -- Un autre messager déjà installé garde la main : deux fenêtres par message seraient pires que rien.
-  if C_AddOns.IsAddOnLoaded("WIM") then B.Note("messages", "WIM est actif, la messagerie BIGILUA reste en retrait") return end
+  local retrait = C_AddOns.IsAddOnLoaded("WIM")
   local base = B.db.messages or {} B.db.messages = base
   for k, c in pairs(base) do
     local l, limite = {}, time() - JOURS * 86400
@@ -23,7 +23,6 @@ B.modules[#B.modules + 1] = { "messages", function()
     if #l == 0 then base[k] = nil end
   end
   local M = { fenetres = {} }
-  B.Messages = M
   local comptes, dernierRecu, dernierEcrit, poses = {}, nil, nil, {}
   local pastilles
   -- WoW Forever n'a pas de nom de serveur : il est vide, et un tiret seul rendrait le joueur introuvable.
@@ -52,6 +51,45 @@ B.modules[#B.modules + 1] = { "messages", function()
     return c
   end
   local function duJoueur(nom) nom = complet(nom) return nom:lower(), nom end
+  -- Historique de WIM : repris une fois, puis seulement ce qui est plus récent. Ses archives sont des tables Lua en texte, lues sans accès au jeu.
+  local function reprendWIM()
+    local depuis, dernier, nb = B.db.wimRepris or 0, B.db.wimRepris or 0, 0
+    local function prend(qui, l)
+      if type(l) ~= "table" or type(qui) ~= "string" or qui == "" or qui == "?" then return end
+      local tag = qui:find("#", 1, true)
+      local cle, nom = "bn:" .. qui, qui:gsub("#.*", "")
+      if not tag then cle, nom = duJoueur(qui) end
+      local deja, c = {}, base[cle]
+      if c then for _, x in ipairs(c.l) do deja[x.t .. x.s] = true end end
+      local ajout = 0
+      for _, x in ipairs(l) do
+        if type(x) == "table" and x.type == 1 and type(x.msg) == "string" and type(x.time) == "number" and x.time > depuis and not deja[x.time .. x.msg] then
+          c = c or conv(cle, nom, tag and true or nil)
+          c.l[#c.l + 1] = { t = x.time, m = not x.inbound and 1 or nil, s = x.msg }
+          ajout, dernier = ajout + 1, math.max(dernier, x.time)
+        end
+      end
+      if ajout > 0 then
+        nb = nb + ajout
+        if type(l.info) == "table" and type(l.info.class) == "string" then c.code = c.code or l.info.class end
+        table.sort(c.l, function(a, b) return a.t < b.t end)
+      end
+    end
+    for _, persos in pairs(type(WIM3_History) == "table" and WIM3_History or {}) do for _, convs in pairs(persos) do for qui, l in pairs(convs) do prend(qui, l) end end end
+    for _, persos in pairs(type(WIM3_HistoryArchive) == "table" and WIM3_HistoryArchive or {}) do
+      for _, a in pairs(persos) do
+        for qui, texte in pairs(type(a) == "table" and type(a.convos) == "table" and a.convos or {}) do
+          local f = type(texte) == "string" and loadstring(texte)
+          if f then setfenv(f, {}) local ok, l = pcall(f) if ok then prend(qui, l) end end
+        end
+      end
+    end
+    if nb > 0 then B.db.wimRepris = dernier B.Note("messages repris de WIM", nb) end
+    if not retrait then WIM3_History, WIM3_HistoryArchive = nil, nil end
+  end
+  if type(WIM3_History) == "table" or type(WIM3_HistoryArchive) == "table" then B.Garde("reprise de WIM", reprendWIM)() end
+  if retrait then B.Note("messages", "WIM est actif, la messagerie BIGILUA reste en retrait") return end
+  B.Messages = M
   local function duCompte(id)
     local a = C_BattleNet.GetAccountInfoByID(id)
     if not a then return end
@@ -60,6 +98,8 @@ B.modules[#B.modules + 1] = { "messages", function()
     return "bn:" .. tag, tag:gsub("#.*", ""), a
   end
   local function titre(c) return c.bnet and c.nom or Ambiguate(c.nom, "none") end
+  M.Titre, M.Net, M.Liens, M.Jour = titre, net, liens, jour
+  function M.Fil(cle) return base[cle] end
   local function nonLus() local n = 0 for _, c in pairs(base) do n = n + (c.vu or 0) end return n end
   M.NonLus = nonLus
 
@@ -189,7 +229,9 @@ B.modules[#B.modules + 1] = { "messages", function()
       local d = cl and base[cl]
       if not d then return end
       local large = w:GetWidth() - 28
-      local depart, y, k = math.max(1, #d.l - VUS + 1), 0, 0
+      if w.vuCle ~= cl then w.vuCle, w.vus = cl, VUS end
+      local depart, y, k = math.max(1, #d.l - w.vus + 1), 0, 0
+      w.encore = depart > 1
       for i = #d.l, depart, -1 do
         k = k + 1
         local b, x, av = bulle(k), d.l[i], d.l[i - 1]
@@ -217,7 +259,10 @@ B.modules[#B.modules + 1] = { "messages", function()
       end
       pose()
     end
-    w.fils_:SetScript("OnMouseWheel", function(_, s) w.but_ = math.max(-math.max(0, w.haut_ - w.fils_:GetHeight()), math.min(0, (w.but_ or 0) - s * 70)) B.Anime(w, "y", w.but_, 14, pose) end)
+    w.fils_:SetScript("OnMouseWheel", function(_, s) w.but_ = math.max(-math.max(0, w.haut_ - w.fils_:GetHeight()), math.min(0, (w.but_ or 0) - s * 70)) B.Anime(w, "y", w.but_, 14, pose)
+      -- Arrivé en haut : les messages plus anciens se chargent.
+      if s > 0 and w.encore and w.but_ <= -math.max(0, w.haut_ - w.fils_:GetHeight()) + 1 then w.vus = w.vus + VUS w.Compose() end
+    end)
     w.vide = B.Texte(w.fils_, 22, "LEFT", "Light") w.vide:SetPoint("BOTTOMLEFT", 12, 14) w.vide:SetText("Aucun message.") w.vide:SetTextColor(.82, .88, .91)
     -- L'écriture
     local e = B.Champ(w.corps, 100, "Écrire…", 1000) w.e = e
@@ -249,7 +294,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     cp:SetScript("OnEditFocusLost", fini) cp:SetScript("OnEscapePressed", function() cp:ClearFocus() end) cp:SetScript("OnEnterPressed", function() cp:ClearFocus() end)
     -- Actions rapides.
     w.gestes = {}
-    for i = 1, 4 do
+    for i = 1, 5 do
       local b = CreateFrame("Button", nil, w.corps) b:SetHeight(24) b.t = B.Texte(b, 15, "LEFT") b.t:SetPoint("LEFT") b.t:SetTextColor(.82, .88, .91)
       b:SetScript("OnEnter", function() b.t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() b.t:SetTextColor(.82, .88, .91) end)
       b:SetScript("OnClick", function() if b.agit then b.agit() end end)
@@ -303,6 +348,7 @@ B.modules[#B.modules + 1] = { "messages", function()
         if not ami then g[#g + 1] = { "Ajouter en ami", function() C_FriendList.AddFriend(d.nom) end } end
       end
       g[#g + 1] = { "Copier", function() local l = {} for i = math.max(1, #d.l - 30), #d.l do local x = d.l[i] l[#l + 1] = "[" .. heure(x.t) .. "] " .. (x.m == 1 and "Moi" or titre(d)) .. " : " .. net(x.s) end w.Copie(table.concat(l, "  ")) end }
+      if M.Historique then g[#g + 1] = { "Historique", function() M.Historique(cle) end } end
       -- Ignorer se tient à l'écart des gestes courants.
       if not d.bnet then
         g[#g + 1] = { d.sur and "Confirmer" or "Ignorer", function() if not d.sur then d.sur = true w.Va(w.actif) C_Timer.After(3, function() d.sur = nil if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) else d.sur = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
@@ -389,13 +435,15 @@ B.modules[#B.modules + 1] = { "messages", function()
   end
   function M.Systeme(cle, s) ajoute(cle, { t = time(), s = s, i = 1 }) end
   -- Conversations, de la plus récente à la plus ancienne, pour l'écran Social.
+  local textes = {}
   function M.Liste()
     local l = {}
     for k, c in pairs(base) do
       local d = c.l[#c.l]
       if d then
-        local tout = {} for i, x in ipairs(c.l) do tout[i] = x.s end
-        l[#l + 1] = { cle = "m" .. k, conv = k, nom = titre(c), sous = (d.m == 1 and "Vous : " or "") .. net(d.s), niv = jour(d.t) == "Aujourd'hui" and heure(d.t) or jour(d.t), code = c.code, en = true, t = d.t, vu = c.vu or 0, cherche = net(table.concat(tout, " ")) }
+        local memo = textes[k]
+        if not memo or memo[1] ~= #c.l or memo[3] ~= d.t then local tout = {} for i, x in ipairs(c.l) do tout[i] = x.s end memo = { #c.l, net(table.concat(tout, " ")):lower(), d.t } textes[k] = memo end
+        l[#l + 1] = { cle = "m" .. k, conv = k, nom = titre(c), sous = (d.m == 1 and "Vous : " or "") .. net(d.s), niv = jour(d.t) == "Aujourd'hui" and heure(d.t) or jour(d.t), code = c.code, en = true, t = d.t, vu = c.vu or 0, cherche = memo[2] }
       end
     end
     table.sort(l, function(a, b) return a.t > b.t end)

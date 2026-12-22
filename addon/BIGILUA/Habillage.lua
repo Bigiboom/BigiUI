@@ -199,7 +199,7 @@ end
 
 module("fenêtres", function()
   local suivies, vues = {}, {}
-  -- La carte du monde est à OpenMap, les quêtes ont leur barre.
+  -- La carte a son module, les quêtes ont leur barre.
   local EXCLUES = { WorldMapFrame = true, QuestFrame = true, GossipFrame = true, CinematicFrame = true, EditModeManagerFrame = true }
   -- Une fenêtre que nos écrans remplacent reste ouverte, invisible : inutile de l'habiller.
   local function cachee(w) return (w:GetEffectiveAlpha() or 1) < .01 end

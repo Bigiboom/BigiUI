@@ -1,0 +1,119 @@
+local _, B = ...
+-- Un seul bouton au bord de la minicarte. Au survol, il déploie les outils de BIGILUA en colonne.
+-- La minicarte n'est ni déplacée ni modifiée : les boutons sont posés à côté.
+B.modules[#B.modules + 1] = { "lanceur", function()
+  local ancre = Minimap or MinimapCluster
+  if not ancre then return end
+  local G = B.GLACE
+  local r = B.Racine("BIGILUALanceur", nil, "lanceur")
+  local centre = CreateFrame("Frame", nil, r) centre:SetSize(1, 1)
+  local TAILLE, PAS, ANGLE = 40, 46, math.rad(222)
+  local sens = -1
+  local OUTILS = {
+    { "mappe", "Carte", function() B.CarteBascule() end, function() return B.CarteBascule end },
+    { "barres", "Compteur", function() B.Compteur.Bascule() end, function() return B.Compteur end },
+    { "bulle", "Messages", function() B.Messages.HistoriqueBascule() end, function() return B.Messages and B.Messages.HistoriqueBascule end, "messages" },
+    { "scroll-text", "Quêtes", function() B.Bascule("journal") end, function() return B.fenetres.journal end },
+    { "ouvre", "Déplacer les éléments", function() B.Deplacer() end, function() return B.Deplacer end },
+    { "settings", "Réglages", function() B.Fenetre() end, function() return B.Fenetre end },
+    { "grille", "Autres addons", function() B.AutresAddons() end, function() return AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons and #AddonCompartmentFrame.registeredAddons > 0 end },
+  }
+  local function rond(p, image, taille)
+    local b = CreateFrame("Button", nil, p) b:SetSize(taille, taille)
+    b.c = CreateFrame("Frame", nil, b) b.c:SetSize(taille, taille) b.c:SetPoint("CENTER")
+    b.g = B.Lumiere(b.c, "lueur", taille * 2.4, taille * 2.4, G, .5, "BACKGROUND") b.g:SetPoint("CENTER") b.g:SetAlpha(0)
+    b.f = B.Image(b.c, "rond", taille - 2, "BORDER") b.f:SetPoint("CENTER") b.f:SetVertexColor(.03, .045, .062, .94)
+    b.o = B.Image(b.c, "orbite", taille, "ARTWORK") b.o:SetPoint("CENTER") b.o:SetVertexColor(G[1], G[2], G[3]) b.o:SetAlpha(.5)
+    b.i = B.Image(b.c, image, taille * .48, "OVERLAY") b.i:SetPoint("CENTER")
+    return b
+  end
+  local function compteur(b)
+    b.n = CreateFrame("Frame", nil, b.c) b.n:SetSize(18, 18) b.n:SetPoint("CENTER", 13, 13) b.n:SetFrameLevel(b.c:GetFrameLevel() + 3)
+    local p = B.Image(b.n, "rond", 18) p:SetPoint("CENTER") p:SetVertexColor(1, .42, .36)
+    b.n.t = B.Texte(b.n, 12, "CENTER", "SemiBold") b.n.t:SetPoint("CENTER") b.n.t:SetShadowColor(0, 0, 0, 0) b.n:Hide()
+  end
+  local tete = rond(centre, "grille", 38)
+  compteur(tete)
+  local boutons = {}
+  for _, o in ipairs(OUTILS) do
+    local b = rond(centre, o[1], TAILLE)
+    b.outil, b.k = o, 0
+    b.t = B.Texte(b.c, 18, "RIGHT") b.t:SetPoint("RIGHT", b.c, "LEFT", -10, 0) b.t:SetText(o[2])
+    if o[5] then compteur(b) end
+    local function loupe(_, v) b.c:SetScale(1 + .14 * v) b.g:SetAlpha(.5 * math.max(0, math.min(1, v))) b.o:SetAlpha(.5 + .5 * math.max(0, math.min(1, v))) end
+    b:SetScript("OnEnter", function() B.Ressort(b, "m_z", 1, loupe, 420, 20) end) b:SetScript("OnLeave", function() B.Ressort(b, "m_z", 0, loupe, 300, 24) end)
+    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) o[3]() end)
+    b:Hide()
+    boutons[#boutons + 1] = b
+  end
+  local ouvert, garde, vus, liste = 0, 0, {}, nil
+  local function range()
+    vus = {}
+    for _, b in ipairs(boutons) do if b.outil[4]() then vus[#vus + 1] = b else b:Hide() end end
+    local n = B.Messages and B.Messages.NonLus() or 0
+    for _, b in ipairs({ tete, unpack(boutons) }) do if b.n then b.n:SetShown(n > 0) b.n.t:SetText(n > 9 and "9+" or n) end end
+  end
+  local function pose()
+    for i, b in ipairs(vus) do
+      -- Chacun part du bouton ; les derniers partent après.
+      local v = B.Sortie(math.max(0, math.min(1, ouvert * 1.7 - (i - 1) * .1)))
+      b:SetPoint("CENTER", tete, "CENTER", 0, sens * (i * PAS + 2) * v)
+      b:SetAlpha(v) b:SetShown(v > .02)
+    end
+  end
+  local function situe()
+    local e, m = r:GetEffectiveScale(), ancre:GetEffectiveScale()
+    local x, y = ancre:GetCenter()
+    if not x or not e or e == 0 then return end
+    centre:ClearAllPoints() centre:SetPoint("CENTER", r, "BOTTOMLEFT", x * m / e, y * m / e)
+    local rayon = (ancre:GetWidth() or 200) / 2 * m / e + 34
+    tete:SetPoint("CENTER", centre, "CENTER", math.cos(ANGLE) * rayon, math.sin(ANGLE) * rayon)
+    -- La colonne descend, ou monte si la minicarte est en bas de l'écran.
+    sens = (y * m / e + math.sin(ANGLE) * rayon) > #OUTILS * PAS + 40 and -1 or 1
+  end
+  r:SetFrameStrata("MEDIUM") centre:SetFrameLevel(30)
+  B.Poignee("lanceur", "Bouton BIGILUA", r, "TOPRIGHT", 0, 0, 0, 0) B.poignees[#B.poignees].sur = tete
+  tete:SetScript("OnEnter", function() garde = .5 if ouvert == 0 then range() end end)
+  tete:SetScript("OnClick", function() garde = 6 end)
+  -- Les boutons que les autres addons déclarent au jeu.
+  function B.AutresAddons()
+    local l = AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons or {}
+    if not liste then
+      liste = CreateFrame("Frame", nil, centre) liste:SetSize(250, 10) liste:EnableMouse(true) liste:SetFrameLevel(60)
+      B.Carte(liste, 8, .03, .045, .062, .96) B.Bord(liste, 8, 1, 1, 1, .12) liste.b = {}
+    elseif liste:IsShown() then liste:Hide() return end
+    for i, x in ipairs(l) do
+      local b = liste.b[i]
+      if not b then
+        b = CreateFrame("Button", nil, liste) b:SetSize(234, 32) b:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 32) b:RegisterForClicks("AnyUp")
+        b.i = b:CreateTexture(nil, "ARTWORK") b.i:SetSize(20, 20) b.i:SetPoint("LEFT", 6, 0) b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("LEFT", 36, 0) b.t:SetSize(190, 22) b.t:SetWordWrap(false)
+        b.l = B.Aplat(b, 1, 1, 1, .08) b.l:SetAlpha(0)
+        b:SetScript("OnEnter", function() b.l:SetAlpha(1) end) b:SetScript("OnLeave", function() b.l:SetAlpha(0) end)
+        liste.b[i] = b
+      end
+      b.t:SetText(x.text or "?")
+      if x.icon and C_Texture and C_Texture.GetAtlasInfo and type(x.icon) == "string" and C_Texture.GetAtlasInfo(x.icon) then b.i:SetAtlas(x.icon) else b.i:SetTexture(x.icon) end b.i:SetShown(x.icon ~= nil)
+      b:SetScript("OnClick", B.Garde("ouvrir un autre addon", function(_, bouton) liste:Hide() x.func(x, { buttonName = bouton }, b) end))
+      b:Show()
+    end
+    for i = #l + 1, #liste.b do liste.b[i]:Hide() end
+    liste:SetHeight(16 + #l * 32)
+    liste:ClearAllPoints() liste:SetPoint(sens < 0 and "BOTTOMRIGHT" or "TOPRIGHT", vus[#vus], "LEFT", -130, sens * 20)
+    liste:Show() garde = 6
+  end
+  C_Timer.After(1, B.Garde("place du lanceur", function() situe() range() end))
+  B.echelles[#B.echelles + 1] = function() C_Timer.After(.1, situe) end
+  local tic = 0
+  tete:SetScript("OnUpdate", B.Garde("lanceur", function(_, dt)
+    local dedans = tete:IsMouseOver(4, -4, -4, 4) or liste and liste:IsShown() and liste:IsMouseOver(12, -12, -12, 12)
+    if ouvert > .3 then for _, b in ipairs(vus) do if b:IsMouseOver(12, -12, -14, 12) then dedans = true end end end
+    if dedans then garde = math.max(garde, .45) else garde = garde - dt end
+    local but = garde > 0 and 1 or 0
+    if but == 0 and liste then liste:Hide() end
+    local avant = ouvert
+    ouvert = B.db.anims and math.max(0, math.min(1, ouvert + (but > ouvert and dt / .38 or -dt / .22))) or but
+    if ouvert ~= avant then pose() end
+    tete.i:SetRotation(ouvert * math.pi / 2) tete:SetAlpha(InCombatLockdown() and ouvert < .1 and .35 or .8 + .2 * ouvert) tete.g:SetAlpha(.45 * ouvert)
+    tic = tic + dt if tic > 1 then tic = 0 range() end
+  end))
+end }

@@ -2,7 +2,7 @@ local _, B = ...
 -- Chaque icône relaie le clic au bouton d'origine du jeu, par un clic sécurisé : valable en combat aussi.
 local ENTREES = {
   { "user", "Personnage, réputation, honneur", "CharacterMicroButton", "perso" }, { "book-open", "Grimoire", "SpellbookMicroButton", "grimoire" }, { "sparkles", "Talents", "TalentMicroButton", "talents" },
-  { "hammer", "Métiers", "ProfessionMicroButton", "metiers" }, { "trophy", "Héritage", "LegacyMicroButton" }, { "scroll-text", "Quêtes", "QuestLogMicroButton", "journal" },
+  { "hammer", "Métiers", "ProfessionMicroButton", "metiers" }, { "trophy", "Héritage", "LegacyMicroButton" }, { "scroll-text", "Quêtes", "QuestLogMicroButton", "journal" }, { "mappe", "Carte", nil, "carte" },
   { "castle", "Donjons et groupes", "LFDMicroButton", "groupes" }, { "shield", "Guilde", "GuildMicroButton", "social", 2 }, { "users", "Amis", "QuickJoinToastButton", "social", 1 },
   { "paw-print", "Collections", "CollectionsMicroButton", "collections" }, { "store", "Boutique", "StoreMicroButton" }, { "life-buoy", "Aide", "HelpMicroButton" },
   { "menu", "Menu du jeu", "MainMenuMicroButton", "pause" }, { "backpack", "Sacs", "MainMenuBarBackpackButton", "sacs" }, { "settings", "Réglages BIGILUA" },
@@ -37,7 +37,8 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
       b.i:SetPoint("CENTER")
       b.cle, b.titre, b.z = e[1], e[2], 0
       b:RegisterForClicks("AnyUp")
-      if mienne then b:SetScript("OnClick", function() B.Bascule(e[4], e[5]) end)
+      if e[4] == "carte" then b:SetScript("OnClick", function() if B.CarteBascule then B.CarteBascule() end end)
+      elseif mienne then b:SetScript("OnClick", function() B.Bascule(e[4], e[5]) end)
       elseif cible then
         b:SetAttribute("useOnKeyDown", false)
         b:SetAttribute("type", "click")

@@ -537,8 +537,8 @@ end
 -- Scènes --------------------------------------------------------------------
 B.fenetres = {}
 local decor
-local ORDRE = { "perso", "grimoire", "talents", "journal", "metiers", "groupes", "social", "collections" }
-local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes", "Métiers", "Groupes", "Social", "Collections" }
+local ORDRE = { "perso", "grimoire", "talents", "journal", "carte", "metiers", "groupes", "social", "collections" }
+local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes", "Carte", "Métiers", "Groupes", "Social", "Collections" }
 -- Décor commun aux écrans plein format : assombrissement, particules et barre de navigation.
 local function construitDecor()
   local r = B.Racine("BIGILUADecor")
@@ -574,12 +574,12 @@ local function construitDecor()
   -- Navigation entre les huit écrans principaux.
   local nav = CreateFrame("Frame", nil, decor)
   nav:SetFrameLevel(40)
-  nav:SetSize(1100, 40)
+  nav:SetSize(1200, 40)
   nav:SetPoint("TOP", 0, -26)
   local cles, noms = {}, {}
   for i, k in ipairs(ORDRE) do if B.fenetres[k] then cles[#cles + 1] = k noms[#noms + 1] = NOMS[i] end end
   if #cles > 0 then
-    decor.nav = B.Segments(nav, noms, function(i) B.fenetres[cles[i]].temoin:Show() end, 19, 38)
+    decor.nav = B.Segments(nav, noms, function(i) B.fenetres[cles[i]].temoin:Show() end, 19, 34)
     decor.nav:SetPoint("CENTER")
   end
   decor.cles = cles
@@ -844,14 +844,14 @@ fantome:SetScale(.01) -- sur le parent : Blizzard remet parfois l'échelle de se
 function B.Fantome(f) if f then f:SetParent(fantome) end end
 
 -- Les touches du jeu (personnage, grimoire, sacs…) ouvrent les fenêtres BIGILUA. Appelé hors combat, avec les raccourcis des lames.
-local TOUCHES = { TOGGLECHARACTER0 = { "perso", 1 }, TOGGLECHARACTER2 = { "perso", 3 }, TOGGLECHARACTER4 = { "perso", 4 }, TOGGLECURRENCY = { "perso", 5 }, TOGGLESPELLBOOK = { "grimoire" }, TOGGLETALENTS = { "talents" }, TOGGLEQUESTLOG = { "journal" }, OPENALLBAGS = { "sacs" }, TOGGLEBACKPACK = { "sacs" },
+local TOUCHES = { TOGGLEWORLDMAP = { "carte" }, TOGGLECHARACTER0 = { "perso", 1 }, TOGGLECHARACTER2 = { "perso", 3 }, TOGGLECHARACTER4 = { "perso", 4 }, TOGGLECURRENCY = { "perso", 5 }, TOGGLESPELLBOOK = { "grimoire" }, TOGGLETALENTS = { "talents" }, TOGGLEQUESTLOG = { "journal" }, OPENALLBAGS = { "sacs" }, TOGGLEBACKPACK = { "sacs" },
   TOGGLEPROFESSIONBOOK = { "metiers" }, TOGGLESOCIAL = { "social", 1 }, TOGGLEFRIENDSTAB = { "social", 1 }, TOGGLEGUILDTAB = { "social", 2 }, TOGGLEWHOTAB = { "social", 3 }, TOGGLERAIDTAB = { "social", 4 }, TOGGLEGROUPFINDER = { "groupes" },
   TOGGLECOLLECTIONS = { "collections" }, TOGGLECOLLECTIONSMOUNTJOURNAL = { "collections", 1 }, TOGGLECOLLECTIONSPETJOURNAL = { "collections", 2 }, TOGGLECOLLECTIONSTOYBOX = { "collections", 3 } }
 function B.Raccourcis(proprio)
   for commande, c in pairs(TOUCHES) do
     if B.fenetres[c[1]] then
       local nom = "BIGILUAOuvre_" .. commande
-      if not _G[nom] then CreateFrame("Button", nom, UIParent):SetScript("OnClick", function() B.Bascule(c[1], c[2]) end) end
+      if not _G[nom] then CreateFrame("Button", nom, UIParent):SetScript("OnClick", function() if c[1] == "carte" then B.CarteBascule() else B.Bascule(c[1], c[2]) end end) end
       for _, k in ipairs({ GetBindingKey(commande) }) do SetOverrideBindingClick(proprio, false, k, nom) end
     end
   end

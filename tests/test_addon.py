@@ -15,7 +15,7 @@ rt.globals().MESURE = dessin.mesure
 VISAGE, TIRAGES = 0, []
 def image(nom):
     if len(sys.argv) > 3: TIRAGES.append((nom, sys.argv[3], VISAGE, [dessin.aplatis(o) for o in rt.eval("RENDU()").values()]))
-for n in ("simule", "simule_fenetres", "simule_ecrans", "simule_messages", "charge"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
+for n in ("simule", "simule_compteur", "simule_carte", "simule_fenetres", "simule_ecrans", "simule_messages", "charge"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
 # Un clavier de joueur chargé : 1-6, A E R F, boutons souris, page Maj, touches lettres seules.
 rt.execute("""
 local b = { "1","2","3","4","5","6","A","E","R","F","BUTTON5","BUTTON4" } for i, k in ipairs(b) do LIAISONS["ACTIONBUTTON" .. i] = k end
@@ -34,6 +34,7 @@ def ok(nom, code):
     if v is not True: ko += 1
     print("ok  " if v is True else "KO  ", nom, "" if v is True else v)
 rt.execute("EV('PLAYER_LOGIN') EV('PLAYER_ENTERING_WORLD') EV('UPDATE_BINDINGS') AVANCE(2.5)")
+# --- fin de l'amorce, reprise par test_carte.py
 ok("barres Blizzard masquées", "return not MainActionBar.shown and not PartyFrame.shown and not PlayerFrame.shown")
 ok("au repos les lames sont invisibles", "return NS.pages and BIGILUALame1 and true and (function() for _, f in ipairs(CADRES) do if f.parent == BIGILUAVue and f.genre == 'Frame' and f.alpha > 0 then return f.alpha end end return true end)()")
 ok("touches redirigées", "return TOUCHES['1'] == 'BIGILUAEmplacement1' and TOUCHES['SHIFT-A'] == 'BIGILUAEmplacement63' and TOUCHES['X'] == 'BIGILUAEmplacement49' and TOUCHES['T'] == 'BIGILUARoue'")
@@ -65,7 +66,7 @@ image("capture")
 ok("enlever une touche", "CASE(26, 'RightButton') return LIAISONS.MULTIACTIONBAR3BUTTON2 == nil")
 ok("la touche de la roue est protégée", "CASE(27) CLAVIER('Y') CLAVIER('ESCAPE') return LIAISONS.MULTIACTIONBAR3BUTTON3 == nil and not CLAVIER('Q')")
 ok("en combat, aucune touche changée", "COMBAT = true CASE(27) local r = not CLAVIER('Q') COMBAT = false return r")
-ok("menu : chaque icône a sa cible", "local n = 0 for k, f in pairs(_G) do if type(k) == 'string' and k:find('^BIGILUAMenu_') and (f.attrs.clickbutton or f.scripts.OnClick) then n = n + 1 end end return n == 15 or n")
+ok("menu : chaque icône a sa cible", "local n = 0 for k, f in pairs(_G) do if type(k) == 'string' and k:find('^BIGILUAMenu_') and (f.attrs.clickbutton or f.scripts.OnClick) then n = n + 1 end end return n == 16 or n")
 ok("aucune commande à taper", "return next(SlashCmdList) == nil")
 rt.execute("BIGILUAFenetre:Hide() CIBLE = true INCANTE = 'Hurlement' SOURIS = { 960, 700 } EV('PLAYER_TARGET_CHANGED') COMBAT = false EV('PLAYER_ENTERING_WORLD') AVANCE(1) NS.db.lamesFixes = true AVANCE(1)"); image("cadres"); rt.execute("CIBLE = false INCANTE = nil BIGILUAFenetre:Hide() NS.db.lamesFixes = true BIGILUAMenu_backpack.scripts.OnEnter() SOURIS = { 700, 640 } CLIC(BIGILUARoue, true) AVANCE(.5)"); image("roue")
 rt.execute("local a = BIGILUARoue.attrs SOURIS = { 700 + a.x9, 640 + a.y9 } AVANCE(.6)"); image("roue-visee"); rt.execute("CLIC(BIGILUARoue, false) NS.db.lamesFixes = false")

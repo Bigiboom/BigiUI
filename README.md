@@ -12,7 +12,9 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 
 | Écran | Contenu |
 |---|---|
-| Combat | Cadres du joueur et de la cible avec portrait 3D animé, barres d'action, incantations, améliorations et affaiblissements, barres de vie des ennemis, dégâts |
+| Combat | Cadres du joueur et de la cible avec portrait 3D animé, barres d'action, incantations, améliorations et affaiblissements, barres de vie des ennemis |
+| Compteur | Dégâts, DPS, soins, HPS, menace, absorptions, dégâts subis et évitables, interruptions, dissipations, morts ; détail par sort et par cible, combats précédents, envoi au groupe |
+| Carte | Zoom continu du monde à la vue du ciel, zones inexplorées, grottes, donjons, transports, quêtes, recherche ; petit format déplaçable pendant le jeu ou plein écran |
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
 | Groupe et raid | Vie, ressource, portée, effets et appel de raid |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
@@ -25,9 +27,11 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Marchand et maître | Achat, rachat, réparation, vente des objets gris, apprentissage groupé |
 | Groupes | Recherche par destination et par rôle, création d'annonce |
 | Social | Amis, guilde, raid, recherche de joueurs, joueurs ignorés |
-| Messages privés | Fenêtres à onglets, historique, recherche, copie des liens |
+| Messages privés | Fenêtres à onglets, historique complet avec recherche, reprise de l'historique de WIM, copie des liens |
 | Collections | Montures, mascottes et jouets |
 | Rappels | Totems, enchantements d'arme temporaires, humeur du familier, sortie de vol ou de véhicule |
+
+Un bouton au bord de la minicarte ouvre la carte, le compteur, les messages, les quêtes, les réglages et les autres addons.
 
 Hors combat, la plupart des éléments se masquent et reviennent au survol. Les cadres de groupe et de raid restent affichés. Chaque élément se déplace à la souris et les réglages se font sans commande.
 
@@ -42,7 +46,8 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 ## Compatibilité
 
 - La minicarte n'est pas modifiée.
-- DBM et OpenMap fonctionnent en parallèle.
+- DBM fonctionne en parallèle.
+- La carte n'a besoin d'aucun autre addon. OpenMap peut rester installé, la touche de la carte ouvre celle de BIGILUA.
 - TSM garde la priorité sur les métiers, le courrier et le marchand quand sa fenêtre est active. Son bouton « WoW UI » affiche BIGILUA.
 - La messagerie est désactivée si WIM est chargé.
 
@@ -55,7 +60,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.9.7, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.10.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 
@@ -63,13 +68,15 @@ Version 0.9.7, en développement. Les tests automatiques passent dans le simulat
 python outils/images.py                      # génère les images de l'addon
 python outils/decors.py                      # génère les décors
 python tests/film.py tout <dossier>          # produit les vidéos avec le simulateur
+python outils/carte.py <OpenMap> <grottes> <Map.csv> <pylua> # génère les données de la carte
 python tests/test_addon.py <pylua> <doc API> # lance les tests
+python tests/test_carte.py <pylua> <doc API> # tests de la carte, du compteur et des messages
 ```
 
 Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. La documentation de l'API (`BIGILUA_DOC`) et les icônes du jeu (`maquettes/icones`) appartiennent à Blizzard et ne sont pas distribuées avec le projet.
 
 ## Licence
 
-GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC).
+GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC), données de carte issues d'OpenMap (MIT, voir `addon/BIGILUA/LICENCES.txt`).
 
 BigiUI n'est ni affilié à Blizzard Entertainment ni approuvé par lui. World of Warcraft est une marque de Blizzard Entertainment.
