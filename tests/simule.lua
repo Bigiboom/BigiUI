@@ -157,7 +157,7 @@ C_ActionBar = { IsActionInRange = function(s) return s ~= 5 end,
   HasAction = function(s) return ACTIONS[s] ~= nil end, GetActionTexture = function(s) return s end, IsUsableAction = function() return true, false end, GetActionText = function(s) return "macro" .. s end,
   GetActionCooldown = function(s) return { isActive = FROID[s] or false, isOnGCD = false, duration = secret(8) } end, GetActionCooldownDuration = function(s) return "duree" .. s end }
 function GetActionInfo(s) local a = ACTIONS[s] if a then return a[1], a[2] end end
-C_Spell = { GetSpellName = function(i) return i <= 12 and "Portail : Ville " .. i or "Sort" .. i end }
+C_Spell = { IsSpellUsable = function(n) return REACTION and REACTION[n] or false, false end, GetSpellCooldown = function() return { isActive = false } end, GetSpellName = function(i) return i <= 12 and "Portail : Ville " .. i or "Sort" .. i end }
 C_Item = { GetItemNameByID = function(i) return ({ [501] = "Capuche de l'aube", [502] = "Pendentif de givre", [503] = "Mantelet du veilleur", [504] = "Cape de brume", [505] = "Robe de l'archimage", [506] = "Chemise de lin", [508] = "Brassards runiques", [509] = "Gants de tissu lunaire", [510] = "Ceinture d'obsidienne", [511] = "Jambières du cercle", [512] = "Bottes du crépuscule", [513] = "Anneau de veille", [515] = "Talisman de braise", [516] = "Orbe de clarté", [517] = "Bâton du givre éternel", [518] = "Lanterne d'argent", [519] = "Baguette de foudre" })[i] or "Objet" .. i end }
 CIBLE = false
 function UnitExists(u) if GROUPE and GROUPE[u] then return true end if u == "npc" or u == "questnpc" then return PNJ ~= nil end if u:find("^party") or u:find("^raid") or u == "pet" or u == "focus" then return false end return u == "player" or CIBLE end
@@ -234,6 +234,19 @@ function M:AddAuraGroup(cle, filtre, o)
   end
   self.px = self.px + 3
 end
+-- PROC(id, montre) : fait apparaître un effet suivi par un emplacement filtré.
+EMPLACEMENTS, REACTION = {}, {}
+function M:AddAuraSlot(cle, filtre, o)
+  assert(filtre == "HELPFUL" and next(o.candidateFilters.includeSpellIDs))
+  local b = nouveau("Button", nil, self) o.initializeFrame(b) b.shown = false
+  for id in pairs(o.candidateFilters.includeSpellIDs) do EMPLACEMENTS[id] = b end
+  return b
+end
+function M:SetIcon(t) self.i_ = t end function M:SetSpellName(t) self.nom_ = t end function M:SetApplicationCount(t) self.n_ = t end function M:SetDurationBar(b, o) assert(o.direction) self.temps_ = b end
+function M:AddAuraShownAnimation(g) assert(g.genre == "AnimGroupe") end
+function PROC(id, nom, n, part) local b = EMPLACEMENTS[id] b.shown = nom ~= nil if nom then b.nom_.texte, b.n_.texte, b.i_.texture = nom, n and n > 1 and tostring(n) or "", 12 b.temps_.mini, b.temps_.maxi, b.temps_.valeur = 0, 1, part or 1 end end
+function M:CreateAnimationGroup() return nouveau("AnimGroupe", nil, self) end function M:CreateAnimation() return nouveau("Anim", nil, self) end
+for k in ("SetTarget SetOrder SetSmoothing SetOffset SetFromAlpha SetToAlpha SetLooping Play Stop"):gmatch("%S+") do M[k] = M[k] or function() end end
 function M:AddItemEnchantment(m, o) assert(m) o.initializeFrame(nouveau("Button", nil, self)) end
 function M:CreateLine() return nouveau("Ligne", nil, self) end
 AnchorUtil, AuraContainerSortMethod, AuraContainerSortDirection = { FlowLayoutAxis = { Horizontal = 0 } }, { ExpirationOnly = 1 }, { Normal = 0 }
@@ -272,6 +285,8 @@ C_ChatBubbles = { GetAllChatBubbles = function() return BULLES or {} end }
 C_UnitAuras, SOUNDKIT = {}, {} function PlaySound() end
 ITEM_QUALITY_COLORS = { [1] = { r = 1, g = 1, b = 1 }, [2] = { r = .12, g = 1, b = 0 }, [3] = { r = 0, g = .44, b = .87 } }
 function IsModifierKeyDown() return MAJ end function IsModifiedClick() return false end function GetQuestDifficultyColor() return { r = 1, g = .82, b = .2 } end
+function UnitGUID(u) return 'Player-' .. u .. ((GROUPE and GROUPE[u] or {})[1] or '') end
+function UnitIsVisible(u) return UnitIsConnected(u) end function SetPortraitTexture(t) t.texture = 'VISAGE' end function M:SetAnimation(n) self.anim3d = n end
 function UnitIsConnected(u) return not (GROUPE and GROUPE[u] and GROUPE[u].parti) end function UnitGetIncomingHeals() return secret(500) end function GetRaidTargetIndex() end
 function UnitInRange() return secret(true) end function UnitIsUnit(a, b) return a == b or b == "target" and GROUPE and GROUPE[a] and GROUPE[a].vise or false end function GetReadyCheckStatus() return "ready" end
 function IsInGroup() return GROUPE ~= nil end function UnitThreatSituation() return secret(3) end function UnitNameplateShowsWidgetsOnly() return false end function UnitIsGameObject() return false end

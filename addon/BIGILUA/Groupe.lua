@@ -45,9 +45,12 @@ end
 local function tout(c)
   if not UnitExists(c.u) then return end
   identite(c) vie(c) energie(c)
+  c.portrait.Maj()
   if c.sort then B.Incante(c) end
 end
 
+local PL = 48 -- largeur du portrait, à gauche de la barre
+local PR = 36 -- en raid : dans la case, à droite de la vie
 local function unite(parent, u, l, h, petit)
   local c = CreateFrame("Button", "BIGILUAUnite_" .. u, parent, "SecureUnitButtonTemplate")
   c.u, c.unite, c.auras = u, u, {}
@@ -57,10 +60,20 @@ local function unite(parent, u, l, h, petit)
   c:SetAttribute("type1", "target")
   c:SetAttribute("type2", "togglemenu")
   c.fond = B.Lamelle(c, .34, .08, .09, .88)
+  if petit then
+    c.portrait = B.Portrait(c, u, PR, h, { sens = -1, raid = true })
+    c.portrait:SetPoint("RIGHT")
+    c.portrait:SetFrameLevel(c:GetFrameLevel() + 2)
+  else
+    c.portrait = B.Portrait(c, u, PL, h + 12, { sens = 1 })
+    c.portrait:SetPoint("BOTTOMRIGHT", c, "BOTTOMLEFT", 7, 0)
+    c:SetHitRectInsets(-PL + 7, 0, 0, 0)
+  end
   local e = petit and 0 or 4
+  local lv = petit and l - PR + 6 or l
   c.vie = B.Barre(c, { .2, .27, .33 })
   c.vie:SetPoint("TOPLEFT")
-  c.vie:SetSize(l, h - e)
+  c.vie:SetSize(lv, h - e)
   c.alerte = c.vie:CreateTexture(nil, "ARTWORK", nil, 1)
   c.alerte:SetAllPoints(c.vie:GetStatusBarTexture())
   c.alerte:SetColorTexture(.9, .2, .16, 1)
@@ -70,7 +83,7 @@ local function unite(parent, u, l, h, petit)
   bord:SetAllPoints(c.vie)
   bord:SetClipsChildren(true)
   c.soin = B.Barre(bord, { .5, 1, .65 })
-  c.soin:SetSize(l, h - e)
+  c.soin:SetSize(lv, h - e)
   c.soin:GetStatusBarTexture():AddMaskTexture(decoupe)
   c.soin:SetPoint("LEFT", c.vie:GetStatusBarTexture(), "RIGHT")
   c:SetClipsChildren(false)
@@ -88,7 +101,7 @@ local function unite(parent, u, l, h, petit)
   c.classe = B.Lamelle(lc, 1, 1, 1, 1, "OVERLAY")
   c.nom = B.Texte(t, petit and 12 or 14, "LEFT")
   c.nom:SetPoint(petit and "TOPLEFT" or "LEFT", 13, petit and -3 or 1)
-  c.nom:SetSize(l - (petit and 14 or 100), 16)
+  c.nom:SetSize(l - (petit and 38 or 100), 16)
   c.nom:SetWordWrap(false)
   c.pct = B.Texte(t, petit and 12 or 14, "RIGHT")
   c.pct:SetPoint(petit and "BOTTOMRIGHT" or "RIGHT", -6, petit and 2 or 1)
@@ -100,7 +113,7 @@ local function unite(parent, u, l, h, petit)
   c.pret:SetPoint("CENTER")
   c.vise = CreateFrame("Frame", nil, t)
   c.vise:SetSize(h * .26, h + 8)
-  c.vise:SetPoint("RIGHT", c, "LEFT", 6, 0)
+  c.vise:SetPoint("RIGHT", c, "LEFT", petit and 6 or 9 - PL, 0)
   B.Lamelle(c.vise, .557, .863, .91, 1)
   B.Lumiere(c.vise, "lueur", h * 1.6, h * 2, B.GLACE, .8, "BACKGROUND"):SetPoint("CENTER")
   c.vise:Hide()
@@ -132,7 +145,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   g:SetSize(210, 250)
   for i = 1, 4 do
     local c = unite(g, "party" .. i, 200, 40)
-    c:SetPoint("TOPLEFT", 0, -(i - 1) * 56)
+    c:SetPoint("TOPLEFT", PL - 4, -(i - 1) * 58)
     g.l[i] = c
     -- À droite : effets négatifs, puis effets lancés par le joueur.
     B.Garde("effets du groupe", function()
@@ -160,8 +173,8 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   s:SetScript("OnEvent", B.Garde("incantation du focus", function() B.Incante(focus) end))
   local y = B.Racine("BIGILUAFamilier", "tailleCadres", "familier")
   local pet = unite(y, "pet", 168, 28)
-  pet:SetPoint("BOTTOMRIGHT", y, "BOTTOM", -430, 300)
-  B.Poignee("familier", "Familier", y, "BOTTOMRIGHT", -430, 300, 168, 28)
+  pet:SetPoint("BOTTOMRIGHT", y, "BOTTOM", -610, 300)
+  B.Poignee("familier", "Familier", y, "BOTTOMRIGHT", -610, 300, 168, 28)
   groupes[#groupes + 1] = { l = { pet }, o = 0, SetAlpha = function(_, a) pet:SetAlpha(a) end, IsMouseOver = function(_, ...) return pet:IsMouseOver(...) end, IsShown = function() return pet:IsShown() end }
 
   for _, n in ipairs({ "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "PetFrame", "FocusFrame" }) do B.Cacher(_G[n]) end

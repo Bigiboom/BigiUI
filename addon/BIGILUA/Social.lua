@@ -210,6 +210,10 @@ B.ModuleFenetre("social", function()
   -- Un interrupteur : à droite et vert, le tri est actif.
   f.seuls.k = CreateFrame("Frame", nil, f.seuls.p) f.seuls.k:SetSize(18, 16) f.seuls.k.x = B.Lamelle(f.seuls.k, 1, 1, 1, 1)
   f.seuls.t = B.Texte(f.seuls, 17, "LEFT") f.seuls.t:SetPoint("LEFT", 48, 0) f.seuls.t:SetText("En ligne")
+  -- Le champ commence après l'interrupteur : la largeur des onglets dépend du rendu de la police.
+  local debut = 122 + f.segments:GetWidth() + 22 + 48 + f.seuls.t:GetStringWidth() + 28 - 860
+  f.seuls:SetWidth(52 + f.seuls.t:GetStringWidth())
+  if debut > 0 then f.chercher:SetPoint("LEFT", debut, 0) f.chercher:SetWidth(330 - debut) end
   function f.seuls.Peint() f.seuls.k:ClearAllPoints() f.seuls.k:SetPoint(enligne and "RIGHT" or "LEFT") if enligne then f.seuls.p.x:SetVertexColor(.56, .88, .64, 1) f.seuls.t:SetTextColor(1, 1, 1) else f.seuls.p.x:SetVertexColor(.5, .6, .66, .55) f.seuls.t:SetTextColor(.82, .88, .91) end end
   f.seuls:SetScript("OnClick", function() enligne = not enligne PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) maj(nil, true) end)
   function f.entete.Peint(vue)

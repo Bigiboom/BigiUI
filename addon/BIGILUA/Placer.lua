@@ -8,10 +8,14 @@ local function construit()
   voile:SetFrameStrata("DIALOG")
   B.Aplat(voile, 0, 0, 0, .45)
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAPlacer"
-  local t = B.Texte(voile, 26, "CENTER") t:SetPoint("CENTER", 0, 130) t:SetText("Glissez les éléments")
-  local d = B.Texte(voile, 16, "CENTER") d:SetPoint("CENTER", 0, 98) d:SetText("Clic droit sur un élément : position d'origine.") d:SetTextColor(.7, .77, .82)
-  B.Bouton(voile, 200, 38, "Terminé", finit, true):SetPoint("CENTER", 0, 50)
-  B.Bouton(voile, 200, 34, "Tout remettre en place", function() B.db.places = {} B.Echelles() end):SetPoint("CENTER", 0, 6)
+  -- Commandes au-dessus des zones : aucune ne doit masquer « Terminé ».
+  local c = CreateFrame("Frame", "BIGILUAPlacerCommandes", voile)
+  c:SetSize(420, 190) c:SetPoint("CENTER", 0, 285) c:SetFrameStrata("FULLSCREEN_DIALOG") c:EnableMouse(true)
+  B.Aplat(c, .03, .045, .06, .94)
+  local t = B.Texte(c, 26, "CENTER") t:SetPoint("CENTER", 0, 66) t:SetText("Glissez les éléments")
+  local d = B.Texte(c, 16, "CENTER") d:SetPoint("CENTER", 0, 34) d:SetText("Clic droit sur un élément : position d'origine.") d:SetTextColor(.7, .77, .82)
+  B.Bouton(c, 200, 38, "Terminé", finit, true):SetPoint("CENTER", 0, -10)
+  B.Bouton(c, 200, 34, "Tout remettre en place", function() B.db.places = {} B.Echelles() end):SetPoint("CENTER", 0, -56)
   for i, p in ipairs(B.poignees) do
     local z = CreateFrame("Button", nil, p.racine)
     z:SetFrameStrata("FULLSCREEN")

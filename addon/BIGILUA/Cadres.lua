@@ -1,6 +1,7 @@
 local _, B = ...
 -- Cadres du joueur et de la cible, placés au-dessus des barres d'action pour laisser le centre de l'écran libre.
 local L, H, BAS, ECART = 330, 84, 228, 152
+local PL, PH = 100, 116 -- portrait, du côté extérieur
 local cadres, marque = {}, nil
 local ELITE = { elite = "élite", rare = "rare", rareelite = "rare élite", worldboss = "boss" }
 
@@ -203,6 +204,7 @@ B.EV_SORT = { "START", "STOP", "FAILED", "INTERRUPTED", "DELAYED", "CHANNEL_STAR
 local function tout(c)
   if not UnitExists(c.unite) then return end
   identite(c) vie(c) energie(c)
+  c.portrait.Maj()
   if c.sort then incante(c) end
 end
 
@@ -266,16 +268,22 @@ local function cadre(vue, sec, unite, cote)
   c.energie:SetPoint("TOP" .. dedans, c.vie, "BOTTOM" .. dedans, -sens * 6, -3)
   c.energie:SetSize(L - 104, 9)
   c.pe = B.Texte(c.energie, 15, dehors) c.pe:SetPoint(dedans, c.energie, dehors, -sens * 6, -3)
+  c.portrait = B.Portrait(c, unite, PL, PH, { sens = sens })
+  c.portrait:SetPoint("BOTTOM" .. dedans, c, "BOTTOM" .. dehors, sens * 5, 0)
+  -- Sous les textes et les barres, qui débordent légèrement de ce côté.
+  c.portrait:SetFrameLevel(c:GetFrameLevel())
+  p:SetFrameLevel(c:GetFrameLevel() + 4) c.energie:SetFrameLevel(c:GetFrameLevel() + 4)
   if unite == "target" then
     B.BarreSort(c, L, 24, 16, -8)
     c.vise = B.Texte(c, 13, "LEFT")
-    c.vise:SetPoint("LEFT", c, "RIGHT", 10, 0)
+    c.vise:SetPoint("TOPLEFT", c.portrait, "BOTTOMLEFT", 14, -6)
     c.vise:SetTextColor(.8, .85, .88)
   end
   -- Clic gauche : cibler. Clic droit : menu. En dessous, un vrai bouton sécurisé que le jeu montre ou cache lui-même.
   local b = CreateFrame("Button", "BIGILUACadre_" .. unite, sec, "SecureUnitButtonTemplate")
-  b:SetSize(L, H)
+  b:SetSize(L + PL - 5, H)
   b:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", sec, "BOTTOM", cote * ECART, BAS)
+  b:SetHitRectInsets(0, 0, H - PH, 0)
   b:RegisterForClicks("AnyUp")
   b:SetAttribute("unit", unite)
   b:SetAttribute("type1", "target")
@@ -388,6 +396,9 @@ B.modules[#B.modules + 1] = { "cadres", function()
       local but = occupe and 0 or c == lui and (cible and 1 or 0) or actif and 1 or B.db.cadreFixe and .8 or 0
       c.o = B.Vers(c.o, but, dt, but > c.o and 14 or 4)
       c:SetAlpha(c.o)
+      -- Un modèle 3D peut ignorer la transparence de son parent.
+      if c.portrait.m then c.portrait.m:SetModelAlpha(c.o) end
+      c.portrait:SetShown(c.o > .02)
       -- Animation d'entrée : la cible glisse depuis le centre, le joueur monte de quelques pixels.
       if c.o ~= c.vu then c.vu = c.o c:SetPoint(c == moi and "BOTTOMRIGHT" or "BOTTOMLEFT", c == moi and vue or vue2, "BOTTOM", c == moi and -ECART or ECART - 26 * (1 - c.o), BAS - (c == moi and 14 * (1 - c.o) or 0)) end
       c.flash:SetAlpha(math.max(0, 1 - (GetTime() - c.eclat) / .3) ^ 2 * .35)

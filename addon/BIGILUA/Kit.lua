@@ -380,7 +380,7 @@ function B.Recherche(p, l, action, invite)
   a:SetPoint("LEFT", 2, 0) e.guide = a
   a:SetText(invite or "Rechercher")
   a:SetTextColor(.78, .85, .89)
-  local function allume(_, v) vif:SetWidth(math.max(2, l * v)) vif:SetAlpha(math.min(1, v * 3)) end
+  local function allume(_, v) vif:SetWidth(math.max(2, e:GetWidth() * v)) vif:SetAlpha(math.min(1, v * 3)) end
   e:SetScript("OnEditFocusGained", function() B.Anime(e, "m_f", 1, 12, allume) end)
   e:SetScript("OnEditFocusLost", function() B.Anime(e, "m_f", 0, 12, allume) end)
   e:SetScript("OnTextChanged", function(s) local t = s:GetText() or "" a:SetShown(t == "") action(t:lower()) end)

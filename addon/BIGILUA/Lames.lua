@@ -55,10 +55,21 @@ local function enRecharge(s)
   return recharge[s]
 end
 
+-- Sorts signalés comme disponibles (Procs.lua) : la touche reste éclairée.
+local signales = {}
+local function signale(l)
+  l.proc = false
+  if not l.slot or l.vide or not next(signales) then return end
+  local genre, id, sous = GetActionInfo(reel(l.slot))
+  if B.Connu(id) and id and (genre == "spell" or genre == "macro" and sous == "spell") then l.proc = signales[C_Spell.GetSpellName(id) or ""] or false end
+end
+function B.Signale(nom, v) if nom then signales[nom] = v or nil for i = 1, nb do signale(lames[i]) end end end
+
 local function charge(l)
   local s = l.slot and reel(l.slot)
   local a = s and AB.HasAction(s)
   l.vide = not a
+  signale(l)
   l.nombre:SetText(a and (AB.IsConsumableAction(s) or ((AB.GetActionCharges(s) or {}).maxCharges or 0) > 1) and AB.GetActionDisplayCount(s) or "")
   if not a then l.reste:Hide() l.icone:SetTexture(nil) l.barre:SetMinMaxValues(0, 1) l.barre:SetValue(1) return end
   l.icone:SetTexture(AB.GetActionTexture(s))
@@ -281,8 +292,8 @@ local function dessine(_, dt)
     l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
     l:SetAlpha(l.vide and 0 or o)
     l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
-    l.lueur:SetAlpha(l.e * .38)
-    l.jet:SetAlpha(l.e * .7) l.jet:SetSize(80, 150)
+    l.lueur:SetAlpha(math.max(l.e * .38, l.proc and .24 + .14 * math.sin(t * 5) or 0))
+    l.jet:SetAlpha(math.max(l.e, l.proc and .8 or 0) * .7) l.jet:SetSize(80, 150)
     l.touche:ClearAllPoints()
     l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
     l.touche:SetAlpha(l.vide and 0 or o * .9)

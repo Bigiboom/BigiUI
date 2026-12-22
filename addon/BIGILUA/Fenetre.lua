@@ -167,6 +167,8 @@ local function reglages(p)
   for i, o in ipairs({
     { "Mon cadre toujours visible", "Sinon : combat, cible, blessure ou souris.", option("cadreFixe") },
     { "Groupe toujours visible", "Sinon : combat, blessé ou souris.", option("groupeFixe") },
+    { "Portraits animés", "Sinon une image fixe.", option("visages") },
+    { "Alertes de proc", "Au prochain rechargement.", option("procs") },
     { "Lames toujours sorties", "Sinon, elles se masquent au repos.", option("lamesFixes") },
     { "Menu toujours déplié", "Sinon seuls les sacs restent affichés.", option("menu") },
     { "Dégâts pendant le combat", "Sinon ils s'affichent seulement à la fin.", option("degatsCombat") },
@@ -179,7 +181,7 @@ local function reglages(p)
     { "Messages privés en fenêtre", "Comme WIM. Au rechargement.", option("messagerie") },
     { "Messages ouverts en combat", "Sinon une pastille attend au bord.", option("messagesCombat") },
     { "Fenêtres du jeu habillées", "Au prochain rechargement.", option("habillage") },
-  }) do coche(p, 0, -2 - (i - 1) * 39, o[1], o[2], o[3], o[4]) end
+  }) do coche(p, 0, -2 - (i - 1) * 37, o[1], o[2], o[3], o[4]) end
   local x = 370
   texte(p, 17, x, -8, "Touche de la roue")
   local b = bouton(p, 110, 34, "", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k B.RoueTouche() end) end)
