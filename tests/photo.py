@@ -5,11 +5,11 @@ import film
 def photo(a):
     nom, ts, d = a
     from PIL import Image
-    images, _ = film.filme(nom)
+    images, j = film.filme(nom)
     for t in ts:
         l, s, c = images[min(len(images) - 1, round(t * film.IPS))]
         Image.frombytes("RGB", (1920, 1080), film.rend((l, 1, True, s, c))).save(pathlib.Path(d) / ("%s-%s.png" % (nom, t)))
-    return nom
+    return nom + "".join("\n   " + x[:300] for x in j)
 if __name__ == "__main__":
     d, v = sys.argv[1], {}; pathlib.Path(d).mkdir(parents=True, exist_ok=True)
     for x in sys.argv[2:]: n, t = x.split(":"); v.setdefault(n, []).append(float(t))

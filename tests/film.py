@@ -30,7 +30,7 @@ def joue(nom):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]; public = "--reel" not in sys.argv
     import scenarios
-    noms = list(scenarios.PLANS) if args[0] == "tout" else args[0].split(","); D = pathlib.Path(args[1]); D.mkdir(parents=True, exist_ok=True); e = float(args[2]) if len(args) > 2 else .6667
+    noms = [n for n in scenarios.PLANS if "_" not in n] if args[0] == "tout" else args[0].split(","); D = pathlib.Path(args[1]); D.mkdir(parents=True, exist_ok=True); e = float(args[2]) if len(args) > 2 else .6667
     L, H = round(1920 * e), round(1080 * e)
     vrai = pathlib.Path.home() / "scoop/apps/ffmpeg/current/bin/ffmpeg.exe"; ff = str(vrai) if vrai.exists() else shutil.which("ffmpeg")
     rate = 0

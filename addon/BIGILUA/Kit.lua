@@ -97,12 +97,13 @@ function B.Bord(p, rayon, r, g, b, a)
   t:SetVertexColor(r, g, b, a)
   return t
 end
+-- Encre sur papier : brun presque noir, sans ombre portée.
+function B.Encre(t, a, c) c = c or { .17, .105, .09 } local k = 1 - (a or 1) t:SetTextColor(c[1] + k * .5, c[2] + k * .44, c[3] + k * .36) t:SetShadowColor(0, 0, 0, 0) return t end
 function B.Ombre(p, a)
   local t = p:CreateTexture(nil, "BACKGROUND", nil, -8)
-  t:SetTexture(B.IMG .. "ombre")
-  t:SetTextureSliceMargins(30, 30, 30, 30)
-  t:SetPoint("TOPLEFT", -26, 20)
-  t:SetPoint("BOTTOMRIGHT", 26, -32)
+  t:SetTexture(B.IMG .. "nuit")
+  t:SetPoint("TOPLEFT", -52, 40)
+  t:SetPoint("BOTTOMRIGHT", 52, -52)
   t:SetVertexColor(0, 0, 0, a or .7)
   return t
 end
@@ -191,15 +192,20 @@ end
 -- Survol : la lumière entre par la gauche.
 local function voile(b, v) b.voile:SetAlpha(v * (b.force or .3)) b.voile:SetWidth(math.max(1, b:GetWidth() * (.35 + .65 * v))) if b.tranche then b.tranche:SetAlpha(v) end end
 function B.Survol(b, _, force)
-  b.force = (force or .16) * 2.2
+  b.force = (force or .16) * 1.3
   b.voile = b:CreateTexture(nil, "BACKGROUND", nil, 3)
   b.voile:SetTexture(B.IMG .. "fuite")
-  b.voile:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  b.voile:SetVertexColor(.86, .92, .95)
   b.voile:SetPoint("TOPLEFT") b.voile:SetPoint("BOTTOMLEFT")
   b.voile:SetAlpha(0)
   B.Masque(b, false, b.voile)
-  b:HookScript("OnEnter", function() B.Anime(b, "m_v", 1, 16, voile) end)
-  b:HookScript("OnLeave", function() B.Anime(b, "m_v", 0, 8, voile) end)
+  b:HookScript("OnEnter", function()
+    B.Anime(b, "m_v", 1, 16, voile)
+    -- Un nom coupé se lit en entier au survol.
+    local c = b.t and b.t.IsTruncated and b.t:IsTruncated()
+    if B.Connu(c) and c then b.long = true GameTooltip:SetOwner(b, "ANCHOR_TOPLEFT") GameTooltip:SetText(b.t:GetText(), 1, 1, 1) GameTooltip:Show() end
+  end)
+  b:HookScript("OnLeave", function() B.Anime(b, "m_v", 0, 8, voile) if b.long then b.long = nil GameTooltip:Hide() end end)
 end
 function B.Allume(b, v) B.Anime(b, "m_v", v, v > 0 and 16 or 8, voile) end
 
@@ -260,7 +266,7 @@ function B.Segments(p, noms, action, taille, ecart)
     b:SetPoint("LEFT", x, 0)
     x = x + b.large + (ecart or 26)
     b.c = 0
-    local function teinte(_, v) local k = .58 + .42 * v b.t:SetTextColor(k, k + .03 * (1 - v), k + .05 * (1 - v)) end
+    local function teinte(_, v) local k = .72 + .28 * v b.t:SetTextColor(k, k + .03 * (1 - v), k + .05 * (1 - v)) end
     b.Teinte = teinte
     b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) s.Va(i) end)
     b:SetScript("OnEnter", function() B.Anime(b, "m_t", 1, 16, teinte) end)
@@ -412,6 +418,8 @@ function B.Case(p, l, h)
   c.pq = c:CreateTexture(nil, "OVERLAY", nil, 0) c.pq:SetTexture(B.IMG .. "fuite") c.pq:SetTexCoord(1, 0, 0, 1) c.pq:SetPoint("BOTTOMRIGHT") c.pq:SetSize(l * .7, 20) c.pq:SetVertexColor(.01, .015, .02, .9) c.pq:AddMaskTexture(c.m) c.pq:Hide()
   c.nb = B.Texte(c, 15, "RIGHT", "SemiBold")
   c.nb:SetPoint("BOTTOMRIGHT", oblique and -h * B.PENTE - 1 or -3, 3)
+  -- « Calme » : une grande grille d'objets baisse la voix, celui qu'on vise retrouve ses couleurs.
+  function c.Eveil(v) if c.calme then v = math.max(0, math.min(1, v)) c.i:SetDesaturation(c.eteint and 1 or c.calme * (1 - v)) local k = .86 + .14 * v c.i:SetVertexColor(k, k, k) end end
   function c.Met(image, qualite, nb)
     c.i:SetTexture(image)
     c.i:SetAlpha(image and 1 or 0)
@@ -433,9 +441,14 @@ function B.Zone(p, l, h)
   z:SetScrollChild(z.c)
   z:EnableMouseWheel(true)
   z.y, z.but, z.max = 0, 0, 0
-  function z.Hauteur(v) z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) end
-  function z.Haut() z.y, z.but = 0, 0 z:SetVerticalScroll(0) end
-  z:SetScript("OnMouseWheel", function(_, s) z.but = math.max(0, math.min(z.max, z.but - s * 60)) B.Anime(z, "y", z.but, 14, function(_, v) z:SetVerticalScroll(v) end) end)
+  -- Quand il reste à lire plus bas, un trait à droite le dit.
+  local rail = CreateFrame("Frame", nil, p) rail:SetSize(3, 24)
+  local curseur = B.Aplat(rail, B.GLACE[1], B.GLACE[2], B.GLACE[3], .5, "OVERLAY")
+  local function place() local t = h * h / (h + z.max) rail:SetHeight(t) rail:ClearAllPoints() rail:SetPoint("TOPRIGHT", z, "TOPRIGHT", 12, -(h - t) * (z.max > 0 and z.y / z.max or 0)) end
+  function z.Hauteur(v) z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) rail:SetShown(z.max > 1) if z.max < z.y then z.y, z.but = z.max, z.max z:SetVerticalScroll(z.max) end place() end
+  function z.Haut() z.y, z.but = 0, 0 z:SetVerticalScroll(0) place() end
+  rail:Hide()
+  z:SetScript("OnMouseWheel", function(_, s) z.but = math.max(0, math.min(z.max, z.but - s * 60)) B.Anime(z, "y", z.but, 14, function(_, v) z:SetVerticalScroll(v) place() end) end)
   return z
 end
 -- Lien discret vers la fenêtre d'origine : rien de ce que le jeu propose n'est perdu.
@@ -652,7 +665,7 @@ function B.Fen(o)
   f.titre:SetText(o.titre)
   f:SetScript("OnUpdate", B.Garde("scène " .. o.titre, function(_, dt)
     local ouvert, vif = j:IsShown(), B.db.anims
-    if ouvert then f.t = f.t + (vif and dt or 9) f.p = math.min(1, f.p + dt / .12) else f.p = math.max(0, f.p - dt / .17) end
+    if ouvert then f.t = f.t + (vif and dt or 9) f.p = math.min(1, f.p + dt / .12) else f.p = math.max(0, f.p - dt / .09) end
     if not ouvert and f.p == 0 then f.t = 0 f:Hide() return end
     local bouge = f.t < f.fin + .05 or not ouvert or f.sale or f.p < 1
     if o.scene and vif then
@@ -664,8 +677,10 @@ function B.Fen(o)
     if not bouge then return end
     f.sale = false
     local q = ouvert and 0 or 1 - f.p
-    local glisse = ouvert and (f.sens or 0) * 150 * (1 - B.Sortie(f.t / .55)) or -(f.sens or 0) * 110 * q
+    local glisse = ouvert and (f.sens or 0) * 80 * (1 - B.Sortie(f.t / .3)) or -(f.sens or 0) * 50 * q
     f:SetAlpha(ouvert and f.p or f.p * f.p)
+    -- Deux titres ne se lisent jamais l'un sur l'autre.
+    if o.scene then local v = ouvert and math.max(0, math.min(1, (f.t - .06) / .1)) or math.max(0, 1 - q * 3) f.titre:SetAlpha(v) f.detail:SetAlpha(v) end
     for _, b in ipairs(f.blocs) do
       local e = B.Sortie((f.t - b.delai) / b.duree)
       local k = 1 - e + q * .35
@@ -779,7 +794,7 @@ function B.Vol(image, depuis, delai, taille)
   v.c.Met(image)
   v:SetAlpha(0) v:Show()
   local haut = 90 + math.random() * 60
-  B.Tween(v, "m_t", 0, 1, .62, function(_, t)
+  B.Tween(v, "m_t", 0, 1, .36, function(_, t)
     v:ClearAllPoints()
     v:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + math.sin(t * math.pi) * haut)
     v:SetScale(1)

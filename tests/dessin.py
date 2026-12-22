@@ -10,7 +10,7 @@ DEFAUT = "Jost-Medium.ttf"
 W, H = 1920, 1080
 
 # --- Listes venues de Lua -------------------------------------------------
-SIMPLES = ("genre", "l", "b", "r", "t", "a", "e", "texte", "taille", "align", "inter", "image", "unique", "ombre", "epais", "melange", "rotation", "police", "contour", "dist", "angle")
+SIMPLES = ("genre", "l", "b", "r", "t", "a", "e", "texte", "taille", "align", "inter", "image", "unique", "ombre", "epais", "melange", "rotation", "police", "contour", "dist", "angle", "fade")
 def liste(t): return [t[i] for i in range(1, len(t) + 1)] if t else None
 def aplatis(o):
     """Une entrée de RENDU() (table lupa) en dictionnaire Python simple, prêt pour pickle."""
@@ -254,6 +254,7 @@ def element(im, o, k, VISAGE):
         cc, a = texture(n, w, h, o["e"] * k, tc)
     elif isinstance(nom, (int, float)) or s.isdigit(): cc, a = texture("ICONE:%d" % (int(float(nom)) % len(icones())), w, h, 1, tc)
     else: return  # image de Blizzard : pas dessinée ici
+    if o.get("fade") and cc is not None: q = (cc @ np.float32([.3, .59, .11]))[..., None]; cc = cc + (q - cc) * o["fade"]
     d = o.get("degrade")
     if d: gc, ga = pente(d, w, h); cc = np.broadcast_to(gc, (h, w, 3)) if cc is None else cc * gc; a = a * ga; rgb = np.ones(3, np.float32)
     if o.get("rotation"):

@@ -28,7 +28,7 @@ B.ModuleFenetre("journal", function()
     f.nom:SetText(q.title)
     local n = C_QuestLog.GetQuestDifficultyLevel(q.questID)
     local c = GetQuestDifficultyColor(n)
-    f.niv:SetText("Niveau " .. n .. ((q.suggestedGroup or 0) > 1 and "   groupe de " .. q.suggestedGroup or "")) f.niv:SetTextColor(c.r, c.g, c.b)
+    f.niv:SetText("Niveau " .. n .. ((q.suggestedGroup or 0) > 1 and "   groupe de " .. q.suggestedGroup or "")) B.Encre(f.niv, 1, { c.r * .5, c.g * .42, c.b * .42 })
     f.resume:SetText(resume or "")
     local y = (f.resume:GetStringHeight() or 20) + 30
     local o = C_QuestLog.GetQuestObjectives(q.questID) or {}
@@ -52,10 +52,10 @@ B.ModuleFenetre("journal", function()
         local a, m = o[i].numFulfilled or 0, math.max(1, o[i].numRequired or 1)
         -- Le compte est déjà en grand à gauche : on l'enlève du texte.
         b.t:SetText(((o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
-        b.n:SetText(m > 1 and a .. "|cff7d8d98/" .. m .. "|r" or o[i].finished and "1" or "0")
-        local k = o[i].finished and { .56, .88, .64 } or G
-        b.n:SetTextColor(k[1], k[2], k[3]) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetVertexColor(k[1], k[2], k[3], .22)
-        if o[i].finished then b.t:SetTextColor(k[1], k[2], k[3]) else b.t:SetTextColor(1, 1, 1) end
+        b.n:SetText(m > 1 and a .. "|cff6b5a50/" .. m .. "|r" or o[i].finished and "1" or "0")
+        local k = o[i].finished and { .15, .42, .22 } or { .14, .36, .34 }
+        B.Encre(b.n, 1, k) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetAlpha(0)
+        B.Encre(b.t, 1, o[i].finished and k or nil)
         b.j:SetMinMaxValues(0, m)
         if neuf then B.Tween(b.j, "m_v", 0, a, .9, function(_, v) b.j:SetValue(v) end, .15 + i * .06) else b.j.m_v = a b.j:SetValue(a) end
       end
@@ -137,15 +137,19 @@ B.ModuleFenetre("journal", function()
   end, 1, 3, "droit")
   f.liste:SetPoint("TOPLEFT")
   f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("LEFT", 700, 60) f.vide:SetText("Aucune quête en cours.") f.vide:SetTextColor(.82, .88, .91)
-  f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 80, delai = .08, prof = -6 })
-  f.nom = B.Texte(f.fiche, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, 0) f.nom:SetSize(930, 56) f.nom:SetWordWrap(false)
+  f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 40, delai = .08, prof = -6 })
+  -- L'avis de quête, épinglé sur la carte.
+  B.Nuit(f.fiche, 1240, 1060, -130, 130, .75)
+  local avis = f.fiche:CreateTexture(nil, "BACKGROUND", nil, 0) avis:SetTexture(B.IMG .. "feuillet") avis:SetPoint("TOPLEFT", -44, 36) avis:SetSize(1010, 700) avis:SetVertexColor(1, .955, .87)
+  for _, x in ipairs({ -14, 936 }) do local o = B.Image(f.fiche, "rond", 22, "ARTWORK") o:SetPoint("CENTER", f.fiche, "TOPLEFT", x + 4, 8) o:SetVertexColor(0, 0, 0, .35) local c = B.Image(f.fiche, "rond", 18, "OVERLAY") c:SetPoint("CENTER", f.fiche, "TOPLEFT", x, 12) c:SetVertexColor(.62, .16, .13) local e = B.Lumiere(f.fiche, "point", 12, 12, { 1, .85, .7 }, .8, "OVERLAY", 2) e:SetPoint("CENTER", f.fiche, "TOPLEFT", x - 3, 15) end
+  f.nom = B.Texte(f.fiche, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, 0) f.nom:SetSize(900, 56) f.nom:SetWordWrap(false) B.Encre(f.nom)
   f.niv = B.Texte(f.fiche, 18, "LEFT") f.niv:SetPoint("TOPLEFT", 3, -60)
-  local trait = B.Lumiere(f.fiche, "fuite", 900, 2, G, .8) trait:SetPoint("TOPLEFT", 0, -92)
-  f.zone = B.Zone(f.fiche, 940, 580) f.zone:SetPoint("TOPLEFT", 0, -112)
+  local trait = f.fiche:CreateTexture(nil, "ARTWORK") trait:SetTexture(B.IMG .. "fuite") trait:SetSize(900, 2) trait:SetVertexColor(.35, .22, .16, .8) trait:SetPoint("TOPLEFT", 0, -92)
+  f.zone = B.Zone(f.fiche, 910, 530) f.zone:SetPoint("TOPLEFT", 0, -112)
   local z = f.zone.c
-  f.resume = B.Texte(z, 20, "LEFT") f.resume:SetPoint("TOPLEFT", 2, 0) f.resume:SetWidth(860) f.resume:SetSpacing(5)
-  f.gain = B.Texte(z, 24, "LEFT", "Light") f.gain:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
-  f.recit = B.Texte(z, 17, "LEFT") f.recit:SetWidth(820) f.recit:SetSpacing(6) f.recit:SetTextColor(.82, .88, .91)
+  f.resume = B.Texte(z, 20, "LEFT") f.resume:SetPoint("TOPLEFT", 2, 0) f.resume:SetWidth(860) f.resume:SetSpacing(5) B.Encre(f.resume)
+  f.gain = B.Texte(z, 24, "LEFT", "Light") B.Encre(f.gain, 1, { .48, .27, .04 })
+  f.recit = B.Texte(z, 17, "LEFT") f.recit:SetWidth(820) f.recit:SetSpacing(6) B.Encre(f.recit)
   f.buts, f.prix = {}, {}
   f.actions = CreateFrame("Frame", nil, f.fiche) f.actions:SetPoint("BOTTOMLEFT", 0, 8) f.actions:SetSize(900, 40)
   f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")

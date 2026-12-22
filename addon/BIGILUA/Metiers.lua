@@ -50,7 +50,7 @@ B.ModuleFenetre("métiers", function()
     end
     return plat
   end
-  local RAYON = 236
+  local RAYON = 200
   local function place(a, v)
     -- « v » : 1 à sa place sur l'orbite, 0 au centre.
     local an = a.angle + (1 - v) * 1.1
@@ -102,7 +102,7 @@ B.ModuleFenetre("métiers", function()
   end
   local function detail(neuf)
     local r = choisie and TS.GetRecipeInfo(choisie)
-    f.Montre(f.atelier, r ~= nil) f.Montre(f.etabli, r ~= nil)
+    f.Montre(f.atelier, r ~= nil) f.Montre(f.etabli, r ~= nil) f.Montre(f.agir, r ~= nil) f.agir:SetShown(r ~= nil)
     if not r then return end
     local s = TS.GetRecipeSchematic(choisie, false)
     local sortie = TS.GetRecipeOutputItemData(choisie)
@@ -159,9 +159,9 @@ B.ModuleFenetre("métiers", function()
     nombre = math.max(1, math.min(nombre, math.max(1, n)))
     f.nb:SetText(nombre)
     f.compte:SetShown(not ench)
-    f.faire.t:SetText(n == 0 and "Il manque des composants" or ench and "Enchanter" or nombre > 1 and "Fabriquer " .. nombre .. " fois" or "Fabriquer")
+    f.faire.t:SetText(n == 0 and "Il manque des composants" or ench and "Enchanter" or nombre > 1 and "Fabriquer " .. nombre .. " fois" or "Fabriquer 1")
     f.faire.eteint = n == 0 or r.disabled or false f.faire.Peint()
-    f.toutes.t:SetText("Tout (" .. n .. ")") f.toutes:SetShown(n > 1 and not ench)
+    f.toutes.t:SetText("Les " .. n .. " possibles") f.toutes:SetShown(n > 1 and not ench)
     f.ench = ench
   end
   local function maj(_, neuf)
@@ -198,7 +198,7 @@ B.ModuleFenetre("métiers", function()
     else TS.CraftRecipe(choisie, n) end
   end
   f = B.Fen({ cle = "metiers", titre = "Métiers", scene = "plein", maj = B.Garde("métiers", maj), evs = { "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_DETAILS_UPDATE", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" },
-    ouvre = function() f.atelier.vu, f.etabli.vu = 0, 0 f.atelier.but, f.etabli.but = false, false end, ferme = function() f.Quitte() end })
+    ouvre = function() f.atelier.vu, f.etabli.vu, f.agir.vu = 0, 0, 0 f.atelier.but, f.etabli.but, f.agir.but = false, false, false end, ferme = function() f.Quitte() end })
   f.barre = f.Bloc(470, 20, "TOPLEFT", 122, -186, { dx = -60, delai = .06 })
   f.barre.j = B.BarreRonde(f.barre, G, nil, 40) f.barre.j:SetSize(420, 7) f.barre.j:SetPoint("LEFT")
   local bl = f.Bloc(480, 700, "TOPLEFT", 118, -214, { duree = .3, prof = -5 })
@@ -226,9 +226,11 @@ B.ModuleFenetre("métiers", function()
   f.liste:SetPoint("TOPLEFT", 0, -50)
   f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -70) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.82, .88, .91)
   -- L'orbite
-  f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -150, { duree = .5, prof = -10 })
+  f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -152, { duree = .5, prof = -10 })
   f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10)
-  f.soleil = B.Lumiere(f.ciel, "lueur", 760, 760, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER")
+  -- Un cadran de fer gravé : chaque composant a sa place sur la gorge, l'objet naît au centre.
+  local fer = f.ciel:CreateTexture(nil, "BACKGROUND", nil, -2) fer:SetTexture(B.IMG .. "cadran") fer:SetSize(500, 500) fer:SetPoint("CENTER")
+  f.soleil = B.Lumiere(f.ciel, "lueur", 620, 620, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER")
   f.orbite = B.Lumiere(f.ciel, "orbite", RAYON * 2, RAYON * 2, G, .3, "BACKGROUND", 1) f.orbite:SetPoint("CENTER")
   f.ronde = B.Lumiere(f.ciel, "orbitefuite", RAYON * 2, RAYON * 2, G, .5, "BACKGROUND", 2) f.ronde:SetPoint("CENTER")
   f.onde = B.Lumiere(f.ciel, "orbite", 10, 10, G, 1, "ARTWORK") f.onde:SetPoint("CENTER") f.onde:SetAlpha(0)
@@ -244,26 +246,28 @@ B.ModuleFenetre("métiers", function()
   f.empreinte = f.voit:CreateTexture(nil, "ARTWORK") f.empreinte:SetSize(330, 330) f.empreinte:SetPoint("BOTTOM") f.empreinte:SetBlendMode("ADD") f.empreinte:SetDesaturated(true) f.empreinte:SetVertexColor(G[1], G[2], G[3], .5) f.empreinte:SetTexCoord(.08, .92, .08, .92) local mq = f.moule:CreateMaskTexture() mq:SetTexture(B.IMG .. "lueur", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") mq:SetPoint("CENTER", f.moule) mq:SetSize(400, 400) f.empreinte:AddMaskTexture(mq)
   f.front = B.Lumiere(f.moule, "trait", 300, 5, { 1, 1, 1 }, 1, "OVERLAY") f.front:SetPoint("CENTER", f.voit, "TOP")
   -- Le temps qui reste, et ce qui vient d'être fait.
-  f.cuisson = B.BarreRonde(f.ciel, G, nil, 0) f.cuisson:SetSize(200, 7) f.cuisson:SetPoint("CENTER", 0, -106) f.cuisson:SetAlpha(0) f.cuisson:SetFrameLevel(f.moule:GetFrameLevel() + 5)
-  f.reste = B.Texte(f.cuisson, 20, "CENTER", "SemiBold") f.reste:SetPoint("TOP", f.cuisson, "BOTTOM", 0, -7)
+  f.cuisson = B.BarreRonde(f.ciel, G, nil, 0) f.cuisson:SetSize(150, 8) f.cuisson:SetPoint("CENTER", 0, -86) f.cuisson:SetAlpha(0) f.cuisson:SetFrameLevel(f.moule:GetFrameLevel() + 5)
+  f.reste = B.Texte(f.cuisson, 22, "CENTER", "SemiBold") f.reste:SetPoint("TOP", f.cuisson, "BOTTOM", 0, -7)
   f.gagne = CreateFrame("Frame", nil, f.ciel) f.gagne:SetSize(260, 40) f.gagne:SetFrameLevel(f.moule:GetFrameLevel() + 6) f.gagne:SetAlpha(0)
   f.gagne.t = B.Texte(f.gagne, 40, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
   f.objet:SetFrameLevel(f.moule:GetFrameLevel() + 4)
   -- L'établi
   f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1, prof = -14 })
   local e = f.etabli
-  B.Nuit(e, 560, 860, -80, 110, .8)
+  B.Nuit(e, 580, 620, -90, 110, .84)
+  -- L'action se fait là où l'on regarde : sous l'objet, sur l'enclume.
+  f.agir = f.Bloc(640, 60, "TOPLEFT", 700, -884, { dy = -20, delai = .1, prof = -10 })
   f.nom = B.Texte(e, 38, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(400)
   f.chance = B.Texte(e, 18, "LEFT") f.chance:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -10)
-  f.desc = B.Texte(e, 18, "LEFT") f.desc:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -16) f.desc:SetWidth(390) f.desc:SetSpacing(4) f.desc:SetTextColor(.76, .82, .86)
-  f.besoin = B.Texte(e, 18, "LEFT") f.besoin:SetPoint("BOTTOMLEFT", 0, 190) f.besoin:SetWidth(390)
-  local c = CreateFrame("Frame", nil, e) c:SetSize(300, 44) c:SetPoint("BOTTOMLEFT", 0, 124) f.compte = c
+  f.desc = B.Texte(e, 18, "LEFT") f.desc:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -16) f.desc:SetWidth(390) f.desc:SetSpacing(4) f.desc:SetTextColor(.82, .88, .91)
+  f.besoin = B.Texte(e, 18, "LEFT") f.besoin:SetPoint("TOPLEFT", f.desc, "BOTTOMLEFT", 0, -22) f.besoin:SetWidth(390)
+  local c = CreateFrame("Frame", nil, f.agir) c:SetSize(176, 52) c:SetPoint("LEFT") f.compte = c
   local function plus(n) nombre = math.max(1, nombre + n) detail() end
   B.Bouton(c, 46, 42, "-", function() plus(IsShiftKeyDown() and -5 or -1) end):SetPoint("LEFT")
   f.nb = B.Texte(c, 30, "CENTER", "Light") f.nb:SetPoint("LEFT", 50, 0) f.nb:SetWidth(70)
   B.Bouton(c, 46, 42, "+", function() plus(IsShiftKeyDown() and 5 or 1) end):SetPoint("LEFT", 124, 0)
-  f.faire = B.Bouton(e, 260, 48, "Fabriquer", function() fabrique(nombre) end, true) f.faire:SetPoint("BOTTOMLEFT", 0, 62)
-  f.toutes = B.Bouton(e, 120, 48, "Tout", function() fabrique(TS.GetCraftableCount(choisie) or 1) end) f.toutes:SetPoint("BOTTOMLEFT", 270, 62)
+  f.faire = B.Bouton(f.agir, 270, 56, "Fabriquer", function() fabrique(nombre) end, true) f.faire:SetPoint("LEFT", 190, 0)
+  f.toutes = B.Bouton(f.agir, 160, 56, "Tout", function() fabrique(TS.GetCraftableCount(choisie) or 1) end) f.toutes:SetPoint("LEFT", 470, 0)
   -- Changer de métier sans repasser par l'accueil.
   f.passage = f.Bloc(460, 60, "TOPLEFT", 1420, -150, { dx = 60, delai = .05 })
   f.onglets, f.cartes = {}, {}
@@ -313,8 +317,8 @@ B.ModuleFenetre("métiers", function()
       fini() demoule(true) f.serie = true
       B.Tween(f.soleil, "m_o", 1, 0, .7, function(_, v) f.soleil:SetAlpha(.3 + .35 * v) end)
       f.gagne.t:SetText("+" .. (x and B.Connu(x.quantity) and x.quantity or 1))
-      B.Tween(f.gagne, "m_o", 0, 1, 1.1, function(_, v) f.gagne:SetPoint("CENTER", 0, 92 + 34 * B.Sortie(v * 2)) f.gagne:SetAlpha(math.min(1, v * 9, (1 - v) * 4)) end, 0, function(q) return q end)
-      B.Tween(f.onde, "m_o", 0, 1, .42, function(_, v) f.onde:SetSize(190 + 190 * v, 190 + 190 * v) f.onde:SetAlpha(1 - v * v) end)
+      B.Tween(f.gagne, "m_o", 0, 1, .75, function(_, v) f.gagne:SetPoint("CENTER", 0, 92 + 34 * B.Sortie(v * 2)) f.gagne:SetAlpha(math.min(1, v * 9, (1 - v) * 4)) end, 0, function(q) return q end)
+      B.Tween(f.onde, "m_o", 0, 1, .24, function(_, v) f.onde:SetSize(170 + 130 * v, 170 + 130 * v) f.onde:SetAlpha(1 - v * v) end)
       B.Tween(f.objet, "m_i", 0, 1, .6, function(_, v) f.objet:SetScale(1.16 - .16 * v) end)
       if x and x.itemID then B.Vol(C_Item.GetItemIconByID(x.itemID), f.objet, .1, 1.8) end
       revient(.1)

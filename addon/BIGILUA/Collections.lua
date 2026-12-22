@@ -102,7 +102,7 @@ B.ModuleFenetre("collections", function()
   f.carton = c
   f.nom = B.Texte(c, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(430)
   f.vrai = B.Texte(c, 19, "LEFT") f.vrai:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -8) f.vrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
-  f.desc = B.Texte(c, 19, "LEFT") f.desc:SetPoint("TOPLEFT", f.vrai, "BOTTOMLEFT", 0, -14) f.desc:SetWidth(410) f.desc:SetSpacing(6) f.desc:SetTextColor(.76, .82, .86)
+  f.desc = B.Texte(c, 19, "LEFT") f.desc:SetPoint("TOPLEFT", f.vrai, "BOTTOMLEFT", 0, -14) f.desc:SetWidth(410) f.desc:SetSpacing(6) f.desc:SetTextColor(.82, .88, .91)
   f.agir = B.Bouton(c, 240, 50, "Monter", function()
     local d = f.agir.d
     if not d then return end

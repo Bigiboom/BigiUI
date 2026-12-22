@@ -5,7 +5,7 @@ local FEU, BOUGIE = { 1, .5, .18 }, { 1, .74, .4 }
 local LIEUX = {
   feu = { grains = "braise", c = { 1, .56, .26 }, foyers = { { .64, .27, 620, FEU, .5 }, { .7, .86, 900, FEU, .2 } } },
   givre = { grains = "neige", c = { .56, .88, 1 }, brume = { .4, .9, .85, .16 }, etoile = true },
-  arcane = { acteurs = { "page", 5, 10, 22, 26, { .85, .7, 1 } }, grains = "monte", c = { .78, .6, 1 }, foyers = { { .652, .44, 760, { .6, .4, 1 }, .3 } }, tourne = { .652, .44, 640, { .8, .66, 1 }, .16 } },
+  arcane = { couloir = { 60, 190 }, acteurs = { "page", 5, 10, 22, 26, { .85, .7, 1 } }, grains = "monte", c = { .78, .6, 1 }, foyers = { { .652, .44, 760, { .6, .4, 1 }, .3 } }, tourne = { .652, .44, 640, { .8, .66, 1 }, .16 } },
   sacre = { grains = "poussiere", c = { 1, .84, .5 }, foyers = { { .63, .36, 900, { 1, .8, .45 }, .26 } } },
   ombre = { grains = "monte", c = { .74, .5, 1 }, brume = { .4, .2, .8, .2 }, tourne = { .647, .4, 900, { .6, .3, 1 }, .2 } },
   nature = { grains = "luciole", c = { .64, .92, .46 }, brume = { .5, .9, .4, .12 } },
@@ -15,16 +15,16 @@ local LIEUX = {
   lune = { grains = "luciole", c = { .62, .76, 1 }, brume = { .4, .55, 1, .16 }, etoile = true },
   ruse = { grains = "poussiere", c = { .5, .94, .7 }, brume = { .2, .9, .6, .2 } },
   gangre = { grains = "braise", c = { .62, 1, .3 }, brume = { .4, 1, .15, .16 }, foyers = { { .652, .62, 800, { .5, 1, .15 }, .22 } } },
-  savane = { acteurs = { "oiseau", 7, 66, 5, 32, { .12, .04, .05 }, true }, grains = "poussiere", c = { 1, .7, .38 }, foyers = { { .664, .57, 800, BOUGIE, .16 } } },
-  cretes = { acteurs = { "oiseau", 7, 60, 6, 34, { .04, .08, .1 }, true }, grains = "poussiere", c = { .6, .84, .88 }, brume = { .7, .8, .85, .2 } },
+  savane = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 66, 5, 32, { .12, .04, .05 }, true }, grains = "poussiere", c = { 1, .7, .38 }, foyers = { { .664, .57, 800, BOUGIE, .16 } } },
+  cretes = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 60, 6, 34, { .04, .08, .1 }, true }, grains = "poussiere", c = { .6, .84, .88 }, brume = { .7, .8, .85, .2 } },
   forge = { grains = "braise", c = { 1, .62, .32 }, foyers = { { .523, .62, 900, FEU, .2 }, { .523, .72, 380, FEU, .3 } } },
   coffre = { grains = "poussiere", c = { 1, .8, .42 }, foyers = { { .93, .48, 760, { 1, .76, .36 }, .24 } } },
-  poste = { acteurs = { "lettre", 9, 70, 26, 46, { 1, .93, .86 } }, grains = "plume", c = { 1, .74, .62 }, brume = { 1, .75, .75, .16 } },
+  poste = { couloir = { 90, 240 }, acteurs = { "lettre", 9, 70, 26, 46, { 1, .93, .86 } }, grains = "plume", c = { 1, .74, .62 }, brume = { 1, .75, .75, .16 } },
   portail = { grains = "monte", c = { .66, .68, 1 }, foyers = { { .664, .48, 700, { .45, .5, 1 }, .34 } }, tourne = { .664, .48, 520, { .75, .8, 1 }, .5 } },
   ciel = { grains = "poussiere", c = { .62, .76, 1 }, foyers = { { .754, .9, 420, FEU, .6 } }, etoile = true },
-  prairie = { acteurs = { "oiseau", 6, 74, 8, 30, { .1, .2, .24 }, true }, grains = "plume", c = { .7, .88, .46 }, brume = { 1, 1, .9, .1 } },
+  prairie = { couloir = { 700, 940 }, acteurs = { "oiseau", 6, 74, 8, 30, { .1, .2, .24 }, true }, grains = "plume", c = { .7, .88, .46 }, brume = { 1, 1, .9, .1 } },
   camp = { grains = "braise", c = { 1, .7, .42 }, foyers = { { .652, .86, 760, FEU, .42 }, { .652, .84, 200, BOUGIE, .6 } }, etoile = true },
-  biblio = { acteurs = { "page", 9, 14, 30, 40, { .95, .86, .74 } }, grains = "poussiere", c = { .8, .66, 1 }, foyers = { { .664, .5, 700, { .7, .5, 1 }, .24 }, { .5, .3, 260, BOUGIE, .3 }, { .85, .45, 260, BOUGIE, .3 } } },
+  biblio = { couloir = { 70, 210 }, acteurs = { "page", 9, 14, 30, 40, { .95, .86, .74 } }, grains = "poussiere", c = { .8, .66, 1 }, foyers = { { .664, .5, 700, { .7, .5, 1 }, .24 }, { .5, .3, 260, BOUGIE, .3 }, { .85, .45, 260, BOUGIE, .3 } } },
   carte = { grains = "poussiere", c = { .5, .9, .74 }, brume = { .4, .9, .75, .1 }, foyers = { { .821, .3, 220, { 1, .8, .4 }, .7 } } },
   marche = { grains = "poussiere", c = { 1, .74, .42 }, foyers = { { .4, .3, 420, BOUGIE, .28 }, { .7, .25, 480, BOUGIE, .28 }, { .65, .8, 800, FEU, .2 } } },
 }
@@ -104,8 +104,9 @@ function B.Paysage(decor)
   for i = 1, 9 do local a = devant:CreateTexture(nil, "ARTWORK", nil, 0) a:AddMaskTexture(trou) a.x, a.y, a.k, a.f = math.random() * 1500 + 500, 260 + math.random() * 720, math.random(), math.random() * 6.28 a:SetAlpha(0) troupe[i] = a end
   local elan, sx, sy = 0, 0, 0
   local la, t, px, py, orage, etoile, genre = 1, 0, 0, 0, 4, 3, GRAINS.poussiere
-  local actuel
-  function B.Fond(e, sens, c)
+  local actuel, bas_, haut__ = nil, 260, 980
+  -- « doux » : on était déjà là, seule la lumière change.
+  function B.Fond(e, sens, c, doux)
     if c and decor.Teinte then decor.Teinte(c) end
     if actuel and actuel[1] == e[1] and actuel[3] == e[3] then return end
     actuel = e
@@ -113,15 +114,18 @@ function B.Paysage(decor)
     couches[la].but = 0
     la = 3 - la
     c = couches[la]
-    c.d, c.age, c.but, c.sens = d, B.db.anims and 0 or 9, 1, sens or 0
+    c.d, c.age, c.but, c.sens = d, B.db.anims and not doux and 0 or 9, 1, sens or 0
     local k, w = e[2], e[3] or { 1, 1, 1 }
     c.im:SetTexture([[Interface\AddOns\BIGILUA\Decors\]] .. e[1]) c.im:SetVertexColor(k * w[1], k * w[2], k * w[3])
     for i, l in ipairs(c.lum) do local q = d.foyers and d.foyers[i] l:SetShown(q ~= nil) if q then l:SetVertexColor(q[4][1], q[4][2], q[4][3]) l:SetSize(q[3], q[3]) end end
     for _, n in ipairs(c.nues) do n:SetShown(d.brume ~= nil) if d.brume then n:SetVertexColor(d.brume[1], d.brume[2], d.brume[3]) end end
     c.roue:SetShown(d.tourne ~= nil) if d.tourne then local r = d.tourne c.roue:SetVertexColor(r[4][1], r[4][2], r[4][3]) c.roue:SetSize(r[3], r[3]) end
     genre = GRAINS[d.grains]
-    elan = B.db.anims and 1 or 0
+    elan = B.db.anims and not doux and 1 or 0
     local q = d.acteurs
+    -- Chacun son couloir : ce qui vole ne passe jamais derrière un texte à lire.
+    local couloir = d.couloir or { 260, 980 } bas_, haut__ = couloir[1], couloir[2]
+    for _, a in ipairs(troupe) do a.y = bas_ + math.random() * (haut__ - bas_) end
     for i, a in ipairs(troupe) do a:SetAlpha(0) if q and i <= q[2] then a:SetTexture(B.IMG .. q[1]) a:SetVertexColor(q[6][1], q[6][2], q[6][3]) end end
     local bl = genre.blanc
     for i, g in ipairs(grains) do g.s = genre.t + genre.dt * g.k * g.k g.vy = genre.vy + genre.dv * g.k g:SetSize(g.s, genre.long or g.s) g:SetVertexColor(bl and 1 or d.c[1], bl and .97 or d.c[2], bl and .94 or d.c[3]) if i > genre.n then g:SetAlpha(0) end end
@@ -178,11 +182,11 @@ function B.Paysage(decor)
       local a = troupe[i]
       local v = .6 + .8 * a.k
       a.x = a.x + q[3] * v * dt * (1 + 2 * elan) a.y = a.y + (q[4] * v * .4 + math.sin(t * .8 + a.f) * q[4]) * dt
-      if a.x > 2000 then a.x, a.y = 380, 240 + math.random() * 700 end
-      if a.y > 1040 then a.y = 260 end
+      if a.x > 2000 then a.x, a.y = 380, bas_ + math.random() * (haut__ - bas_) end
+      if a.y > haut__ + 30 then a.y = bas_ elseif a.y < bas_ - 30 then a.y = haut__ end
       local s = q[5] * (.5 + .9 * a.k)
       if q[7] then a:SetSize(s, s * (.16 + .34 * math.abs(math.sin(t * (4 + 2 * a.k) + a.f)))) a:SetRotation(.1 * math.sin(t + a.f)) else a:SetSize(s, s * (.45 + .3 * math.abs(math.sin(t * .9 * v + a.f)))) a:SetRotation(.5 * math.sin(t * .7 + a.f)) end
-      a:SetPoint("CENTER", cadre, "BOTTOMLEFT", a.x - px * (10 + 26 * a.k), a.y - py * 12)
+      a:SetPoint("CENTER", cadre, "BOTTOMLEFT", a.x - px * (10 + 26 * a.k), a.y - py * 12 + (haut__ < 400 and 620 or 0) * elan * elan * a.k)
       a:SetAlpha((q[7] and .85 or .62) * math.min(1, math.max(0, (a.x - 380) / 420), math.max(0, (2000 - a.x) / 200)) * (1 - elan * .6))
     end end
     for i = 1, genre.n do

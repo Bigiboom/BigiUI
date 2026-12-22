@@ -1,5 +1,5 @@
 local _, B = ...
--- Grimoire : les familles de sorts à gauche, les sorts en cartes. Clic : lancer. Glisser : poser sur une barre.
+-- Grimoire : un livre ouvert. Les familles de sorts à gauche sont ses chapitres, la molette tourne les pages. Clic : lancer. Glisser : poser sur une barre.
 local JOUEUR, FAMILIER = Enum.SpellBookSpellBank.Player, Enum.SpellBookSpellBank.Pet
 B.ModuleFenetre("grimoire", function()
   local G = B.GLACE
@@ -35,20 +35,20 @@ B.ModuleFenetre("grimoire", function()
     if not fam[choix] then choix = 1 end
     if not fam[1] then return end
     f.familles.Donne(fam)
-    f.sorts.Donne(sorts(fam), neuf)
+    f.sorts.Donne(sorts(fam), neuf, filtre == "" and fam[choix].nom or "Recherche")
   end
   f = B.Fen({ cle = "grimoire", titre = "Grimoire", scene = "plein", maj = B.Garde("grimoire", maj), evs = { "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" } })
-  local br = f.Bloc(300, 34, "TOPLEFT", 1290, -196, { dx = 60, delai = .15 })
+  local br = f.Bloc(300, 34, "TOPLEFT", 1270, -196, { dx = 60, delai = .15 })
   B.Recherche(br, 300, function(t) filtre = t maj(nil, true) end):SetPoint("TOPLEFT")
   -- Les écoles : un sommaire en grandes lettres.
-  local bf = f.Bloc(430, 640, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
-  f.familles = B.Liste(bf, 430, 640, 64, function(r)
+  local bf = f.Bloc(300, 640, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
+  f.familles = B.Liste(bf, 300, 640, 64, function(r)
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 0, 0) r.lame:SetSize(8, 38) B.Lamelle(r.lame, G[1], G[2], G[3], 1) r.lame:SetAlpha(0)
     r.g = B.Lumiere(r, "fuite", 300, 46, G, .2, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0) r.g:SetAlpha(0)
     r.t = B.Texte(r, 36, "LEFT", "Light") r.t:SetSize(300, 44) r.t:SetWordWrap(false)
     r.n = B.Texte(r, 17, "LEFT") r.n:SetPoint("LEFT", r.t, "LEFT", 0, 0) r.n:SetTextColor(.78, .85, .89)
     r.m_s = 0
-    function r.Choix(_, v) r.t:SetPoint("LEFT", 4 + 26 * v, 0) local a = math.max(0, math.min(1, v)) r.lame:SetAlpha(a) r.g:SetAlpha(a * .24) local k = .5 + .5 * v r.t:SetTextColor(k, k + .05 * (1 - v), k + .09 * (1 - v)) end
+    function r.Choix(_, v) r.t:SetPoint("LEFT", 4 + 26 * v, 0) local a = math.max(0, math.min(1, v)) r.lame:SetAlpha(a) r.g:SetAlpha(a * .24) local k = .68 + .32 * v r.t:SetTextColor(k, k + .05 * (1 - v), k + .09 * (1 - v)) end
     r:SetScript("OnEnter", function() if r.rang ~= choix then B.Ressort(r, "m_s", .4, r.Choix) end end)
     r:SetScript("OnLeave", function() if r.rang ~= choix then B.Ressort(r, "m_s", 0, r.Choix) end end)
     r:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) choix = r.rang filtre = "" maj(nil, true) end)
@@ -60,34 +60,109 @@ B.ModuleFenetre("grimoire", function()
   end, 1, 6)
   f.familles:SetPoint("TOPLEFT")
   local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) GameTooltip:Show() end
-  -- Les sorts : l'image coule dans la lamelle.
-  local bs = f.Bloc(1210, 690, "TOPLEFT", 540, -262, { duree = .3, prof = -6 })
-  f.sorts = B.Liste(bs, 1210, 690, 84, function(r)
-    r.fond = B.Lamelle(r, .04, .055, .075, .7)
-    B.Survol(r, nil, .24)
-    r.c = B.Case(r, 104, 84) r.c:SetPoint("LEFT")
-    local ombre = r.c:CreateTexture(nil, "ARTWORK", nil, 4) ombre:SetTexture(B.BLANC) ombre:SetPoint("TOPRIGHT") ombre:SetPoint("BOTTOMRIGHT") ombre:SetWidth(70) ombre:AddMaskTexture(r.c.m)
-    ombre:SetGradient("HORIZONTAL", CreateColor(.05, .075, .1, 0), CreateColor(.05, .075, .1, .96))
-    r.t = B.Texte(r, 19, "LEFT") r.t:SetPoint("TOPLEFT", 112, -20) r.t:SetSize(r.large - 135, 22) r.t:SetWordWrap(false)
-    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 107, -46) r.s:SetTextColor(.6, .68, .73)
-    r.passe = B.Reflet(r, r.large, 84, B.Masque(r))
-    local function zoom(_, v) r.c.i:SetTexCoord(.08 + .06 * v, .92 - .06 * v, .16 + .05 * v, .84 - .05 * v) end
-    function r.Vif(v) B.Allume(r, v) B.Ressort(r, "m_i", v, zoom) if v > 0 then r.passe() end end
+  -- Le livre : deux pages reliées, vingt-quatre sorts sous les yeux. Une feuille passe d'une page à l'autre.
+  local LP, HP, PAR = 690, 730, 12
+  local livre = f.Bloc(LP * 2, HP, "TOPLEFT", 438, -254, { dy = -30, duree = .4, prof = -6 })
+  B.Ombre(livre, .85)
+  local function feuille(p, gauche, sous) local t = p:CreateTexture(nil, "BACKGROUND", nil, sous) t:SetTexture(B.IMG .. "feuille") if gauche then t:SetTexCoord(1, 0, 0, 1) end return t end
+  local pg, pd = feuille(livre, true, 0), feuille(livre, false, 0)
+  pg:SetSize(LP, HP) pg:SetPoint("TOPLEFT") pd:SetSize(LP, HP) pd:SetPoint("TOPRIGHT")
+  local bougie = B.Lumiere(livre, "lueur", 1500, 1000, { 1, .8, .5 }, .16, "BACKGROUND", 2) bougie:SetPoint("CENTER", 0, 120)
+  local chapitre = B.Encre(B.Texte(livre, 40, "LEFT", "Light")) chapitre:SetPoint("TOPLEFT", 62, -34)
+  local folio = B.Encre(B.Texte(livre, 17, "RIGHT"), .75) folio:SetPoint("TOPRIGHT", -84, -50)
+  local rien = B.Encre(B.Texte(livre, 26, "LEFT", "Light"), .8) rien:SetPoint("TOPLEFT", 64, -120)
+  local cases, page, tous = {}, 1, {}
+  local function pages() return math.max(1, math.ceil(#tous / (PAR * 2))) end
+  f.sorts = { rangs = cases }
+  local encres = {}
+  -- Une page à la fois (1 à gauche, 2 à droite) : la feuille qui passe cache l'une et dévoile l'autre.
+  local function remplit(cote)
+    for k, r in ipairs(cases) do
+      if not cote or (k > PAR and 2 or 1) == cote then
+        local d = tous[(page - 1) * PAR * 2 + k]
+        r.donnee = d r:SetShown(d ~= nil)
+        if d then r.c.Met(d.icone) r.c.i:SetDesaturated(d.futur) r.t:SetText(d.nom) r.s:SetText(d.sous) r:SetAlpha(d.futur and .66 or 1) end
+      end
+    end
+    if cote ~= 2 then chapitre:SetText(f.sorts.nom_ or "") rien:SetText(#tous == 0 and "Aucun sort à ce nom." or "") f.avant:SetShown(page > 1) end
+    if cote ~= 1 then folio:SetText(pages() > 1 and "page " .. page .. " sur " .. pages() or #tous .. (#tous > 1 and " sorts" or " sort")) f.apres:SetShown(page < pages()) end
+  end
+  local vol = CreateFrame("Frame", nil, livre) vol:SetFrameLevel(livre:GetFrameLevel() + 14) vol:SetSize(2, HP * .951) vol:SetPoint("TOP", 0, -HP * .02) vol:Hide()
+  local flanc = CreateFrame("Frame", nil, vol) flanc:SetAllPoints()
+  local feuil = flanc:CreateTexture(nil, "BACKGROUND", nil, 1) feuil:SetTexture(B.IMG .. "feuille")
+  -- L'ombre du pli, le bord qui accroche la lumière, et l'ombre portée sur la page d'à côté.
+  local om = flanc:CreateTexture(nil, "BACKGROUND", nil, 2) om:SetColorTexture(.12, .06, .03)
+  local bord = flanc:CreateTexture(nil, "BACKGROUND", nil, 3) bord:SetColorTexture(1, .95, .82) bord:SetWidth(2)
+  local porte = flanc:CreateTexture(nil, "BACKGROUND", nil, 0) porte:SetTexture(B.IMG .. "fuite") porte:SetVertexColor(.08, .04, .02)
+  for k = 1, 2 do encres[k] = CreateFrame("Frame", nil, livre) encres[k]:SetAllPoints() encres[k]:SetFrameLevel(livre:GetFrameLevel() + 3) end
+  local LB, HB = LP * .949, HP * .951
+  local function tourne(sens)
+    local depart, arrivee = sens > 0 and 2 or 1, sens > 0 and 1 or 2
+    if not B.db.anims then remplit() return end
+    -- Une page déjà en vol se pose d'abord.
+    if vol:IsShown() then remplit() end
+    remplit(depart) vol:Show()
+    B.Tween(vol, "m_p", 0, 1, .32, function(_, v)
+      -- La feuille quitte la page de départ, se dresse sur la reliure, se couche de l'autre côté.
+      local x = math.cos(math.min(1, v / .86) * math.pi) * sens
+      local l, d = math.max(1, math.abs(x) * LB), x > 0
+      local ici, la = d and "LEFT" or "RIGHT", d and "RIGHT" or "LEFT"
+      feuil:SetTexCoord(d and 0 or .949, d and .949 or 0, .02, .971)
+      feuil:ClearAllPoints() feuil:SetPoint("TOP" .. ici, vol, "TOP") feuil:SetSize(l, HB)
+      om:ClearAllPoints() om:SetAllPoints(feuil) om:SetAlpha(.5 * (1 - math.abs(x)))
+      bord:ClearAllPoints() bord:SetPoint("TOP" .. la, feuil, "TOP" .. la) bord:SetPoint("BOTTOM" .. la, feuil, "BOTTOM" .. la) bord:SetAlpha(.8 * (1 - math.abs(x)))
+      local p = math.min(70, LB - l) porte:SetTexCoord(d and 0 or 1, d and 1 or 0, 0, 1) porte:ClearAllPoints() porte:SetPoint("TOP" .. ici, feuil, "TOP" .. la) porte:SetSize(math.max(1, p), HB) porte:SetAlpha(.55)
+      -- Posée, elle montre sa page.
+      flanc:SetAlpha(v < .86 and 1 or 1 - (v - .86) / .14)
+      if v >= .86 and not vol.pose then vol.pose = true remplit(arrivee) end
+      if v < .86 then vol.pose = false end
+    end, 0, B.Douce, function() vol.pose = false remplit() vol:Hide() end)
+  end
+  local function va_(n) n = math.max(1, math.min(pages(), n)) if n == page then return end local s = n > page and 1 or -1 page = n if B.LachePrise then B.LachePrise() end PlaySound(SOUNDKIT.IG_ABILITY_PAGE_TURN) tourne(s) end
+  function f.sorts.Roule(_, sens) va_(page - sens) end
+  livre:EnableMouseWheel(true) livre:SetScript("OnMouseWheel", f.sorts.Roule)
+  local ancien
+  function f.sorts.Donne(l, neuf, nom)
+    tous = l
+    if neuf then page = 1 end
+    page = math.min(page, pages())
+    f.sorts.nom_ = nom
+    -- Changer de chapitre tourne une page, dans le sens du sommaire. Taper une recherche ne fait rien bouger.
+    if neuf and ancien and ancien ~= choix and filtre == "" and f.t > .3 then tourne(choix > ancien and 1 or -1) else remplit() end
+    ancien = choix
+  end
+  local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) GameTooltip:Show() end
+  for k = 1, PAR * 2 do
+    local r = CreateFrame("Button", nil, encres[k > PAR and 2 or 1]) cases[k] = r
+    local droite, n = k > PAR, (k - 1) % PAR
+    r:SetSize(276, 84) r:SetPoint("TOPLEFT", (droite and LP + 66 or 56) + (n % 2) * 284, -104 - math.floor(n / 2) * 92)
+    -- Au survol, l'encre se dore.
+    r.or_ = B.Lumiere(r, "lueur", 330, 130, { 1, .72, .3 }, 1, "BACKGROUND") r.or_:SetPoint("CENTER", -20, 0) r.or_:SetAlpha(0)
+    r.c = B.Case(r, 60) r.c:SetPoint("LEFT", 2, 0)
+    r.t = B.Encre(B.Texte(r, 18, "LEFT")) r.t:SetPoint("TOPLEFT", 72, -19) r.t:SetSize(208, 23) r.t:SetWordWrap(false)
+    r.s = B.Encre(B.Texte(r, 17, "LEFT"), .78) r.s:SetPoint("TOPLEFT", 72, -44)
+    local function leve(_, v) r.or_:SetAlpha(.42 * math.max(0, v)) r.c:SetScale(1 + .1 * v) end
+    function r.Vif(v) B.Ressort(r, "m_i", v, leve, 420, 22) end
     r:RegisterForDrag("LeftButton")
     local function prend() local d = r.donnee if d and not d.futur and not d.passif and not InCombatLockdown() then C_SpellBook.PickupSpellBookItem(d.i, d.banque) end end
     r:SetScript("OnDragStart", prend)
-    r:HookScript("OnEnter", function()
+    r:SetScript("OnMouseWheel", f.sorts.Roule)
+    r:SetScript("OnEnter", function()
       local d = r.donnee
       if not d then return end
       if InCombatLockdown() or d.futur or d.passif then r.Vif(1) bulle(r) return end
       B.Prise(r, { type1 = "spell", spell = d.id, entre = function() r.Vif(1) bulle(r) end, sort = function() r.Vif(0) GameTooltip:Hide() end, glisse = prend, roule = f.sorts.Roule })
     end)
-    r:HookScript("OnLeave", function() local d = r.donnee if InCombatLockdown() or d and (d.futur or d.passif) then r.Vif(0) GameTooltip:Hide() end end)
-  end, function(r, d)
-    r.c.Met(d.icone) r.c.i:SetDesaturated(d.futur) r.opacite = d.futur and .42 or 1
-    r.t:SetText(d.nom) r.s:SetText(d.sous)
-  end, 3, 12, true)
-  f.sorts:SetPoint("TOPLEFT")
+    r:SetScript("OnLeave", function() local d = r.donnee if InCombatLockdown() or d and (d.futur or d.passif) then r.Vif(0) GameTooltip:Hide() end end)
+  end
+  -- Le coin de page se clique.
+  local function coin(texte, sens, point, x)
+    local b = CreateFrame("Button", nil, livre) b:SetSize(160, 34) b:SetPoint(point, x, 34) b:SetFrameLevel(livre:GetFrameLevel() + 5)
+    b.t = B.Encre(B.Texte(b, 18, sens > 0 and "RIGHT" or "LEFT", "SemiBold"), .8) b.t:SetPoint(sens > 0 and "RIGHT" or "LEFT") b.t:SetText(texte)
+    b:SetScript("OnEnter", function() B.Encre(b.t, 1) end) b:SetScript("OnLeave", function() B.Encre(b.t, .8) end) b:SetScript("OnClick", function() va_(page + sens) end)
+    return b
+  end
+  f.avant, f.apres = coin("Page précédente", -1, "BOTTOMLEFT", 62), coin("Page suivante", 1, "BOTTOMRIGHT", -84)
   B.Origine(f, SpellbookMicroButton)
 end)
 
@@ -98,9 +173,9 @@ B.ModuleFenetre("talents", function()
   local X0, LARGE, HAUT, YN = 384, 1270, 258, 214
   local COULEURS = {}
   for i = 1, 3 do COULEURS[i] = select(2, B.Spe(i)) end
-  -- Le lieu derrière les talents est celui de l'arbre regardé. Il ne change que si la souris y reste.
-  local montre, vise, depuis = nil, nil, 0
-  local function lieu(i, sens) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.Fond(e, sens, c) end
+  -- Le lieu derrière les talents est celui de ta spécialisation. Il change quand tu cliques un arbre ou que tu y places un point, jamais au simple passage.
+  local montre
+  local function lieu(i) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.Fond(e, 0, c, true) end
   local f, noeuds, traits, courants, groupe = nil, {}, {}, {}, 1
   local config, neuve
   local function definition(n)
@@ -121,13 +196,13 @@ B.ModuleFenetre("talents", function()
   local function chemin(b)
     local vus, n = {}, 0
     if b then
-      local function remonte(x) if vus[x] then return end vus[x] = true n = n + 1 for _, t in ipairs(traits) do if t.l:IsShown() and t.b == x then t.vu = true remonte(t.a) end end end
+      local function remonte(x) if vus[x] then return end vus[x] = true n = n + 1 for _, t in ipairs(traits) do if t.sert and t.b == x then t.vu = true remonte(t.a) end end end
       for _, t in ipairs(traits) do t.vu = false end
       remonte(b)
     end
     local net_ = n < 2
     for _, x in ipairs(noeuds) do if x:IsShown() then local v = (net_ or vus[x]) and 1 or .4 if (x.m_d or 1) ~= v then B.Tween(x, "m_d", x.m_d or 1, v, .12, function(_, q) x:SetAlpha(q) end) end end end
-    for _, t in ipairs(traits) do t.l:SetAlpha((net_ or t.vu) and 1 or .3) t.l:SetThickness(not net_ and t.vu and 4 or t.actif and 3 or 2) end
+    for _, t in ipairs(traits) do for _, l in ipairs(t.l) do l:SetAlpha((net_ or t.vu) and 1 or .3) l:SetThickness(not net_ and t.vu and 4 or t.actif and 3 or 2) end end
   end
   local maj
   local function noeud(i)
@@ -143,10 +218,10 @@ B.ModuleFenetre("talents", function()
     b.o = B.Image(b.c, "orbite", 50, "OVERLAY") b.o:SetPoint("CENTER")
     b.tour = B.Lumiere(b.c, "orbitefuite", 62, 62, G, 1, "OVERLAY", 2) b.tour:SetPoint("CENTER") b.tour:SetAlpha(0)
     b.onde = B.Lumiere(b.c, "orbite", 50, 50, G, 1, "OVERLAY", 3) b.onde:SetPoint("CENTER") b.onde:SetAlpha(0)
-    b.t = B.Texte(b.c, 16, "CENTER", "SemiBold") b.t:SetPoint("LEFT", b.c, "RIGHT", 1, -14) b.t:SetSize(40, 20)
+    b.t = B.Texte(b.c, 15, "CENTER", "SemiBold") b.t:SetPoint("LEFT", b.c, "CENTER", 30, 0) b.t:SetSize(36, 20)
     b.verrou = B.Image(b.c, "cadenas", 17, "OVERLAY") b.verrou:SetPoint("CENTER", 15, 15) b.verrou:SetVertexColor(.8, .86, .9)
-    -- Pastille sombre sous le rang : il se lit même posé sur un lien.
-    local pas = CreateFrame("Frame", nil, b.c) pas:SetSize(46, 22) pas:SetPoint("CENTER", b.t, "CENTER") pas:SetFrameLevel(b.c:GetFrameLevel()) B.Lamelle(pas, .015, .02, .03, .92)
+    -- Un point posé mais pas encore validé garde un anneau doré.
+    b.neuf = B.Lumiere(b.c, "orbite", 60, 60, B.OR, 1, "OVERLAY", 4) b.neuf:SetPoint("CENTER") b.neuf:Hide()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local function taille(_, v) b.c:SetScale((b.gros or 1) * (1 + .2 * v)) b.tour:SetAlpha(math.max(0, math.min(1, v))) end
     b:SetScript("OnEnter", function() b.vise = true b:SetFrameLevel(f.arbre:GetFrameLevel() + 9) B.Ressort(b, "m_z", 1, taille, 420, 18) chemin(b) bulle(b) end)
@@ -160,7 +235,7 @@ B.ModuleFenetre("talents", function()
       if fait then
         -- Une onde part du talent.
         for i, t in ipairs(courants) do if b.py > (i - 1) * HAUT and b.py <= i * HAUT then lieu(i, 0) B.Tween(t, "m_b", 1, 0, 1.1, function(_, v) t.brume:SetAlpha(.15 + .5 * v) end) end end
-        B.Tween(b, "m_e", 0, 1, .6, function(_, v) b.onde:SetSize(50 + 90 * v, 50 + 90 * v) b.onde:SetAlpha((1 - v) * (bouton == "RightButton" and .4 or 1)) end)
+        B.Tween(b, "m_e", 0, 1, .24, function(_, v) b.onde:SetSize(50 + 22 * v, 50 + 22 * v) b.onde:SetAlpha((1 - v) * (bouton == "RightButton" and .4 or 1)) end)
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) f.Rafraichit() bulle(b)
       end
     end))
@@ -173,14 +248,19 @@ B.ModuleFenetre("talents", function()
     t = f.Bloc(1500, HAUT, "TOPLEFT", 0, -YN - (i - 1) * HAUT, { dx = -60, delai = .06 + i * .07 })
     t.c = COULEURS[(i - 1) % 3 + 1]
     -- Le territoire de l'arbre : une lame à peine teintée.
-    local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) B.Lamelle(terre, .02 + t.c[1] * .07, .025 + t.c[2] * .07, .035 + t.c[3] * .07, .74)
+    local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(.02, .027, .037, .84)
+    -- La part ouverte par tes points est éclairée, une lame marque la frontière et dit ce qu'il manque.
+    t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .2, .035 + t.c[2] * .2, .045 + t.c[3] * .2, .8)
+    t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(3, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3])
+    t.manque = B.Texte(t, 16, "LEFT", "SemiBold") t.manque:SetPoint("TOPLEFT", t, "LEFT", 122, -52) t.manque:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)
+    -- Le nom de l'arbre se clique : son lieu s'installe derrière.
+    local nomme = CreateFrame("Button", nil, t) nomme:SetPoint("LEFT", 100, 0) nomme:SetSize(180, 130)
+    nomme:SetScript("OnEnter", function() B.Anime(t, "m_n", 1, 14, function(_, v) t.brume:SetAlpha(.15 + .3 * v) end) end)
+    nomme:SetScript("OnLeave", function() B.Anime(t, "m_n", 0, 8, function(_, v) t.brume:SetAlpha(.15 + .3 * v) end) end)
+    nomme:SetScript("OnClick", function() lieu(i) end) t.nomme = nomme
     t.brume = B.Lumiere(t, "lueur", 1500, 400, t.c, .15, "BACKGROUND") t.brume:SetPoint("CENTER", t, "LEFT", 420, 0)
-    t.n = B.Texte(t, 74, "LEFT", "Light") t.n:SetPoint("LEFT", 118, 18) t.n:SetTextColor(t.c[1], t.c[2], t.c[3])
-    t.t = B.Texte(t, 20, "LEFT") t.t:SetPoint("LEFT", 122, -34) t.t:SetTextColor(.82, .87, .9)
-    t.lit = B.Lumiere(t, "trait", LARGE + 60, 3, { .6, .75, .85 }, .2, "BORDER") t.lit:SetPoint("LEFT", X0 - 30, 0)
-    t.vif = CreateFrame("Frame", nil, t) t.vif:SetPoint("LEFT", X0 - 30, 0) t.vif:SetSize(1, 40)
-    local a = B.Lumiere(t.vif, "eclat", 1, 3, t.c, .95, "BORDER") a:ClearAllPoints() a:SetPoint("LEFT") a:SetPoint("RIGHT") a:SetHeight(3)
-    t.tete = B.Lumiere(t.vif, "point", 60, 60, t.c, 1, "ARTWORK") t.tete:SetPoint("CENTER", t.vif, "RIGHT")
+    t.n = B.Texte(t, 74, "LEFT", "Light") t.n:SetPoint("LEFT", 118, 44) t.n:SetTextColor(t.c[1], t.c[2], t.c[3])
+    t.t = B.Texte(t, 20, "LEFT") t.t:SetPoint("LEFT", 122, -10) t.t:SetTextColor(.82, .87, .9)
     courants[i] = t
     return t
   end
@@ -202,13 +282,18 @@ B.ModuleFenetre("talents", function()
     for i, a in ipairs(arbres) do ids[i] = a.groupID bornes[a.groupID] = { 1e9, -1e9, i } end
     local function de(n) for _, g in ipairs(n.groupIDs) do if bornes[g] then return bornes[g] end end end
     for _, n in ipairs(l) do local b = de(n) if b then b[1], b[2] = math.min(b[1], n.posX), math.max(b[2], n.posX) end end
-    local pose = {}
+    local pose, etages, vus = {}, {}, {}
+    for _, n in ipairs(l) do if not vus[n.posY] then vus[n.posY] = true etages[#etages + 1] = n.posY end end
+    table.sort(etages)
+    for k, y in ipairs(etages) do vus[y] = k end
+    local ouverts, attend = {}, {}
+    for _, id in ipairs(C_Traits.GetStagedChanges and C_Traits.ConfigHasStagedChanges(config) and C_Traits.GetStagedChanges(config) or {}) do attend[id] = true end
     for i, n in ipairs(l) do
       local b, g = noeud(i), de(n) or { n.posX, n.posX + 1, 1 }
       local c = COULEURS[(g[3] - 1) % 3 + 1]
       local colonne = (n.posX - g[1]) / math.max(1, g[2] - g[1]) - .5
       local y = (g[3] - .5) * HAUT + colonne * (HAUT - 84)
-      local x = X0 + 30 + (n.posY - y0) / math.max(1, y1 - y0) * (LARGE - 60) - colonne * (HAUT - 74) * B.PENTE
+      local x = X0 + 30 + (n.posY - y0) / math.max(1, y1 - y0) * (LARGE - 60)
       b.n, b.px, b.py, pose[n.ID] = n, x, y, b
       b:ClearAllPoints()
       if neuf then B.Tween(b, "m_a", 0, 1, .2, b.Entre, (x - X0) / LARGE * .1) b.Entre(nil, 0) else b.Entre(nil, 1) end
@@ -218,14 +303,17 @@ B.ModuleFenetre("talents", function()
       local ouvert = pris or n.canPurchaseRank
       b.pris, b.pret = pris, not pris and n.canPurchaseRank
       b.i:SetDesaturated(not ouvert) b.i:SetAlpha(pris and 1 or ouvert and .92 or .55)
-      b.verrou:SetShown(not ouvert)
+      -- Un étage est ouvert dès qu'un de ses talents l'est ; le cadenas ne reste que là où il manque le talent relié.
+      if n.isAvailable or pris then ouverts[g[3]] = math.max(ouverts[g[3]] or 0, vus[n.posY]) end
+      b.verrou:SetShown(n.isAvailable and not n.meetsEdgeRequirements and not pris)
       b.halo:SetVertexColor(c[1], c[2], c[3], pris and (plein and .62 or .42) or 0)
       b.tour:SetVertexColor(c[1], c[2], c[3]) b.onde:SetVertexColor(c[1], c[2], c[3])
       if pris then b.o:SetVertexColor(c[1], c[2], c[3]) elseif ouvert then b.o:SetVertexColor(.8, .87, .92) else b.o:SetVertexColor(.6, .75, .85) end
       b.oa = pris and 1 or ouvert and .7 or .3 b.o:SetAlpha(b.oa)
       b.t:SetText(n.currentRank .. "/" .. n.maxRanks)
-      if plein then b.t:SetTextColor(c[1], c[2], c[3]) elseif ouvert then b.t:SetTextColor(.92, .95, .97) else b.t:SetTextColor(.58, .65, .7) end
-      b.gros = n.maxRanks == 1 and 1.28 or 1.12 b.c:SetScale(b.gros)
+      if plein then b.t:SetTextColor(c[1], c[2], c[3]) elseif ouvert then b.t:SetTextColor(.92, .95, .97) else b.t:SetTextColor(.7, .77, .81) end
+      b.neuf:SetShown(attend[n.ID] or false)
+      b.gros = n.maxRanks == 1 and 1.24 or 1.08 b.c:SetScale(b.gros)
       b:Show()
     end
     for i = #l + 1, #noeuds do noeuds[i]:Hide() end
@@ -235,17 +323,31 @@ B.ModuleFenetre("talents", function()
       if a and b then
         k = k + 1
         local t = traits[k]
-        if not t then t = { l = f.arbre:CreateLine(nil, "BACKGROUND", nil, 1), g = B.Lumiere(f.arbre, "point", 26, 26, G, 1, "BORDER") } traits[k] = t end
+        if not t then t = { l = {}, x = {}, y = {}, g = B.Lumiere(f.arbre, "point", 26, 26, G, 1, "BORDER"), f = B.Image(f.arbre, "fleche", 17, "BORDER") } for q = 1, 3 do t.l[q] = f.arbre:CreateLine(nil, "BACKGROUND", nil, 1) end traits[k] = t end
         local c = COULEURS[(de(n) or { 0, 0, 1 })[3]] or COULEURS[1]
-        t.a, t.b, t.actif = a, b, e.isActive
-        t.l:SetThickness(e.isActive and 3 or 2)
-        if e.isActive then t.l:SetColorTexture(c[1], c[2], c[3], .9) else t.l:SetColorTexture(.44, .54, .6, .9) end
-        t.g:SetVertexColor(c[1], c[2], c[3], 1) t.g:SetAlpha(0)
-        t.l:SetStartPoint("TOPLEFT", f.arbre, a.px, -a.py) t.l:SetEndPoint("TOPLEFT", f.arbre, b.px, -b.py)
-        t.l:Show() t.g:Show()
+        t.a, t.b, t.actif, t.sert = a, b, e.isActive, true
+        -- Le lien suit la trame : droit devant, puis il tourne entre deux étages.
+        local X, Y, droit = t.x, t.y, math.abs(a.py - b.py) < 4 or vus[n.posY] == vus[b.n.posY]
+        -- Il part après le rang et s'arrête en pointe au bord du talent qu'il ouvre.
+        local meme = vus[n.posY] == vus[b.n.posY]
+        local ax, bx = meme and a.px or a.px + 82, meme and b.px or b.px - 38
+        local ay, by = meme and a.py + (b.py > a.py and 26 or -26) or a.py, meme and b.py + (b.py > a.py and -34 or 34) or b.py
+        local pli = bx - 34
+        X[1], Y[1], X[4], Y[4] = ax, ay, bx, by
+        X[3], Y[3], X[2], Y[2] = droit and bx or pli, droit and by or b.py, droit and ax or pli, droit and ay or a.py
+        t.f:ClearAllPoints() t.f:SetPoint("CENTER", f.arbre, "TOPLEFT", bx, -by) t.f:SetRotation(meme and (b.py > a.py and 0 or math.pi) or math.pi / 2) t.f:Show()
+        if e.isActive then t.f:SetVertexColor(c[1], c[2], c[3], 1) else t.f:SetVertexColor(.5, .61, .67, 1) end
+        t.long = 0
+        for q, l in ipairs(t.l) do
+          l:SetThickness(e.isActive and 3 or 2)
+          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.5, .61, .67, .95) end
+          l:SetStartPoint("TOPLEFT", f.arbre, X[q], -Y[q]) l:SetEndPoint("TOPLEFT", f.arbre, X[q + 1], -Y[q + 1])
+          local d = math.sqrt((X[q + 1] - X[q]) ^ 2 + (Y[q + 1] - Y[q]) ^ 2) t[q] = d t.long = t.long + d l:SetShown(d > 1)
+        end
+        t.g:SetVertexColor(c[1], c[2], c[3], 1) t.g:SetAlpha(0) t.g:Show()
       end
     end end
-    for i = k + 1, #traits do traits[i].actif = false traits[i].l:Hide() traits[i].g:Hide() end
+    for i = k + 1, #traits do local t = traits[i] t.actif, t.sert = false, false for _, l in ipairs(t.l) do l:Hide() end t.g:Hide() t.f:Hide() end
     for _, b in ipairs(noeuds) do b.m_d = 1 end
     for _, b in ipairs(noeuds) do if b.vise and b:IsShown() then chemin(b) end end
     local depense = {}
@@ -253,9 +355,20 @@ B.ModuleFenetre("talents", function()
     for i, a in ipairs(arbres) do
       local t, n = courant(i), depense[a.groupID] or 0
       t.t:SetText(a.displayName) t.n:SetText(n)
-      -- Le courant avance jusqu'à l'étage ouvert par les points dépensés.
-      local but = math.max(1, math.min(1, n / 31) * LARGE)
-      B.Tween(t, "m_l", neuf and 1 or t.m_l or but, but, .9, function(_, v) t.vif:SetWidth(math.max(1, v)) t.tete:SetAlpha(math.min(1, v / 40)) end, neuf and .25 or 0)
+      -- La lumière avance jusqu'à la frontière. Un étage demande cinq points de plus que le précédent.
+      local e, pas = math.max(1, ouverts[i] or 1), (LARGE - 60) / math.max(1, #etages - 1)
+      local fini_, but = e >= #etages, 0
+      but = fini_ and LARGE + 180 or 134 + (e - .5) * pas
+      B.Tween(t, "m_l", neuf and 120 or t.m_l or but, but, .5, function(_, v) t.ouvert:SetWidth(math.max(60, v)) t.bord:ClearAllPoints() t.bord:SetPoint("RIGHT", t, "LEFT", X0 - 90 + v, 0) end, 0)
+      t.bord:SetShown(not fini_)
+      local reste_ = e * 5 - n
+      t.manque:SetText(reste_ > 0 and "encore " .. reste_ .. (reste_ > 1 and " points" or " point") .. "\npour l'étage suivant" or "") t.manque:SetShown(not fini_)
+    end
+    for k = 1, math.max(#etages, #f.paliers) do
+      local t = f.paliers[k]
+      if not t then t = B.Texte(f.arbre, 15, "CENTER") t:SetTextColor(.78, .85, .89) f.paliers[k] = t end
+      t:SetText(k == 1 and "départ" or (k - 1) * 5 .. " pts") t:SetShown(k <= #etages)
+      t:SetPoint("CENTER", f.arbre, "TOPLEFT", X0 + 30 + (k - 1) * (LARGE - 60) / math.max(1, #etages - 1), -1)
     end
     local m = C_Traits.GetTreeCurrencyInfo(config, arbre, false)[1]
     local reste = m and m.quantity or 0
@@ -266,13 +379,16 @@ B.ModuleFenetre("talents", function()
     f.activer:SetShown(groupe ~= C_SpecializationInfo.GetActiveSpecGroup())
     f.segments:SetShown((GetNumSpecGroups() or 1) > 1)
   end
-  f = B.Fen({ cle = "talents", titre = "Talents", scene = "plein", ouvre = function() montre, vise = B.MaSpe(), nil groupe = C_SpecializationInfo.GetActiveSpecGroup() or 1 f.segments.Va(groupe, true) end, maj = B.Garde("talents", maj),
+  f = B.Fen({ cle = "talents", titre = "Talents", scene = "plein", ouvre = function() montre = B.MaSpe() groupe = C_SpecializationInfo.GetActiveSpecGroup() or 1 f.segments.Va(groupe, true) end, maj = B.Garde("talents", maj),
     evs = { "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED" } })
   local bs = f.Bloc(500, 40, "TOPLEFT", 122, -178, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Principale", "Secondaire" }, function(i) groupe = i maj(nil, true) end)
   f.segments:SetPoint("TOPLEFT")
   f.activer = B.Bouton(bs, 170, 34, "Activer celle-ci", function() if not InCombatLockdown() then C_SpecializationInfo.SetActiveSpecGroup(groupe) end end, true) f.activer:SetPoint("LEFT", f.segments, "RIGHT", 40, 0)
   f.arbre = f.Bloc(1700, 780, "TOPLEFT", 0, -YN, { duree = .2, prof = -7 })
+  f.paliers = {}
+  -- Le lieu se tait derrière les talents.
+  B.Nuit(f, 1760, 960, 200, -130, .5)
   -- Les liens passent devant les territoires.
   f.arbre:SetFrameLevel(f:GetFrameLevel() + 4)
   local bv = f.Bloc(300, 40, "TOPLEFT", 1250, -132, { delai = .1 })
@@ -282,22 +398,23 @@ B.ModuleFenetre("talents", function()
   local t = 0
   f.arbre:SetScript("OnUpdate", B.Garde("courants", function(_, dt)
     t = t + dt
-    local x, y = B.Souris(f)
-    local v = x > 90 and x < 1700 and math.floor((1080 - y - YN) / HAUT) + 1 or nil
-    if v and (v < 1 or v > 3) then v = nil end
-    if v ~= vise then vise, depuis = v, t elseif v and v ~= montre and t - depuis > .28 then lieu(v, v > (montre or 1) and 1 or -1) end
     if not B.db.anims then return end
     for i, x in ipairs(traits) do
       if x.actif then
         local v = (t * .55 + i * .37) % 1.6
-        if v < 1 then x.g:SetPoint("CENTER", f.arbre, "TOPLEFT", x.a.px + (x.b.px - x.a.px) * v, -(x.a.py + (x.b.py - x.a.py) * v)) x.g:SetAlpha(math.sin(v * math.pi)) else x.g:SetAlpha(0) end
+        if v < 1 then
+          local d, q = v * x.long, 1
+          while q < 3 and d > x[q] do d = d - x[q] q = q + 1 end
+          local p = x[q] > 0 and d / x[q] or 0
+          x.g:SetPoint("CENTER", f.arbre, "TOPLEFT", x.x[q] + (x.x[q + 1] - x.x[q]) * p, -(x.y[q] + (x.y[q + 1] - x.y[q]) * p)) x.g:SetAlpha(math.sin(v * math.pi))
+        else x.g:SetAlpha(0) end
       end
     end
     for i, b in ipairs(noeuds) do
       if b.pret then b.o:SetAlpha(.62 + .38 * math.sin(t * 2.2 + i)) end
       if b.vise then b.tour:SetRotation(-t * 4) end
     end
-    for i, c in ipairs(courants) do local s = 56 + 12 * math.sin(t * 2 + i) c.tete:SetSize(s, s) end
+    for i, c in ipairs(courants) do c.bord.x:SetAlpha(.7 + .3 * math.sin(t * 1.6 + i)) end
   end))
   B.Origine(f, TalentMicroButton)
 end)

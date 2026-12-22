@@ -108,7 +108,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     w.eclat_ = B.Lumiere(w.corps, "lueur", 260, 420, B.GLACE, 1, "BACKGROUND", 4) w.eclat_:SetPoint("CENTER", w.corps, "BOTTOMLEFT", 30, 150) w.eclat_:SetAlpha(0)
     w.fil = B.Lumiere(w.corps, "trait", L0, 14, B.GLACE, 1, "OVERLAY", 4) w.fil:SetAlpha(0)
     w.qui_ = B.Texte(w.corps, 30, "LEFT", "Light") w.qui_:SetPoint("TOPLEFT", 24, -14) w.qui_:SetHeight(36) w.qui_:SetWordWrap(false)
-    w.infos = B.Texte(w.corps, 16, "LEFT") w.infos:SetPoint("TOPLEFT", 25, -50) w.infos:SetTextColor(.76, .82, .86)
+    w.infos = B.Texte(w.corps, 16, "LEFT") w.infos:SetPoint("TOPLEFT", 25, -50) w.infos:SetTextColor(.82, .88, .91)
     local x = CreateFrame("Button", nil, w.corps) x:SetSize(34, 34) x:SetPoint("TOPRIGHT", -12, -12) x.i = B.Image(x, "x", 18) x.i:SetPoint("CENTER") x.i:SetAlpha(.6)
     x:SetScript("OnEnter", function() x.i:SetAlpha(1) end) x:SetScript("OnLeave", function() x.i:SetAlpha(.6) end) x:SetScript("OnClick", function() w.Ferme() end)
     -- Le haut de la fenêtre la déplace.
@@ -198,11 +198,11 @@ B.modules[#B.modules + 1] = { "messages", function()
       pose()
     end
     w.fils_:SetScript("OnMouseWheel", function(_, s) w.but_ = math.max(-math.max(0, w.haut_ - w.fils_:GetHeight()), math.min(0, (w.but_ or 0) - s * 70)) B.Anime(w, "y", w.but_, 14, pose) end)
-    w.vide = B.Texte(w.fils_, 22, "LEFT", "Light") w.vide:SetPoint("BOTTOMLEFT", 12, 14) w.vide:SetText("Dis bonjour.") w.vide:SetTextColor(.76, .82, .86)
+    w.vide = B.Texte(w.fils_, 22, "LEFT", "Light") w.vide:SetPoint("BOTTOMLEFT", 12, 14) w.vide:SetText("Dis bonjour.") w.vide:SetTextColor(.82, .88, .91)
     -- L'écriture
     local e = B.Champ(w.corps, 100, "Écrire…", 1000) w.e = e
     e:ClearAllPoints() e:SetPoint("BOTTOMLEFT", 22, 42) e:SetPoint("BOTTOMRIGHT", -22, 42) e:SetHeight(34) e:SetFont(B.POLICE, 18, "") e:SetAltArrowKeyMode(false)
-    local compte = B.Texte(w.corps, 14, "RIGHT") compte:SetPoint("BOTTOMRIGHT", -34, 16) compte:SetTextColor(.76, .82, .86)
+    local compte = B.Texte(w.corps, 14, "RIGHT") compte:SetPoint("BOTTOMRIGHT", -34, 16) compte:SetTextColor(.82, .88, .91)
     e:HookScript("OnTextChanged", function() local k = #(e:GetText() or "") compte:SetText(k > 200 and (k > 255 and math.ceil(k / 255) .. " messages" or 255 - k) or "") end)
     e:SetScript("OnEnterPressed", B.Garde("envoyer un message", function()
       local s, cl = strtrim(e:GetText() or ""), w.convs[w.actif]
@@ -230,8 +230,8 @@ B.modules[#B.modules + 1] = { "messages", function()
     -- Les gestes utiles, toujours à un clic.
     w.gestes = {}
     for i = 1, 4 do
-      local b = CreateFrame("Button", nil, w.corps) b:SetHeight(24) b.t = B.Texte(b, 15, "LEFT") b.t:SetPoint("LEFT") b.t:SetTextColor(.76, .82, .86)
-      b:SetScript("OnEnter", function() b.t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() b.t:SetTextColor(.76, .82, .86) end)
+      local b = CreateFrame("Button", nil, w.corps) b:SetHeight(24) b.t = B.Texte(b, 15, "LEFT") b.t:SetPoint("LEFT") b.t:SetTextColor(.82, .88, .91)
+      b:SetScript("OnEnter", function() b.t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() b.t:SetTextColor(.82, .88, .91) end)
       b:SetScript("OnClick", function() if b.agit then b.agit() end end)
       w.gestes[i] = b
     end
@@ -293,15 +293,18 @@ B.modules[#B.modules + 1] = { "messages", function()
       table.remove(w.convs, i)
       if #w.convs == 0 then w.actif, w.cle = nil, nil w.Ferme() else w.Va(math.min(w.actif, #w.convs)) end
     end
-    function w.Alerte() B.Tween(w, "m_s", 1, 0, 1.4, function(_, v) w.signal:SetAlpha(math.min(1, v * 1.5)) w.eclat_:SetAlpha(.7 * v) end, 0, function(x) return x end) end
+    -- Un coup d'épaule, net et sans rebond, puis la lumière retombe.
+    function w.Alerte()
+      B.Tween(w, "m_c", 1, 0, .17, function(_, v) w.corps:ClearAllPoints() w.corps:SetPoint("TOPLEFT", 8 * v, 0) w.corps:SetPoint("BOTTOMRIGHT", 8 * v, 0) end)
+      B.Tween(w, "m_s", 1, 0, 1.4, function(_, v) w.signal:SetAlpha(math.min(1, v * 1.5)) w.eclat_:SetAlpha(.7 * v) end, 0, function(x) return x end)
+    end
     function w.Montre()
       if w:IsShown() and w.but ~= 0 then return end
       w.but = 1 w:Show()
-      -- Elle se déplie depuis le bas, une lame de lumière la parcourt.
-      B.Ressort(w, "m_w", 1, function(_, v) w.corps:SetAlpha(math.max(0, math.min(1, v * 1.4))) w.corps:SetScale(.9 + .1 * v) end, 300, 22)
-      B.Tween(w, "m_f", 0, 1, .34, function(_, v) w.fil:SetPoint("CENTER", w.corps, "BOTTOM", 0, w:GetHeight() * v) w.fil:SetWidth(w:GetWidth()) w.fil:SetAlpha(math.sin(v * math.pi) * .9) end)
+      -- Elle se déplie depuis le bas, sans rien faire passer sur le texte.
+      B.Ressort(w, "m_w", 1, function(_, v) w.corps:SetAlpha(math.max(0, math.min(1, v * 1.4))) w.corps:SetScale(.97 + .03 * v) end, 300, 22)
     end
-    function w.Ferme() w.but = 0 e:ClearFocus() B.Tween(w, "m_w", w.m_w or 1, 0, .16, function(_, v) w.corps:SetAlpha(math.max(0, v)) w.corps:SetScale(.9 + .1 * v) end, 0, nil, function() if w.but == 0 then w:Hide() end end) M.Signale() end
+    function w.Ferme() w.but = 0 e:ClearFocus() B.Tween(w, "m_w", w.m_w or 1, 0, .16, function(_, v) w.corps:SetAlpha(math.max(0, v)) w.corps:SetScale(.97 + .03 * v) end, 0, nil, function() if w.but == 0 then w:Hide() end end) M.Signale() end
     w:SetScript("OnHide", function() if w.but ~= 0 then w.but, w.m_w = 0, 0 M.Signale() end end)
     M.fenetres[n] = w
     return w

@@ -23,12 +23,13 @@ local function case(sac, i)
   b.vue = B.Case(b, LT)
   b.vue:SetPoint("CENTER")
   -- Un fond neutre et un simple trait de rareté : les couleurs des icônes cessent de se disputer.
-  b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil)
+  b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil) b.vue.calme = .34
+  b.trait = B.Bord(b.vue, 8, .82, .94, 1, 1) b.trait:SetAlpha(0)
   b.halo = B.Lumiere(b, "lueur", 110, 110, B.GLACE, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)
   b.neuf = B.Carte(b.vue, 8, 1, 1, 1, 1, "OVERLAY", 4) b.neuf:SetAlpha(0)
   b.libre = B.Texte(b.vue, 17, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
   -- La tuile se soulève sous la souris.
-  local function leve(_, v) b.vue:SetPoint("CENTER", 0, 5 * v) b.vue:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) end
+  local function leve(_, v) b.vue:SetPoint("CENTER", 0, 5 * v) b.vue:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.vue.Eveil(v) end
   b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle]) end)
   b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) B.Jumeaux() end)
   function b.Entre(_, v) b.oe = v b:SetAlpha(v * (b.op or 1)) if b.bx then b:SetPoint("TOPLEFT", f.corps, "TOPLEFT", b.bx + 60 * (1 - v), b.by) end end
@@ -56,7 +57,7 @@ local function bande(k)
   bandes[k] = b
   return b
 end
-B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsMouseOver() then b.halo:SetAlpha(id and connus and connus[cle] == id and .8 or 0) end end end)
+B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsMouseOver() then local v = id and connus and connus[cle] == id b.halo:SetAlpha(v and .8 or 0) b.trait:SetAlpha(v and 1 or 0) b.vue.Eveil(v and 1 or 0) end end end)
 local function brille(b) B.Tween(b.vue, "m_n", .9, 0, .9, function(_, v) b.neuf:SetAlpha(v) b.halo:SetAlpha(v) end) end
 local function maj(_, neuf)
   local vues, libres, total, vide = {}, 0, 0, nil
@@ -109,7 +110,7 @@ local function maj(_, neuf)
         local cle = x[1] * 1000 + x[2]
         if o then
           b.vue.Met(o.iconFileID, o.quality, o.stackCount)
-          b.vue.i:SetDesaturated(o.isLocked or false)
+          b.vue.eteint = o.isLocked b.vue.Eveil(b:IsMouseOver() and 1 or 0)
           connus[cle] = o.itemID
           if avant and avant[cle] ~= o.itemID then brille(b) end
         else b.vue.Met(nil) b.op = b.op * .5 end

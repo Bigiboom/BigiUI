@@ -28,6 +28,9 @@ function M:SetJustifyH(j) self.align = j end
 function M:SetSpacing(e) self.interligne = e end
 -- Dans WoW, le 4e argument des couleurs et SetAlpha sont UNE seule valeur : le dernier appel gagne, ils ne se multiplient pas.
 function M:SetTextColor(r, v, b, a) self.couleur = { r, v, b } if a then self.alpha = a end end
+function M:IsTruncated() local n = #tostring(self.texte or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") return (self.w or 0) > 0 and n * (self.taille or 16) * .5 > self.w end
+function M:SetDesaturated(v) self.fade = v and 1 or 0 end
+function M:SetDesaturation(v) self.fade = v end
 function M:SetVertexColor(r, v, b, a) self.teinte = { r, v, b } if a then self.alpha = a end end
 function M:SetColorTexture(...) self.aplat = { ... } end
 function M:SetStatusBarColor(...) self.barre = { ... } end
@@ -411,7 +414,7 @@ function RENDU()
           o.genre, o.c, o.dist, o.angle = "image", f.teinte or { 1, 1, 1 }, f.dist3d, f.angle3d
           o.image = ((f.zoom3d or 0) > .5 or t - b < 160) and "VISAGE" or f.unite3d == "player" and "MODELE:joueur" or f.unite3d:find("^bete") and "MODELE:bete" or "MODELE:pnj"
         elseif f.genre == "Texture" and (f.aplat or f.texture) then
-          o.genre, o.image, o.c = f.aplat and "aplat" or "image", f.texture, produit(f.aplat, f.teinte)
+          o.fade = f.fade o.genre, o.image, o.c = f.aplat and "aplat" or "image", f.texture, produit(f.aplat, f.teinte)
         elseif f.genre == "StatusBar" and f.barre then
           -- Le remplissage : la barre teint son image, coupée à sa valeur.
           local x = f.tex or {}

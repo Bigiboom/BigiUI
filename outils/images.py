@@ -77,6 +77,8 @@ dessine("lettre", 64, 48, lettre); dessine("page", 64, 48, page); dessine("oisea
 # Verrou des talents hors de portée.
 def cadenas(d, l, h): d.rounded_rectangle((l * .18, h * .44, l * .82, h * .92), l * .08, fill=(255, 255, 255, 255)); d.arc((l * .28, h * .08, l * .72, h * .72), 180, 360, fill=(255, 255, 255, 255), width=int(l * .1)); d.ellipse((l * .44, h * .58, l * .56, h * .7), fill=(255, 255, 255, 0))
 dessine("cadenas", 32, 32, cadenas)
+# Sens du tri dans les tableaux.
+dessine("fleche", 32, 32, lambda d, l, h: d.polygon([(l * .16, h * .32), (l * .84, h * .32), (l * .5, h * .74)], fill=(255, 255, 255, 255)))
 # Danger : le rouge monte des bords de l'écran, le centre reste net.
 champ("danger", 1 - (1 - np.clip(1 - np.minimum(x, 1 - x) * 1920 / 210, 0, 1) ** 2.4) * (1 - np.clip(1 - np.minimum(y, 1 - y) * 1080 / 170, 0, 1) ** 2.4))
 # Talents : astres et anneaux.

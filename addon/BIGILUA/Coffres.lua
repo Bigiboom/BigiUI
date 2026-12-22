@@ -58,6 +58,7 @@ end
 B.ModuleFenetre("courrier", function()
   local G = B.GLACE
   local f, choisi, tout, sautes, sur = nil, nil, nil, {}, nil
+  local total_, pris_, fini_ = 0, 0, nil
   local NB, ENVOI = ATTACHMENTS_MAX_RECEIVE or 16, ATTACHMENTS_MAX_SEND or 12
   local function lettres()
     local l = {}
@@ -72,22 +73,29 @@ B.ModuleFenetre("courrier", function()
     f.Montre(f.page, d ~= nil)
     if not d then return end
     f.page.i = i
-    f.objet:SetText(d.objet) f.de:SetText(d.de .. (d.retour and "   |cff8fa0aaretournée|r" or "")) f.reste:SetText(jours(d.reste))
+    f.objet:SetText(d.objet) f.de:SetText(d.de .. (d.retour and "   |cff6b5a50retournée|r" or "")) f.reste:SetText(jours(d.reste))
     -- Lire le texte marque la lettre comme lue : seulement quand on l'ouvre.
     if neuf then
       local corps = GetInboxText(i)
       f.corps:SetText(corps or "") f.zone.Hauteur((f.corps:GetStringHeight() or 0) + 10) f.zone.Haut()
       -- La lettre se déplie : une lame de lumière descend et découvre la page.
-      B.Tween(f.pli, "m_o", 0, 1, .7, function(_, v) f.pli:SetHeight(math.max(1, 640 * v)) f.fil:SetAlpha(math.sin(math.min(1, v) * math.pi)) end)
+      B.Tween(f.pli, "m_o", 0, 1, .7, function(_, v) f.pli:SetHeight(math.max(1, 652 * v)) f.fil:SetAlpha(math.sin(math.min(1, v) * math.pi)) end)
     end
-    local n = 0
+    local n, reste_ = 0, 0
+    -- Pendant qu'on vide une lettre, chaque objet garde sa place : la rangée ne se resserre pas sous la souris.
+    local cle = i .. d.de .. d.objet
+    local meme = not neuf and f.lettre == cle f.lettre = cle
+    for k = 1, NB do if HasInboxItem(i, k) then reste_ = reste_ + 1 end end
     for k = 1, NB do
       local c = f.pieces[k]
+      local tenait = meme and reste_ > 0 and c:IsShown()
       c:Hide()
-      if HasInboxItem(i, k) then
+      if not HasInboxItem(i, k) then if tenait then c.image = nil c.c.Met(nil) c:SetAlpha(.4) c:Show() n = n + 1 end
+      else
+        c:SetAlpha(1)
         local nom, _, image, nb, q = GetInboxItem(i, k)
         c.k = k c.c.Met(image, q, nb) c.nom, c.image = nom, image
-        c:SetPoint("TOPLEFT", (n % 9) * 70, -math.floor(n / 9) * 66) c:Show()
+        c:SetPoint("TOPLEFT", (n % 8) * 72, -math.floor(n / 8) * 64) c:Show()
         n = n + 1
       end
     end
@@ -118,16 +126,18 @@ B.ModuleFenetre("courrier", function()
     if choisi and not l[choisi] then choisi = nil end
     montre(not ecrire and choisi or nil)
     if ecrire then envoi() if neuf then f.noms.Maj() if (f.a:GetText() or "") == "" then f.a:SetFocus() end end end
-    local a, objets, or_ = 0, 0, 0
-    for _, d in ipairs(l) do if d.cr == 0 and not d.mj and (d.argent > 0 or d.nb > 0) then a, objets, or_ = a + 1, objets + d.nb, or_ + d.argent end end
+    local a, objets, or_, sommes = 0, 0, 0, 0
+    for _, d in ipairs(l) do if d.cr == 0 and not d.mj and (d.argent > 0 or d.nb > 0) then a, objets, or_, sommes = a + 1, objets + d.nb, or_ + d.argent, sommes + (d.argent > 0 and 1 or 0) end end
+    -- L'avancement ne compte que ce que le serveur a vraiment confirmé.
+    if tout then total_ = math.max(total_, objets + sommes) pris_ = total_ - objets - sommes end
     f.Montre(f.haut, not ecrire) f.haut:SetShown(not ecrire)
     local places = C_Container.CalculateTotalNumberOfFreeBagSlots()
-    f.gain:SetText(tout and "Le courrier se vide…" or a > 0 and (objets > 0 and objets .. (objets > 1 and " objets" or " objet") or "") .. (or_ > 0 and (objets > 0 and "   " or "") .. B.Argent(or_) or "") .. (objets > places and "   |cffff8a80" .. places .. " places dans tes sacs|r" or "") or "")
+    f.gain:SetText(tout and pris_ .. " sur " .. total_ .. (total_ > 1 and " récupérés" or " récupéré") or fini_ and fini_ or a > 0 and (objets > 0 and objets .. (objets > 1 and " objets" or " objet") or "") .. (or_ > 0 and (objets > 0 and "   " or "") .. B.Argent(or_) or "") .. (objets > places and "   |cffff8a80" .. places .. " places dans tes sacs|r" or "") or "")
     f.tout.t:SetText(tout and "Arrêter" or a > 0 and "Tout ramasser" or "Rien à ramasser")
     f.tout.eteint = not tout and a == 0 f.tout.Peint()
   end
   -- Tout ramasser : une prise à la fois, au rythme du serveur. Les contre-remboursements et les lettres de MJ ne sont jamais touchés.
-  local function arrete() if tout then tout:Cancel() tout = nil if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(false) end f.Rafraichit() end end
+  local function arrete() if tout then tout:Cancel() tout = nil fini_ = pris_ > 0 and (pris_ > 1 and pris_ .. " récupérés" or "1 récupéré") or nil C_Timer.After(1.6, function() fini_ = nil f.Rafraichit() end) if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(false) end f.Rafraichit() end end
   local function pas()
     if not f.session or C_Container.CalculateTotalNumberOfFreeBagSlots() == 0 then arrete() return end
     if C_Mail.IsCommandPending() then return end
@@ -137,7 +147,7 @@ B.ModuleFenetre("courrier", function()
         for k = NB, 1, -1 do
           if HasInboxItem(i, k) then
             local _, id, image = GetInboxItem(i, k)
-            if not sautes[id or 0] then B.Vol(image, f.liste.rangs[1]) TakeInboxItem(i, k) return end
+            if not sautes[id or 0] then local de = f.page.i == i and f.pieces[k]:IsShown() and f.pieces[k] if not de then for _, r in ipairs(f.liste.rangs) do if r:IsShown() and r.donnee and r.donnee.i == i then de = r.c or r end end end B.Vol(image, de or f.liste.rangs[1]) TakeInboxItem(i, k) return end
           end
         end
       end
@@ -173,18 +183,19 @@ B.ModuleFenetre("courrier", function()
   end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")
   f.vide = B.Texte(f, 30, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 122, -290) f.vide:SetText("Aucune lettre.") f.vide:SetTextColor(.82, .88, .91)
-  local p = f.Bloc(660, 660, "TOPLEFT", 630, -240, { dx = 40, delai = .1, prof = -9 })
+  local p = f.Bloc(660, 660, "TOPLEFT", 630, -230, { dx = 40, delai = .1, prof = -9 })
   f.page = p
-  B.Nuit(p, 800, 820, -70, 80, .7)
-  f.pli = CreateFrame("Frame", nil, p) f.pli:SetPoint("TOPLEFT") f.pli:SetSize(660, 640) f.pli:SetClipsChildren(true)
+  -- Une vraie lettre : une feuille pliée en trois, l'encre dessus.
+  B.Nuit(p, 860, 860, -100, 100, .8)
+  f.pli = CreateFrame("Frame", nil, p) f.pli:SetPoint("TOPLEFT") f.pli:SetSize(660, 652) f.pli:SetClipsChildren(true)
   f.fil = B.Lumiere(p, "trait", 700, 14, G, 1, "OVERLAY") f.fil:SetPoint("CENTER", f.pli, "BOTTOM") f.fil:SetAlpha(0)
-  local g = B.Lumiere(f.pli, "lueur", 900, 700, G, .07, "BACKGROUND") g:SetPoint("CENTER", f.pli, "TOP", 0, -240)
-  f.objet = B.Texte(f.pli, 36, "LEFT", "Light") f.objet:SetPoint("TOPLEFT", 4, -4) f.objet:SetSize(640, 44) f.objet:SetWordWrap(false)
-  f.de = B.Texte(f.pli, 19, "LEFT") f.de:SetPoint("TOPLEFT", 4, -54) f.de:SetTextColor(G[1], G[2], G[3])
-  f.reste = B.Texte(f.pli, 17, "RIGHT") f.reste:SetPoint("TOPRIGHT", -14, -56) f.reste:SetTextColor(.78, .85, .89)
-  f.zone = B.Zone(f.pli, 640, 300) f.zone:SetPoint("TOPLEFT", 4, -100)
-  f.corps = B.Texte(f.zone.c, 19, "LEFT") f.corps:SetPoint("TOPLEFT") f.corps:SetWidth(620) f.corps:SetSpacing(6) f.corps:SetTextColor(.88, .92, .94)
-  local bp = CreateFrame("Frame", nil, f.pli) bp:SetPoint("TOPLEFT", 4, -420) bp:SetSize(640, 140)
+  local papier = f.pli:CreateTexture(nil, "BACKGROUND") papier:SetTexture(B.IMG .. "feuillet") papier:SetPoint("TOPLEFT") papier:SetSize(660, 580)
+  f.objet = B.Texte(f.pli, 36, "LEFT", "Light") B.Encre(f.objet) f.objet:SetPoint("TOPLEFT", 36, -24) f.objet:SetSize(590, 44) f.objet:SetWordWrap(false)
+  f.de = B.Texte(f.pli, 19, "LEFT") f.de:SetPoint("TOPLEFT", 37, -72) B.Encre(f.de, 1, { .5, .16, .12 })
+  f.reste = B.Texte(f.pli, 17, "RIGHT") f.reste:SetPoint("TOPRIGHT", -36, -74) B.Encre(f.reste, .85)
+  f.zone = B.Zone(f.pli, 584, 290) f.zone:SetPoint("TOPLEFT", 37, -112)
+  f.corps = B.Texte(f.zone.c, 19, "LEFT") f.corps:SetPoint("TOPLEFT") f.corps:SetWidth(576) f.corps:SetSpacing(6) B.Encre(f.corps)
+  local bp = CreateFrame("Frame", nil, f.pli) bp:SetPoint("TOPLEFT", 36, -424) bp:SetSize(590, 140)
   f.pieces = {}
   local function piece(par, l)
     local c = CreateFrame("Button", nil, par) c:SetSize(l, l * .94)
@@ -197,12 +208,12 @@ B.ModuleFenetre("courrier", function()
   for k = 1, NB do
     local c = piece(bp, 60)
     c.bulle = function() GameTooltip:SetOwner(c, "ANCHOR_RIGHT") GameTooltip:SetInboxItem(p.i, c.k) GameTooltip:Show() end
-    c:SetScript("OnClick", function() local d = lettres()[p.i] if d and d.cr > 0 then prend(p.i) elseif d then B.Vol(c.image, c) TakeInboxItem(p.i, c.k) end end)
+    c:SetScript("OnClick", function() local d = lettres()[p.i] if d and d.cr > 0 then prend(p.i) elseif d and c.image then B.Vol(c.image, c) TakeInboxItem(p.i, c.k) end end)
     f.pieces[k] = c
   end
-  f.somme = B.Texte(f.pli, 21, "LEFT", "SemiBold") f.somme:SetPoint("BOTTOMLEFT", 4, 58)
-  f.prendre = B.Bouton(f.pli, 200, 42, "Tout prendre", function() prend(p.i) end, true) f.prendre:SetPoint("BOTTOMLEFT", 0, 4)
-  f.repondre = B.Bouton(f.pli, 140, 42, "Répondre", function() local d = lettres()[p.i] if not d then return end f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("BOTTOMLEFT", 212, 4)
+  f.somme = B.Texte(f.pli, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
+  f.prendre = B.Bouton(f.pli, 200, 42, "Tout prendre", function() prend(p.i) end, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
+  f.repondre = B.Bouton(f.pli, 140, 42, "Répondre", function() local d = lettres()[p.i] if not d then return end f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
   f.jeter = B.Bouton(f.pli, 140, 42, "Supprimer", function()
     local i = p.i local d = lettres()[i]
     if not d then return end
@@ -210,12 +221,12 @@ B.ModuleFenetre("courrier", function()
     if (d.nb > 0 or d.argent > 0) and sur ~= -i then sur = -i montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
     sur, choisi = nil, nil
     if InboxItemCanDelete(i) then DeleteInboxItem(i) else ReturnInboxItem(i) end
-  end) f.jeter:SetPoint("BOTTOMLEFT", 364, 4)
+  end) f.jeter:SetPoint("TOPLEFT", p, "TOPLEFT", 364, -602)
   -- Le geste le plus courant est en haut, juste à côté du titre.
   f.haut = f.Bloc(900, 60, "TOPLEFT", 630, -108, { dx = 40, delai = .05 })
   f.tout = B.Bouton(f.haut, 280, 56, "Tout ramasser", function()
     if tout then arrete() return end
-    sautes = {} if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(true) end
+    sautes, total_, pris_, fini_ = {}, 0, 0, nil if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(true) end
     tout = C_Timer.NewTicker(.18, B.Garde("tout ramasser", pas)) maj()
   end, true) f.tout:SetPoint("LEFT") f.tout.t:SetFont(B.POLICE, 21, "")
   f.gain = B.Texte(f.haut, 20, "LEFT") f.gain:SetPoint("LEFT", f.tout, "RIGHT", 26, 0)
@@ -296,12 +307,13 @@ B.ModuleFenetre("banque", function()
     local b = cases[n]
     if b then return b end
     b = CreateFrame("Button", nil, f.zone.c)
-    b:SetSize(PAS, PAS)
-    b.c = B.Case(b, 50) b.c:SetPoint("CENTER") b.c.fond:SetVertexColor(.09, .14, .17, .95) b.c.g:SetTexture(nil)
+    b:SetSize(58, 58)
+    b.c = B.Case(b, 50) b.c:SetPoint("CENTER") b.c.fond:SetVertexColor(.09, .14, .17, .95) b.c.g:SetTexture(nil) b.c.calme = .34
+    b.trait = B.Bord(b.c, 8, 1, .93, .8, 1) b.trait:SetAlpha(0)
     b.halo = B.Lumiere(b, "lueur", 110, 110, B.OR, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)
     b.l = B.Texte(b.c, 17, "CENTER", "SemiBold") b.l:SetPoint("CENTER") b.l:SetTextColor(.82, .88, .91)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp") b:RegisterForDrag("LeftButton")
-    local function leve(_, v) b.c:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) end
+    local function leve(_, v) b.c:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.c.Eveil(v) end
     b:SetScript("OnEnter", function() B.Ressort(b.c, "m_z", 1, leve, 420, 20) B.Jumeaux(b.o and b.o.itemID) if b.o then GameTooltip:SetOwner(b, "ANCHOR_RIGHT") GameTooltip:SetBagItem(b.sac, b.i) GameTooltip:Show() end end)
     b:SetScript("OnLeave", function() B.Ressort(b.c, "m_z", 0, leve, 300, 26) B.Jumeaux() GameTooltip:Hide() end)
     local function saisit() C_Container.PickupContainerItem(b.sac, b.i) end
@@ -314,7 +326,7 @@ B.ModuleFenetre("banque", function()
     cases[n] = b
     return b
   end
-  B.Jumeau(function(id) for _, b in ipairs(cases) do if b:IsShown() and not b:IsMouseOver() then b.halo:SetAlpha(id and b.o and b.o.itemID == id and .8 or 0) end end end)
+  B.Jumeau(function(id) for _, b in ipairs(cases) do if b:IsShown() and not b:IsMouseOver() then local v = id and b.o and b.o.itemID == id b.halo:SetAlpha(v and .8 or 0) b.trait:SetAlpha(v and 1 or 0) b.c.Eveil(v and 1 or 0) end end end)
   local avant
   local function maj(_, neuf)
     local vus = {}
@@ -328,18 +340,26 @@ B.ModuleFenetre("banque", function()
         if o then local r = rangees[famille(o)] r[#r + 1] = { s, i, o } else libres = libres + 1 vide = vide or { s, i } end
       end
     end
+    -- Coffre bien rempli : les cases se resserrent pour que tout tienne sous les yeux, puis la page défile.
+    local ech = 1
+    for _, e in ipairs({ 1, .92, .85, .78 }) do
+      ech, PAS, COL = e, 58 * e, math.floor(700 / (58 * e))
+      local tient = vide and PAS or 0
+      for _, r in ipairs(rangees) do if #r > 0 then tient = tient + 46 + math.ceil(#r / COL) * PAS end end
+      if tient <= 610 then break end
+    end
     local y, n, rang = 0, 0, 0
     local function pose(x, k, haut, l)
       n = n + 1
       local b = case(n)
       b.sac, b.i, b.o = x[1], x[2], x[3]
       local px, py = ((k - 1) % COL) * PAS, -haut - math.floor((k - 1) / COL) * PAS
-      b:SetPoint("TOPLEFT", px, py) b:Show()
+      b:SetScale(ech) b:SetPoint("TOPLEFT", px / ech, py / ech) b:Show()
       -- Ce qui vient d'arriver s'allume à sa place.
       local cle, id = x[1] * 1000 + x[2], x[3] and x[3].itemID or 0
       vus[cle] = id
       if not neuf and avant and id ~= 0 and avant[cle] ~= nil and avant[cle] ~= id then B.Tween(b, "m_n", 1, 0, .5, function(_, v) b.halo:SetAlpha(v) end) end
-      if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) b.c.i:SetDesaturated(x[3].isLocked or false) b.l:SetText("") else b.c.Met(nil) b.l:SetText("+" .. libres) end
+      if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) b.c.eteint = x[3].isLocked b.c.Eveil(b:IsMouseOver() and 1 or 0) b.l:SetText("") else b.c.Met(nil) b.l:SetText("+" .. libres) end
       local v = (filtre == "" or x[3] and (x[3].itemName or ""):lower():find(filtre, 1, true)) and 1 or .13
       -- À l'ouverture, les objets apparaissent depuis la fente du coffre, vers les bords.
       if neuf then local d = math.abs((k - 1) % COL - (COL - 1) / 2) b:SetAlpha(0) B.Tween(b, "m_e", 0, 1, .2, function(_, e) b:SetAlpha(e * v) b.c:SetPoint("CENTER", ((COL - 1) / 2 - (k - 1) % COL) * 14 * (1 - e), 0) end,  d * .012) else b:SetAlpha(v) end
@@ -373,7 +393,11 @@ B.ModuleFenetre("banque", function()
   f = B.Fen({ cle = "banque", titre = "Banque", scene = "cote", maj = B.Garde("banque", maj), evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED", "PLAYER_MONEY", "ACCOUNT_MONEY", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() f.Coffre() end, ferme = function() f.Quitte() end })
   B.Hote(f)
-  local v = f.Bloc(720, 760, "TOPLEFT", 590, -170, { duree = .3, prof = -5 })
+  -- Un écrin de velours cerclé de laiton : les objets se posent dedans.
+  local ec = f.Bloc(780, 776, "TOPLEFT", 560, -138, { duree = .3, prof = -5 })
+  B.Ombre(ec, .9)
+  ec.i = ec:CreateTexture(nil, "BACKGROUND", nil, 0) ec.i:SetTexture(B.IMG .. "ecrin") ec.i:SetAllPoints()
+  local v = f.Bloc(720, 760, "TOPLEFT", 592, -170, { duree = .3, prof = -5 })
   f.types = B.Segments(v, { "Personnage", "Compte" }, function(i) quoi = i == 2 and Enum.BankType.Account or Enum.BankType.Character f.Coffre() maj(nil, true) f.zone.Haut() end, 19) f.types:SetPoint("TOPLEFT", 4, 0) f.types.Va(1, true)
   B.Recherche(v, 230, function(t) filtre = t f.Rafraichit() end):SetPoint("TOPLEFT", 460, 0)
   f.jauge = B.BarreRonde(v, B.OR, nil, 30) f.jauge:SetSize(200, 8) f.jauge:SetPoint("TOPLEFT", 4, -54)
@@ -382,7 +406,7 @@ B.ModuleFenetre("banque", function()
   f.aide = B.Texte(f, 16, "LEFT") f.aide:SetPoint("TOPLEFT", 1080, -896) f.aide:SetText("Pour déposer ici : glisse l'objet sur la case +.") f.aide:SetTextColor(.82, .88, .91) f.aide:Hide()
   f.zone = B.Zone(v, 710, 610) f.zone:SetPoint("TOPLEFT", 0, -84)
   f.vide = B.Texte(v, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -120) f.vide:SetTextColor(.82, .88, .91)
-  local bas = f.Bloc(720, 44, "TOPLEFT", 594, -916, { dy = -24, delai = .2 })
+  local bas = f.Bloc(720, 44, "TOPLEFT", 594, -936, { dy = -24, delai = .2 })
   f.depot = B.Bouton(bas, 230, 42, "Déposer les matériaux", function() C_Bank.AutoDepositItemsIntoBank(quoi) end, true) f.depot:SetPoint("LEFT")
   local trier = B.Bouton(bas, 110, 42, "Ranger", function() if quoi == Enum.BankType.Account then C_Container.SortAccountBankBags() else C_Container.SortBankBags() end end) trier:SetPoint("LEFT", 242, 0)
   f.achat = B.Texte(bas, 17, "RIGHT") f.achat:SetPoint("RIGHT", -150, 0) f.achat:SetTextColor(.82, .88, .91)
