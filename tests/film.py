@@ -35,7 +35,7 @@ def main():
     vrai = pathlib.Path.home() / "scoop/apps/ffmpeg/current/bin/ffmpeg.exe"; ff = str(vrai) if vrai.exists() else shutil.which("ffmpeg")
     rate = 0
     from PIL import Image
-    with mp.Pool(8) as bain:
+    with mp.Pool(10) as bain:
         plans = [(n, bain.apply_async(filme, (n,))) for n in noms]
         for n, p in plans:
             t = time.time()

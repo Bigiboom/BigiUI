@@ -54,6 +54,29 @@ trou = np.clip((np.hypot(x * 1920 - 1790, (y * 1080 - 130)) - 120) / 230, 0, 1);
 champ("voile", (.84 + .16 * np.clip(np.hypot((x - .5) * 1.5, (y - .5) * 1.3), 0, 1)) * (.06 + .94 * trou))
 champ("cote", np.clip(1.12 - x * 1.12, 0, 1) ** .62)
 champ("coinbas", np.clip(1.5 * (1 - np.hypot(1 - x, 1 - y)), 0, 1) ** .8)
+# Le lieu peint s'ouvre au coin de la minicarte.
+champ("trou", trou)
+# Nappe de brume et spirale de portail.
+n = np.zeros((256, 512)); 
+for o in range(5): k = 4 * 2 ** o; n += np.asarray(Image.fromarray(rng.random((k // 2 + 2, k + 2)).astype("float32")).resize((512, 256), Image.BICUBIC)) * .5 ** o
+n = (n - n.min()) / (n.max() - n.min()); champ("nuee", np.clip(n * 1.5 - .35, 0, 1) * np.clip(1 - np.hypot((x - .5) * 2, (y - .5) * 2), 0, 1) ** 1.2)
+u, v = grille(256, 256); d = np.hypot(u - .5, v - .5) * 2; a = np.arctan2(v - .5, u - .5)
+champ("spirale", (.5 + .5 * np.sin(a * 3 + np.log(d + .03) * 6)) ** 3 * np.clip(1 - d, 0, 1) ** .7 * np.clip(d * 6, 0, 1))
+# Fond d'une fenêtre de message, et ombre douce pour lire sur un lieu.
+sauve("page", pan(256, 9))
+champ("nuit", np.clip(np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)) * 5.5, 0, 1) ** 1.3)
+# Ce qui traverse les lieux : lettre, page, oiseau. Le blanc porte l'ombre, l'addon porte la couleur.
+def dessine(nom, l, h, f):
+    im = Image.new("RGBA", (l * 4, h * 4), (255, 255, 255, 0)); f(ImageDraw.Draw(im), l * 4, h * 4); im.resize((l, h), Image.LANCZOS).save(D / (nom + ".tga"))
+def lettre(d, l, h): d.rectangle((6, 6, l - 6, h - 6), fill=(236, 236, 236, 255)); d.polygon([(6, 6), (l - 6, 6), (l / 2, h * .62)], fill=(255, 255, 255, 255)); d.line([(6, 6), (l / 2, h * .62), (l - 6, 6)], fill=(170, 170, 170, 255), width=6); d.ellipse((l / 2 - 16, h * .62 - 20, l / 2 + 16, h * .62 + 12), fill=(150, 90, 90, 255))
+def page(d, l, h):
+    d.polygon([(10, 14), (l - 22, 6), (l - 8, h - 12), (20, h - 6)], fill=(244, 244, 244, 255))
+    for k in range(5): d.line([(40, 44 + k * 34), (l - 46 - (k % 3) * 22, 38 + k * 34)], fill=(150, 150, 150, 255), width=6)
+def oiseau(d, l, h): d.polygon([(0, h * .1), (l * .28, h * .02), (l * .5, h * .62), (l * .72, h * .02), (l, h * .1), (l * .74, h * .3), (l * .55, h * .98), (l * .45, h * .98), (l * .26, h * .3)], fill=(255, 255, 255, 255))
+dessine("lettre", 64, 48, lettre); dessine("page", 64, 48, page); dessine("oiseau", 64, 32, oiseau)
+# Verrou des talents hors de portée.
+def cadenas(d, l, h): d.rounded_rectangle((l * .18, h * .44, l * .82, h * .92), l * .08, fill=(255, 255, 255, 255)); d.arc((l * .28, h * .08, l * .72, h * .72), 180, 360, fill=(255, 255, 255, 255), width=int(l * .1)); d.ellipse((l * .44, h * .58, l * .56, h * .7), fill=(255, 255, 255, 0))
+dessine("cadenas", 32, 32, cadenas)
 # Danger : le rouge monte des bords de l'écran, le centre reste net.
 champ("danger", 1 - (1 - np.clip(1 - np.minimum(x, 1 - x) * 1920 / 210, 0, 1) ** 2.4) * (1 - np.clip(1 - np.minimum(y, 1 - y) * 1080 / 170, 0, 1) ** 2.4))
 # Talents : astres et anneaux.

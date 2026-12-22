@@ -61,6 +61,14 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     saut = GetTime()
     if onde then B.Tween(onde, "m_o", 0, 1, .55, function(_, v) onde:SetSize(34 + 74 * v, 34 + 74 * v) onde:SetAlpha(1 - v) end) end
   end
+  -- Un chiffre sur une icône : messages non lus.
+  function B.MenuCompte(cle, n)
+    for _, b in ipairs(boutons) do if b.cle == cle then
+      if not b.compte then b.compte = CreateFrame("Frame", nil, b) b.compte:SetSize(16, 16) b.compte:SetPoint("CENTER", 10, 10) local p = B.Image(b.compte, "rond", 16) p:SetPoint("CENTER") p:SetVertexColor(1, .42, .36) b.compte.t = B.Texte(b.compte, 11, "CENTER", "SemiBold") b.compte.t:SetPoint("CENTER") b.compte:SetScript("OnUpdate", function(s) s:SetAlpha(b.i:GetAlpha()) end) end
+      b.compte:SetShown(n > 0) b.compte.t:SetText(n > 9 and "9+" or n)
+    end end
+  end
+  if B.Messages then B.Messages.Signale() end
   local libre = B.Texte(barre, 12, "CENTER")
   if sac then libre:SetPoint("TOP", sac, "TOP", 0, 7) end
 

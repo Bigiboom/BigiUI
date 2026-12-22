@@ -6,6 +6,7 @@ local SORTS = { [186] = 2656, [182] = 1278062, [393] = 1278067, [356] = 1278068 
 local DIFFICULTE = { [0] = { 1, .56, .32 }, { .96, .86, .4 }, { .5, .86, .5 }, { .56, .6, .64 } }
 
 B.ModuleFenetre("métiers", function()
+  local G = B.GLACE
   local f, choisie, filtre, nombre, astres = nil, nil, "", 1, {}
   local function courant()
     local i = TS.GetChildProfessionInfo()
@@ -63,7 +64,8 @@ B.ModuleFenetre("métiers", function()
     a = CreateFrame("Button", nil, f.ciel)
     a:SetSize(78, 78)
     a.fil = f.ciel:CreateLine(nil, "BACKGROUND", nil, 2) a.fil:SetThickness(2)
-    a.halo = B.Lumiere(a, "lueur", 170, 170, B.GLACE, .4, "BACKGROUND") a.halo:SetPoint("CENTER")
+    a.jet = B.Lumiere(f.ciel, "point", 54, 54, G, 1, "ARTWORK", 3) a.jet:SetAlpha(0)
+    a.halo = B.Lumiere(a, "lueur", 170, 170, G, .4, "BACKGROUND") a.halo:SetPoint("CENTER")
     a.c = B.Case(a, 70) a.c:SetPoint("CENTER")
     a.t = B.Texte(a, 17, "CENTER") a.t:SetSize(150, 20) a.t:SetWordWrap(false)
     a.n = B.Texte(a, 17, "CENTER", "SemiBold") a.n:SetSize(150, 20)
@@ -73,20 +75,30 @@ B.ModuleFenetre("métiers", function()
     return a
   end
   local function converge(duree)
-    for _, a in ipairs(astres) do if a:IsShown() then B.Tween(a, "m_o", 1, 0, math.max(.3, duree), function(_, v) place(a, v) a:SetAlpha(math.min(1, v * 2.2)) end, 0, function(x) return x * x * x end) end end
+    for _, a in ipairs(astres) do if a:IsShown() then 
+      -- Les composants restent lisibles : ils se rapprochent un peu, et leur lumière court vers l'objet.
+      B.Tween(a, "m_o", 0, 1, math.max(.3, duree), function(_, v)
+        place(a, 1 - .16 * v) a:SetAlpha(1 - .2 * v)
+        local p = (v * math.max(2, duree * 1.6) + a.angle * .2) % 1
+        a.jet:SetPoint("CENTER", f.ciel, "CENTER", a.x_ * (.84 - .54 * p), a.y_ * (.84 - .54 * p)) a.jet:SetAlpha(v < 1 and math.sin(p * math.pi) or 0)
+      end, 0, function(x) return x end) end end
   end
   local function moule(duree)
+    f.cuisson:SetMinMaxValues(0, 1)
+    B.Tween(f.cuisson, "m_o", 0, 1, math.max(.3, duree), function(_, v) f.cuisson:SetValue(v) f.cuisson:SetAlpha(1) f.reste:SetText((string.format("%.1f s", math.max(0, duree * (1 - v))):gsub("%.", ","))) end, 0, function(x) return x end)
     local s = TS.GetRecipeOutputItemData(choisie)
     f.empreinte:SetTexture(s and s.icon) f.moule:SetScale(1)
-    B.Tween(f.moule, "m_o", 0, 1, math.max(.3, duree), function(_, v) f.voit:SetHeight(math.max(1, 330 * v)) f.moule:SetAlpha(math.min(1, v * 5)) f.front:SetAlpha(1) f.objet:SetAlpha(1 - .75 * math.min(1, v * 4)) end, 0, function(x) return x end)
+    B.Tween(f.moule, "m_o", 0, 1, math.max(.3, duree), function(_, v) f.voit:SetHeight(math.max(1, 330 * v)) f.moule:SetAlpha(math.min(1, v * 5)) local y = 2 * v - 1 f.front:SetWidth(math.max(1, 300 * math.sqrt(math.max(0, 1 - y * y)))) f.front:SetAlpha(.55) f.objet:SetAlpha(1 - .4 * math.min(1, v * 4)) end, 0, function(x) return x end)
   end
   local function demoule(ok)
+    B.Tween(f.cuisson, "m_o", 1, 0, .2, function(_, v) f.cuisson:SetAlpha(v) end)
     if f.moule:GetAlpha() == 0 then return end
     f.front:SetAlpha(0)
-    B.Tween(f.moule, "m_o", 0, 1, ok and .28 or .2, function(_, v) f.moule:SetScale(ok and 1 - .58 * v or 1) f.moule:SetAlpha(1 - v * v) f.objet:SetAlpha(.25 + .75 * v) end)
+    B.Tween(f.moule, "m_o", 0, 1, ok and .28 or .2, function(_, v) f.moule:SetScale(ok and 1 - .58 * v or 1) f.moule:SetAlpha(1 - v * v) f.objet:SetAlpha(.6 + .4 * v) end)
   end
   local function revient(retard)
-    for k, a in ipairs(astres) do if a:IsShown() then a:SetAlpha(0) B.Tween(a, "m_o", 0, 1, .7, function(_, v) place(a, v) a:SetAlpha(math.min(1, v * 1.3)) end, (retard or 0) + k * .05) end end
+    for k, a in ipairs(astres) do a.jet:SetAlpha(0) if a:IsShown() then local d = f.serie and .84 or 0 B.Tween(a, "m_o", d, 1, .26, function(_, v) place(a, v) a:SetAlpha(math.min(1, v * 1.3)) end, d > 0 and 0 or (retard or 0) + k * .015) end end
+    f.serie = nil
   end
   local function detail(neuf)
     local r = choisie and TS.GetRecipeInfo(choisie)
@@ -97,7 +109,7 @@ B.ModuleFenetre("métiers", function()
     local q = sortie and sortie.itemID and C_Item.GetItemQualityByID(sortie.itemID)
     f.objet.c.Met(sortie and sortie.icon or r.icon, q, s and s.quantityMax) f.objet.id = sortie and sortie.itemID
     f.nom:SetText(r.name) f.nom:SetTextColor(B.Qualite(q))
-    local cr, cg, cb = B.Qualite(q) if (q or 1) < 2 then cr, cg, cb = B.GLACE[1], B.GLACE[2], B.GLACE[3] end
+    local cr, cg, cb = B.Qualite(q) if (q or 1) < 2 then cr, cg, cb = G[1], G[2], G[3] end
     f.soleil:SetVertexColor(cr, cg, cb) f.orbite:SetVertexColor(cr, cg, cb) f.soleil:SetAlpha(.34) f.orbite:SetAlpha(.3)
     local utiles = {}
     for _, e in ipairs(s and s.reagentSlotSchematics or {}) do
@@ -188,7 +200,7 @@ B.ModuleFenetre("métiers", function()
   f = B.Fen({ cle = "metiers", titre = "Métiers", scene = "plein", maj = B.Garde("métiers", maj), evs = { "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_DETAILS_UPDATE", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() f.atelier.vu, f.etabli.vu = 0, 0 f.atelier.but, f.etabli.but = false, false end, ferme = function() f.Quitte() end })
   f.barre = f.Bloc(470, 20, "TOPLEFT", 122, -186, { dx = -60, delai = .06 })
-  f.barre.j = B.BarreRonde(f.barre, B.GLACE, nil, 40) f.barre.j:SetSize(420, 7) f.barre.j:SetPoint("LEFT")
+  f.barre.j = B.BarreRonde(f.barre, G, nil, 40) f.barre.j:SetSize(420, 7) f.barre.j:SetPoint("LEFT")
   local bl = f.Bloc(480, 700, "TOPLEFT", 118, -214, { duree = .3, prof = -5 })
   f.liste_ = bl
   B.Recherche(bl, 420, function(t) filtre = t maj(nil, true) end):SetPoint("TOPLEFT", 4, 0)
@@ -204,22 +216,22 @@ B.ModuleFenetre("métiers", function()
   end, function(r, d)
     local t = d.tete ~= nil
     r.c:SetShown(not t) r.d:SetShown(not t) r.fond:SetShown(not t) r:EnableMouse(not t)
-    r.k:SetText(t and d.tete or "") r.k:SetTextColor(.66, .73, .78) r.t:SetText(t and "" or d.nom) r.n:SetText(not t and d.n > 0 and d.n or "")
+    r.k:SetText(t and d.tete or "") r.k:SetTextColor(.78, .85, .89) r.t:SetText(t and "" or d.nom) r.n:SetText(not t and d.n > 0 and d.n or "")
     if t then return end
     r.c.Met(d.image) r.c.i:SetDesaturated(d.n == 0)
     local c = DIFFICULTE[d.dif] or DIFFICULTE[3] r.d.x:SetVertexColor(c[1], c[2], c[3], 1)
     local k = d.n > 0 and 1 or .72 r.t:SetTextColor(k, k, k)
-    if d.id == choisie then r.fond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .4) else r.fond:SetVertexColor(.6, .75, .85, .12) end
-  end, 1, 5, true)
+    if d.id == choisie then r.fond:SetVertexColor(G[1], G[2], G[3], .4) else r.fond:SetVertexColor(.03, .045, .06, .8) end
+  end, 1, 5, "droit")
   f.liste:SetPoint("TOPLEFT", 0, -50)
-  f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -70) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.73, .8, .84)
+  f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -70) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.82, .88, .91)
   -- L'orbite
   f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -150, { duree = .5, prof = -10 })
   f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10)
-  f.soleil = B.Lumiere(f.ciel, "lueur", 760, 760, B.GLACE, .3, "BACKGROUND") f.soleil:SetPoint("CENTER")
-  f.orbite = B.Lumiere(f.ciel, "orbite", RAYON * 2, RAYON * 2, B.GLACE, .3, "BACKGROUND", 1) f.orbite:SetPoint("CENTER")
-  f.ronde = B.Lumiere(f.ciel, "orbitefuite", RAYON * 2, RAYON * 2, B.GLACE, .5, "BACKGROUND", 2) f.ronde:SetPoint("CENTER")
-  f.onde = B.Lumiere(f.ciel, "orbite", 10, 10, B.GLACE, 1, "ARTWORK") f.onde:SetPoint("CENTER") f.onde:SetAlpha(0)
+  f.soleil = B.Lumiere(f.ciel, "lueur", 760, 760, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER")
+  f.orbite = B.Lumiere(f.ciel, "orbite", RAYON * 2, RAYON * 2, G, .3, "BACKGROUND", 1) f.orbite:SetPoint("CENTER")
+  f.ronde = B.Lumiere(f.ciel, "orbitefuite", RAYON * 2, RAYON * 2, G, .5, "BACKGROUND", 2) f.ronde:SetPoint("CENTER")
+  f.onde = B.Lumiere(f.ciel, "orbite", 10, 10, G, 1, "ARTWORK") f.onde:SetPoint("CENTER") f.onde:SetAlpha(0)
   local tour = 0
   f.atelier:SetScript("OnUpdate", function(_, dt) tour = tour - dt * (f.cuit and 2.6 or .22) f.ronde:SetRotation(tour) end)
   f.objet = CreateFrame("Button", nil, f.ciel) f.objet:SetSize(140, 140) f.objet:SetPoint("CENTER")
@@ -229,12 +241,18 @@ B.ModuleFenetre("métiers", function()
   -- L'empreinte : pendant la fabrication, l'objet se dessine en lumière de bas en haut, puis se resserre dans sa case.
   f.moule = CreateFrame("Frame", nil, f.ciel) f.moule:SetSize(330, 330) f.moule:SetPoint("CENTER") f.moule:SetAlpha(0)
   f.voit = CreateFrame("Frame", nil, f.moule) f.voit:SetClipsChildren(true) f.voit:SetPoint("BOTTOMLEFT") f.voit:SetPoint("BOTTOMRIGHT") f.voit:SetHeight(1)
-  f.empreinte = f.voit:CreateTexture(nil, "ARTWORK") f.empreinte:SetSize(330, 330) f.empreinte:SetPoint("BOTTOM") f.empreinte:SetBlendMode("ADD") f.empreinte:SetDesaturated(true) f.empreinte:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .5) f.empreinte:SetTexCoord(.08, .92, .08, .92) B.Masque(f.moule, true, f.empreinte)
-  f.front = B.Lumiere(f.moule, "fuite", 330, 3, { 1, 1, 1 }, 1, "OVERLAY") f.front:SetPoint("CENTER", f.voit, "TOP")
+  f.empreinte = f.voit:CreateTexture(nil, "ARTWORK") f.empreinte:SetSize(330, 330) f.empreinte:SetPoint("BOTTOM") f.empreinte:SetBlendMode("ADD") f.empreinte:SetDesaturated(true) f.empreinte:SetVertexColor(G[1], G[2], G[3], .5) f.empreinte:SetTexCoord(.08, .92, .08, .92) local mq = f.moule:CreateMaskTexture() mq:SetTexture(B.IMG .. "lueur", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") mq:SetPoint("CENTER", f.moule) mq:SetSize(400, 400) f.empreinte:AddMaskTexture(mq)
+  f.front = B.Lumiere(f.moule, "trait", 300, 5, { 1, 1, 1 }, 1, "OVERLAY") f.front:SetPoint("CENTER", f.voit, "TOP")
+  -- Le temps qui reste, et ce qui vient d'être fait.
+  f.cuisson = B.BarreRonde(f.ciel, G, nil, 0) f.cuisson:SetSize(200, 7) f.cuisson:SetPoint("CENTER", 0, -106) f.cuisson:SetAlpha(0) f.cuisson:SetFrameLevel(f.moule:GetFrameLevel() + 5)
+  f.reste = B.Texte(f.cuisson, 20, "CENTER", "SemiBold") f.reste:SetPoint("TOP", f.cuisson, "BOTTOM", 0, -7)
+  f.gagne = CreateFrame("Frame", nil, f.ciel) f.gagne:SetSize(260, 40) f.gagne:SetFrameLevel(f.moule:GetFrameLevel() + 6) f.gagne:SetAlpha(0)
+  f.gagne.t = B.Texte(f.gagne, 40, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
   f.objet:SetFrameLevel(f.moule:GetFrameLevel() + 4)
   -- L'établi
   f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1, prof = -14 })
   local e = f.etabli
+  B.Nuit(e, 560, 860, -80, 110, .8)
   f.nom = B.Texte(e, 38, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(400)
   f.chance = B.Texte(e, 18, "LEFT") f.chance:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -10)
   f.desc = B.Texte(e, 18, "LEFT") f.desc:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -16) f.desc:SetWidth(390) f.desc:SetSpacing(4) f.desc:SetTextColor(.76, .82, .86)
@@ -260,13 +278,17 @@ B.ModuleFenetre("métiers", function()
   -- L'accueil : tes métiers en grandes lames.
   f.accueil = f.Bloc(1500, 640, "TOPLEFT", 122, -270, { duree = .4, prof = -8 })
   for k = 1, 7 do
-    local o = CreateFrame("Button", nil, f.accueil) o:SetSize(700, 120)
-    o:SetPoint("TOPLEFT", ((k - 1) % 2) * 760 + (3 - math.floor((k - 1) / 2)) * 28, -math.floor((k - 1) / 2) * 140)
-    B.Lamelle(o, .6, .75, .85, .08) B.Survol(o, nil, .3)
-    o.c = B.Case(o, 150, 120) o.c:SetPoint("LEFT")
-    o.t = B.Texte(o, 34, "LEFT", "Light") o.t:SetPoint("TOPLEFT", 176, -22)
-    o.n = B.Texte(o, 18, "RIGHT") o.n:SetPoint("TOPRIGHT", -50, -34) o.n:SetTextColor(.73, .8, .84)
-    o.j = B.BarreRonde(o, B.GLACE, nil, 40) o.j:SetSize(470, 7) o.j:SetPoint("BOTTOMLEFT", 164, 28)
+    local o = CreateFrame("Button", nil, f.accueil) 
+    -- Les deux métiers principaux dominent, les autres suivent dessous.
+    local grand = k <= 2
+    local l, h = grand and 760 or 420, grand and 230 or 104
+    o:SetSize(l, h)
+    o:SetPoint("TOPLEFT", grand and (k - 1) * 740 + 20 or ((k - 3) % 3) * 446 + 6, grand and 0 or -300 - math.floor((k - 3) / 3) * 122)
+    B.Lamelle(o, .04, .055, .075, .74) B.Survol(o, nil, .3)
+    o.c = B.Case(o, h * 1.25, h) o.c:SetPoint("LEFT")
+    o.t = B.Texte(o, grand and 54 or 26, "LEFT", "Light") o.t:SetPoint("TOPLEFT", h * 1.25 + (grand and 30 or 18), grand and -44 or -20)
+    o.n = B.Texte(o, grand and 24 or 17, "LEFT") o.n:SetPoint("TOPLEFT", h * 1.25 + (grand and 22 or 14), grand and -112 or -52) o.n:SetTextColor(.82, .88, .91)
+    o.j = B.BarreRonde(o, G, nil, 40) o.j:SetSize(l - h * 1.25 - (grand and 90 or 50), grand and 10 or 6) o.j:SetPoint("BOTTOMLEFT", h * 1.25 + (grand and 4 or 2), grand and 46 or 18)
     o:HookScript("OnEnter", function() if o.d then ouvrable(o, o.d, nil, function() B.Allume(o, 0) end) end end)
     f.cartes[k] = o
   end
@@ -288,11 +310,14 @@ B.ModuleFenetre("métiers", function()
       local d = B.Connu(debut) and B.Connu(fin) and debut and (fin - debut) / 1000 - .05 or 1.2
       converge(d) moule(d)
     elseif n == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then
-      fini() demoule(true)
-      B.Tween(f.onde, "m_o", 0, 1, .7, function(_, v) f.onde:SetSize(140 + 640 * v, 140 + 640 * v) f.onde:SetAlpha(1 - v) end)
+      fini() demoule(true) f.serie = true
+      B.Tween(f.soleil, "m_o", 1, 0, .7, function(_, v) f.soleil:SetAlpha(.3 + .35 * v) end)
+      f.gagne.t:SetText("+" .. (x and B.Connu(x.quantity) and x.quantity or 1))
+      B.Tween(f.gagne, "m_o", 0, 1, 1.1, function(_, v) f.gagne:SetPoint("CENTER", 0, 92 + 34 * B.Sortie(v * 2)) f.gagne:SetAlpha(math.min(1, v * 9, (1 - v) * 4)) end, 0, function(q) return q end)
+      B.Tween(f.onde, "m_o", 0, 1, .42, function(_, v) f.onde:SetSize(190 + 190 * v, 190 + 190 * v) f.onde:SetAlpha(1 - v * v) end)
       B.Tween(f.objet, "m_i", 0, 1, .6, function(_, v) f.objet:SetScale(1.16 - .16 * v) end)
       if x and x.itemID then B.Vol(C_Item.GetItemIconByID(x.itemID), f.objet, .1, 1.8) end
       revient(.1)
-    elseif f.cuit then fini() demoule() revient() end
+    elseif f.cuit then fini() demoule() f.serie = true revient() end
   end))
 end)

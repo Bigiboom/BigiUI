@@ -133,11 +133,11 @@ ev:SetScript("OnEvent", function(_, e, a, b)
     B.db.journal = B.attente or {}
     -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
     if (B.db.version or 0) < 4 then B.db.cadreFixe, B.db.menu, B.db.tailleCarte, B.db.version = nil, nil, nil, 4 end
-    for k, v in pairs({ roue = "T", menu = false, lamesFixes = false, degatsCombat = true, cadreFixe = false, groupeFixe = false, quetes = true, fenetres = true, anims = true, moments = true, plaques = true, habillage = true, discussion = true,
+    for k, v in pairs({ roue = "T", menu = false, lamesFixes = false, degatsCombat = true, cadreFixe = false, groupeFixe = false, quetes = true, fenetres = true, anims = true, moments = true, plaques = true, habillage = true, discussion = true, messagerie = true, messagesCombat = true, tailleMessages = 1,
       tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, places = {} }) do
       if B.db[k] == nil then B.db[k] = v end
     end
-    B.Note("version", "0.7.0, client " .. tostring((GetBuildInfo())))
+    B.Note("version", "0.8.0, client " .. tostring((GetBuildInfo())))
     for _, m in ipairs(B.modules) do B.Garde(m[1], m[2])() end
   elseif e == "ADDON_ACTION_BLOCKED" or e == "ADDON_ACTION_FORBIDDEN" then
     if a == "BIGILUA" then B.Note("BLOQUÉ " .. tostring(b), e .. (InCombatLockdown() and " en combat" or "")) end

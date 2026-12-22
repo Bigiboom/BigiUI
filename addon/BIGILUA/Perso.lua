@@ -32,19 +32,21 @@ local function poseCase(e)
   local ok, id, vide = pcall(C_PaperDollInfo.GetInventorySlotInfo, e[1])
   if not ok or not id then return end
   local b = CreateFrame("Button", nil, f.pile)
-  b:SetSize(340, HL)
+  b:SetSize(490, HL)
   b.id, b.vide, b.titre, b.cx, b.cy = id, vide, e[2], e[3], e[4]
   B.Survol(b, nil, .22)
   b.fond = b:CreateTexture(nil, "BACKGROUND", nil, 1)
-  b.fond:SetTexture(B.IMG .. "fuite") b.fond:SetAllPoints() b.fond:SetVertexColor(.6, .75, .85, .13)
+  b.fond:SetTexture(B.IMG .. "fuite") b.fond:SetAllPoints() b.fond:SetVertexColor(.03, .045, .06, .8)
   B.Masque(b, false, b.fond)
   b.c = B.Case(b, 42, HL)
   b.c:SetPoint("LEFT")
-  b.t = B.Texte(b, 18, "LEFT") b.t:SetPoint("LEFT", 54, 0) b.t:SetSize(236, 21) b.t:SetWordWrap(false)
-  b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.73, .8, .84)
+  -- L'emplacement est écrit : on trouve sa tête ou son anneau sans deviner.
+  b.lieu_ = B.Texte(b, 16, "LEFT") b.lieu_:SetPoint("LEFT", 56, 0) b.lieu_:SetSize(104, 20) b.lieu_:SetWordWrap(false) b.lieu_:SetText(e[2]) b.lieu_:SetTextColor(.62, .69, .74)
+  b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 166, 0) b.t:SetSize(250, 23) b.t:SetWordWrap(false)
+  b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.82, .88, .91)
   b.usure = B.BarreRonde(b, B.ROUGE)
   b.usure:SetSize(60, 3)
-  b.usure:SetPoint("BOTTOMLEFT", 54, 2)
+  b.usure:SetPoint("BOTTOMLEFT", 164, 2)
   b:RegisterForClicks("LeftButtonUp")
   local function bulle() GameTooltip:SetOwner(b, "ANCHOR_RIGHT") if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() end
   local function prend() if not HandleModifiedItemClick(GetInventoryItemLink("player", id)) then PickupInventoryItem(id) end end
@@ -70,10 +72,10 @@ local function equipement()
     b.c.Met(t or b.vide, q)
     b.c.i:SetAlpha(t and 1 or .22)
     local id = t and GetInventoryItemID("player", b.id)
-    b.t:SetText(t and (lien and lien:match("%[(.-)%]") or id and C_Item.GetItemNameByID(id)) or b.titre)
+    b.t:SetText(t and (lien and lien:match("%[(.-)%]") or id and C_Item.GetItemNameByID(id)) or "Vide")
     if t then b.t:SetTextColor(B.Qualite(q)) else b.t:SetTextColor(.42, .49, .54) end
     b.n:SetText(t and (lien or id) and niveauObjet(lien or id) or "")
-    b.fond:SetAlpha(t and .15 or .06)
+    b.fond:SetAlpha(t and .8 or .5)
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
@@ -110,7 +112,7 @@ end
 -- Ligne avec jauge, commune aux compétences, réputations et monnaies.
 local function ligneJauge(r)
   r.fond = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-  r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() r.fond:SetVertexColor(.6, .75, .85, .13)
+  r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() r.fond:SetVertexColor(.03, .045, .06, .8)
   B.Masque(r, false, r.fond)
   B.Survol(r, nil, .16)
   r.c = B.Case(r, 38, 32) r.c:SetPoint("LEFT", 12, 0)
@@ -127,7 +129,7 @@ local function poseJauge(r, d)
   r.t:SetFont(d.titre and B.POLICE:gsub("Medium", "Light") or B.POLICE, d.titre and 26 or 18, "")
   r.t:SetText(d.titre or d.nom)
   if d.titre then r.t:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else r.t:SetTextColor(1, 1, 1) end
-  r.fond:SetAlpha(d.titre and 0 or .15)
+  r.fond:SetAlpha(d.titre and 0 or .7)
   r.c:SetShown(d.icone ~= nil) if d.icone then r.c.Met(d.icone) end
   r.v:SetText(d.val or "")
   r.j:SetShown(d.max ~= nil)
@@ -224,6 +226,7 @@ local function maj(_, neuf)
 end
 
 B.ModuleFenetre("personnage", function()
+  local G = B.GLACE
   f = B.Fen({ cle = "perso", titre = "Personnage", scene = "plein", maj = B.Garde("personnage", maj),
     ouvre = function() f.Revele() f.heros.Tourne() f.socle.Nait() for i, b in ipairs(objets) do b.m_e = 0 B.Tween(b, "m_e", 0, 1, .5, b.Entre, .12 + i * .024) end end,
     evs = { "PLAYER_EQUIPMENT_CHANGED", "UPDATE_INVENTORY_DURABILITY", "UNIT_STATS", "COMBAT_RATING_UPDATE", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "CURRENCY_DISPLAY_UPDATE", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED" } })
@@ -235,14 +238,14 @@ B.ModuleFenetre("personnage", function()
   f.segments.Va(1, true)
   -- Le héros.
   local bh = f.Bloc(760, 800, "TOPLEFT", 40, -230, { dx = -90, duree = .8, prof = 9 })
-  f.halo = B.Lumiere(bh, "lueur", 1100, 1100, B.GLACE, .3, "BACKGROUND") f.halo:SetPoint("CENTER", 0, 20)
-  f.socle = B.Socle(bh, 560, B.GLACE) f.socle:SetPoint("BOTTOM", 0, 14)
+  f.halo = B.Lumiere(bh, "lueur", 1100, 1100, G, .3, "BACKGROUND") f.halo:SetPoint("CENTER", 0, 20)
+  f.socle = B.Socle(bh, 560, G) f.socle:SetPoint("BOTTOM", 0, 14)
   f.heros = B.Modele(bh, 620, 760, "player") f.heros:SetPoint("BOTTOM", 0, 56)
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
   f.heros.x, f.heros.y = 110, -214
   -- À l'ouverture, une tranche de lumière traverse le héros et le révèle.
   local jour = CreateFrame("Frame", nil, bh) jour:SetAllPoints(f.heros) jour:SetFrameLevel(f.heros:GetFrameLevel() + 6)
-  local fin_, brume = B.Lumiere(jour, "rayon", 700, 960, { 1, 1, 1 }, 1, "OVERLAY"), B.Lumiere(jour, "lueur", 620, 1000, B.GLACE, 1, "OVERLAY")
+  local fin_, brume = B.Lumiere(jour, "rayon", 700, 960, { 1, 1, 1 }, 1, "OVERLAY"), B.Lumiere(jour, "lueur", 620, 1000, G, 1, "OVERLAY")
   fin_:SetAlpha(0) brume:SetAlpha(0)
   function f.Revele()
     if not B.db.anims then return end
@@ -254,18 +257,19 @@ B.ModuleFenetre("personnage", function()
     end, .08, B.Douce)
     f.heros:SetAlpha(0)
   end
-  -- L'équipement : une cascade qui suit la coupe des lamelles.
+  -- L'équipement : une colonne droite, emplacement puis objet. Seules les tranches gardent la coupe.
   f.pile = f.Bloc(560, 900, "TOPLEFT", 780, -138, { duree = .2, prof = -5 })
+  B.Nuit(f.pile, 700, 1020, -40, 60, .84)
   local y = 0
   for _, e in ipairs(EMPLACEMENTS) do
     if not e then y = y + 16
     else
       local b = poseCase(e)
       if b then
-        local x = (860 - y) * B.PENTE
+        local x = 60
         b.px, b.py = 780 + x, -138 - y
         local haut = y
-        function b.Entre(_, v) b:SetPoint("TOPLEFT", x + 130 * (1 - v), -haut) b:SetAlpha(v) end
+        function b.Entre(_, v) b:SetPoint("TOPLEFT", x + 50 * (1 - v), -haut) b:SetAlpha(v) end
         b.Entre(nil, 1)
         y = y + PAS
       end
@@ -273,14 +277,15 @@ B.ModuleFenetre("personnage", function()
   end
   -- Les chiffres.
   f.chiffres = f.Bloc(400, 720, "TOPLEFT", 1420, -290, { dx = 70, delai = .16, prof = -8 })
+  B.Nuit(f.chiffres, 600, 940, -90, 100, .92)
   f.grands = {}
   for i = 1, 2 do
     local g = { t = B.Texte(f.chiffres, 18, "LEFT"), v = B.Texte(f.chiffres, 52, "LEFT", "Light") }
-    g.t:SetPoint("TOPLEFT", (i - 1) * 190, 0) g.t:SetTextColor(.73, .8, .84)
+    g.t:SetPoint("TOPLEFT", (i - 1) * 190, 0) g.t:SetTextColor(.82, .88, .91)
     g.v:SetPoint("TOPLEFT", (i - 1) * 190 - 2, -18)
     f.grands[i] = g
   end
-  local trait = B.Lumiere(f.chiffres, "fuite", 380, 2, B.GLACE, .8) trait:SetPoint("TOPLEFT", 0, -88)
+  local trait = B.Lumiere(f.chiffres, "fuite", 380, 2, G, .8) trait:SetPoint("TOPLEFT", 0, -88)
   f.stats = B.Liste(f.chiffres, 390, 610, 30, function(r)
     r.Label, r.Value = B.Texte(r, 18, "LEFT"), B.Texte(r, 19, "RIGHT", "SemiBold")
     r.Value:SetPoint("RIGHT", -10, 0)
@@ -296,7 +301,7 @@ B.ModuleFenetre("personnage", function()
   end, function(r, d)
     r.Label:ClearAllPoints() r.Label:SetPoint("LEFT", d.titre and 0 or 10, d.titre and -4 or 0)
     r.Label:SetText(d.titre or d.nom) r.Value:SetText(d.val or "")
-    if d.titre then r.Label:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else r.Label:SetTextColor(.7, .77, .81) end
+    if d.titre then r.Label:SetTextColor(G[1], G[2], G[3]) else r.Label:SetTextColor(.7, .77, .81) end
   end)
   f.stats:SetPoint("TOPLEFT", 0, -106)
   local bl = f.Bloc(900, 700, "TOPLEFT", 760, -270, { duree = .3, prof = -5 })
@@ -306,13 +311,13 @@ B.ModuleFenetre("personnage", function()
   fil = CreateFrame("Frame", nil, f)
   fil:SetAllPoints() fil:SetFrameLevel(f:GetFrameLevel() + 20) fil:SetAlpha(0)
   fil.l = {}
-  for i, e in ipairs({ 6, 1.6 }) do local l = fil:CreateLine(nil, "OVERLAY") l:SetThickness(e) l:SetColorTexture(B.GLACE[1], B.GLACE[2], B.GLACE[3], i == 1 and .16 or .95) fil.l[i] = l end
-  fil.p = B.Lumiere(fil, "point", 46, 46, B.GLACE, 1, "OVERLAY")
+  for i, e in ipairs({ 6, 1.6 }) do local l = fil:CreateLine(nil, "OVERLAY") l:SetThickness(e) l:SetColorTexture(G[1], G[2], G[3], i == 1 and .16 or .95) fil.l[i] = l end
+  fil.p = B.Lumiere(fil, "point", 46, 46, G, 1, "OVERLAY")
   fil:SetScript("OnUpdate", function() if fil.b then local s = 44 + 10 * math.sin(GetTime() * 7) fil.p:SetSize(s, s) end end)
   -- Un objet équipé se matérialise : un éclat de sa couleur part de la lamelle, touche le corps, trois anneaux s'ouvrent.
   local g = CreateFrame("Frame", nil, f) g:SetAllPoints() g:SetFrameLevel(f:GetFrameLevel() + 19)
-  local grain, tache, anneaux = B.Lumiere(g, "point", 60, 60, B.GLACE, 1, "OVERLAY"), B.Lumiere(g, "lueur", 10, 10, B.GLACE, 1, "OVERLAY"), {}
-  for i = 1, 3 do anneaux[i] = B.Lumiere(g, "orbitefuite", 10, 10, B.GLACE, 1, "OVERLAY", i) anneaux[i]:SetAlpha(0) end
+  local grain, tache, anneaux = B.Lumiere(g, "point", 60, 60, G, 1, "OVERLAY"), B.Lumiere(g, "lueur", 10, 10, G, 1, "OVERLAY"), {}
+  for i = 1, 3 do anneaux[i] = B.Lumiere(g, "orbitefuite", 10, 10, G, 1, "OVERLAY", i) anneaux[i]:SetAlpha(0) end
   grain:SetAlpha(0) tache:SetAlpha(0)
   local e = CreateFrame("Frame")
   e:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")

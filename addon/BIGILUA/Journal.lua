@@ -1,6 +1,7 @@
 local _, B = ...
 -- Journal : tes quêtes à gauche, la quête choisie à droite. La carte reste à OpenMap.
 B.ModuleFenetre("journal", function()
+  local G = B.GLACE
   local f, choisie, sur, maj = nil, nil, false, nil
   local function quetes()
     local l, trouve, titre = {}, false, nil
@@ -38,8 +39,8 @@ B.ModuleFenetre("journal", function()
         b = CreateFrame("Frame", nil, f.zone.c) b:SetSize(880, 64)
         b.n = B.Texte(b, 42, "RIGHT", "Light") b.n:SetPoint("RIGHT", b, "LEFT", 118, 2)
         b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 146, 10) b.t:SetSize(700, 22) b.t:SetWordWrap(false)
-        b.j = B.BarreRonde(b, B.GLACE, nil, 60) b.j:SetSize(700, 10) b.j:SetPoint("LEFT", 142, -16)
-        b.halo = B.Lumiere(b, "lueur", 260, 110, B.GLACE, .22, "BACKGROUND") b.halo:SetPoint("CENTER", b, "LEFT", 80, 0)
+        b.j = B.BarreRonde(b, G, nil, 60) b.j:SetSize(700, 10) b.j:SetPoint("LEFT", 142, -16)
+        b.halo = B.Lumiere(b, "lueur", 260, 110, G, .22, "BACKGROUND") b.halo:SetPoint("CENTER", b, "LEFT", 80, 0)
         function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("TOPLEFT", 70 * (1 - v), -b.y) end
         f.buts[i] = b
       end
@@ -52,7 +53,7 @@ B.ModuleFenetre("journal", function()
         -- Le compte est déjà en grand à gauche : on l'enlève du texte.
         b.t:SetText(((o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
         b.n:SetText(m > 1 and a .. "|cff7d8d98/" .. m .. "|r" or o[i].finished and "1" or "0")
-        local k = o[i].finished and { .56, .88, .64 } or B.GLACE
+        local k = o[i].finished and { .56, .88, .64 } or G
         b.n:SetTextColor(k[1], k[2], k[3]) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetVertexColor(k[1], k[2], k[3], .22)
         if o[i].finished then b.t:SetTextColor(k[1], k[2], k[3]) else b.t:SetTextColor(1, 1, 1) end
         b.j:SetMinMaxValues(0, m)
@@ -107,8 +108,8 @@ B.ModuleFenetre("journal", function()
   f = B.Fen({ cle = "journal", titre = "Quêtes", scene = "plein", maj = B.Garde("journal", maj), evs = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "GROUP_ROSTER_UPDATE" } })
   local bl = f.Bloc(500, 720, "TOPLEFT", 112, -210, { duree = .3 })
   f.liste = B.Liste(bl, 500, 720, 40, function(r)
-    r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 2, 0) r.lame:SetSize(6, 28) B.Lamelle(r.lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
-    r.g = B.Lumiere(r, "fuite", 400, 36, B.GLACE, .22, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0)
+    r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 2, 0) r.lame:SetSize(6, 28) B.Lamelle(r.lame, G[1], G[2], G[3], 1)
+    r.g = B.Lumiere(r, "fuite", 400, 36, G, .22, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0)
     B.Survol(r, nil, .13)
     r.t = B.Texte(r, 18, "LEFT") r.t:SetHeight(22) r.t:SetWordWrap(false)
     r.n = B.Texte(r, 17, "RIGHT", "SemiBold") r.n:SetPoint("RIGHT", -20, 0)
@@ -125,7 +126,7 @@ B.ModuleFenetre("journal", function()
     r.t:SetFont(q.titre and B.POLICE:gsub("Medium", "Light") or B.POLICE, q.titre and 24 or 18, "")
     r.t:SetWidth(q.titre and 400 or 330)
     r.t:SetText((q.suivie and "|cff8edce8•|r " or "") .. (q.titre or q.title))
-    if q.titre then r.m_s = 0 r.Choix(nil, 0) r.t:SetPoint("LEFT", 4, -4) r.t:SetTextColor(.73, .8, .84) r.n:SetText(q.replie and "+" or "")
+    if q.titre then r.m_s = 0 r.Choix(nil, 0) r.t:SetPoint("LEFT", 4, -4) r.t:SetTextColor(.82, .88, .91) r.n:SetText(q.replie and "+" or "")
     else
       r.t:SetPoint("LEFT", 14, 0)
       B.Ressort(r, "m_s", q.questID == choisie and 1 or 0, r.Choix)
@@ -133,18 +134,18 @@ B.ModuleFenetre("journal", function()
       local c = GetQuestDifficultyColor(q.level) r.n:SetText(q.prete and "à rendre" or q.level)
       if q.prete then r.n:SetTextColor(.56, .88, .64) else r.n:SetTextColor(c.r, c.g, c.b) end
     end
-  end, 1, 3, true)
+  end, 1, 3, "droit")
   f.liste:SetPoint("TOPLEFT")
-  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("LEFT", 700, 60) f.vide:SetText("Aucune quête en cours.") f.vide:SetTextColor(.73, .8, .84)
+  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("LEFT", 700, 60) f.vide:SetText("Aucune quête en cours.") f.vide:SetTextColor(.82, .88, .91)
   f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 80, delai = .08, prof = -6 })
   f.nom = B.Texte(f.fiche, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, 0) f.nom:SetSize(930, 56) f.nom:SetWordWrap(false)
   f.niv = B.Texte(f.fiche, 18, "LEFT") f.niv:SetPoint("TOPLEFT", 3, -60)
-  local trait = B.Lumiere(f.fiche, "fuite", 900, 2, B.GLACE, .8) trait:SetPoint("TOPLEFT", 0, -92)
+  local trait = B.Lumiere(f.fiche, "fuite", 900, 2, G, .8) trait:SetPoint("TOPLEFT", 0, -92)
   f.zone = B.Zone(f.fiche, 940, 580) f.zone:SetPoint("TOPLEFT", 0, -112)
   local z = f.zone.c
   f.resume = B.Texte(z, 20, "LEFT") f.resume:SetPoint("TOPLEFT", 2, 0) f.resume:SetWidth(860) f.resume:SetSpacing(5)
   f.gain = B.Texte(z, 24, "LEFT", "Light") f.gain:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
-  f.recit = B.Texte(z, 17, "LEFT") f.recit:SetWidth(820) f.recit:SetSpacing(6) f.recit:SetTextColor(.73, .8, .84)
+  f.recit = B.Texte(z, 17, "LEFT") f.recit:SetWidth(820) f.recit:SetSpacing(6) f.recit:SetTextColor(.82, .88, .91)
   f.buts, f.prix = {}, {}
   f.actions = CreateFrame("Frame", nil, f.fiche) f.actions:SetPoint("BOTTOMLEFT", 0, 8) f.actions:SetSize(900, 40)
   f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")

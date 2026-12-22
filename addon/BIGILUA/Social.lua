@@ -11,6 +11,7 @@ end
 local function propre(nom) return type(nom) == "string" and Ambiguate(nom, "none") or nom end
 
 B.ModuleFenetre("social", function()
+  local G = B.GLACE
   local f, choisi, filtre, sur, dires, qui, attente = nil, nil, "", nil, {}, "", false
   local function amis()
     local l, en = {}, 0
@@ -65,7 +66,8 @@ B.ModuleFenetre("social", function()
     for i = 1, C_FriendList.GetNumIgnores() do local n = C_FriendList.GetIgnoreName(i) if n then l[#l + 1] = { cle = "i" .. n, nom = n, sous = "Ignoré", en = false, ignore = true, perso = n } end end
     return l
   end
-  local SOURCES = { amis, guilde, trouves, raid, ignores }
+  local function messages() return B.Messages and B.Messages.Liste() or {} end
+  local SOURCES = { amis, guilde, trouves, raid, ignores, messages }
   -- Le ciel : une étoile par joueur connecté. La souris révèle son nom.
   local etoiles = {}
   local function ciel(l, neuf)
@@ -76,8 +78,8 @@ B.ModuleFenetre("social", function()
         local e = etoiles[n]
         if not e then
           e = CreateFrame("Button", nil, f.ciel) e:SetSize(26, 26)
-          e.g = B.Lumiere(e, "lueur", 70, 70, B.GLACE, .5, "BACKGROUND") e.g:SetPoint("CENTER")
-          e.p = B.Lumiere(e, "point", 22, 22, B.GLACE, 1, "ARTWORK") e.p:SetPoint("CENTER")
+          e.g = B.Lumiere(e, "lueur", 70, 70, G, .5, "BACKGROUND") e.g:SetPoint("CENTER")
+          e.p = B.Lumiere(e, "point", 22, 22, G, 1, "ARTWORK") e.p:SetPoint("CENTER")
           e:SetScript("OnEnter", function() B.Ressort(e, "m_z", 1, function(_, v) e.p:SetSize(22 + 20 * v, 22 + 20 * v) end) f.nomme:ClearAllPoints() f.nomme:SetPoint("BOTTOM", e, "TOP", 0, 4) f.nomme:SetText(e.d.nom) f.nomme:SetTextColor(B.Classe(e.d.code)) end)
           e:SetScript("OnLeave", function() B.Ressort(e, "m_z", 0, function(_, v) e.p:SetSize(22 + 20 * v, 22 + 20 * v) end) f.nomme:SetText("") end)
           e:SetScript("OnClick", function() f.Choisit(e.d) end)
@@ -127,14 +129,14 @@ B.ModuleFenetre("social", function()
     local en = 0
     for _, d in ipairs(l) do if d.en then en = en + 1 end if choisi and choisi.cle == d.cle then choisi = d end end
     local g = vue == 2 and GetGuildInfo("player")
-    f.titre:SetText(vue == 2 and (g or "Guilde") or ({ "Amis", "", "Recherche", "Raid", "Ignorés" })[vue])
-    f.detail:SetText(vue == 5 and #l or vue == 3 and (#l > 0 and #l .. " trouvés" or "") or #l > 0 and en .. " en ligne sur " .. #l or "")
+    f.titre:SetText(vue == 2 and (g or "Guilde") or ({ "Amis", "", "Recherche", "Raid", "Ignorés", "Messages" })[vue])
+    f.detail:SetText(vue == 6 and #l .. (#l > 1 and " conversations" or " conversation") or vue == 5 and #l or vue == 3 and (#l > 0 and #l .. " trouvés" or "") or #l > 0 and en .. " en ligne sur " .. #l or "")
     local t = {}
-    for _, d in ipairs(l) do if filtre == "" or vue == 3 or (d.nom .. " " .. (d.sous or "")):lower():find(filtre, 1, true) then t[#t + 1] = d end end
-    if vue ~= 3 then table.sort(t, function(a, b) if a.en ~= b.en then return a.en or false end if (a.groupe or 0) ~= (b.groupe or 0) then return a.groupe < b.groupe end if (a.niv or 0) ~= (b.niv or 0) then return (a.niv or 0) > (b.niv or 0) end return a.nom < b.nom end) end
-    ciel(l, neuf)
+    for _, d in ipairs(l) do if filtre == "" or vue == 3 or (d.nom .. " " .. (d.cherche or d.sous or "")):lower():find(filtre, 1, true) then t[#t + 1] = d end end
+    if vue ~= 3 and vue ~= 6 then table.sort(t, function(a, b) if a.en ~= b.en then return a.en or false end if (a.groupe or 0) ~= (b.groupe or 0) then return a.groupe < b.groupe end if (a.niv or 0) ~= (b.niv or 0) then return (a.niv or 0) > (b.niv or 0) end return a.nom < b.nom end) end
+    ciel(vue == 6 and {} or l, neuf)
     f.liste.Donne(t, neuf)
-    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoute un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde pendant un combat de boss." or not IsInGuild() and "Tu n'as pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Écris un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Tu n'es pas dans un raid." or "Tu n'ignores personne.")
+    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoute un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde pendant un combat de boss." or not IsInGuild() and "Tu n'as pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Écris un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Tu n'es pas dans un raid." or vue == 6 and (B.Messages and "Aucune conversation. Écris un nom en haut, puis Entrée." or "La messagerie BIGILUA est en retrait : WIM est actif, ou elle est coupée dans les réglages.") or "Tu n'ignores personne.")
     if vue == 2 then
       local id = C_Club.GetGuildClubId()
       local c = id and C_Club.GetClubInfo(id)
@@ -150,13 +152,13 @@ B.ModuleFenetre("social", function()
       if IsInGuild() then C_GuildInfo.GuildRoster() local id = C_Club.GetGuildClubId() if id then C_Club.FocusMembers(id) end end
     end,
     ferme = function() local id = C_Club.GetGuildClubId() if id then C_Club.UnfocusMembers(id) end end })
-  function f.Choisit(d) if choisi and choisi.cle == d.cle then choisi = nil else choisi = d end sur = nil f.liste.Donne(f.liste.donnees) panneau() if choisi then B.Tween(f.fiche, "m_i", 0, 1, .4, function(_, v) f.fnom:SetPoint("TOPLEFT", 40 * (1 - v), 0) f.soleil:SetAlpha(.3 * v) end) local r, g, b = B.Classe(choisi.code) f.soleil:SetVertexColor(r, g, b) end end
+  function f.Choisit(d) if d.conv then B.Messages.Ouvre(d.conv, true) f.Rafraichit() return end if choisi and choisi.cle == d.cle then choisi = nil else choisi = d end sur = nil f.liste.Donne(f.liste.donnees) panneau() if choisi then B.Tween(f.fiche, "m_i", 0, 1, .4, function(_, v) f.fnom:SetPoint("TOPLEFT", 40 * (1 - v), 0) f.soleil:SetAlpha(.3 * v) end) local r, g, b = B.Classe(choisi.code) f.soleil:SetVertexColor(r, g, b) end end
   f.ciel = f.Bloc(1120, 130, "TOPLEFT", 640, -76, { duree = .4, prof = -16 })
   f.nomme = B.Texte(f, 18, "CENTER")
   local bs = f.Bloc(1100, 40, "TOPLEFT", 122, -186, { dx = -50, delai = .06 })
-  f.segments = B.Segments(bs, { "Amis", "Guilde", "Chercher un joueur", "Raid", "Ignorés" }, function() choisi, filtre = nil, "" f.chercher:SetText("") maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
+  f.segments = B.Segments(bs, { "Amis", "Guilde", "Chercher un joueur", "Raid", "Ignorés", "Messages" }, function() choisi, filtre = nil, "" f.chercher:SetText("") maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
   -- Un seul champ : il filtre, ajoute un ami, ou lance la recherche du jeu.
-  local bc = f.Bloc(560, 40, "TOPLEFT", 800, -190, { dx = 40, delai = .1 })
+  local bc = f.Bloc(560, 40, "TOPLEFT", 860, -190, { dx = 40, delai = .1 })
   f.chercher = B.Recherche(bc, 330, function(t) filtre = t if f.segments.choisi ~= 3 then f.liste.Donne({}) maj() end end, "Filtrer, ou un nom à ajouter") f.chercher:SetPoint("LEFT")
   local function lance()
     local t = strtrim(f.chercher:GetText() or "")
@@ -165,6 +167,7 @@ B.ModuleFenetre("social", function()
       -- Sans cela, le jeu ouvrirait sa propre fenêtre de résultats.
       if LFGWhoListFrame then LFGWhoListFrame:UnregisterEvent("WHO_LIST_UPDATE") end
       attente = true C_FriendList.SetWhoToUi(true) C_FriendList.SendWho(t, Enum.SocialWhoOrigin.Social) maj()
+    elseif v == 6 and t ~= "" then if B.Messages then B.Messages.Ecris(t) end f.chercher:SetText("")
     elseif t ~= "" then
       if v == 1 then C_FriendList.AddFriend(t) elseif v == 5 then C_FriendList.AddIgnore(t) elseif v == 2 then C_GuildInfo.Invite(t) elseif v == 4 then C_PartyInfo.InviteUnit(t) end
       f.chercher:SetText("")
@@ -175,11 +178,11 @@ B.ModuleFenetre("social", function()
   f.lancer = B.Bouton(bc, 120, 36, "Valider", lance) f.lancer:SetPoint("LEFT", 346, 0)
   local bl = f.Bloc(1150, 690, "TOPLEFT", 118, -254, { duree = .3, prof = -5 })
   f.liste = B.Liste(bl, 1150, 690, 62, function(r)
-    r.fond = B.Lamelle(r, .6, .75, .85, .08) B.Survol(r, nil, .28)
+    r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
     r.v = CreateFrame("Frame", nil, r) r.v:SetSize(18, 62) r.v:SetPoint("LEFT") r.v.x = B.Lamelle(r.v, 1, 1, 1, 1)
-    r.g = B.Lumiere(r, "fuite", 200, 62, B.GLACE, .3, "BACKGROUND", 2) r.g:SetPoint("LEFT") B.Masque(r, false, r.g)
+    r.g = B.Lumiere(r, "fuite", 200, 62, G, .3, "BACKGROUND", 2) r.g:SetPoint("LEFT") B.Masque(r, false, r.g)
     r.t = B.Texte(r, 21, "LEFT") r.t:SetPoint("TOPLEFT", 36, -10) r.t:SetSize(r.large - 130, 24) r.t:SetWordWrap(false)
-    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 31, -34) r.s:SetSize(r.large - 80, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.73, .8, .84)
+    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 31, -34) r.s:SetSize(r.large - 80, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.82, .88, .91)
     r.n = B.Texte(r, 26, "RIGHT", "Light") r.n:SetPoint("RIGHT", -28, 0)
     -- La souris sur un nom allume son étoile, et l'inverse montre le nom.
     local function etoile(v) for _, e in ipairs(etoiles) do if e:IsShown() and e.d == r.donnee then B.Ressort(e, "m_z", v, function(_, x) e.p:SetSize(22 + 34 * x, 22 + 34 * x) e.g:SetSize(70 + 70 * x, 70 + 70 * x) end) end end end
@@ -188,26 +191,28 @@ B.ModuleFenetre("social", function()
   end, function(r, d)
     local a, b, c = B.Classe(d.code)
     r.v.x:SetVertexColor(a, b, c, 1) r.v.x:SetAlpha(d.en and 1 or .3) r.g:SetVertexColor(a, b, c) r.g:SetAlpha(d.en and .26 or 0)
-    r.t:SetText(d.nom .. (d.absent and "   |cffe9bd77absent|r" or "")) r.t:SetTextColor(a, b, c) r.s:SetText(d.sous) r.n:SetText(d.niv or "")
+    r.t:SetText(d.nom .. (d.absent and "   |cffe9bd77absent|r" or (d.vu or 0) > 0 and "   |cffff7a6b" .. d.vu .. " non lu" .. (d.vu > 1 and "s" or "") .. "|r" or "")) r.t:SetTextColor(a, b, c) r.s:SetText(d.sous) r.n:SetText(d.niv or "")
     r.opacite = d.en and 1 or .45
-    if choisi and choisi.cle == d.cle then r.fond:SetVertexColor(a, b, c, .3) else r.fond:SetVertexColor(.6, .75, .85, .08) end
-  end, 2, 8, true)
+    if choisi and choisi.cle == d.cle then r.fond:SetVertexColor(a, b, c, .3) else r.fond:SetVertexColor(.04, .055, .075, .7) end
+  end, 2, 8, "droit")
   f.liste:SetPoint("TOPLEFT")
-  f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -20) f.vide:SetTextColor(.73, .8, .84)
+  f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -20) f.vide:SetTextColor(.82, .88, .91)
   -- La fiche d'un joueur
   f.fiche = f.Bloc(430, 700, "TOPLEFT", 1380, -260, { dx = 60, prof = -12 })
-  f.soleil = B.Lumiere(f.fiche, "lueur", 900, 700, B.GLACE, .3, "BACKGROUND") f.soleil:SetPoint("CENTER", f.fiche, "TOPLEFT", 150, -30)
+  B.Nuit(f.fiche, 600, 860, -80, 80, .72)
+  f.soleil = B.Lumiere(f.fiche, "lueur", 900, 700, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER", f.fiche, "TOPLEFT", 150, -30)
   f.fnom = B.Texte(f.fiche, 50, "LEFT", "Light") f.fnom:SetPoint("TOPLEFT") f.fnom:SetSize(430, 58) f.fnom:SetWordWrap(false)
   f.fvrai = B.Texte(f.fiche, 19, "LEFT") f.fvrai:SetPoint("TOPLEFT", 2, -64) f.fvrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
   f.flieu = B.Texte(f.fiche, 19, "LEFT") f.flieu:SetPoint("TOPLEFT", 2, -94) f.flieu:SetWidth(420) f.flieu:SetTextColor(.76, .82, .86)
-  f.fnote = B.Texte(f.fiche, 18, "LEFT") f.fnote:SetPoint("TOPLEFT", 2, -140) f.fnote:SetWidth(410) f.fnote:SetTextColor(.73, .8, .84)
+  f.fnote = B.Texte(f.fiche, 18, "LEFT") f.fnote:SetPoint("TOPLEFT", 2, -140) f.fnote:SetWidth(410) f.fnote:SetTextColor(.82, .88, .91)
   f.actions = {}
   for k = 1, 7 do local b b = B.Bouton(f.fiche, 290, 44, "", function() if b.agit then b.agit() end end, k == 1) b:SetPoint("TOPLEFT", (5 - k) * 11, -256 - (k - 1) * 52) f.actions[k] = b end
   -- Le salon de guilde
   f.salon = f.Bloc(440, 700, "TOPLEFT", 1380, -260, { dx = 60, delai = .1, prof = -12 })
+  B.Nuit(f.salon, 600, 860, -80, 80, .72)
   local tm = B.Texte(f.salon, 19, "LEFT") tm:SetPoint("TOPLEFT") tm:SetText("Message du jour") tm:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
   f.mot = B.Texte(f.salon, 24, "LEFT", "Light") f.mot:SetPoint("TOPLEFT", 0, -32) f.mot:SetSize(440, 130) f.mot:SetSpacing(4) f.mot:SetJustifyV("TOP")
-  local td = B.Texte(f.salon, 19, "LEFT") td:SetPoint("TOPLEFT", 0, -186) td:SetText("Discussion") td:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  local td = B.Texte(f.salon, 19, "LEFT") td:SetPoint("TOPLEFT", 0, -186) td:SetText("Discussion") td:SetTextColor(G[1], G[2], G[3])
   local cd = CreateFrame("Frame", nil, f.salon) cd:SetPoint("TOPLEFT", 0, -218) cd:SetSize(440, 400) cd:SetClipsChildren(true)
   f.dires = B.Texte(cd, 18, "LEFT") f.dires:SetPoint("BOTTOMLEFT") f.dires:SetWidth(436) f.dires:SetSpacing(5)
   local parle = B.Recherche(f.salon, 430, function() end, "Écrire à la guilde") parle:SetPoint("TOPLEFT", 0, -634) parle:SetMaxLetters(255)

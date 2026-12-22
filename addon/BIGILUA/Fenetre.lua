@@ -8,7 +8,7 @@ local function texte(p, taille, x, y, s, gris)
   local t = B.Texte(p, taille, "LEFT")
   t:SetPoint("TOPLEFT", x, y)
   t:SetText(s)
-  if gris then t:SetTextColor(.66, .73, .78) end
+  if gris then t:SetTextColor(.78, .85, .89) end
   return t
 end
 local bouton = B.Bouton
@@ -176,15 +176,17 @@ local function reglages(p)
     { "Barre de quête", "Au prochain rechargement.", option("quetes") },
     { "Barres de nom des ennemis", "Au prochain rechargement.", option("plaques") },
     { "Discussion épurée", "Au prochain rechargement.", option("discussion") },
+    { "Messages privés en fenêtre", "Comme WIM. Au rechargement.", option("messagerie") },
+    { "Messages ouverts en combat", "Sinon une pastille attend au bord.", option("messagesCombat") },
     { "Fenêtres du jeu habillées", "Au prochain rechargement.", option("habillage") },
-  }) do coche(p, 0, -2 - (i - 1) * 45, o[1], o[2], o[3], o[4]) end
+  }) do coche(p, 0, -2 - (i - 1) * 39, o[1], o[2], o[3], o[4]) end
   local x = 370
   texte(p, 17, x, -8, "Touche de la roue")
   local b = bouton(p, 110, 34, "", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k B.RoueTouche() end) end)
   b:SetPoint("TOPLEFT", x + 160, 0)
   rafraichir[#rafraichir + 1] = function() b.t:SetText(nomTouche(B.db.roue)) end
-  for i, o in ipairs({ { "Taille des lames", "tailleLames" }, { "Taille des cadres", "tailleCadres" }, { "Taille du groupe", "tailleGroupe" }, { "Taille de la roue", "tailleRoue" }, { "Taille de la barre de quête", "tailleQuetes" }, { "Taille des fenêtres", "tailleFenetres" } }) do
-    curseur(p, x, -56 - (i - 1) * 55, o[1], o[2], .7, 1.5)
+  for i, o in ipairs({ { "Taille des lames", "tailleLames" }, { "Taille des cadres", "tailleCadres" }, { "Taille du groupe", "tailleGroupe" }, { "Taille de la roue", "tailleRoue" }, { "Taille de la barre de quête", "tailleQuetes" }, { "Taille des fenêtres", "tailleFenetres" }, { "Taille des messages", "tailleMessages" } }) do
+    curseur(p, x, -52 - (i - 1) * 47, o[1], o[2], .7, 1.5)
   end
   bouton(p, 270, 38, "Déplacer les éléments", function() B.Deplacer() end, true):SetPoint("TOPLEFT", x, -392)
   bouton(p, 270, 34, "Recharger l'interface", function() if not InCombatLockdown() then C_UI.Reload() end end):SetPoint("TOPLEFT", x, -440)

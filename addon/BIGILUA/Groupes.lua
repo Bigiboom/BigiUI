@@ -5,6 +5,7 @@ local ROLES = { { "TANK", "Tank", "shield", { .42, .66, 1 } }, { "HEALER", "Soin
 local function muet() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
 
 B.ModuleFenetre("groupes", function()
+  local G = B.GLACE
   local f, cat, prises, cherche, message, roles = nil, nil, {}, false, "", { tank = false, healer = false, dps = true }
   local function categories()
     local l = {}
@@ -37,11 +38,13 @@ B.ModuleFenetre("groupes", function()
         local n = L.GetSearchResultMemberCounts(id) or {}
         local noms = {}
         for k, a in ipairs(r.activityIDs or {}) do if k <= 2 then local i = L.GetActivityInfoTable(a) noms[k] = i and i.shortName ~= "" and i.shortName or i and i.fullName end end
-        l[#l + 1] = { id = id, chef = r.leaderName, membres = r.numMembers or 1, texte_ = r.comment, titre_ = r.name, but = table.concat(noms, ", ") .. (#(r.activityIDs or {}) > 2 and " +" .. #r.activityIDs - 2 or ""), code = chef.classFilename, niv = chef.level, age = r.age or 0,
+        l[#l + 1] = { id = id, acts_ = r.activityIDs or {}, chef = r.leaderName, membres = r.numMembers or 1, texte_ = r.comment, titre_ = r.name, but = table.concat(noms, ", ") .. (#(r.activityIDs or {}) > 2 and " +" .. #r.activityIDs - 2 or ""), code = chef.classFilename, niv = chef.level, age = r.age or 0,
           TANK = n.TANK or 0, HEALER = n.HEALER or 0, DAMAGER = (n.DAMAGER or 0) + (n.NOROLE or 0), amis = (r.numBNetFriends or 0) + (r.numCharFriends or 0) + (r.numGuildMates or 0) }
       end
     end
-    table.sort(l, function(a, b) if a.amis ~= b.amis then return a.amis > b.amis end return a.age < b.age end)
+    -- Ce que tu as coché d'abord ; le jeu renvoie parfois aussi d'autres destinations.
+    for _, d in ipairs(l) do d.voulu = next(prises) == nil or false for _, a in ipairs(d.acts_) do if prises[a] then d.voulu = true end end end
+    table.sort(l, function(a, b) if a.voulu ~= b.voulu then return a.voulu end if a.amis ~= b.amis then return a.amis > b.amis end return a.age < b.age end)
     return l
   end
   local function attente()
@@ -60,6 +63,10 @@ B.ModuleFenetre("groupes", function()
     f.acts.Donne(activites(), neuf)
     local r = resultats()
     f.liste.Donne(r, neuf == true or neuf == "res")
+    local n, noms = 0, {}
+    for _, d in ipairs(r) do if d.voulu then n = n + 1 end end
+    for a in pairs(prises) do local i = L.GetActivityInfoTable(a) noms[#noms + 1] = i and (i.shortName ~= "" and i.shortName or i.fullName) end
+    f.res:SetText(#r == 0 and "" or (#noms == 0 and "Toutes les destinations" or #noms == 1 and noms[1] or #noms .. " destinations") .. " : " .. n .. (n > 1 and " groupes" or " groupe") .. (#r > n and "   |cff93a4ae" .. "puis " .. #r - n .. (#r - n > 1 and " autres" or " autre") .. "|r" or ""))
     local n, inscrit = #choix(), L.HasActiveEntryInfo()
     f.detail:SetText(#r > 0 and #r .. (#r > 1 and " groupes" or " groupe") or "")
     f.vide:SetText(#r > 0 and "" or #cs == 0 and "La recherche de groupe n'est pas ouverte à ton personnage." or muet() and "Le jeu cache les groupes pendant un combat de boss." or cherche and "Recherche…" or message ~= "" and message or "Choisis une ou plusieurs destinations,\npuis cherche.")
@@ -87,7 +94,7 @@ B.ModuleFenetre("groupes", function()
     b.i = B.Image(b, x[3], 46) b.i:SetPoint("CENTER", 0, 4)
     b.t = B.Texte(b, 18, "CENTER") b.t:SetPoint("BOTTOM") b.t:SetText(x[2])
     b.m_r = 0
-    function b.Teinte(_, v) b.cone:SetAlpha(.06 + .5 * v) b.sol:SetAlpha(.12 + .8 * v) local g = .5 b.i:SetVertexColor(g + (x[4][1] - g) * v, g + (x[4][2] - g) * v, g + (x[4][3] - g) * v) b.i:SetSize(42 + 8 * v, 42 + 8 * v) b.t:SetTextColor(.55 + .45 * v, .6 + .4 * v, .64 + .36 * v) end
+    function b.Teinte(_, v) b.cone:SetAlpha(.06 + .5 * v) b.sol:SetAlpha(.12 + .8 * v) local g = .72 b.i:SetVertexColor(g + (x[4][1] - g) * v, g + (x[4][2] - g) * v, g + (x[4][3] - g) * v) b.i:SetSize(42 + 8 * v, 42 + 8 * v) b.t:SetTextColor(.74 + .26 * v, .8 + .2 * v, .84 + .16 * v) end
     b.Teinte(nil, 0)
     b:SetScript("OnClick", function() local c = ({ "tank", "healer", "dps" })[k] roles[c] = not roles[c] if not (roles.tank or roles.healer or roles.dps) then roles[c] = true end envoieRoles() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) maj() end)
     f.roles[k] = b
@@ -96,40 +103,50 @@ B.ModuleFenetre("groupes", function()
   f.cats = B.Sommaire(bc, 370, 560, 62, 32, function(_, d) cat = d.id prises = {} message = "" maj(nil, true) end) f.cats:SetPoint("TOPLEFT")
   local ba = f.Bloc(486, 620, "TOPLEFT", 480, -262, { duree = .3, prof = -5 })
   f.acts = B.Liste(ba, 486, 620, 44, function(r)
-    r.fond = B.Lamelle(r, .6, .75, .85, .08) B.Survol(r, nil, .28)
-    r.v = CreateFrame("Frame", nil, r) r.v:SetSize(14, 44) r.v:SetPoint("LEFT") B.Lamelle(r.v, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+    r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
+    r.v = CreateFrame("Frame", nil, r) r.v:SetSize(14, 44) r.v:SetPoint("LEFT") B.Lamelle(r.v, G[1], G[2], G[3], 1)
     r.t = B.Texte(r, 19, "LEFT") r.t:SetPoint("LEFT", 26, 0) r.t:SetSize(r.large - 110, 22) r.t:SetWordWrap(false)
-    r.n = B.Texte(r, 17, "RIGHT") r.n:SetPoint("RIGHT", -18, 0) r.n:SetTextColor(.73, .8, .84)
+    r.n = B.Texte(r, 17, "RIGHT") r.n:SetPoint("RIGHT", -18, 0) r.n:SetTextColor(.82, .88, .91)
     r:SetScript("OnClick", function() local d = r.donnee if d then prises[d.id] = not prises[d.id] or nil PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) maj() end end)
   end, function(r, d)
     r.t:SetText(d.nom) r.n:SetText(d.bas > 0 and d.bas .. (d.haut > d.bas and " à " .. d.haut or "") or "")
     r.opacite = d.bon and 1 or .5
-    r.v:SetAlpha(prises[d.id] and 1 or 0) if prises[d.id] then r.fond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .32) else r.fond:SetVertexColor(.6, .75, .85, .08) end
-  end, 1, 6, true)
+    r.v:SetAlpha(prises[d.id] and 1 or 0) if prises[d.id] then r.fond:SetVertexColor(G[1], G[2], G[3], .32) else r.fond:SetVertexColor(.04, .055, .075, .7) end
+  end, 1, 6, "droit")
   f.acts:SetPoint("TOPLEFT")
   -- Les groupes : chaque place prise est une lame allumée de la couleur du rôle.
   local bl = f.Bloc(850, 620, "TOPLEFT", 960, -290, { duree = .3, prof = -8 })
   f.liste = B.Liste(bl, 850, 600, 88, function(r)
-    r.fond = B.Lamelle(r, .6, .75, .85, .09) B.Survol(r, nil, .28)
-    r.t = B.Texte(r, 23, "LEFT", "Light") r.t:SetPoint("TOPLEFT", 40, -12) r.t:SetSize(r.large - 350, 28) r.t:SetWordWrap(false)
+    r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
+    r.t = B.Texte(r, 23, "LEFT", "Light") r.t:SetPoint("TOPLEFT", 40, -12) r.t:SetSize(r.large - 400, 28) r.t:SetWordWrap(false)
     r.c = B.Texte(r, 18, "LEFT") r.c:SetPoint("TOPLEFT", 34, -44) r.c:SetSize(150, 21) r.c:SetWordWrap(false)
-    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 190, -45) r.s:SetSize(r.large - 500, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.73, .8, .84)
+    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 190, -45) r.s:SetSize(r.large - 560, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.82, .88, .91)
     r:HookScript("OnEnter", function() local d = r.donnee if d and d.texte_ and d.texte_ ~= "" then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(d.texte_, 1, 1, 1, 1, true) GameTooltip:Show() end end)
     r:HookScript("OnLeave", function() GameTooltip:Hide() end)
     r.p = {}
-    for k = 1, 5 do local x = CreateFrame("Frame", nil, r) x:SetSize(24, 40) x:SetPoint("RIGHT", -296 + k * 24, 0) x.x = B.Lamelle(x, 1, 1, 1, 1) r.p[k] = x end
+    for k = 1, 5 do local x = CreateFrame("Frame", nil, r) x:SetSize(36, 34) x:SetPoint("RIGHT", -344 + k * 32, 11) x.x = B.Lamelle(x, 1, 1, 1, 1) x.i = B.Image(x, "shield", 19) x.i:SetPoint("CENTER") r.p[k] = x end
+    r.q = B.Texte(r, 16, "RIGHT") r.q:SetPoint("BOTTOMRIGHT", -184, 14) r.q:SetSize(230, 19) r.q:SetWordWrap(false)
     r.b = B.Bouton(r, 130, 40, "", function() local d = r.donnee if not d or not d.chef then return end if d.membres == 1 and not IsInGroup() then C_PartyInfo.InviteUnit(d.chef) else f.temoin:Hide() ChatFrameUtil.SendTell(d.chef) end end, true) r.b:SetPoint("RIGHT", -20, 0)
     r.nb = B.Texte(r, 26, "RIGHT", "Light") r.nb:SetPoint("RIGHT", -180, 0)
   end, function(r, d)
+    r.opacite = d.voulu and 1 or .84
     r.t:SetText(d.but) r.c:SetText(d.chef or "") r.c:SetTextColor(B.Classe(d.code)) r.s:SetText(d.texte_ or "")
     local grand = d.membres > 5 r.nb:SetText(grand and d.membres or "")
     local k = 0
-    for _, x in ipairs(ROLES) do for _ = 1, d[x[1]] do k = k + 1 if r.p[k] then r.p[k].x:SetVertexColor(x[4][1], x[4][2], x[4][3], 1) end end end
-    for i = 1, 5 do r.p[i]:SetShown(not grand) if i > k then r.p[i].x:SetVertexColor(.6, .75, .85, 1) r.p[i].x:SetAlpha(.12) end end
+    for _, x in ipairs(ROLES) do for _ = 1, d[x[1]] do k = k + 1 if r.p[k] then r.p[k].x:SetVertexColor(x[4][1], x[4][2], x[4][3], 1) r.p[k].i:SetTexture(B.IMG .. x[3]) r.p[k].i:SetVertexColor(.03, .04, .06, 1) end end end
+    for i = 1, 5 do r.p[i]:SetShown(not grand) if i > k then r.p[i].x:SetVertexColor(.6, .75, .85, .2) r.p[i].i:SetVertexColor(1, 1, 1, 0) end end
+    -- Ce qui manque, en toutes lettres ; ton rôle d'abord, en doré.
+    local t, h, g = d.TANK == 0, d.HEALER == 0, 3 - d.DAMAGER
+    local places = g == 1 and "1 place de dégâts" or g .. " places de dégâts"
+    local toi = t and roles.tank and "Manque un tank" or h and roles.healer and "Manque un soigneur" or g > 0 and roles.dps and places
+    r.q:SetText(grand and "" or toi or t and h and "Manque tank et soin" or t and "Manque un tank" or h and "Manque un soigneur" or g > 0 and places or "Complet")
+    if toi then r.q:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else r.q:SetTextColor(.68, .75, .79) end
     r.b.t:SetText(d.membres == 1 and not IsInGroup() and "Inviter" or "Écrire")
-  end, 1, 10, true)
+  end, 1, 10, "droit")
   f.liste:SetPoint("TOPLEFT")
-  f.vide = B.Texte(bl, 28, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 60, -120) f.vide:SetSpacing(8) f.vide:SetTextColor(.73, .8, .84)
+  f.nuit = B.Nuit(bl, 1040, 820, -90, 90, .88)
+  f.res = B.Texte(bl, 19, "LEFT") f.res:SetPoint("TOPLEFT", 26, 30) f.res:SetSize(700, 24) f.res:SetWordWrap(false)
+  f.vide = B.Texte(bl, 28, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 60, -120) f.vide:SetSpacing(8) f.vide:SetTextColor(.82, .88, .91)
   local bb = f.Bloc(1000, 48, "TOPLEFT", 484, -912, { dy = -24, delai = .2 })
   f.lancer = B.Bouton(bb, 220, 46, "Chercher", function()
     cherche, message = true, ""
@@ -146,7 +163,7 @@ B.ModuleFenetre("groupes", function()
   end) f.proposer:SetPoint("LEFT", 232, 0)
   f.etat = B.Texte(bb, 18, "LEFT") f.etat:SetPoint("LEFT", 496, 0)
   -- Pendant la recherche, une lame de lumière balaie la liste.
-  f.balaie = B.Lumiere(bl, "rayon", 420, 800, B.GLACE, 1, "OVERLAY", 5) f.balaie:SetAlpha(0)
+  f.balaie = B.Lumiere(bl, "rayon", 420, 800, G, 1, "OVERLAY", 5) f.balaie:SetAlpha(0)
   B.Origine(f, LFDMicroButton)
   local e = CreateFrame("Frame")
   e:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED") e:RegisterEvent("LFG_LIST_SEARCH_FAILED")

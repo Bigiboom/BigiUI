@@ -102,7 +102,7 @@ def source(nom):
     elif nom.startswith("VISAGE:"): im = Image.open(visages()[int(nom[7:])])
     elif nom.startswith("MODELE:"): im = Image.open(P / "tests/modeles" / (nom[7:] + ".png"))
     else:
-        f = ADDON / "Images" / nom
+        f = ADDON / ("Decors" if (ADDON / "Decors" / (nom + ".tga")).exists() else "Images") / nom
         if not f.suffix: f = f.with_name(f.name + ".tga") if f.with_name(f.name + ".tga").exists() else f.with_name(f.name + ".png")
         if not f.exists(): raise FileNotFoundError("image absente de l'addon : %s" % f)
         im = Image.open(f)

@@ -2,12 +2,12 @@ local _, B = ...
 -- Une fenêtre du jeu reste ouverte derrière, invisible : c'est elle qui autorise vendre, acheter et ramasser.
 local function ligne(r, h)
   r.fond = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-  r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() r.fond:SetVertexColor(.6, .75, .85, .16)
+  r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() r.fond:SetVertexColor(.03, .045, .06, .8)
   B.Masque(r, false, r.fond)
   B.Survol(r, nil, .26)
   r.c = B.Case(r, h * 1.2, h) r.c:SetPoint("LEFT")
   r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("TOPLEFT", h * 1.2 + 12, -h / 2 + 21) r.t:SetSize(r.large - h * 1.2 - 40, 21) r.t:SetWordWrap(false)
-  r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", h * 1.2 + 8, -h / 2 - 3) r.s:SetSize(r.large - h * 1.2 - 40, 18) r.s:SetWordWrap(false) r.s:SetTextColor(.73, .8, .84)
+  r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", h * 1.2 + 8, -h / 2 - 3) r.s:SetSize(r.large - h * 1.2 - 40, 18) r.s:SetWordWrap(false) r.s:SetTextColor(.82, .88, .91)
   local function zoom(_, v) r.c:SetScale(1 + .08 * v) end
   r:HookScript("OnEnter", function() B.Ressort(r, "m_i", 1, zoom, 420, 18) end)
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -98,7 +98,7 @@ B.ModuleFenetre("marchand", function()
   local bs = f.Bloc(700, 40, "TOPLEFT", 600, -196, { dx = -50, delai = .08 })
   f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
   local quantites = { 1, 5, 10, 20 }
-  f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.66, .73, .78)
+  f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.78, .85, .89)
   f.nombre = B.Segments(bs, { "1", "5", "10", "20" }, function(i) nombre = quantites[i] end) f.nombre:SetPoint("LEFT", 338, 0) f.nombre.Va(1, true)
   local bl = f.Bloc(560, 594, "TOPLEFT", 480, -256, { duree = .3, prof = -5 })
   f.liste = B.Liste(bl, 560, 594, 54, function(r)
@@ -111,7 +111,7 @@ B.ModuleFenetre("marchand", function()
     r.s:SetText(sur == o.i and not o.rachat and "|cffe9bd77Clique encore pour confirmer|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "   |cff8fa0aareste " .. o.numAvailable .. "|r" or ""))
     r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .35 or 1
     if o.isUsable then r.c.i:SetVertexColor(1, 1, 1) else r.c.i:SetVertexColor(1, .35, .3) end
-  end, 1, 6, true)
+  end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")
   local v = f.Bloc(290, 420, "TOPLEFT", 1040, -300, { dx = 50, delai = .12, prof = -12 })
   f.vitrine = v
@@ -174,7 +174,7 @@ B.ModuleFenetre("butin", function()
     r.c.Met(d.texture, d.q, d.nb) nomme(r, d.nom, d.q)
     r.s:SetText(d.quete and "|cffe9bd77Objet de quête|r" or d.bloque and "Réservé au groupe" or "") r.opacite = d.bloque and .5 or 1
     r.t:ClearAllPoints() if d.quete or d.bloque then r.t:SetPoint("TOPLEFT", HB * 1.2 + 12, -HB / 2 + 21) else r.t:SetPoint("LEFT", HB * 1.2 + 10, 0) end
-  end, 1, 6, true)
+  end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT", 0, -56)
   B.Fantome(LootFrame)
   local e, ouvert = CreateFrame("Frame"), false
@@ -237,9 +237,9 @@ B.ModuleFenetre("maître", function()
   end, function(r, o)
     r.c.Met(o.t) r.c.i:SetDesaturated(not o.ok) r.t:SetText(o.nom) r.opacite = o.ok and 1 or .5
     r.s:SetText(sur == o.i and "|cffe9bd77Nouveau métier : clique encore|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76il te manque un prérequis|r"))
-  end, 1, 6, true)
+  end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")
-  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tu as déjà tout appris ici.") f.vide:SetTextColor(.73, .8, .84)
+  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tu as déjà tout appris ici.") f.vide:SetTextColor(.82, .88, .91)
   local bb = f.Bloc(760, 44, "TOPLEFT", 484, -916, { dy = -24, delai = .2 })
   f.tout = B.Bouton(bb, 320, 42, "Tout apprendre", function() suite, demande = true, nil maj() end, true) f.tout:SetPoint("LEFT")
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 346, 0)

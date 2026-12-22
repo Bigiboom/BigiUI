@@ -115,6 +115,12 @@ function B.Lumiere(p, nom, l, h, c, a, couche, sous)
   t:SetVertexColor(c[1], c[2], c[3], a or 1)
   return t
 end
+-- Ombre douce sous un texte posé sur un lieu : pas de panneau, seulement de quoi lire.
+function B.Nuit(p, l, h, x, y, a)
+  local t = p:CreateTexture(nil, "BACKGROUND", nil, -7)
+  t:SetTexture(B.IMG .. "nuit") t:SetSize(l, h) t:SetPoint("TOPLEFT", x or 0, y or 0) t:SetVertexColor(.014, .02, .03, a or .8)
+  return t
+end
 -- Découpe des images de « p ». « carre » : icône à deux coins coupés ; sinon lamelle.
 function B.Masque(p, carre, ...)
   local m = p:CreateMaskTexture()
@@ -198,6 +204,7 @@ end
 function B.Allume(b, v) B.Anime(b, "m_v", v, v > 0 and 16 or 8, voile) end
 
 function B.Bouton(p, l, h, s, action, principal)
+  local G = B.GLACE
   local b = CreateFrame("Button", nil, p)
   b:SetSize(l, h)
   local corps = CreateFrame("Frame", nil, b)
@@ -213,7 +220,7 @@ function B.Bouton(p, l, h, s, action, principal)
   b.t:SetText(s)
   function b.Peint()
     if principal and not b.eteint then
-      fond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .96)
+      fond:SetVertexColor(G[1], G[2], G[3], .96)
       b.t:SetTextColor(.02, .06, .08) b.t:SetShadowColor(0, 0, 0, 0)
     else
       fond:SetVertexColor(.6, .75, .85, b.eteint and .06 or .16)
@@ -238,7 +245,7 @@ function B.Segments(p, noms, action, taille, ecart)
   local h = taille + 16
   local lame = CreateFrame("Frame", nil, s)
   lame:SetSize(40, 3)
-  B.Lamelle(lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+  local trait = B.Lamelle(lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
   local halo = B.Lumiere(s, "lueur", 40, 40, B.GLACE, .34, "BACKGROUND")
   halo:SetPoint("CENTER", lame, "CENTER")
   local bs, x = {}, 0
@@ -274,15 +281,16 @@ function B.Segments(p, noms, action, taille, ecart)
     if not muet then action(i) end
   end
   s.boutons = bs
+  function s.Teinte(c) trait:SetVertexColor(c[1], c[2], c[3]) halo:SetVertexColor(c[1], c[2], c[3], .34) end
   return s
 end
 
 -- Liste à défilement fluide. « cree(ligne) » fabrique une ligne, « pose(ligne, donnee, rang) » la remplit.
--- « penche » : les lignes descendent en suivant la coupe des lamelles.
+-- « penche » : les lignes descendent en suivant la coupe des lamelles. « droit » : même mouvement, départs alignés pour lire vite.
 function B.Liste(p, l, h, haut, cree, pose, colonnes, ecart, penche)
   local s = CreateFrame("Frame", nil, p)
   colonnes, ecart = colonnes or 1, ecart or 0
-  local pente = penche and B.PENTE or 0
+  local pente = penche == true and B.PENTE or 0
   s:SetSize(l, h)
   s:SetClipsChildren(true)
   s:EnableMouseWheel(true)
@@ -312,11 +320,11 @@ function B.Liste(p, l, h, haut, cree, pose, colonnes, ecart, penche)
       if d ~= nil then
         local c, li = (i - 1) % colonnes, math.floor((k - 1) / colonnes)
         -- À l'ouverture, les lignes entrent en cascade depuis la droite.
-        local e = B.Sortie((t - (li - p0) * .026 - c * .035) / .5)
+        local e = B.Sortie((t - math.min(.09, (li - p0) * .008 + c * .012)) / .2)
         local y = li * pas - s.y
         local bord = math.max(0, math.min(1, (y + haut) / haut, (h - y) / haut))
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", s, "TOPLEFT", c * (large + ecart) + (bas - y - haut) * pente + 90 * (1 - e), -y)
+        r:SetPoint("TOPLEFT", s, "TOPLEFT", c * (large + ecart) + (bas - y - haut) * pente + 36 * (1 - e), -y)
         r:SetAlpha(e * bord * (r.opacite or 1))
       end
     end
@@ -363,7 +371,7 @@ function B.Recherche(p, l, action, invite)
   local a = B.Texte(e, 16, "LEFT")
   a:SetPoint("LEFT", 2, 0) e.guide = a
   a:SetText(invite or "Rechercher")
-  a:SetTextColor(.66, .73, .78)
+  a:SetTextColor(.78, .85, .89)
   local function allume(_, v) vif:SetWidth(math.max(2, l * v)) vif:SetAlpha(math.min(1, v * 3)) end
   e:SetScript("OnEditFocusGained", function() B.Anime(e, "m_f", 1, 12, allume) end)
   e:SetScript("OnEditFocusLost", function() B.Anime(e, "m_f", 0, 12, allume) end)
@@ -376,7 +384,7 @@ end
 -- Couleurs de qualité du jeu, éclaircies : le bleu et le violet d'origine sont illisibles sur fond sombre.
 function B.Qualite(q)
   local c = ITEM_QUALITY_COLORS[q or 1] or ITEM_QUALITY_COLORS[1]
-  return .22 + c.r * .78, .22 + c.g * .78, .22 + c.b * .78
+  return .4 + c.r * .6, .4 + c.g * .6, .4 + c.b * .6
 end
 -- Case d'objet. Avec une largeur et une hauteur : tuile oblique ; avec un seul côté : carré à deux coins coupés.
 -- La rareté est une lueur au pied de l'objet, pas un cadre de couleur.
@@ -400,12 +408,14 @@ function B.Case(p, l, h)
   c.b:SetTexture(B.BLANC)
   c.b:SetPoint("BOTTOMLEFT") c.b:SetPoint("BOTTOMRIGHT") c.b:SetHeight(math.max(2, h * .06))
   c.b:AddMaskTexture(c.m)
-  c.nb = B.Texte(c, 13, "RIGHT", "SemiBold")
+  -- Le nombre se lit sur une plaque sombre, même posé sur une icône claire.
+  c.pq = c:CreateTexture(nil, "OVERLAY", nil, 0) c.pq:SetTexture(B.IMG .. "fuite") c.pq:SetTexCoord(1, 0, 0, 1) c.pq:SetPoint("BOTTOMRIGHT") c.pq:SetSize(l * .7, 20) c.pq:SetVertexColor(.01, .015, .02, .9) c.pq:AddMaskTexture(c.m) c.pq:Hide()
+  c.nb = B.Texte(c, 15, "RIGHT", "SemiBold")
   c.nb:SetPoint("BOTTOMRIGHT", oblique and -h * B.PENTE - 1 or -3, 3)
   function c.Met(image, qualite, nb)
     c.i:SetTexture(image)
     c.i:SetAlpha(image and 1 or 0)
-    c.nb:SetText(nb and nb > 1 and nb or "")
+    c.nb:SetText(nb and nb > 1 and nb or "") c.pq:SetShown(nb and nb > 1 or false)
     local r, g, b = B.Qualite(qualite)
     local rare = image and qualite and qualite > 1
     c.b:SetVertexColor(r, g, b, 1) c.b:SetAlpha(rare and 1 or 0)
@@ -437,9 +447,9 @@ function B.Origine(f, bouton)
   local t = B.Texte(b, 15, "LEFT")
   t:SetPoint("LEFT")
   t:SetText("Version du jeu")
-  t:SetTextColor(.66, .73, .78)
-  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) B.Prise(b, { type1 = "click", clickbutton = bouton, sort = function() t:SetTextColor(.66, .73, .78) end, clic = function() f.temoin:Hide() end }) end)
-  b:SetScript("OnLeave", function() if InCombatLockdown() then t:SetTextColor(.66, .73, .78) end end)
+  t:SetTextColor(.78, .85, .89)
+  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) B.Prise(b, { type1 = "click", clickbutton = bouton, sort = function() t:SetTextColor(.78, .85, .89) end, clic = function() f.temoin:Hide() end }) end)
+  b:SetScript("OnLeave", function() if InCombatLockdown() then t:SetTextColor(.78, .85, .89) end end)
 end
 function B.Argent(n) return C_CurrencyInfo.GetCoinTextureString(n or 0) end
 -- Un nombre qui monte jusqu'à sa valeur. Le texte du jeu reprend la main à la fin.
@@ -501,34 +511,30 @@ local function construitDecor()
   decor:SetFrameStrata("HIGH")
   decor:SetFrameLevel(1)
   decor:Hide()
+  local ombres, feux = CreateFrame("Frame", nil, decor), CreateFrame("Frame", nil, decor)
+  ombres:SetAllPoints() ombres:SetFrameLevel(5) feux:SetAllPoints() feux:SetFrameLevel(6)
   local voiles = {}
   for _, n in ipairs({ "voile", "cote", "coinbas" }) do
-    local t = decor:CreateTexture(nil, "BACKGROUND")
+    local t = ombres:CreateTexture(nil, "BACKGROUND")
     t:SetTexture(B.IMG .. n)
-    t:SetVertexColor(.022, .034, .046)
+    t:SetVertexColor(.018, .024, .034)
     if n == "cote" then t:SetPoint("TOPLEFT") t:SetPoint("BOTTOMLEFT") t:SetWidth(1500) elseif n == "coinbas" then t:SetPoint("BOTTOMRIGHT") t:SetSize(1250, 1080) else t:SetAllPoints() end
     t:SetAlpha(0)
     t.v = 0
     voiles[n] = t
   end
-  local aube = B.Lumiere(decor, "lueur", 1900, 1300, B.GLACE, .13, "BACKGROUND", 2)
+  local aube = B.Lumiere(feux, "lueur", 1900, 1300, B.GLACE, .13, "BACKGROUND", 2)
   aube:SetPoint("CENTER", decor, "BOTTOMLEFT", 420, 260)
   decor.aube = aube
   local rayons = {}
-  for i = 1, 2 do rayons[i] = B.Lumiere(decor, "rayon", i == 1 and 1500 or 700, 1200, B.GLACE, i == 1 and .2 or .12, "ARTWORK") rayons[i]:SetAlpha(0) end
+  for i = 1, 2 do rayons[i] = B.Lumiere(feux, "rayon", i == 1 and 1500 or 700, 1200, B.GLACE, i == 1 and .2 or .12, "ARTWORK") rayons[i]:SetAlpha(0) end
   function decor.Eclair(sens)
     if not B.db.anims then return end
     for i, t in ipairs(rayons) do
       B.Tween(t, "m_x", 0, 1, i == 1 and .75 or 1, function(_, v) t:SetPoint("CENTER", decor, "CENTER", sens * (-1300 + 2600 * v), 0) t:SetAlpha(math.sin(v * math.pi) ^ 1.3 * (i == 1 and .22 or .14)) end, (i - 1) * .09, B.Douce)
     end
   end
-  local grains = {}
-  for i = 1, 26 do
-    local g = B.Lumiere(decor, "point", 1, 1, B.GLACE, 1, "ARTWORK", 1)
-    g.x, g.y, g.s, g.v, g.f = math.random() * 1920, math.random() * 1080, 4 + math.random() ^ 2 * 13, 8 + math.random() * 22, math.random() * 6.28
-    g:SetSize(g.s, g.s)
-    grains[i] = g
-  end
+  local paysage = B.Paysage(decor)
   -- Navigation : les huit grands écrans n'en font qu'un.
   local nav = CreateFrame("Frame", nil, decor)
   nav:SetFrameLevel(40)
@@ -541,7 +547,8 @@ local function construitDecor()
     decor.nav:SetPoint("CENTER")
   end
   decor.cles = cles
-  local t = 0
+  local t, la = 0, 0
+  function decor.Teinte(c) aube:SetVertexColor(c[1], c[2], c[3]) for _, r in ipairs(rayons) do r:SetVertexColor(c[1], c[2], c[3]) end if decor.nav then decor.nav.Teinte(c) end end
   decor:SetScript("OnUpdate", B.Garde("décor", function(_, dt)
     t = t + dt
     local combat, plein, cote, coin = InCombatLockdown(), 0, 0, 0
@@ -552,25 +559,22 @@ local function construitDecor()
       end
     end
     local reste = 0
-    for n, v in pairs({ voile = plein, cote = plein > 0 and 0 or cote, coinbas = plein > 0 and 0 or coin }) do
+    -- Le lieu couvre le monde. Les voiles ne font plus que porter le texte : à gauche surtout, et sous les sacs.
+    for n, v in pairs({ voile = math.max(plein, cote) * .04, cote = math.max(plein, cote) * .46, coinbas = coin * (plein + cote > 0 and .66 or 1) }) do
       local x = voiles[n]
       x.v = B.Vers(x.v, v, dt, v > x.v and 13 or 9)
       if x.v < .004 then x.v = 0 end
       x:SetAlpha(x.v)
       reste = math.max(reste, x.v)
     end
-    local s = math.max(voiles.voile.v, voiles.cote.v)
-    aube:SetAlpha(s * (.11 + .02 * math.sin(t * .7)))
-    for _, g in ipairs(grains) do
-      g.y = g.y + g.v * dt
-      g.x = g.x + math.sin(t * .4 + g.f) * 7 * dt
-      if g.y > 1100 then g.y, g.x = -20, math.random() * 1920 end
-      g:SetPoint("CENTER", decor, "BOTTOMLEFT", g.x, g.y)
-      g:SetAlpha(B.db.anims and s * (.16 + .16 * math.sin(t * 1.1 + g.f)) * (1 - math.min(1, g.x / 1500) * .6) or 0)
-    end
-    local n = decor.seule and 0 or voiles.voile.v
+    la = B.Vers(la, math.max(plein, cote), dt, 9)
+    if la < .004 then la = 0 end
+    local s = la
+    aube:SetAlpha(s * (.07 + .02 * math.sin(t * .7)))
+    paysage(dt, s)
+    local n = decor.seule and 0 or s
     nav:SetAlpha(n) nav:SetShown(n > .02)
-    if reste == 0 then decor:Hide() end
+    if reste == 0 and s == 0 then decor:Hide() end
   end))
 end
 -- o : cle, titre, l, h, point, x, y, scene (« plein », « cote » ou rien), ouvre(f), ferme(f), maj(f)
@@ -598,7 +602,8 @@ function B.Fen(o)
     local b = CreateFrame("Frame", nil, f)
     b:SetSize(l, h)
     e = e or {}
-    b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.prof, b.vu = point, x, y, e.dx or 0, e.dy or 0, e.delai or 0, e.duree or .55, e.prof or 0, 1
+    -- L'outil est prêt en un quart de seconde ; seul le lieu, derrière, prend son temps.
+    b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.prof, b.vu = point, x, y, (e.dx or 0) * .5, (e.dy or 0) * .6, (e.delai or 0) * .25, math.min(.26, (e.duree or .55) * .5), e.prof or 0, 1
     b:SetPoint(point, f, point, x, y)
     f.fin = math.max(f.fin, b.delai + b.duree)
     f.blocs[#f.blocs + 1] = b
@@ -610,13 +615,13 @@ function B.Fen(o)
     local bt = f.Bloc(1100, 90, "TOPLEFT", 118, -92, { dx = -70, duree = .6 })
     f.titre = B.Texte(bt, 60, "LEFT", "Light")
     f.titre:SetPoint("TOPLEFT")
-    f.detail = B.Texte(bt, 18, "LEFT") f.detail:SetPoint("BOTTOMLEFT", f.titre, "BOTTOMRIGHT", 22, 11) f.detail:SetTextColor(.73, .8, .84)
+    f.detail = B.Texte(bt, 18, "LEFT") f.detail:SetPoint("BOTTOMLEFT", f.titre, "BOTTOMRIGHT", 22, 11) f.detail:SetTextColor(.82, .88, .91)
     local x = CreateFrame("Button", nil, f)
     x:SetSize(80, 24)
     x:SetPoint("BOTTOMLEFT", 122, 40)
-    x.t = B.Texte(x, 15, "LEFT") x.t:SetPoint("LEFT") x.t:SetText("Fermer") x.t:SetTextColor(.66, .73, .78)
+    x.t = B.Texte(x, 15, "LEFT") x.t:SetPoint("LEFT") x.t:SetText("Fermer") x.t:SetTextColor(.78, .85, .89)
     x:SetScript("OnEnter", function() x.t:SetTextColor(1, 1, 1) end)
-    x:SetScript("OnLeave", function() x.t:SetTextColor(.66, .73, .78) end)
+    x:SetScript("OnLeave", function() x.t:SetTextColor(.78, .85, .89) end)
     x:SetScript("OnClick", function() j:Hide() end)
   else
     f.titre = B.Texte(f, 38, "LEFT", "Light")
@@ -677,6 +682,8 @@ function B.Fen(o)
       for i, k in ipairs(ORDRE) do if k == o.cle then moi = i end end
       -- D'un écran à l'autre : l'ancien part d'un côté, le nouveau arrive de l'autre.
       for k, g in pairs(B.fenetres) do if g ~= f and g.o.scene and g.temoin:IsShown() then for i, c in ipairs(ORDRE) do if c == k then lui = i end end if moi and lui then f.sens = moi > lui and 1 or -1 end g.sens = f.sens g.temoin:Hide() end end
+      local lieu, c = B.Lieu(o.cle)
+      B.Fond(lieu, f.sens, c)
       decor.Eclair(f.sens < 0 and -1 or 1)
       decor.seule = true
       for i, k in ipairs(decor.cles) do if k == o.cle then decor.seule = false decor.nav.Va(i, true) end end
@@ -742,6 +749,10 @@ function B.Socle(p, l, c)
 end
 -- Une icône quitte sa place et rejoint le sac, en arc.
 local vols = {}
+-- Le même objet dans l'autre coffre s'éclaire : on sait où compléter une pile.
+local jumeaux = {}
+function B.Jumeau(fait) jumeaux[#jumeaux + 1] = fait end
+function B.Jumeaux(id) for _, f in ipairs(jumeaux) do f(id) end end
 function B.Vol(image, depuis, delai, taille)
   local but = BIGILUAMenu_backpack
   if not image or not but or not B.db.anims then return end
@@ -831,8 +842,8 @@ function B.Relais(f, o)
   end))
   local b = CreateFrame("Button", nil, f)
   b:SetSize(130, 24) b:SetPoint("BOTTOMLEFT", 212, 40)
-  local t = B.Texte(b, 15, "LEFT") t:SetPoint("LEFT") t:SetText("Version du jeu") t:SetTextColor(.66, .73, .78)
-  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() t:SetTextColor(.66, .73, .78) end)
+  local t = B.Texte(b, 15, "LEFT") t:SetPoint("LEFT") t:SetText("Version du jeu") t:SetTextColor(.78, .85, .89)
+  b:SetScript("OnEnter", function() t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() t:SetTextColor(.78, .85, .89) end)
   b:SetScript("OnClick", function() local c = o.cadre() if c and f.session and not InCombatLockdown() then f.rendu = true c:SetParent(UIParent) f.temoin:Hide() end end)
   f.versJeu = b
   prend()
@@ -856,7 +867,7 @@ function B.Sommaire(p, l, h, haut, taille, action)
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT") r.lame:SetSize(8, haut * .6) B.Lamelle(r.lame, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) r.lame:SetAlpha(0)
     r.g = B.Lumiere(r, "fuite", l * .8, haut * .72, B.GLACE, .2, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0) r.g:SetAlpha(0)
     r.t = B.Texte(r, taille, "LEFT", "Light") r.t:SetSize(l - 40, taille + 8) r.t:SetWordWrap(false)
-    r.n = B.Texte(r, 17, "LEFT") r.n:SetTextColor(.66, .73, .78)
+    r.n = B.Texte(r, 17, "LEFT") r.n:SetTextColor(.78, .85, .89)
     r.m_s = 0
     function r.Choix(_, v) r.t:SetPoint("LEFT", 4 + 26 * v, 0) local o = math.max(0, math.min(1, v)) r.lame:SetAlpha(o) r.g:SetAlpha(o * .24) local k = .55 + .45 * v r.t:SetTextColor(k, k + .05 * (1 - v), k + .09 * (1 - v)) end
     r:SetScript("OnEnter", function() if r.rang ~= s.choisi then B.Ressort(r, "m_s", .4, r.Choix) end end)
@@ -870,6 +881,16 @@ function B.Sommaire(p, l, h, haut, taille, action)
   function s.Va(k) s.choisi = k for _, r in ipairs(s.rangs) do if r.donnee then B.Ressort(r, "m_s", r.rang == k and 1 or 0, r.Choix) end end end
   return s
 end
-function B.Classe(fichier) local c = fichier and RAID_CLASS_COLORS[fichier] if c then return .2 + c.r * .8, .2 + c.g * .8, .2 + c.b * .8 end return .75, .82, .86 end
+function B.Classe(fichier) local c = fichier and RAID_CLASS_COLORS[fichier] if c then return .32 + c.r * .68, .32 + c.g * .68, .32 + c.b * .68 end return .75, .82, .86 end
 -- Module de fenêtre : absent si le joueur préfère celles du jeu.
-function B.ModuleFenetre(nom, f) B.modules[#B.modules + 1] = { nom, function() if B.db.fenetres then f() end end } end
+-- Chaque écran est construit avec la couleur de son lieu : le temps de le monter, l'accent commun est remplacé.
+function B.ModuleFenetre(nom, f)
+  B.modules[#B.modules + 1] = { nom, function()
+    if not B.db.fenetres then return end
+    local commun = B.GLACE
+    B.GLACE = B.Accent(nom) or commun
+    local ok, err = pcall(f)
+    B.GLACE = commun
+    if not ok then error(err, 0) end
+  end }
+end

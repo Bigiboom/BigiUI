@@ -1,6 +1,7 @@
 local _, B = ...
 -- Collections : une galerie. La monture ou la mascotte se tient au centre, en grand.
 B.ModuleFenetre("collections", function()
+  local G = B.GLACE
   local f, filtre, choix = nil, "", {}
   local function montures()
     local l = {}
@@ -84,19 +85,20 @@ B.ModuleFenetre("collections", function()
     r.c.Met(d.image, d.q) r.c.i:SetDesaturated(not d.utile) r.t:SetText(d.nom) r.t:ClearAllPoints() r.t:SetPoint("LEFT", 78, 0) r.s:SetText("")
     r.o:SetAlpha(d.favori and .9 or 0)
     local vif = d.id == choix[f.segments.choisi] local k = vif and 1 or .74 r.t:SetTextColor(k, k, k)
-    if vif then r.fond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .4) else r.fond:SetVertexColor(.6, .75, .85, .14) end
-  end, 1, 5, true)
+    if vif then r.fond:SetVertexColor(G[1], G[2], G[3], .4) else r.fond:SetVertexColor(.03, .045, .06, .8) end
+  end, 1, 5, "droit")
   f.liste:SetPoint("TOPLEFT", 0, -50)
-  f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -76) f.vide:SetTextColor(.73, .8, .84)
+  f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -76) f.vide:SetTextColor(.82, .88, .91)
   local s = f.Bloc(840, 860, "TOPLEFT", 600, -110, { duree = .8, prof = 12 })
   f.scene = s
-  local g = B.Lumiere(s, "lueur", 1300, 1100, B.GLACE, .18, "BACKGROUND") g:SetPoint("CENTER")
-  f.socle = B.Socle(s, 680, B.GLACE) f.socle:SetPoint("BOTTOM", 0, 10)
+  local g = B.Lumiere(s, "lueur", 1300, 1100, G, .18, "BACKGROUND") g:SetPoint("CENTER")
+  f.socle = B.Socle(s, 680, G) f.socle:SetPoint("BOTTOM", 0, 10)
   f.bete = B.Modele(s, 820, 740, "player") f.bete:SetPoint("BOTTOM", 0, 60) f.bete:SetFrameLevel(s:GetFrameLevel() + 3)
   f.boite = CreateFrame("Frame", nil, s) f.boite:SetSize(150, 150) f.boite:SetPoint("CENTER", 0, -90) f.boite.c = B.Case(f.boite, 150) f.boite.c:SetPoint("CENTER")
   local j = CreateFrame("Frame", nil, s) j:SetAllPoints() j:SetFrameLevel(s:GetFrameLevel() + 9)
   f.jour = B.Lumiere(j, "rayon", 700, 1000, { 1, 1, 1 }, 1, "OVERLAY") f.jour:SetAlpha(0)
   local c = f.Bloc(430, 600, "TOPLEFT", 1420, -300, { dx = 60, delai = .1, prof = -14 })
+  B.Nuit(c, 580, 760, -80, 80, .6)
   f.carton = c
   f.nom = B.Texte(c, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(430)
   f.vrai = B.Texte(c, 19, "LEFT") f.vrai:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -8) f.vrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])

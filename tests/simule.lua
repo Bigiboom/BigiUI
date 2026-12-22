@@ -32,7 +32,7 @@ function M:SetVertexColor(r, v, b, a) self.teinte = { r, v, b } if a then self.a
 function M:SetColorTexture(...) self.aplat = { ... } end
 function M:SetStatusBarColor(...) self.barre = { ... } end
 function M:SetFrameStrata(v) self.strate = v end
-function M:SetFrameLevel(v) self._niv = v end
+function M:SetFrameLevel(v) local d = v - self:GetFrameLevel() local function suit(f) for _, e in ipairs(f.enfants) do if e._niv then e._niv = e._niv + d suit(e) end end end suit(self) self._niv = v end
 function M:GetParent() return self.parent end
 function M:GetChildren() local l = {} for _, e in ipairs(self.enfants) do if e.genre ~= "Texture" and e.genre ~= "Texte" then l[#l + 1] = e end end return unpack(l) end
 function M:EnableMouse(v) self.souris = v end
@@ -120,7 +120,8 @@ function M:IsMouseOver(h, b, g, d)
   return x >= l + (g or 0) * e and x <= r + (d or 0) * e and y >= bas + (b or 0) * e and y <= t + (h or 0) * e
 end
 function M:IsProtected() return false end
-function M:GetFrameLevel() return 1 end
+-- Comme en jeu : un enfant naît un cran au-dessus de son parent, et le suit s'il bouge.
+function M:GetFrameLevel() return self._niv or self.parent and self.parent ~= UIParent and self.parent:GetFrameLevel() + 1 or 1 end
 function M:SetFrameRef(k, f) self.refs[k] = f end
 function M:GetFrameRef(k) return self.refs[k] end
 function M:WrapScript(f, s, pre) f.pre = assert(loadstring("local self, button, down, owner = ... " .. pre)) f.tete = self end
@@ -165,7 +166,7 @@ function UnitName(u) if GROUPE and GROUPE[u] then return GROUPE[u][1] end if u =
 C_CurveUtil = { CreateCurve = function() local p = {} return { AddPoint = function(_, x, y) p[#p + 1] = { x, y } end, eval = function(v) for i = 2, #p do if v <= p[i][1] then local a, b = p[i - 1], p[i] return a[2] + (b[2] - a[2]) * (v - a[1]) / (b[1] - a[1]) end end return p[#p][2] end } end }
 function UnitHealthPercent(u, _, c) if c and c.eval then return secret(c.eval((GROUPE and GROUPE[u] and GROUPE[u][2] or u == "player" and VIE or VIES[u] or 4000) / 5000)) end return secret((GROUPE and GROUPE[u] and GROUPE[u][2] or u == "player" and VIE or VIES[u] or 4000) / 50) end
 -- INCANTES[unité] remplace INCANTE (commun à tous) dès qu'elle existe.
-function UnitCastingInfo(u) local n = INCANTE if INCANTES then n = INCANTES[u] end return n, n, 7, 0, 0, false, 0, n and secret(false) end function UnitChannelInfo() end
+function UnitCastingInfo(u) local n = INCANTE if INCANTES then n = INCANTES[u] end return n, n, 7, 0, DUREE or 0, false, 0, n and secret(false) end function UnitChannelInfo() end
 function UnitCastingDuration() return "incantation" end
 C_DamageMeter = { IsDamageMeterAvailable = function() return true, "" end, GetCombatSessionFromType = function() return { maxAmount = secret(900), combatSources = {
   { name = secret("Elyan"), totalAmount = secret(900), amountPerSecond = secret(120), classFilename = "MAGE" }, { name = secret("Autre"), totalAmount = secret(400), amountPerSecond = secret(60), classFilename = "INCONNU" } } } end }

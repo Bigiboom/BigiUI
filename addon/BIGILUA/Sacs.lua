@@ -26,11 +26,11 @@ local function case(sac, i)
   b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil)
   b.halo = B.Lumiere(b, "lueur", 110, 110, B.GLACE, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)
   b.neuf = B.Carte(b.vue, 8, 1, 1, 1, 1, "OVERLAY", 4) b.neuf:SetAlpha(0)
-  b.libre = B.Texte(b.vue, 17, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.73, .8, .84)
+  b.libre = B.Texte(b.vue, 17, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
   -- La tuile se soulève sous la souris.
   local function leve(_, v) b.vue:SetPoint("CENTER", 0, 5 * v) b.vue:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) end
-  b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) end)
-  b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) end)
+  b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle]) end)
+  b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) B.Jumeaux() end)
   function b.Entre(_, v) b.oe = v b:SetAlpha(v * (b.op or 1)) if b.bx then b:SetPoint("TOPLEFT", f.corps, "TOPLEFT", b.bx + 60 * (1 - v), b.by) end end
   cases[cle] = b
   return b
@@ -50,12 +50,13 @@ local function bande(k)
   b = CreateFrame("Frame", nil, f.corps)
   b:SetSize(LARGEUR, 24)
   b.t = B.Texte(b, 17, "LEFT") b.t:SetPoint("LEFT") b.t:SetText(FAMILLES[k])
-  b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.66, .73, .78)
+  b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.78, .85, .89)
   b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .5) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
   function b.Entre(_, v) b:SetAlpha(v) b.l:SetWidth(math.max(1, (LARGEUR - 190) * v)) end
   bandes[k] = b
   return b
 end
+B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsMouseOver() then b.halo:SetAlpha(id and connus and connus[cle] == id and .8 or 0) end end end)
 local function brille(b) B.Tween(b.vue, "m_n", .9, 0, .9, function(_, v) b.neuf:SetAlpha(v) b.halo:SetAlpha(v) end) end
 local function maj(_, neuf)
   local vues, libres, total, vide = {}, 0, 0, nil
@@ -85,7 +86,7 @@ local function maj(_, neuf)
     b.bx, b.by = c * PAS + 12, -haut - l * RANG
     vues[b] = true
     b:ClearAllPoints()
-    if neuf then B.Tween(b, "m_e", 0, 1, .42, b.Entre, .05 + rang * .055 + c * .012) b.Entre(nil, 0) else b.Entre(nil, 1) end
+    if neuf then B.Tween(b, "m_e", 0, 1, .16, b.Entre, rang * .01) b.Entre(nil, 0) else b.Entre(nil, 1) end
     b:Show()
   end
   -- La première place libre reste visible : c'est là qu'on dépose.
@@ -97,7 +98,7 @@ local function maj(_, neuf)
       local t = bande(i)
       t:SetPoint("TOPLEFT", f.corps, "TOPLEFT", 14, -y)
       t.n:SetText(#r)
-      if neuf then B.Tween(t, "m_e", 0, 1, .5, t.Entre, .03 + rang * .055) t.Entre(nil, 0) else t.Entre(nil, 1) end
+      if neuf then B.Tween(t, "m_e", 0, 1, .16, t.Entre, rang * .01) t.Entre(nil, 0) else t.Entre(nil, 1) end
       t:Show() vues[t] = true
       y = y + 31
       for n, x in ipairs(r) do
@@ -130,11 +131,11 @@ local function maj(_, neuf)
   ordre = rangees
   for _, b in pairs(cases) do if not vues[b] then b:Hide() end end
   for _, b in pairs(bandes) do if not vues[b] then b:Hide() end end
-  f.place:SetText(libres .. (libres > 1 and " places" or " place"))
-  if libres < 4 then f.place:SetTextColor(1, .5, .45) f.jauge:SetStatusBarColor(.95, .43, .46) else f.place:SetTextColor(.73, .8, .84) f.jauge:SetStatusBarColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
+  f.place:SetText(libres .. (libres > 1 and " places libres" or " place libre"))
+  if libres < 4 then f.place:SetTextColor(1, .5, .45) f.jauge:SetStatusBarColor(.95, .43, .46) else f.place:SetTextColor(.82, .88, .91) f.jauge:SetStatusBarColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
   f.jauge:SetMinMaxValues(0, math.max(1, total))
   local plein = total - libres
-  B.Tween(f.jauge, "m_v", neuf and 0 or f.jauge.m_v or plein, plein, .7, function(_, v) f.jauge:SetValue(v) end)
+  B.Tween(f.jauge, "m_v", neuf and 0 or f.jauge.m_v or plein, plein, .4, function(_, v) f.jauge:SetValue(v) end)
   f.or_:SetText(B.Argent(GetMoney()))
   local h = 104 + y + 34
   f:SetHeight(h)
@@ -144,12 +145,13 @@ local function maj(_, neuf)
 end
 
 B.ModuleFenetre("sacs", function()
+  local G = B.GLACE
   f = B.Fen({ cle = "sacs", titre = "Sacs", l = LARGEUR, h = 400, point = "BOTTOMRIGHT", x = -30, y = 84, maj = B.Garde("sacs", maj),
     evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() local p = B.fenetres.perso if p then p.Rafraichit() end end,
     ferme = function() connus, ordre = nil, nil local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
   f.corps = CreateFrame("Frame", nil, f) f.corps:SetPoint("TOPLEFT", 0, -104) f.corps:SetSize(LARGEUR, 10)
-  f.jauge = B.BarreRonde(f, B.GLACE, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
+  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
   B.Recherche(f, 330, function(t) filtre = t f.Rafraichit() end):SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)
