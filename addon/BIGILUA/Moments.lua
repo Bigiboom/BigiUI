@@ -1,5 +1,5 @@
 local _, B = ...
--- Les moments : un lieu découvert, un niveau gagné, une quête finie. Un grand titre, une lame de lumière, puis plus rien.
+-- Annonces plein écran : zone découverte, niveau gagné, quête terminée.
 B.modules[#B.modules + 1] = { "moments", function()
   if not B.db.moments then return end
   local r = B.Racine("BIGILUAMoments", nil, "moments")
@@ -33,12 +33,12 @@ B.modules[#B.modules + 1] = { "moments", function()
     for _, g in ipairs(grains) do g.a, g.v, g.s = math.random() * 6.28, 120 + math.random() * 330, 6 + math.random() * 20 g:SetVertexColor(c[1], c[2], c[3]) g:SetSize(g.s, g.s) end
     f:SetAlpha(1) f:Show()
     local tient = o.tient or 2.4
-    -- Un niveau gagné est rare : le chiffre est immense, une colonne de lumière monte derrière, deux ondes partent.
+    -- Niveau gagné : grand chiffre, colonne lumineuse et deux ondes.
     local k = o.fete and 62 or 0
     grand:SetFont((B.POLICE:gsub("Medium", "Light")), o.fete and 190 or 76, "")
     -- Dans WoW, le 4e argument d'une couleur remplace SetAlpha : on colore sans lui.
     colonne:SetVertexColor(c[1], c[2], c[3]) colonne:SetAlpha(0) for _, a in ipairs(ondes) do a:SetVertexColor(c[1], c[2], c[3]) a:SetAlpha(0) end
-    -- Le titre se pose, la lame le souligne, le faisceau passe une seule fois.
+    -- Titre, trait de soulignement et faisceau.
     B.Tween(f, "m_t", 0, 1, tient + 1.3, function(_, v)
       local t = v * (tient + 1.3)
       local e, s = B.Sortie(t / .7), B.Douce((t - tient - .8) / .5)
@@ -83,7 +83,7 @@ B.modules[#B.modules + 1] = { "moments", function()
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("moments", function(_, n, a, b, c)
-    if n == "PLAYER_LEVEL_UP" then B.Moment({ haut = "Niveau", grand = tostring(a), bas = "Tu deviens plus fort.", c = B.OR, fete = true, tient = 1.9 })
+    if n == "PLAYER_LEVEL_UP" then B.Moment({ haut = "Niveau", grand = tostring(a), bas = "Niveau supérieur atteint.", c = B.OR, fete = true, tient = 1.9 })
     elseif n == "QUEST_TURNED_IN" then
       local t = C_QuestLog.GetTitleForQuestID(a)
       B.Moment({ haut = "Quête terminée", grand = t or "", bas = (b or 0) > 0 and "+" .. BreakUpLargeNumbers(b) .. " XP" or nil, c = B.OR, tient = 1.5 })

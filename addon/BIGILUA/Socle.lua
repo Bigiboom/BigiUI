@@ -100,7 +100,7 @@ function B.Cacher(f, garderEvenements)
   if f.HideBase then f:HideBase() else f:Hide() end
   f:SetParent(cache)
 end
--- Invisible mais vivant : ses boutons répondent encore aux clics relayés par le menu BIGILUA.
+-- Masqué mais actif : ses boutons reçoivent encore les clics relayés par le menu.
 local fantome = CreateFrame("Frame", nil, UIParent)
 fantome:SetAlpha(0)
 function B.Effacer(f)
@@ -117,7 +117,7 @@ local function courbe(...)
   return c
 end
 B.CRITIQUE = courbe(0, 1, .35, 1, .36, 0, 1, 0) -- 1 sous 35 % de vie
-B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chiffre n'apprend rien
+B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chiffre est masqué
 
 B.modules = {}
 local ev = CreateFrame("Frame")

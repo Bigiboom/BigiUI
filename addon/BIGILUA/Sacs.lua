@@ -1,5 +1,5 @@
 local _, B = ...
--- Sacs : tes affaires rangées par usage, en rangées. Aucune case vide, une jauge dit la place qui reste.
+-- Sacs : objets regroupés par usage, sans case vide. Une jauge indique la place restante.
 -- Les tuiles viennent du modèle officiel : utiliser, vendre, déposer marche aussi en combat.
 local LT, HT, PAS, RANG, COL, LARGEUR = 50, 50, 58, 58, 9, 540
 local FAMILLES = { "Équipement", "Consommables", "Quête", "Matériaux", "Divers", "À vendre", "Clés" }
@@ -22,7 +22,7 @@ local function case(sac, i)
   if b.GetNormalTexture and b:GetNormalTexture() then b:GetNormalTexture():SetAlpha(0) end
   b.vue = B.Case(b, LT)
   b.vue:SetPoint("CENTER")
-  -- Un fond neutre et un simple trait de rareté : les couleurs des icônes cessent de se disputer.
+  -- Fond neutre et trait de rareté.
   b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil) b.vue.calme = .34
   b.trait = B.Bord(b.vue, 8, .82, .94, 1, 1) b.trait:SetAlpha(0)
   b.halo = B.Lumiere(b, "lueur", 110, 110, B.GLACE, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)

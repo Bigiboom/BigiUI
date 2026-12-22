@@ -1,4 +1,4 @@
-# Usage : python -B tests/test_addon.py <dossier pylua de BigiTools> <doc API>. Joue une partie complète avec le vrai code de l'addon.
+# Usage : python -B tests/test_addon.py <dossier pylua de BigiTools> <doc API>. Exécute l'addon dans le simulateur.
 import sys, re, time, pathlib
 
 sys.stdout.reconfigure(encoding="utf-8")

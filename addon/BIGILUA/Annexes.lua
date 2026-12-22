@@ -1,5 +1,5 @@
 local _, B = ...
--- Ce que le jeu accrochait aux cadres que BIGILUA remplace : descendre d'un vol ou d'un véhicule, totems, poisons et huiles d'arme, humeur du familier.
+-- Éléments rattachés aux cadres Blizzard remplacés : sortie de vol ou de véhicule, totems, enchantements d'arme temporaires, humeur du familier.
 B.modules[#B.modules + 1] = { "annexes", function()
   local r = B.Racine("BIGILUAAnnexes", "tailleCadres", "annexes")
   B.Poignee("annexes", "Totems et enchantements d'arme", r, "BOTTOMRIGHT", -430, 356, 6 * 42, 38)
@@ -31,7 +31,7 @@ B.modules[#B.modules + 1] = { "annexes", function()
         -- En combat le jeu peut cacher ces valeurs à l'addon : il les affiche alors lui-même.
         if connu then c.c.Met(image) c:SetAlpha(1) else c.c.i:SetTexture(image) c.c.i:SetAlpha(1) c:SetAlphaFromBoolean(a, 1, 0) end
         if B.Connu(debut) and B.Connu(duree) then if duree > 0 then c.cd:SetCooldown(debut, duree) else c.cd:Clear() end elseif GetTotemDuration and c.cd.SetCooldownFromDurationObject then local o = GetTotemDuration(i) if o then c.cd:SetCooldownFromDurationObject(o) end end
-        -- Le jeu sait écrire ce temps même quand l'addon n'a pas le droit de le lire.
+        -- SetFormattedText accepte une valeur secrète, l'addon n'a pas à la lire.
         local reste = GetTotemTimeLeft and GetTotemTimeLeft(i)
         if reste ~= nil then c.t:SetFormattedText("%.0f s", reste) else c.t:SetText("") end
         if B.Connu(reste) and reste < 10 then c.t:SetTextColor(1, .54, .5) else c.t:SetTextColor(.86, .91, .94) end
@@ -50,7 +50,7 @@ B.modules[#B.modules + 1] = { "annexes", function()
         if B.Connu(x[2]) then
           local s = (x[2] or 0) / 1000
           c.t:SetText(s >= 60 and math.ceil(s / 60) .. " min" or math.ceil(s) .. " s")
-          -- La dernière minute se remarque.
+          -- Dernière minute en rouge.
           if s < 60 then c.t:SetTextColor(1, .54, .5) else c.t:SetTextColor(.86, .91, .94) end
         end
         c:Show()
@@ -64,7 +64,7 @@ B.modules[#B.modules + 1] = { "annexes", function()
   e:SetScript("OnEvent", maj)
   C_Timer.NewTicker(1, maj)
 
-  -- Descendre : la commande vivait dans la barre du jeu.
+  -- Sortie de vol ou de véhicule : le bouton d'origine dépend de MainActionBar, masquée.
   local v = B.Racine("BIGILUADescendre", "tailleLames", "descendre")
   B.Poignee("descendre", "Descendre", v, "BOTTOM", 0, 300, 200, 44)
   local d
@@ -86,14 +86,14 @@ B.modules[#B.modules + 1] = { "annexes", function()
     local COULEURS = { { 1, .38, .32 }, { 1, .8, .36 }, { .5, .92, .56 } }
     local h = CreateFrame("Frame", nil, p) h:SetSize(24, 24) h:SetPoint("RIGHT", p, "LEFT", -6, 0) h:SetFrameLevel(p:GetFrameLevel() + 6)
     h.i = B.Image(h, "rond", 13, "OVERLAY") h.i:SetPoint("CENTER") h.l = B.Lumiere(h, "lueur", 40, 40, { 1, 1, 1 }, .5, "ARTWORK") h.l:SetPoint("CENTER") h:Hide()
-    -- Content : une pastille suffit. Sinon c'est écrit, pour penser à le nourrir.
+    -- Texte affiché seulement si le familier est mécontent.
     h.t = B.Texte(h, 15, "RIGHT", "SemiBold") h.t:SetPoint("RIGHT", h, "LEFT", -2, 0)
     local function humeur()
       local n = C_PetInfo.GetPetHappiness()
       local _, chasseur = HasPetUI()
       local c = B.Connu(n) and chasseur and COULEURS[n]
       h:SetShown(c and true or false)
-      -- Le cadre du familier s'efface au repos ; l'alerte, elle, reste.
+      -- L'alerte reste visible quand le cadre du familier est masqué.
       if c then h:SetParent(n < 3 and p:GetParent() or p) h:SetFrameLevel(p:GetFrameLevel() + 6) h.t:SetText(n < 3 and (n == 1 and "Mécontent, à nourrir" or "À nourrir") or "") h.t:SetTextColor(c[1], c[2], c[3]) h.n = n h.i:SetVertexColor(c[1], c[2], c[3]) h.l:SetVertexColor(c[1], c[2], c[3]) end
     end
     h:EnableMouse(true)

@@ -22,7 +22,7 @@ B.ModuleFenetre("groupes", function()
         l[#l + 1] = { id = a, nom = i.shortName ~= "" and i.shortName or i.fullName, bas = bas, haut = haut, places = i.maxNumPlayers, bon = moi >= bas and (haut == 0 or moi <= haut + 2), ordre = i.orderIndex or 0 }
       end
     end
-    -- Ce qui est à ta portée d'abord.
+    -- Destinations accessibles au niveau du joueur en premier.
     table.sort(l, function(a, b) if a.bon ~= b.bon then return a.bon end if a.bas ~= b.bas then return a.bas < b.bas end return a.nom < b.nom end)
     return l
   end
@@ -42,11 +42,11 @@ B.ModuleFenetre("groupes", function()
           TANK = n.TANK or 0, HEALER = n.HEALER or 0, DAMAGER = (n.DAMAGER or 0) + (n.NOROLE or 0), amis = (r.numBNetFriends or 0) + (r.numCharFriends or 0) + (r.numGuildMates or 0) }
       end
     end
-    -- Ce que tu as coché d'abord ; le jeu renvoie parfois aussi d'autres destinations.
+    -- Destinations cochées en premier : la recherche du jeu peut en renvoyer d'autres.
     for _, d in ipairs(l) do d.voulu = next(prises) == nil or false for _, a in ipairs(d.acts_) do if prises[a] then d.voulu = true end end end
     table.sort(l, function(a, b) if a.voulu ~= b.voulu then return a.voulu end if a.amis ~= b.amis then return a.amis > b.amis end return a.age < b.age end)
-    -- Une marche entre ce que tu cherches et le reste.
-    for k, d in ipairs(l) do if not d.voulu then table.insert(l, k, { marche = k == 1 and "Rien pour ta sélection. À côté :" or "Autres propositions" }) break end end
+    -- Séparateur entre les destinations cochées et les autres.
+    for k, d in ipairs(l) do if not d.voulu then table.insert(l, k, { marche = k == 1 and "Aucun groupe pour cette sélection. Autres groupes :" or "Autres propositions" }) break end end
     return l
   end
   local function attente()
@@ -72,7 +72,7 @@ B.ModuleFenetre("groupes", function()
     local n, inscrit = #choix(), L.HasActiveEntryInfo()
     f.detail:SetText(tous > 0 and tous .. (tous > 1 and " groupes" or " groupe") or "")
     f.nuit:SetAlpha(#r > 0 and .88 or .2)
-    f.vide:SetText(#r > 0 and "" or #cs == 0 and "La recherche de groupe n'est pas ouverte à ton personnage." or muet() and "Le jeu cache les groupes pendant un combat de boss." or cherche and "Recherche…" or message ~= "" and message or "Choisis une ou plusieurs destinations,\npuis cherche.")
+    f.vide:SetText(#r > 0 and "" or #cs == 0 and "La recherche de groupe n'est pas accessible à ce personnage." or muet() and "Le jeu cache les groupes pendant un combat de boss." or cherche and "Recherche…" or message ~= "" and message or "Choisissez une ou plusieurs destinations,\npuis lancez la recherche.")
     f.lancer.t:SetText(n > 1 and "Chercher (" .. n .. ")" or n == 1 and "Chercher" or "Tout chercher")
     f.proposer.t:SetText(inscrit and "Retirer mon annonce" or "Proposer mon groupe")
     f.proposer.eteint = not inscrit and n == 0 f.proposer.Peint()
@@ -87,7 +87,7 @@ B.ModuleFenetre("groupes", function()
   end
   f = B.Fen({ cle = "groupes", titre = "Groupes", scene = "plein", maj = B.Garde("groupes", maj), evs = { "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "LFG_LIST_AVAILABILITY_UPDATE", "UPDATE_BATTLEFIELD_STATUS", "GROUP_ROSTER_UPDATE", "LFG_LIST_ROLE_UPDATE" },
     ouvre = function() L.RequestAvailableActivities() local r = C_LFGListRoles.GetRoles() if r then roles = { tank = r.tank, healer = r.healer, dps = r.dps } end end })
-  -- Les rôles : trois faisceaux qu'on allume.
+  -- Choix des rôles.
   local br = f.Bloc(420, 190, "TOPLEFT", 1380, -84, { dx = 60, delai = .08, prof = -12 })
   f.roles = {}
   for k, x in ipairs(ROLES) do
@@ -117,7 +117,7 @@ B.ModuleFenetre("groupes", function()
     r.v:SetAlpha(prises[d.id] and 1 or 0) if prises[d.id] then r.fond:SetVertexColor(G[1], G[2], G[3], .32) else r.fond:SetVertexColor(.04, .055, .075, .7) end
   end, 1, 6, "droit")
   f.acts:SetPoint("TOPLEFT")
-  -- Les groupes : chaque place prise est une lame allumée de la couleur du rôle.
+  -- Liste des groupes : une pastille par place, de la couleur du rôle.
   local bl = f.Bloc(850, 620, "TOPLEFT", 960, -290, { duree = .3, prof = -8 })
   f.liste = B.Liste(bl, 850, 600, 88, function(r)
     r.titre_ = B.Texte(r, 26, "LEFT", "Light") r.titre_:SetPoint("BOTTOMLEFT", 26, 12) r.titre_:SetTextColor(.86, .91, .94)
@@ -141,12 +141,12 @@ B.ModuleFenetre("groupes", function()
     local k = 0
     for _, x in ipairs(ROLES) do for _ = 1, d[x[1]] do k = k + 1 if r.p[k] then r.p[k].x:SetVertexColor(x[4][1], x[4][2], x[4][3], 1) r.p[k].i:SetTexture(B.IMG .. x[3]) r.p[k].i:SetVertexColor(.03, .04, .06, 1) end end end
     for i = 1, 5 do r.p[i]:SetShown(not grand) if i > k then r.p[i].x:SetVertexColor(.72, .82, .88, .34) r.p[i].i:SetVertexColor(1, 1, 1, 0) end end
-    -- Ce qui manque, en toutes lettres ; en doré si tu peux y prendre une place.
+    -- Rôles manquants, en doré si le rôle du joueur est recherché.
     local t, h, g = d.TANK == 0, d.HEALER == 0, 3 - d.DAMAGER
-    local toi = t and roles.tank or h and roles.healer or g > 0 and roles.dps
+    local recherche = t and roles.tank or h and roles.healer or g > 0 and roles.dps
     local m = {} if t then m[1] = "1 tank" end if h then m[#m + 1] = "1 soin" end if g > 0 then m[#m + 1] = g .. " dégâts" end
     r.q:SetText(grand and "" or #m == 0 and "Complet" or d.membres == 1 and "Joueur disponible" or "Cherche " .. table.concat(m, ", "))
-    if toi then r.q:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else r.q:SetTextColor(.78, .84, .88) end
+    if recherche then r.q:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else r.q:SetTextColor(.78, .84, .88) end
     r.b.t:SetText(d.membres == 1 and not IsInGroup() and "Inviter ce joueur" or "Contacter")
   end, 1, 10, "droit")
   f.liste:SetPoint("TOPLEFT")
@@ -168,14 +168,14 @@ B.ModuleFenetre("groupes", function()
     L.CreateListing({ activityIDs = choix(), newPlayerFriendly = false, generalPlaystyle = Enum.LFGEntryGeneralPlaystyle.None, voiceMode = Enum.LFGVoiceMode and Enum.LFGVoiceMode.None or 0 })
   end) f.proposer:SetPoint("LEFT", 232, 0)
   f.etat = B.Texte(bb, 18, "LEFT") f.etat:SetPoint("LEFT", 496, 0)
-  -- Pendant la recherche, une lame de lumière balaie la liste.
+  -- Indicateur de recherche en cours.
   f.balaie = B.Lumiere(bl, "rayon", 420, 800, G, 1, "OVERLAY", 5) f.balaie:SetAlpha(0)
   B.Origine(f, LFDMicroButton)
   local e = CreateFrame("Frame")
   e:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED") e:RegisterEvent("LFG_LIST_SEARCH_FAILED")
   e:SetScript("OnEvent", B.Garde("groupes", function(_, n)
     cherche = false
-    message = n == "LFG_LIST_SEARCH_FAILED" and "La recherche a échoué. Attends quelques secondes et recommence." or "Aucun groupe pour l'instant.\nPropose le tien."
+    message = n == "LFG_LIST_SEARCH_FAILED" and "La recherche a échoué. Réessayez dans quelques secondes." or "Aucun groupe pour l'instant.\nVous pouvez proposer le vôtre."
     if f.temoin:IsShown() then maj(nil, "res") end
   end))
 end)

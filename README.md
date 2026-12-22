@@ -1,73 +1,71 @@
 # BigiUI
 
-Une interface complète pour **World of Warcraft: Forever**, pensée pour donner l'impression de jouer à un autre jeu. En jeu, l'addon s'appelle **BIGILUA**.
+Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît en jeu sous le nom **BIGILUA**.
 
 ![Démonstration](docs/demo.gif)
 
-[Voir la vidéo complète (2 min)](docs/demo.mp4)
+[Vidéo complète (2 min)](docs/demo.mp4)
 
-> Ces images viennent du simulateur du projet, pas du jeu : décor flouté, personnages provisoires, icônes tirées au hasard. En jeu, ce sont tes vrais personnages et tes vrais objets.
+> Images produites par le simulateur du projet. Le décor est flouté, les personnages et les icônes sont provisoires. En jeu, l'addon affiche les modèles et les objets réels.
 
-## Ce que ça change
+## Fonctionnalités
 
-| Écran | Ce que tu vois |
+| Écran | Contenu |
 |---|---|
-| Au repos | Presque rien. Tout s'efface, et revient avec un combat, une blessure ou la souris. |
-| Combat | Deux ailes en miroir, toi et ta cible, au-dessus de tes sorts en lames. Vie et mana chiffrées. |
-| Personnage | Ton héros en 3D dans le lieu de sa spécialité. Chaque emplacement est écrit. Un fil relie chaque objet à l'endroit du corps où il se porte. |
-| Talents | Un paysage par spécialité : le volcan du Feu, les cristaux des Arcanes, la glace du Givre. Survoler un talent éclaire le chemin qui y mène. |
-| Messages privés | De vraies fenêtres de discussion : onglets, historique, recherche, liens à copier. Elles ne prennent jamais la main pendant que tu joues. |
-| Grimoire | Un livre ouvert, dont les pages se tournent. |
-| Quêtes | Un avis épinglé sur la carte. |
-| Marchand, maître | Le personnage se tient devant toi, l'objet acheté vole vers ton sac. |
-| Sacs, banque | Rangés par usage. Un clic droit passe un objet de l'un à l'autre, et le même objet s'éclaire des deux côtés. |
-| Courrier | La lettre se déplie dans la lumière. « Tout ramasser », en haut, dit ce qui t'attend et vide la boîte, sans jamais payer un contre remboursement. |
-| Métiers | Chaque métier a son atelier : la couture devant sa fenêtre ronde, l'alchimie et son chaudron, la forge. Les composants tournent autour de l'objet et l'alimentent quand tu le fabriques. |
-| Groupes | Tu allumes ton rôle, tu choisis tes donjons, et chaque groupe dit le rôle qui lui manque. |
-| Amis, guilde, raid | Une étoile par joueur connecté. |
-| Collections | Ta monture ou ta mascotte en grand, au centre. |
-| Petits rappels | Totems, poisons et huiles d'arme avec leur temps restant, humeur du familier, bouton pour descendre d'un vol ou d'un véhicule. |
-| Pause (Échap) | Ton personnage, l'heure, et quelques mots. |
-| Butin | Plus l'objet est rare, plus la lumière est haute. |
-| Moments | Lieu découvert, quête finie, niveau gagné : un grand titre, puis plus rien. |
+| Combat | Cadres du joueur et de la cible, barres d'action, incantations, améliorations et affaiblissements, barres de vie des ennemis, dégâts |
+| Groupe et raid | Vie, ressource, portée, effets et appel de raid |
+| Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
+| Grimoire | Sorts classés par école, recherche, glisser vers les barres |
+| Talents | Trois arbres sur un écran, prérequis mis en évidence, validation ou annulation avant application |
+| Quêtes | Journal, suivi, partage, dialogues et récompenses des PNJ |
+| Métiers | Recettes, composants en sac et requis, fabrication en série |
+| Sacs et banque | Objets regroupés par usage, recherche, dépôt et retrait par clic droit |
+| Courrier | Lecture, envoi, ramassage de toute la boîte en un clic (hors contre-remboursement) |
+| Marchand et maître | Achat, rachat, réparation, vente des objets gris, apprentissage groupé |
+| Groupes | Recherche par destination et par rôle, création d'annonce |
+| Social | Amis, guilde, raid, recherche de joueurs, joueurs ignorés |
+| Messages privés | Fenêtres à onglets, historique, recherche, copie des liens |
+| Collections | Montures, mascottes et jouets |
+| Rappels | Totems, enchantements d'arme temporaires, humeur du familier, sortie de vol ou de véhicule |
 
-Chaque écran a son propre lieu : forge, bibliothèque, salle du coffre, camp de nuit… Il y vit quelque chose : braises, lettres au vent, oiseaux, éclairs. La souris remue l'air.
+Hors combat, la plupart des éléments se masquent et reviennent au survol. Les cadres de groupe et de raid restent affichés. Chaque élément se déplace à la souris et les réglages se font sans commande.
 
-Il y a aussi une roue d'actions, une barre de quête, les barres de vie des ennemis et les cadres de groupe et de raid. Tout se déplace à la souris. Aucune commande à taper.
+## Installation
 
-La minicarte n'est jamais touchée. DBM, TSM et OpenMap gardent leur place.
+1. Télécharger le projet (**Code → Download ZIP**).
+2. Copier le dossier `addon/BIGILUA` dans `World of Warcraft/_forever_/Interface/AddOns/`.
+3. Lancer le jeu, ou le relancer s'il était ouvert.
 
-## Installer
+Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'option « Animations » désactive les effets.
 
-1. Télécharge le projet (**Code → Download ZIP**).
-2. Copie le dossier `addon/BIGILUA` dans `World of Warcraft/_forever_/Interface/AddOns/`.
-3. Lance le jeu, ou tape `/reload` s'il est déjà ouvert.
+## Compatibilité
 
-Les réglages s'ouvrent depuis le menu en bas à droite. L'option « Animations » coupe les effets.
+- La minicarte n'est pas modifiée.
+- DBM et OpenMap fonctionnent en parallèle.
+- TSM garde la priorité sur les métiers, le courrier et le marchand quand sa fenêtre est active. Son bouton « WoW UI » affiche BIGILUA.
+- La messagerie est désactivée si WIM est chargé.
 
-## État
+Fenêtres du jeu conservées, avec un habillage :
 
-Version 0.9.2, en développement. Les tests passent dans le simulateur ; la 0.9 n'a pas encore été jouée en vrai.
+- Hôtel des ventes, utilisé par TSM et Auctionator.
+- Échange entre joueurs, dont la saisie d'or et la validation sont réservées au jeu.
+- Garde-robe et héritage, accessibles par « Version du jeu » dans Collections.
+- Menu du jeu en combat, que les addons ne peuvent pas fermer.
 
-Si l'addon **WIM** est actif, la messagerie de BIGILUA lui laisse la place : désactive WIM pour l'essayer.
+## État du projet
 
-Ce qui garde la fenêtre du jeu, habillée aux couleurs de l'addon :
+Version 0.9.3, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
-- **Hôtel des ventes** : TSM et Auctionator s'installent dans cette fenêtre, la remplacer les casserait.
-- **Échange entre joueurs** : le jeu interdit aux addons d'y saisir de l'or et de valider.
-- **Garde-robe et héritage** : accessibles par « Version du jeu » dans Collections.
-- **Menu du jeu en combat** : le jeu interdit alors de fermer ses fenêtres.
-
-## Développer
+## Développement
 
 ```
-python outils/images.py                      # redessine les images de l'addon
-python outils/decors.py                      # repeint les paysages
-python tests/film.py tout <dossier>          # filme l'addon dans le faux client
-python tests/test_addon.py <pylua> <doc API> # joue une partie complète
+python outils/images.py                      # génère les images de l'addon
+python outils/decors.py                      # génère les décors
+python tests/film.py tout <dossier>          # produit les vidéos avec le simulateur
+python tests/test_addon.py <pylua> <doc API> # lance les tests
 ```
 
-Il faut Python, `lupa`, `numpy`, `Pillow` et `ffmpeg`. Deux choses ne sont pas distribuées parce qu'elles appartiennent à Blizzard : la documentation de l'API (`BIGILUA_DOC`) et les icônes du jeu, à placer dans `maquettes/icones` pour les rendus.
+Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. La documentation de l'API (`BIGILUA_DOC`) et les icônes du jeu (`maquettes/icones`) appartiennent à Blizzard et ne sont pas distribuées avec le projet.
 
 ## Licence
 

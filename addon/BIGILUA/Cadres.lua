@@ -1,5 +1,5 @@
 local _, B = ...
--- Ton cadre et ta cible : deux ailes posées au-dessus des lames. Tout le combat se lit en un seul bloc, le centre de l'écran reste libre.
+-- Cadres du joueur et de la cible, placés au-dessus des barres d'action pour laisser le centre de l'écran libre.
 local L, H, BAS, ECART = 330, 84, 228, 152
 local cadres, marque = {}, nil
 local ELITE = { elite = "élite", rare = "rare", rareelite = "rare élite", worldboss = "boss" }
@@ -109,7 +109,7 @@ local function couleur(u)
   return .3, .72, .4
 end
 B.Couleur = couleur
--- Vie illisible hors combat : on ne montre pas pour rien, sinon le cadre resterait affiché tout le temps.
+-- Vie secrète hors combat : comptée comme pleine, sinon le cadre resterait affiché en permanence.
 local function blesse(v, m)
   if issecretvalue(v) or issecretvalue(m) then
     if not InCombatLockdown() then B.Note("vie hors combat", "secrète : comptée comme pleine") end
@@ -170,7 +170,7 @@ local function incante(c)
   c.temps:SetDuration(d)
   c.tsort:SetText(titre)
   c.isort:SetTexture(icone)
-  -- Gris : impossible à interrompre. Le jeu décide, l'addon n'a pas le droit de lire la réponse.
+  -- Gris : sort non interruptible. Valeur secrète, appliquée par le jeu sans être lue.
   if bloque == nil then c.gris:SetAlpha(0) else c.gris:SetAlphaFromBoolean(bloque, 1, 0) end
 end
 B.Incante = incante
@@ -212,9 +212,9 @@ local function cadre(vue, sec, unite, cote)
   c:SetSize(L, H)
   c:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", vue, "BOTTOM", cote * ECART, BAS)
   c:SetAlpha(0)
-  -- Pas de boîte : deux lames et un nom. Une ombre douce suffit à les détacher du décor.
+  -- Cadre sans fond : deux barres, un nom et une ombre portée.
   B.Ombre(c, .42)
-  -- Deux ailes : ton cadre et celui de la cible se répondent en miroir. Le grand chiffre est côté combat, le nom à l'extérieur.
+  -- Joueur et cible en miroir : valeur de vie vers le centre, nom vers l'extérieur.
   local lui = cote > 0
   local dedans, dehors, sens = lui and "LEFT" or "RIGHT", lui and "RIGHT" or "LEFT", lui and -1 or 1
   -- Pastille de couleur : classe, ou humeur de la cible.
@@ -240,7 +240,7 @@ local function cadre(vue, sec, unite, cote)
   c.passe = B.Reflet(c.vie, L, 26, c.vie.masque)
   c.flash = CreateFrame("Frame", nil, c.vie) c.flash:SetAllPoints() c.flash:SetFrameLevel(c.vie:GetFrameLevel() + 2) c.flash.miroir = lui c.flash:SetSize(L, 26)
   B.Lamelle(c.flash, 1, 1, 1, 1, "OVERLAY") c.flash:SetAlpha(0)
-  -- Vie basse : la barre passe au rouge et respire.
+  -- Vie basse : barre rouge avec pulsation.
   c.pouls = CreateFrame("Frame", nil, c.vie)
   c.pouls:SetAllPoints()
   c.alerte = c.pouls:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -249,7 +249,7 @@ local function cadre(vue, sec, unite, cote)
   c.alerte:AddMaskTexture(c.vie.masque) c.alerte:AddMaskTexture(c.vie.bout)
   c.alerte:SetAlpha(0)
   if cote < 0 then
-    -- Vie critique : le rouge monte des bords de l'écran, sans jamais couvrir le centre.
+    -- Vie critique : voile rouge sur les bords de l'écran.
     local d = CreateFrame("Frame", nil, UIParent) d:SetAllPoints(UIParent) d:SetFrameStrata("BACKGROUND") d:SetAlpha(.34)
     c.danger = B.Lumiere(d, "danger", 1, 1, { .85, .2, .16 }, 1, "BACKGROUND") c.danger:ClearAllPoints() c.danger:SetAllPoints(d) c.danger:SetAlpha(0)
   end
@@ -314,9 +314,9 @@ B.modules[#B.modules + 1] = { "cadres", function()
   local vue, vue2 = B.Racine("BIGILUACadres", "tailleCadres", "joueur"), B.Racine("BIGILUACadreCible", "tailleCadres", "cible")
   local moi = cadre(vue, B.Racine("BIGILUACadresClic", "tailleCadres", "joueur"), "player", -1)
   local lui = cadre(vue2, B.Racine("BIGILUACadreCibleClic", "tailleCadres", "cible"), "target", 1)
-  B.Poignee("joueur", "Ton cadre", vue, "BOTTOMRIGHT", -ECART, BAS, L, H)
+  B.Poignee("joueur", "Cadre du joueur", vue, "BOTTOMRIGHT", -ECART, BAS, L, H)
   B.Poignee("cible", "Cadre de la cible", vue2, "BOTTOMLEFT", ECART, BAS, L, H)
-  -- Ton incantation : entre les deux cadres, juste sous ton personnage.
+  -- Incantation du joueur, centrée entre les deux cadres.
   local z = B.Racine("BIGILUAIncantation", "tailleCadres", "incantation")
   local lance = CreateFrame("Frame", nil, z)
   lance.unite = "player"
@@ -324,15 +324,15 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance:SetPoint("BOTTOM", z, "BOTTOM", 0, BAS + H)
   B.BarreSort(lance, 280, 22, 15, 0)
   lance.sort:SetStatusBarColor(.36, .74, .86)
-  -- Une seule lame fine au centre, le nom posé dessus.
+  -- Barre fine, nom du sort au-dessus.
   lance.sort:ClearAllPoints() lance.sort:SetPoint("BOTTOM", z, "BOTTOM", 0, BAS + 22) lance.sort:SetSize(276, 11)
   lance.isort:ClearAllPoints() lance.isort:SetPoint("BOTTOMLEFT", lance.sort, "TOPLEFT", 6, 5) lance.isort:SetSize(26, 26)
   lance.tsort:ClearAllPoints() lance.tsort:SetPoint("LEFT", lance.isort, "RIGHT", 8, 0)
   lance.ttemps:ClearAllPoints() lance.ttemps:SetPoint("BOTTOMRIGHT", lance.sort, "TOPRIGHT", 0, 7)
-  B.Poignee("incantation", "Ton incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
+  B.Poignee("incantation", "Incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
   local m = CreateFrame("Frame")
   for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end
-  m:SetScript("OnEvent", B.Garde("ton incantation", function() B.Incante(lance) end))
+  m:SetScript("OnEvent", B.Garde("incantation du joueur", function() B.Incante(lance) end))
   B.Garde("buffs du joueur", function()
     auras(moi, "player", true, { { filtre = "HARMFUL", taille = 30, max = 7 } })
     auras(repli(moi, -9), "player", false, { { filtre = "HELPFUL", taille = 32, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L })
@@ -341,7 +341,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
     B.Note("buffs du joueur", "en place")
   end)()
   B.Garde("buffs de la cible", function()
-    -- Tes propres effets d'abord, en grand ; ceux des autres ensuite, en petit.
+    -- Effets du joueur en premier et en grand, ceux des autres ensuite.
     auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = 30, max = 8 }, { filtre = "HARMFUL|!PLAYER", taille = 22, max = 12 } })
     auras(repli(lui, -36), "target", false, { { filtre = "HELPFUL", taille = 32, max = 24 } }, false, { "TOPLEFT", "TOPLEFT", 4, -5, L })
     B.Note("buffs de la cible", "en place")
@@ -376,7 +376,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   end))
   vue:SetScript("OnUpdate", B.Garde("dessin des cadres", function(_, dt)
     local cible = UnitExists("target")
-    -- Hors combat le cadre s'efface ; il revient à l'approche de la souris, ou s'il te manque de la vie ou du mana.
+    -- Masqué hors combat. Réaffiché au survol, ou si la vie ou le mana ne sont pas pleins.
     local actif = cible or InCombatLockdown() or moi.survol or moi.blesse or moi.vide or moi:IsMouseOver(110, -130, -90, 60)
     B.actif = actif
     local occupe = B.Occupe()
@@ -388,7 +388,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
       local but = occupe and 0 or c == lui and (cible and 1 or 0) or actif and 1 or B.db.cadreFixe and .8 or 0
       c.o = B.Vers(c.o, but, dt, but > c.o and 14 or 4)
       c:SetAlpha(c.o)
-      -- La cible arrive en glissant depuis le combat ; ton cadre monte de quelques pixels.
+      -- Animation d'entrée : la cible glisse depuis le centre, le joueur monte de quelques pixels.
       if c.o ~= c.vu then c.vu = c.o c:SetPoint(c == moi and "BOTTOMRIGHT" or "BOTTOMLEFT", c == moi and vue or vue2, "BOTTOM", c == moi and -ECART or ECART - 26 * (1 - c.o), BAS - (c == moi and 14 * (1 - c.o) or 0)) end
       c.flash:SetAlpha(math.max(0, 1 - (GetTime() - c.eclat) / .3) ^ 2 * .35)
       c.pouls:SetAlpha(.72 + .28 * math.cos(GetTime() * 5))

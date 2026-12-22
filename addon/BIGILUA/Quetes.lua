@@ -125,7 +125,7 @@ local function objets(liste)
     if o[1] ~= "required" and utilisable == false then c.i:SetVertexColor(1, .35, .3) end
     local pris = o[1] == "choice" and choix == o[2]
     if pris then c.fond:SetVertexColor(.557, .863, .91, .4) else c.fond:SetVertexColor(1, 1, 1, .06) end
-    -- Ce que tu reçois de toute façon est séparé de ce qu'il faut choisir.
+    -- Récompenses garanties séparées des récompenses au choix.
     if i > 1 and o[1] ~= liste[i - 1][1] then x = x + 22 end
     if x + 200 > L - 24 then x, y = 0, y + 42 end
     c:ClearAllPoints()
@@ -150,7 +150,7 @@ local function recompenses()
     local i = C_QuestInfoSystem.GetQuestRewardSpellInfo(GetQuestID(), s)
     if i and i.name then t[#t + 1] = "Sort : " .. i.name end
   end
-  if n > 1 then t[#t + 1] = mode == "rendre" and "Clique l'objet que tu veux" or "Un objet au choix parmi " .. n end
+  if n > 1 then t[#t + 1] = mode == "rendre" and "Cliquez sur l'objet voulu" or "Un objet au choix parmi " .. n end
   f.gain.plein = #t > 0
   f.gain:SetText(table.concat(t, "     "))
   objets(l)
@@ -189,7 +189,7 @@ local function rendre()
   if n == 1 then choix = 1 end
   pose(GetTitleText(), niveauQuete(), "Terminée. " .. net(recit), .65, .95, .7)
   recompenses()
-  if n > 1 and choix == 0 then boutons("Choisis un objet", nil, "Plus tard")
+  if n > 1 and choix == 0 then boutons("Choisissez un objet", nil, "Plus tard")
   elseif cout > 0 and not paye then boutons("Terminer", function() paye = true f.maj() end, "Plus tard")
   else boutons(cout > 0 and "Payer " .. argent(cout) or "Terminer", function() GetQuestReward(choix) end, "Plus tard") end
 end
@@ -320,7 +320,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   f:SetScript("OnUpdate", function(_, dt)
     f.o = B.Vers(f.o, f.but, dt, 16)
     f:SetAlpha(f.o)
-    -- Elle descend du bord et se pose.
+    -- Animation d'entrée depuis le haut.
     f:ClearAllPoints()
     f:SetPoint("TOP", 0, -14 + 26 * (1 - f.o))
     if f.but == 0 and f.o < .03 then attente = nil mode = nil f:Hide() end

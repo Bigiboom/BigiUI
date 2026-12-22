@@ -1,6 +1,6 @@
 local _, B = ...
--- Personnage : une scène. Ton héros debout dans la lumière, son équipement en cascade nommée, ses chiffres en grand.
--- Chaque emplacement connaît l'endroit du corps où il se porte : un fil de lumière les relie au survol.
+-- Personnage : modèle 3D, équipement avec nom des emplacements, caractéristiques.
+-- Au survol, un trait relie l'emplacement à la partie du corps concernée.
 local EMPLACEMENTS = {
   { "HeadSlot", "Tête", .5, .1 }, { "NeckSlot", "Cou", .5, .19 }, { "ShoulderSlot", "Épaules", .64, .22 }, { "BackSlot", "Dos", .6, .36 }, { "ChestSlot", "Torse", .5, .32 },
   { "WristSlot", "Poignets", .69, .44 }, { "HandsSlot", "Mains", .71, .5 }, { "WaistSlot", "Taille", .5, .47 }, { "LegsSlot", "Jambes", .55, .66 }, { "FeetSlot", "Pieds", .56, .9 }, false,
@@ -12,7 +12,7 @@ local HONNEUR = 2800
 local HL, PAS = 36, 40
 local f, objets, brouillon, fil = nil, {}, nil, nil
 
--- Le fil : de la lamelle au corps, avec un point qui bat à l'arrivée.
+-- Trait de liaison, terminé par un point.
 local function relie(b)
   if not B.db.anims then return end
   local z = f.heros
@@ -40,7 +40,7 @@ local function poseCase(e)
   B.Masque(b, false, b.fond)
   b.c = B.Case(b, 42, HL)
   b.c:SetPoint("LEFT")
-  -- L'emplacement est écrit : on trouve sa tête ou son anneau sans deviner.
+  -- Nom de l'emplacement.
   b.lieu_ = B.Texte(b, 16, "LEFT") b.lieu_:SetPoint("LEFT", 56, 0) b.lieu_:SetSize(104, 20) b.lieu_:SetWordWrap(false) b.lieu_:SetText(e[2]) b.lieu_:SetTextColor(.62, .69, .74)
   b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 166, 0) b.t:SetSize(250, 23) b.t:SetWordWrap(false)
   b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.82, .88, .91)
@@ -48,7 +48,7 @@ local function poseCase(e)
   b.usure:SetSize(60, 3)
   b.usure:SetPoint("BOTTOMLEFT", 164, 2)
   b:RegisterForClicks("LeftButtonUp")
-  -- Sous les chiffres : lire un objet ne cache ni la liste, ni les caractéristiques.
+  -- Infobulle sous les caractéristiques, pour ne masquer aucune liste.
   local function bulle() GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1416, 56) if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() end
   local function prend() if not HandleModifiedItemClick(GetInventoryItemLink("player", id)) then PickupInventoryItem(id) end end
   b:HookScript("OnEnter", function()
@@ -244,7 +244,7 @@ B.ModuleFenetre("personnage", function()
   f.heros = B.Modele(bh, 620, 760, "player") f.heros:SetPoint("BOTTOM", 0, 56)
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
   f.heros.x, f.heros.y = 110, -214
-  -- À l'ouverture, une tranche de lumière traverse le héros et le révèle.
+  -- Animation d'apparition du modèle.
   local jour = CreateFrame("Frame", nil, bh) jour:SetAllPoints(f.heros) jour:SetFrameLevel(f.heros:GetFrameLevel() + 6)
   local fin_, brume = B.Lumiere(jour, "rayon", 700, 960, { 1, 1, 1 }, 1, "OVERLAY"), B.Lumiere(jour, "lueur", 620, 1000, G, 1, "OVERLAY")
   fin_:SetAlpha(0) brume:SetAlpha(0)
@@ -315,7 +315,7 @@ B.ModuleFenetre("personnage", function()
   for i, e in ipairs({ 6, 1.6 }) do local l = fil:CreateLine(nil, "OVERLAY") l:SetThickness(e) l:SetColorTexture(G[1], G[2], G[3], i == 1 and .16 or .95) fil.l[i] = l end
   fil.p = B.Lumiere(fil, "point", 46, 46, G, 1, "OVERLAY")
   fil:SetScript("OnUpdate", function() if fil.b then local s = 44 + 10 * math.sin(GetTime() * 7) fil.p:SetSize(s, s) end end)
-  -- Un objet équipé se matérialise : un éclat de sa couleur part de la lamelle, touche le corps, trois anneaux s'ouvrent.
+  -- Animation d'équipement, de la couleur de rareté de l'objet.
   local g = CreateFrame("Frame", nil, f) g:SetAllPoints() g:SetFrameLevel(f:GetFrameLevel() + 19)
   local grain, tache, anneaux = B.Lumiere(g, "point", 60, 60, G, 1, "OVERLAY"), B.Lumiere(g, "lueur", 10, 10, G, 1, "OVERLAY"), {}
   for i = 1, 3 do anneaux[i] = B.Lumiere(g, "orbitefuite", 10, 10, G, 1, "OVERLAY", i) anneaux[i]:SetAlpha(0) end

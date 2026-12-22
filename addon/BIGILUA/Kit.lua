@@ -1,5 +1,5 @@
 local _, B = ...
--- Le langage visuel de BIGILUA. Forme signature : la lamelle, coupée à 12 degrés. Pas de fenêtres : des scènes posées sur le monde.
+-- Bibliothèque graphique commune : formes, animations, listes, champs et fenêtres. Forme de base : la lamelle, coupée à 12 degrés.
 B.FOND = { .05, .072, .095 }
 B.OR = { .914, .741, .467 }
 B.PENTE = math.tan(math.rad(12))
@@ -420,7 +420,7 @@ function B.Case(p, l, h)
   c.pq = c:CreateTexture(nil, "OVERLAY", nil, 0) c.pq:SetTexture(B.IMG .. "fuite") c.pq:SetTexCoord(1, 0, 0, 1) c.pq:SetPoint("BOTTOMRIGHT") c.pq:SetSize(l * .7, 20) c.pq:SetVertexColor(.01, .015, .02, .9) c.pq:AddMaskTexture(c.m) c.pq:Hide()
   c.nb = B.Texte(c, 15, "RIGHT", "SemiBold")
   c.nb:SetPoint("BOTTOMRIGHT", oblique and -h * B.PENTE - 1 or -3, 3)
-  -- « Calme » : une grande grille d'objets baisse la voix, celui qu'on vise retrouve ses couleurs.
+  -- « Calme » : icônes atténuées dans les grandes grilles, pleine couleur au survol.
   function c.Eveil(v) if c.calme then v = math.max(0, math.min(1, v)) c.i:SetDesaturation(c.eteint and 1 or c.calme * (1 - v)) local k = .86 + .14 * v c.i:SetVertexColor(k, k, k) end end
   function c.Met(image, qualite, nb)
     c.i:SetTexture(image)
@@ -518,7 +518,7 @@ B.fenetres = {}
 local decor
 local ORDRE = { "perso", "grimoire", "talents", "journal", "metiers", "groupes", "social", "collections" }
 local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes", "Métiers", "Groupes", "Social", "Collections" }
--- Le décor commun : le monde s'assombrit, un faisceau passe, des poussières flottent, la navigation reste en place d'un écran à l'autre.
+-- Décor commun aux écrans plein format : assombrissement, particules et barre de navigation.
 local function construitDecor()
   local r = B.Racine("BIGILUADecor")
   decor = CreateFrame("Frame", nil, r)
@@ -550,7 +550,7 @@ local function construitDecor()
     end
   end
   local paysage = B.Paysage(decor)
-  -- Navigation : les huit grands écrans n'en font qu'un.
+  -- Navigation entre les huit écrans principaux.
   local nav = CreateFrame("Frame", nil, decor)
   nav:SetFrameLevel(40)
   nav:SetSize(1100, 40)
@@ -574,7 +574,7 @@ local function construitDecor()
       end
     end
     local reste = 0
-    -- Le lieu couvre le monde. Les voiles ne font plus que porter le texte : à gauche surtout, et sous les sacs.
+    -- Voiles sombres sous les zones de texte : à gauche et sous les sacs.
     for n, v in pairs({ voile = math.max(plein, cote) * .04, cote = math.max(plein, cote) * .46, coinbas = coin * (plein + cote > 0 and .66 or 1) }) do
       local x = voiles[n]
       x.v = B.Vers(x.v, v, dt, v > x.v and 13 or 9)
@@ -612,12 +612,12 @@ function B.Fen(o)
   f:SetAlpha(0)
   f:Hide()
   f.t, f.p, f.px, f.py, f.gx, f.blocs, f.fin = 0, 0, 0, 0, 0, {}, .4
-  -- Un bloc entre avec son propre décalage, et flotte à sa propre profondeur sous la souris.
+  -- Bloc animé : décalage d'entrée et parallaxe propres.
   function f.Bloc(l, h, point, x, y, e)
     local b = CreateFrame("Frame", nil, f)
     b:SetSize(l, h)
     e = e or {}
-    -- L'outil est prêt en un quart de seconde ; seul le lieu, derrière, prend son temps.
+    -- Contenu affiché en 0,25 s ; le décor s'anime plus longtemps.
     b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.prof, b.vu = point, x, y, (e.dx or 0) * .5, (e.dy or 0) * .6, (e.delai or 0) * .25, math.min(.26, (e.duree or .55) * .5), e.prof or 0, 1
     b:SetPoint(point, f, point, x, y)
     f.fin = math.max(f.fin, b.delai + b.duree)
@@ -681,7 +681,7 @@ function B.Fen(o)
     local q = ouvert and 0 or 1 - f.p
     local glisse = ouvert and (f.sens or 0) * 80 * (1 - B.Sortie(f.t / .3)) or -(f.sens or 0) * 50 * q
     f:SetAlpha(ouvert and f.p or f.p * f.p)
-    -- Deux titres ne se lisent jamais l'un sur l'autre.
+    -- Évite la superposition de deux titres pendant la transition.
     if o.scene then local v = ouvert and math.max(0, math.min(1, (f.t - .06) / .1)) or math.max(0, 1 - q * 3) f.titre:SetAlpha(v) f.detail:SetAlpha(v) end
     for _, b in ipairs(f.blocs) do
       local e = B.Sortie((f.t - b.delai) / b.duree)
@@ -739,7 +739,7 @@ function B.Modele(p, l, h, unite)
   local angle, depart, elan = 0, nil, 0
   z:SetScript("OnMouseDown", function() depart = GetCursorPosition() elan = 0 end)
   z:SetScript("OnMouseUp", function() depart = nil end)
-  -- Lâché en mouvement, il continue sur son élan.
+  -- Inertie au relâchement.
   z:SetScript("OnUpdate", function(_, dt)
     if depart then local x = GetCursorPosition() elan = (x - depart) / 90 / math.max(.001, dt) angle = angle + (x - depart) / 90 depart = x z.m:SetFacing(angle)
     elseif math.abs(elan) > .02 then elan = elan * math.exp(-dt * 4) angle = angle + elan * dt z.m:SetFacing(angle) end

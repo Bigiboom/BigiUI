@@ -1,5 +1,5 @@
 local _, B = ...
--- Menu du jeu : un écran de pause. Ton personnage, l'heure, et quelques mots.
+-- Menu du jeu : personnage, heure et liste d'actions.
 B.ModuleFenetre("pause", function()
   local G = B.GLACE
   local f, laisse = nil, false
@@ -44,7 +44,7 @@ B.ModuleFenetre("pause", function()
     end)
     b:SetScript("OnLeave", function() if not x.macro or InCombatLockdown() then sort() end end)
     b:SetScript("OnClick", function()
-      if x.origine then laisse = true f.avis:SetText("Ferme cet écran avec Échap, puis appuie encore : le menu du jeu s'ouvrira.") C_Timer.After(20, function() laisse = false end) return end
+      if x.origine then laisse = true f.avis:SetText("Fermez cet écran avec Échap, puis appuyez à nouveau pour ouvrir le menu du jeu.") C_Timer.After(20, function() laisse = false end) return end
       if not x[2] then return end
       f.temoin:Hide() x[2]()
     end)

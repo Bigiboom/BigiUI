@@ -1,5 +1,5 @@
 local _, B = ...
--- Postures à gauche sous ton cadre, familier à droite, points de combo au-dessus des lames. Ils suivent l'ouverture des lames.
+-- Postures sous le cadre du joueur, familier à droite, points de combo au-dessus des barres. Leur affichage suit celui des barres.
 local T, PAS = 30, 33
 local function rangee(r, n, x, relais, infobulle)
   local l = {}
@@ -69,7 +69,7 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
       if nom then froid(b, GetPetActionCooldown(i)) end
     end
   end
-  -- Points de combo : chaque trait se remplit tout seul, même quand le jeu cache le nombre.
+  -- Points de combo : une barre d'état par point, compatible avec une valeur secrète.
   local COMBO = Enum.PowerType.ComboPoints
   local c = B.Racine("BIGILUACombo", "tailleLames", "lames")
   local traits, combo = {}, false

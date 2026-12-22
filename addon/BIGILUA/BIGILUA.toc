@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: BIGILUA
-## Notes: Interface épurée. Les Lames, la roue, les cadres, les quêtes, les plaques, les fenêtres.
+## Notes: Interface de remplacement pour World of Warcraft: Forever.
 ## Author: BigiTools
-## Version: 0.9.2
+## Version: 0.9.3
 ## OptionalDeps: OpenMap, BigiTools
 ## SavedVariables: BIGILUA_DB
 

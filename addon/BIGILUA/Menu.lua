@@ -143,7 +143,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
       b.v = B.Vers(b.v, pres and 1 or (B.db.menu or b.cle == "backpack") and repos or 0, dt, 9)
       b.i:SetAlpha(b.v)
       if b == sac then libre:SetAlpha(b.v) end
-      -- Les icônes gonflent à l'approche de la souris, comme une vague.
+      -- Agrandissement selon la distance à la souris.
       b.z = B.Vers(b.z, pres and math.max(0, 1 - math.abs(mx - b.x) / 62) or 0, dt, 18)
       b.i:SetSize(23 + 13 * b.z, 23 + 13 * b.z)
       local y = 5 * b.z
@@ -157,7 +157,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     nom:SetText(vise and (vise.cle == "backpack" and "Sacs   " .. (B.places or "") or vise.titre) or "")
     local _, y = B.Souris(r)
     ox = B.Vers(ox, y < 12 and 1 or 0, dt, 9)
-    -- À chaque gain, le trait s'illumine puis se calme.
+    -- Surbrillance à chaque gain d'expérience.
     xp:SetAlpha(math.max(.35 + .65 * ox, 1 - (GetTime() - (xp.gain or -99)) / 2.5 * .65))
     txp:SetAlpha(ox)
   end))

@@ -29,7 +29,7 @@ end
 local function identite(c)
   local u = c.u
   local r, g, b = B.Couleur(u)
-  -- Vie neutre, manque en rouge sombre : on voit qui va mal. La classe tient dans le liseré et le nom.
+  -- Vie en gris, vie manquante en rouge sombre. Couleur de classe sur le liseré et le nom.
   c.classe:SetVertexColor(r, g, b, 1)
   c.nom:SetTextColor(.72 + r * .28, .72 + g * .28, .72 + b * .28)
   c.nom:SetText(UnitName(u))
@@ -134,7 +134,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     local c = unite(g, "party" .. i, 200, 40)
     c:SetPoint("TOPLEFT", 0, -(i - 1) * 56)
     g.l[i] = c
-    -- À droite : ce qui lui fait mal, puis tes propres effets sur lui.
+    -- À droite : effets négatifs, puis effets lancés par le joueur.
     B.Garde("effets du groupe", function()
       B.Auras(c, c.u, false, { { filtre = "HARMFUL", taille = 28, max = 5 }, { filtre = "HELPFUL|PLAYER", taille = 18, max = 5 } }, false, { "TOPLEFT", "TOPRIGHT", 6, -4, 260 })
     end)()

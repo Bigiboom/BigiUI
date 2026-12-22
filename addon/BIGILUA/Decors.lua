@@ -30,7 +30,7 @@ local LIEUX = {
   carte = { grains = "poussiere", c = { .5, .9, .74 }, brume = { .4, .9, .75, .1 }, foyers = { { .821, .3, 220, { 1, .8, .4 }, .7 } } },
   marche = { grains = "poussiere", c = { 1, .74, .42 }, foyers = { { .4, .3, 420, BOUGIE, .28 }, { .7, .25, 480, BOUGIE, .28 }, { .65, .8, 800, FEU, .2 } } },
 }
--- force : clarté du lieu. Un écran chargé de texte demande un lieu plus sombre.
+-- force : clarté du lieu. À réduire pour les écrans chargés en texte.
 local ECRANS = { grimoire = { "biblio", .55 }, journal = { "carte", .42 }, metiers = { "forge", .62 }, groupes = { "portail", .7 }, social = { "ciel", .85 }, collections = { "prairie", .8 }, pause = { "camp", .95 },
   marchand = { "marche", .66 }, maitre = { "biblio", .6 }, courrier = { "poste", .66 }, banque = { "coffre", .5 } }
 local ALIAS = { ["métiers"] = "metiers", ["maître"] = "maitre" }
@@ -74,7 +74,7 @@ function B.Lieu(cle)
   local e = ECRANS[cle]
   if e then return e, LIEUX[e[1]].c end
   local s, c = B.Spe(B.MaSpe())
-  -- Quatre-vingt-dix talents à lire : le lieu recule.
+  -- Décor assombri derrière la grille de talents.
   if cle == "talents" then s[2] = .46 end
   return s, c
 end
@@ -128,7 +128,7 @@ function B.Paysage(decor)
     genre = GRAINS[d.grains]
     elan = B.db.anims and not doux and 1 or 0
     local q = d.acteurs
-    -- Chacun son couloir : ce qui vole ne passe jamais derrière un texte à lire.
+    -- Bande verticale réservée, pour ne pas passer derrière du texte.
     local couloir = d.couloir or { 260, 980 } bas_, haut__ = couloir[1], couloir[2]
     for _, a in ipairs(troupe) do a.y = bas_ + math.random() * (haut__ - bas_) end
     for i, a in ipairs(troupe) do a:SetAlpha(0) if q and i <= q[2] then a:SetTexture(B.IMG .. q[1]) a:SetVertexColor(q[6][1], q[6][2], q[6][3]) end end
@@ -149,7 +149,7 @@ function B.Paysage(decor)
         c.v = B.Vers(c.v, c.but, dt, c.but > 0 and 7 or 4)
         if math.abs(c.v - c.but) < .004 then c.v = c.but end
         c.age = c.age + dt
-        -- L'arrivée : on entre dans le lieu, il ralentit, puis il respire.
+        -- Zoom d'entrée, puis oscillation lente.
         local a = 1 - B.Sortie(c.age / 1.5)
         local z = 1.05 + .010 * math.sin(t * .21) + .09 * a
         local w, h = 1920 * z, 1080 * z
@@ -176,7 +176,7 @@ function B.Paysage(decor)
     if not vif or not d then return end
     if d.eclair then orage = orage - dt if orage < 0 then orage = 3.5 + math.random() * 5 B.Tween(flash, "m_e", 0, 1, .75, function(_, v) flash:SetAlpha(math.max(0, 1 - v * 5, v > .24 and .7 * (1 - (v - .24) * 1.6) or 0) * .55) end) end end
     if d.etoile then etoile = etoile - dt if etoile < 0 then etoile = 4 + math.random() * 6 local x0, y0 = 900 + math.random() * 700, -60 - math.random() * 170 B.Tween(filante, "m_e", 0, 1, .8, function(_, v) filante:SetPoint("CENTER", cadre, "TOPLEFT", x0 - 560 * v, y0 - 232 * v) filante:SetAlpha(math.sin(v * math.pi) * .8) end) end end
-    -- L'arrivée soulève tout ce qui flotte, puis le lieu se calme.
+    -- Particules accélérées à l'arrivée.
     elan = math.max(0, elan - dt / 1.4)
     local souffle = 1 + 7 * elan * elan
     x, y = x / (UIParent:GetWidth() * e) * 1920, y / (UIParent:GetHeight() * e) * 1080
@@ -196,7 +196,7 @@ function B.Paysage(decor)
     end end
     for i = 1, genre.n do
       local g = grains[i]
-      -- La main du joueur remue l'air : les grains proches s'écartent et suivent le geste.
+      -- Les particules proches s'écartent de la souris.
       local ex, ey = g.x - x, g.y - y
       local dd = ex * ex + ey * ey
       if dd < 22500 then local p = 1 - math.sqrt(dd) / 150 g.ux, g.uy = (g.ux or 0) + (ex * 5 + math.max(-900, math.min(900, vx)) * .9) * p * dt * 3, (g.uy or 0) + (ey * 5 + math.max(-900, math.min(900, vy)) * .9) * p * dt * 3 end
@@ -205,7 +205,7 @@ function B.Paysage(decor)
       if g.y > 1100 then g.y, g.x = -20, math.random() * 1920 elseif g.y < -40 then g.y, g.x = 1110, math.random() * 2100 end
       if g.x > 1960 then g.x = -30 elseif g.x < -40 then g.x = 1950 end
       g:SetPoint("CENTER", cadre, "BOTTOMLEFT", g.x - px * (8 + 30 * g.k), g.y - py * (4 + 16 * g.k))
-      -- Moins de grains à gauche : c'est là qu'on lit.
+      -- Moins de particules à gauche, côté texte.
       g:SetAlpha(genre.a * (.55 + .45 * math.sin(t * (genre.vif or 1.1) + g.f)) * (.35 + .65 * math.min(1, g.x / 1100)))
     end
   end

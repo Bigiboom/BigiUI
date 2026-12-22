@@ -116,12 +116,12 @@ B.modules[#B.modules + 1] = { "messages", function()
     w.corps = CreateFrame("Frame", nil, w) w.corps:SetAllPoints()
     local om = w.corps:CreateTexture(nil, "BACKGROUND", nil, -8) om:SetTexture(B.IMG .. "nuit") om:SetPoint("TOPLEFT", -46, 36) om:SetPoint("BOTTOMRIGHT", 46, -56) om:SetVertexColor(0, 0, 0, .8)
     w.fond = B.Carte(w.corps, 14, .03, .045, .062, .95)
-    -- Le lieu de la classe du correspondant : on sait à qui on parle avant de lire.
+    -- Décor lié à la classe du correspondant.
     w.lieu = w.corps:CreateTexture(nil, "BACKGROUND", nil, 2) w.lieu:SetAllPoints()
     local m = w.corps:CreateMaskTexture() m:SetTexture(B.IMG .. "page", "CLAMP", "CLAMP") m:SetAllPoints() w.lieu:AddMaskTexture(m)
     w.lum = B.Lumiere(w.corps, "lueur", 460, 260, B.GLACE, .3, "BACKGROUND", 3) w.lum:SetPoint("CENTER", w.corps, "TOPLEFT", 120, -30)
     B.Bord(w.corps, 14, 1, 1, 1, .1)
-    -- Un message arrive : le bord gauche s'allume une fois, puis se tait.
+    -- Signal d'arrivée sur le bord gauche.
     w.signal = w.corps:CreateTexture(nil, "OVERLAY", nil, 5) w.signal:SetPoint("TOPLEFT", 0, -14) w.signal:SetPoint("BOTTOMLEFT", 0, 14) w.signal:SetWidth(4) w.signal:SetAlpha(0)
     w.eclat_ = B.Lumiere(w.corps, "lueur", 260, 420, B.GLACE, 1, "BACKGROUND", 4) w.eclat_:SetPoint("CENTER", w.corps, "BOTTOMLEFT", 30, 150) w.eclat_:SetAlpha(0)
     w.fil = B.Lumiere(w.corps, "trait", L0, 14, B.GLACE, 1, "OVERLAY", 4) w.fil:SetAlpha(0)
@@ -218,7 +218,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       pose()
     end
     w.fils_:SetScript("OnMouseWheel", function(_, s) w.but_ = math.max(-math.max(0, w.haut_ - w.fils_:GetHeight()), math.min(0, (w.but_ or 0) - s * 70)) B.Anime(w, "y", w.but_, 14, pose) end)
-    w.vide = B.Texte(w.fils_, 22, "LEFT", "Light") w.vide:SetPoint("BOTTOMLEFT", 12, 14) w.vide:SetText("Dis bonjour.") w.vide:SetTextColor(.82, .88, .91)
+    w.vide = B.Texte(w.fils_, 22, "LEFT", "Light") w.vide:SetPoint("BOTTOMLEFT", 12, 14) w.vide:SetText("Aucun message.") w.vide:SetTextColor(.82, .88, .91)
     -- L'écriture
     local e = B.Champ(w.corps, 100, "Écrire…", 1000) w.e = e
     e:ClearAllPoints() e:SetPoint("BOTTOMLEFT", 22, 42) e:SetPoint("BOTTOMRIGHT", -22, 42) e:SetHeight(34) e:SetFont(B.POLICE, 18, "") e:SetAltArrowKeyMode(false)
@@ -247,7 +247,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     function w.Copie(s) e:Hide() cp:Show() cp:SetText(s) cp:SetFocus() cp:HighlightText() compte:SetText("Ctrl + C pour copier") end
     local function fini() cp:Hide() e:Show() compte:SetText("") end
     cp:SetScript("OnEditFocusLost", fini) cp:SetScript("OnEscapePressed", function() cp:ClearFocus() end) cp:SetScript("OnEnterPressed", function() cp:ClearFocus() end)
-    -- Les gestes utiles, toujours à un clic.
+    -- Actions rapides.
     w.gestes = {}
     for i = 1, 4 do
       local b = CreateFrame("Button", nil, w.corps) b:SetHeight(24) b.t = B.Texte(b, 15, "LEFT") b.t:SetPoint("LEFT") b.t:SetTextColor(.82, .88, .91)
@@ -317,7 +317,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       table.remove(w.convs, i)
       if #w.convs == 0 then w.actif, w.cle = nil, nil w.Ferme() else w.Va(math.min(w.actif, #w.convs)) end
     end
-    -- Un coup d'épaule, net et sans rebond, puis la lumière retombe.
+    -- Animation du signal : déplacement court sans rebond, puis fondu.
     function w.Alerte()
       B.Tween(w, "m_c", 1, 0, .17, function(_, v) w.corps:ClearAllPoints() w.corps:SetPoint("TOPLEFT", 8 * v, 0) w.corps:SetPoint("BOTTOMRIGHT", 8 * v, 0) end)
       B.Tween(w, "m_s", 1, 0, 1.4, function(_, v) w.signal:SetAlpha(math.min(1, v * 1.5)) w.eclat_:SetAlpha(.7 * v) end, 0, function(x) return x end)
@@ -325,7 +325,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     function w.Montre()
       if w:IsShown() and w.but ~= 0 then return end
       w.but = 1 w:Show()
-      -- Elle se déplie depuis le bas, sans rien faire passer sur le texte.
+      -- Ouverture depuis le bas.
       B.Ressort(w, "m_w", 1, function(_, v) w.corps:SetAlpha(math.max(0, math.min(1, v * 1.4))) w.corps:SetScale(.97 + .03 * v) end, 300, 22)
     end
     function w.Ferme() w.but = 0 e:ClearFocus() B.Tween(w, "m_w", w.m_w or 1, 0, .16, function(_, v) w.corps:SetAlpha(math.max(0, v)) w.corps:SetScale(.97 + .03 * v) end, 0, nil, function() if w.but == 0 then w:Hide() end end) M.Signale() end
@@ -395,7 +395,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       local d = c.l[#c.l]
       if d then
         local tout = {} for i, x in ipairs(c.l) do tout[i] = x.s end
-        l[#l + 1] = { cle = "m" .. k, conv = k, nom = titre(c), sous = (d.m == 1 and "Toi : " or "") .. net(d.s), niv = jour(d.t) == "Aujourd'hui" and heure(d.t) or jour(d.t), code = c.code, en = true, t = d.t, vu = c.vu or 0, cherche = net(table.concat(tout, " ")) }
+        l[#l + 1] = { cle = "m" .. k, conv = k, nom = titre(c), sous = (d.m == 1 and "Vous : " or "") .. net(d.s), niv = jour(d.t) == "Aujourd'hui" and heure(d.t) or jour(d.t), code = c.code, en = true, t = d.t, vu = c.vu or 0, cherche = net(table.concat(tout, " ")) }
       end
     end
     table.sort(l, function(a, b) return a.t > b.t end)

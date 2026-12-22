@@ -19,7 +19,7 @@ local function court(k) return k and (k:gsub("SHIFT%-", "M-"):gsub("CTRL%-", "C-
 local function capture(titre, commande, valider)
   if InCombatLockdown() then voile.combat() return end
   voile.titre:SetText(titre)
-  voile.info:SetText("Appuie sur la touche voulue, avec Maj, Ctrl ou Alt si tu veux.\nÉchap ou clic : annuler.")
+  voile.info:SetText("Appuyez sur la touche voulue, avec Maj, Ctrl ou Alt si besoin.\nÉchap ou clic : annuler.")
   voile.attend, voile.commande, voile.valider = nil, commande, valider
   voile:Show()
 end
@@ -27,7 +27,7 @@ local function recu(k)
   if k == "ESCAPE" then voile:Hide() return end
   if k == "UNKNOWN" or k:find("^[LR]SHIFT") or k:find("^[LR]CTRL") or k:find("^[LR]ALT") or k:find("^[LR]META") then return end
   k = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. k
-  if voile.commande ~= "ROUE" and k == B.db.roue then voile.info:SetText(nomTouche(k) .. " ouvre déjà la roue. Choisis une autre touche.") return end
+  if voile.commande ~= "ROUE" and k == B.db.roue then voile.info:SetText(nomTouche(k) .. " ouvre déjà la roue. Choisissez une autre touche.") return end
   local prise = GetBindingAction(k)
   if prise and prise ~= "" and prise ~= voile.commande and voile.attend ~= k then
     voile.attend = k
@@ -99,13 +99,13 @@ local function decouvrir(p)
   local y = -4
   for _, l in ipairs({
     { "Écran vide au repos", "Hors combat tout s'efface. La souris, un combat ou une blessure font revenir ce qu'il faut." },
-    { "Tes sorts", "Les lames sortent en bas de l'écran. Elles suivent tes touches actuelles." },
+    { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent vos touches actuelles." },
     { "Quêtes", "Une barre en haut. Espace accepte, 1 à 9 choisissent. La souris sur le visage montre le récit complet." },
-    { "Maj, Ctrl, Alt", "Maintiens l'une de ces touches : les lames montrent ce qu'elle lance." },
-    { "La roue", "Maintiens sa touche, vise une icône, relâche : l'action part. Relâche au centre pour annuler." },
-    { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran : passe de l'un à l'autre en haut." },
-    { "Dégâts", "Au-dessus du menu, pendant et après le combat. Passe la souris à cet endroit pour les revoir." },
-    { "Toi et ta cible", "De chaque côté du personnage. Clic droit : le menu, ou retirer un de tes buffs." },
+    { "Maj, Ctrl, Alt", "Maintenez l'une de ces touches : les lames montrent ce qu'elle lance." },
+    { "La roue", "Maintenez sa touche, visez une icône et relâchez pour lancer l'action. Relâchez au centre pour annuler." },
+    { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran, avec les onglets en haut." },
+    { "Dégâts", "Au-dessus du menu, pendant et après le combat. Passez la souris à cet endroit pour les revoir." },
+    { "Joueur et cible", "De chaque côté du personnage. Clic droit : le menu, ou retirer une de vos améliorations." },
   }) do
     texte(p, 18, 0, y, l[1])
     local t = texte(p, 16, 190, y - 1, l[2], true)
@@ -167,7 +167,7 @@ local function reglages(p)
   for i, o in ipairs({
     { "Mon cadre toujours visible", "Sinon : combat, cible, blessure ou souris.", option("cadreFixe") },
     { "Groupe toujours visible", "Sinon : combat, blessé ou souris.", option("groupeFixe") },
-    { "Lames toujours sorties", "Sinon elles rentrent quand tu ne fais rien.", option("lamesFixes") },
+    { "Lames toujours sorties", "Sinon, elles se masquent au repos.", option("lamesFixes") },
     { "Menu toujours déplié", "Sinon seuls les sacs restent affichés.", option("menu") },
     { "Dégâts pendant le combat", "Sinon ils s'affichent seulement à la fin.", option("degatsCombat") },
     { "Fenêtres BIGILUA", "Sacs, marchand… Au rechargement.", option("fenetres") },
@@ -193,7 +193,7 @@ local function reglages(p)
 end
 
 local function rapport(p)
-  texte(p, 16, 0, -2, "Ce que BIGILUA a constaté depuis ta connexion. Les erreurs sont en rouge.", true)
+  texte(p, 16, 0, -2, "Événements relevés par BIGILUA depuis la connexion. Les erreurs sont en rouge.", true)
   local t = texte(p, 14, 0, -36, "")
   t:SetWidth(620)
   t:SetSpacing(4)

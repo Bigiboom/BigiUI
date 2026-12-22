@@ -1,5 +1,5 @@
 local _, B = ...
--- Métiers : l'objet au centre, ses composants en orbite. Fabriquer les fait converger.
+-- Métiers : objet au centre, composants autour. Ils convergent pendant la fabrication.
 local TS = C_TradeSkillUI
 -- Le sort qui ouvre un métier porte presque toujours son nom ; ces exceptions viennent du client.
 local SORTS = { [186] = 2656, [182] = 1278062, [393] = 1278067, [356] = 1278068 }
@@ -76,7 +76,7 @@ B.ModuleFenetre("métiers", function()
   end
   local function converge(duree)
     for _, a in ipairs(astres) do if a:IsShown() then 
-      -- Les composants restent lisibles : ils se rapprochent un peu, et leur lumière court vers l'objet.
+      -- Convergence partielle, pour garder les composants lisibles.
       B.Tween(a, "m_o", 0, 1, math.max(.3, duree), function(_, v)
         place(a, 1 - .16 * v) a:SetAlpha(1 - .2 * v)
         local p = (v * math.max(2, duree * 1.6) + a.angle * .2) % 1
@@ -170,7 +170,7 @@ B.ModuleFenetre("métiers", function()
     if TS.IsDataSourceChanging() then return end
     local p = courant()
     local l = appris()
-    -- Le lieu suit le métier : on ne coud pas devant une forge.
+    -- Décor propre au métier.
     if f.temoin:IsShown() then local e = B.Atelier(p) B.Fond(e, 0, nil, true) f.fer:SetTexture(B.IMG .. (e[1] == "couture" and "tambour" or "cadran")) end
     f.titre:SetText(p and p.professionName or "Métiers")
     f.detail:SetText(p and p.skillLevel .. " / " .. p.maxSkillLevel .. ((p.skillModifier or 0) > 0 and "  |cff9fe8b0+" .. p.skillModifier .. "|r" or "") or #l == 0 and "aucun appris" or "")
@@ -198,7 +198,7 @@ B.ModuleFenetre("métiers", function()
     if f.ench then
       -- L'objet à enchanter se choisit dans le jeu : le sort attend un clic sur l'objet.
       TS.CraftRecipe(choisie, 1)
-      f.besoin:SetText("|cffe9bd77Clique sur l'objet à enchanter, dans tes sacs ou sur toi.|r")
+      f.besoin:SetText("|cffe9bd77Cliquez sur l'objet à enchanter, dans les sacs ou sur le personnage.|r")
     else TS.CraftRecipe(choisie, n) end
   end
   f = B.Fen({ cle = "metiers", titre = "Métiers", scene = "plein", maj = B.Garde("métiers", maj), evs = { "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_DETAILS_UPDATE", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" },
@@ -232,7 +232,7 @@ B.ModuleFenetre("métiers", function()
   -- L'orbite
   f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -152, { duree = .5, prof = -10 })
   f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10) f.ciel:SetScale(.84)
-  -- Un cadran de fer gravé : chaque composant a sa place sur la gorge, l'objet naît au centre.
+  -- Cadran de fond.
   local fer = f.ciel:CreateTexture(nil, "BACKGROUND", nil, -2) fer:SetTexture(B.IMG .. "cadran") fer:SetSize(500, 500) fer:SetPoint("CENTER") f.fer = fer
   f.soleil = B.Lumiere(f.ciel, "lueur", 620, 620, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER")
   f.orbite = B.Lumiere(f.ciel, "orbite", RAYON * 2, RAYON * 2, G, .3, "BACKGROUND", 1) f.orbite:SetPoint("CENTER")
@@ -244,7 +244,7 @@ B.ModuleFenetre("métiers", function()
   f.objet.c = B.Case(f.objet, 136) f.objet.c:SetPoint("CENTER")
   f.objet:SetScript("OnEnter", function() if f.objet.id then GameTooltip:SetOwner(f.objet, "ANCHOR_RIGHT") GameTooltip:SetItemByID(f.objet.id) GameTooltip:Show() end end)
   f.objet:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  -- L'empreinte : pendant la fabrication, l'objet se dessine en lumière de bas en haut, puis se resserre dans sa case.
+  -- Progression de la fabrication : icône révélée de bas en haut.
   f.moule = CreateFrame("Frame", nil, f.ciel) f.moule:SetSize(330, 330) f.moule:SetPoint("CENTER") f.moule:SetAlpha(0)
   f.voit = CreateFrame("Frame", nil, f.moule) f.voit:SetClipsChildren(true) f.voit:SetPoint("BOTTOMLEFT") f.voit:SetPoint("BOTTOMRIGHT") f.voit:SetHeight(1)
   f.empreinte = f.voit:CreateTexture(nil, "ARTWORK") f.empreinte:SetSize(330, 330) f.empreinte:SetPoint("BOTTOM") f.empreinte:SetBlendMode("ADD") f.empreinte:SetDesaturated(true) f.empreinte:SetVertexColor(G[1], G[2], G[3], .5) f.empreinte:SetTexCoord(.08, .92, .08, .92) local mq = f.moule:CreateMaskTexture() mq:SetTexture(B.IMG .. "lueur", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") mq:SetPoint("CENTER", f.moule) mq:SetSize(400, 400) f.empreinte:AddMaskTexture(mq)
@@ -259,11 +259,11 @@ B.ModuleFenetre("métiers", function()
   f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1, prof = -14 })
   local e = f.etabli
   B.Nuit(e, 580, 620, -90, 110, .84)
-  -- L'action se fait là où l'on regarde : sous l'objet, sur l'enclume.
+  -- Commandes de fabrication, sous l'objet.
   f.agir = f.Bloc(640, 60, "TOPLEFT", 700, -884, { dy = -20, delai = .1, prof = -10 })
   f.nom = B.Texte(e, 38, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(400)
   f.chance = B.Texte(e, 18, "LEFT") f.chance:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -10)
-  -- La recette se lit d'un trait : composant, ce que tu as, ce qu'il faut.
+  -- Fiche de recette : composant, quantité en sac, quantité requise.
   local ent = B.Texte(e, 17, "LEFT") ent:SetPoint("TOPLEFT", f.chance, "BOTTOMLEFT", 0, -24) ent:SetText("Composants") ent:SetTextColor(.78, .85, .89)
   local sac = B.Texte(e, 17, "RIGHT") sac:SetPoint("TOPRIGHT", ent, "TOPLEFT", 390, 0) sac:SetText("en sac / requis") sac:SetTextColor(.78, .85, .89)
   f.fiche_ = {}
@@ -295,7 +295,7 @@ B.ModuleFenetre("métiers", function()
     o:SetScript("OnLeave", function() if o.vif or InCombatLockdown() then eteint() end end)
     f.onglets[k] = o
   end
-  -- L'accueil : tes métiers en grandes lames.
+  -- Accueil : liste des métiers appris.
   f.accueil = f.Bloc(1500, 640, "TOPLEFT", 122, -270, { duree = .4, prof = -8 })
   for k = 1, 7 do
     local o = CreateFrame("Button", nil, f.accueil) 

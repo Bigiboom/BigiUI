@@ -58,7 +58,7 @@ B.ModuleFenetre("marchand", function()
     v.c.Met(o.texture, o.q, o.stackCount)
     v.t:SetText(o.name) v.t:SetTextColor(B.Qualite(o.q))
     v.p:SetText(table.concat(o.prix, "  "))
-    v.s:SetText(o.numAvailable == 0 and "Épuisé" or not o.isUsable and "Tu ne peux pas l'utiliser" or o.numAvailable > 0 and "Il en reste " .. o.numAvailable or "")
+    v.s:SetText(o.numAvailable == 0 and "Épuisé" or not o.isUsable and "Inutilisable par ce personnage" or o.numAvailable > 0 and "Il en reste " .. o.numAvailable or "")
     local r, g, b = B.Qualite(o.q)
     v.halo:SetVertexColor(r, g, b, .4)
     f.Montre(v, true)
@@ -79,7 +79,7 @@ B.ModuleFenetre("marchand", function()
     f.titre:SetText(UnitName("npc") or "Marchand")
     f.liste.Donne(rachat and rachats() or achats(), neuf)
     f.nombre:SetShown(not rachat) f.xt:SetShown(not rachat)
-    -- Sacs ouverts : ton argent y est déjà écrit.
+    -- L'argent est déjà affiché dans les sacs quand ils sont ouverts.
     f.or_:SetText(B.SacsOuverts and B.SacsOuverts() and "" or B.Argent(GetMoney()))
     local repare = CanMerchantRepair()
     f.reparer:SetShown(repare or false)
@@ -96,7 +96,7 @@ B.ModuleFenetre("marchand", function()
     ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() f.vitrine.vu, f.vitrine.but = 0, false end,
     evs = { "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "UPDATE_INVENTORY_DURABILITY" } })
   hote(f)
-  -- La carte de la maison : une ardoise encadrée, les prix alignés à droite.
+  -- Liste des articles, prix alignés à droite.
   local ar = f.Bloc(860, 760, "TOPLEFT", 476, -166, { duree = .3, prof = -5 })
   B.Ombre(ar, .9) f.ardoise = ar
   ar.i = ar:CreateTexture(nil, "BACKGROUND", nil, 0) ar.i:SetTexture(B.IMG .. "ardoise") ar.i:SetAllPoints()
@@ -110,7 +110,7 @@ B.ModuleFenetre("marchand", function()
     ligne(r, 54)
     r.fond:SetVertexColor(1, 1, 1, .03)
     r.t:SetSize(300, 22) r.t:ClearAllPoints() r.t:SetPoint("LEFT", 82, 0) r.s:ClearAllPoints() r.s:SetJustifyH("RIGHT") r.s:SetPoint("RIGHT", -12, 0) r.s:SetSize(150, 22)
-    -- Le trait de craie qui mène au prix.
+    -- Trait entre le nom et le prix.
     r.craie = r:CreateTexture(nil, "BACKGROUND", nil, 2) r.craie:SetColorTexture(.8, .86, .86, .22) r.craie:SetHeight(1) r.craie:SetPoint("BOTTOMLEFT", 82, 5) r.craie:SetPoint("BOTTOMRIGHT", -12, 5)
     r:SetScript("OnClick", function() if r.donnee then achete(r.donnee) end end)
     r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o) B.BulleAGauche(r, f.ardoise) if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
@@ -141,7 +141,7 @@ B.ModuleFenetre("marchand", function()
   e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.Ouvre() else f.Finit() end end))
 end)
 
--- Butin : des lamelles arrivent à droite. Plus c'est rare, plus la lumière est haute. Ramassé, l'objet vole jusqu'au sac.
+-- Butin : liste à droite, lueur proportionnelle à la rareté, animation vers le sac au ramassage.
 B.ModuleFenetre("butin", function()
   local f, dernier
   local HB = 58
@@ -245,10 +245,10 @@ B.ModuleFenetre("maître", function()
     r:HookScript("OnEnter", function() if r.donnee then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetTrainerService(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, o)
     r.c.Met(o.t) r.c.i:SetDesaturated(not o.ok) r.t:SetText(o.nom) r.opacite = o.ok and 1 or .5
-    r.s:SetText(sur == o.i and "|cffe9bd77Nouveau métier : clique encore|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76il te manque un prérequis|r"))
+    r.s:SetText(sur == o.i and "|cffe9bd77Nouveau métier : cliquez à nouveau pour confirmer|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76prérequis manquant|r"))
   end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")
-  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tu as déjà tout appris ici.") f.vide:SetTextColor(.82, .88, .91)
+  f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tout est déjà appris ici.") f.vide:SetTextColor(.82, .88, .91)
   local bb = f.Bloc(760, 44, "TOPLEFT", 484, -916, { dy = -24, delai = .2 })
   f.tout = B.Bouton(bb, 320, 42, "Tout apprendre", function() suite, demande = true, nil maj() end, true) f.tout:SetPoint("LEFT")
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 346, 0)

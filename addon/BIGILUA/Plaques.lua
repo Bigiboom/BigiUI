@@ -1,5 +1,5 @@
 local _, B = ...
--- Vie des ennemis au-dessus de leur tête : nom, niveau, vie, sort en cours, tes effets au-dessus, ses protections à droite.
+-- Barres au-dessus des ennemis : nom, niveau, vie, incantation, effets du joueur au-dessus, améliorations à droite.
 local L, H = 168, 14
 local plaques, actives = setmetatable({}, { __mode = "k" }), {}
 
@@ -10,7 +10,7 @@ end
 local function identite(c)
   local u = c.unite
   local r, g, b = B.Couleur(u)
-  -- En groupe : orange dès que l'ennemi t'attaque.
+  -- En groupe : orange quand l'ennemi vise le joueur.
   local m = IsInGroup() and UnitThreatSituation("player", u)
   if m and B.Connu(m) and m >= 2 then r, g, b = 1, .58, .15 end
   c.vie:SetStatusBarColor(r, g, b)
@@ -68,7 +68,7 @@ local function cree(p)
   c.vise = CreateFrame("Frame", nil, t)
   c.vise:SetPoint("TOPLEFT", -2, 2)
   c.vise:SetPoint("BOTTOMRIGHT", 2, -2)
-  -- La cible : deux lames de lumière l'encadrent.
+  -- Marqueurs de cible de chaque côté.
   c.lames = {}
   for i = 1, 2 do
     local x = CreateFrame("Frame", nil, c.vise)

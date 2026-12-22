@@ -8,8 +8,8 @@ local function construit()
   voile:SetFrameStrata("DIALOG")
   B.Aplat(voile, 0, 0, 0, .45)
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAPlacer"
-  local t = B.Texte(voile, 26, "CENTER") t:SetPoint("CENTER", 0, 130) t:SetText("Fais glisser les éléments")
-  local d = B.Texte(voile, 16, "CENTER") d:SetPoint("CENTER", 0, 98) d:SetText("Clic droit sur un élément : il retourne à sa place.") d:SetTextColor(.7, .77, .82)
+  local t = B.Texte(voile, 26, "CENTER") t:SetPoint("CENTER", 0, 130) t:SetText("Glissez les éléments")
+  local d = B.Texte(voile, 16, "CENTER") d:SetPoint("CENTER", 0, 98) d:SetText("Clic droit sur un élément : position d'origine.") d:SetTextColor(.7, .77, .82)
   B.Bouton(voile, 200, 38, "Terminé", finit, true):SetPoint("CENTER", 0, 50)
   B.Bouton(voile, 200, 34, "Tout remettre en place", function() B.db.places = {} B.Echelles() end):SetPoint("CENTER", 0, 6)
   for i, p in ipairs(B.poignees) do

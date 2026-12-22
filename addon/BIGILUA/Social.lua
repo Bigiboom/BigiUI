@@ -1,5 +1,5 @@
 local _, B = ...
--- Social : amis, guilde, recherche de joueurs, raid et ignorés dans un seul écran. En haut, chaque joueur connecté est une étoile de la couleur de sa classe.
+-- Social : amis, guilde, recherche de joueurs, raid et ignorés dans un seul écran. Un point coloré par joueur connecté en haut de l'écran.
 local function muet() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() or false end
 local function classe(id) local c = id and C_CreatureInfo.GetClassInfo(id) return c and c.classFile end
 -- Les amis n'ont qu'un nom de classe traduit : on retrouve son code.
@@ -70,7 +70,7 @@ B.ModuleFenetre("social", function()
   local tri, sens_, enligne = nil, 1, false
   local TRIS = { nom = 1, niv = -1, sous = 1, rang = 1, info = 1 }
   local SOURCES = { amis, guilde, trouves, raid, ignores, messages }
-  -- Le ciel : une étoile par joueur connecté. La souris révèle son nom.
+  -- Un point par joueur connecté, nom au survol.
   local etoiles = {}
   local function ciel(l, neuf)
     local n = 0
@@ -85,7 +85,7 @@ B.ModuleFenetre("social", function()
           e:SetScript("OnEnter", function() B.Ressort(e, "m_z", 1, function(_, v) e.p:SetSize(22 + 20 * v, 22 + 20 * v) end) f.nomme:ClearAllPoints() f.nomme:SetPoint("BOTTOM", e, "TOP", 0, 4) f.nomme:SetText(e.d.nom) f.nomme:SetTextColor(B.Classe(e.d.code)) end)
           e:SetScript("OnLeave", function() B.Ressort(e, "m_z", 0, function(_, v) e.p:SetSize(22 + 20 * v, 22 + 20 * v) end) f.nomme:SetText("") end)
           e:SetScript("OnClick", function() f.Choisit(e.d) end)
-          -- Position fixe par rang, répartie sans hasard : le ciel ne saute pas d'une mise à jour à l'autre.
+          -- Position calculée depuis le rang, stable d'une mise à jour à l'autre.
           e.x_, e.y_ = 30 + (n * .7548777 % 1) * 1060, 18 + (n * .5698403 % 1) * 96
           etoiles[n] = e
         end
@@ -125,7 +125,7 @@ B.ModuleFenetre("social", function()
     end
     local y = 256
     for k, b in ipairs(f.actions) do
-      -- La gestion des rangs reste à l'écart des gestes de tous les jours.
+      -- Gestion des rangs, séparée des actions courantes.
       if lib[k] == "Promouvoir" or lib[k] == "Rétrograder" and lib[k - 1] ~= "Promouvoir" then y = y + 40 end
       b:SetPoint("TOPLEFT", 0, -y) y = y + 52
       b:SetShown(lib[k] ~= nil) b.agit = act[k] if lib[k] then b.t:SetText(lib[k]) end end
@@ -151,7 +151,7 @@ B.ModuleFenetre("social", function()
     f.lancer.t:SetText(({ "Ajouter", "Inviter", "Chercher", "Inviter", "Ignorer", "Écrire" })[vue]) f.lancer.eteint = vue ~= 3 and filtre == "" f.lancer.Peint()
     f.entete.Peint(vue) f.seuls:SetShown(vue <= 2) f.seuls.Peint()
     f.liste.Donne(t, neuf)
-    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoute un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde pendant un combat de boss." or not IsInGuild() and "Tu n'as pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Écris un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Tu n'es pas dans un raid." or vue == 6 and (B.Messages and "Aucune conversation. Écris un nom en haut, puis Entrée." or "La messagerie BIGILUA est en retrait : WIM est actif, ou elle est coupée dans les réglages.") or "Tu n'ignores personne.")
+    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoutez un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde pendant un combat de boss." or not IsInGuild() and "Ce personnage n'a pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Saisissez un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Vous n'êtes pas dans un raid." or vue == 6 and (B.Messages and "Aucune conversation. Saisissez un nom en haut, puis Entrée." or "La messagerie BIGILUA est en retrait : WIM est actif, ou elle est coupée dans les réglages.") or "Aucun joueur ignoré.")
     if vue == 2 then
       local id = C_Club.GetGuildClubId()
       local c = id and C_Club.GetClubInfo(id)
@@ -191,7 +191,7 @@ B.ModuleFenetre("social", function()
   end
   f.chercher:SetScript("OnEnterPressed", lance)
   f.lancer = B.Bouton(bc, 120, 36, "Valider", lance) f.lancer:SetPoint("LEFT", 346, 0)
-  -- Le ciel se tait derrière les commandes et le tableau.
+  -- Fond assombri derrière les commandes et le tableau.
   B.Nuit(f, 1500, 940, 0, -130, .9)
   local bl = f.Bloc(1150, 690, "TOPLEFT", 118, -254, { duree = .3, prof = -5 })
   -- Un tableau : une ligne par joueur, des colonnes qui se lisent d'un trait et se trient d'un clic.
@@ -222,7 +222,7 @@ B.ModuleFenetre("social", function()
     r.g = B.Lumiere(r, "fuite", 200, 46, G, .3, "BACKGROUND", 2) r.g:SetPoint("LEFT") B.Masque(r, false, r.g)
     local function col(k, taille, gras) local c = COLONNES[k] local t = B.Texte(r, taille, "LEFT", gras) t:SetPoint("LEFT", c[3], 0) t:SetSize(c[4], 24) t:SetWordWrap(false) t:SetTextColor(.84, .89, .92) return t end
     r.t, r.n, r.s, r.q, r.o = col(1, 20), col(2, 20, "SemiBold"), col(3, 18), col(4, 17), col(5, 17)
-    -- La souris sur un nom allume son étoile, et l'inverse montre le nom.
+    -- Survol lié entre la ligne et le point du joueur.
     local function etoile(v) for _, e in ipairs(etoiles) do if e:IsShown() and e.d == r.donnee then B.Ressort(e, "m_z", v, function(_, x) e.p:SetSize(22 + 34 * x, 22 + 34 * x) e.g:SetSize(70 + 70 * x, 70 + 70 * x) end) end end end
     r:HookScript("OnEnter", function() etoile(1) local x = r.o:IsTruncated() if B.Connu(x) and x then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(r.o:GetText(), 1, 1, 1, 1, true) GameTooltip:Show() end end) r:HookScript("OnLeave", function() etoile(0) GameTooltip:Hide() end)
     r:SetScript("OnClick", function() if r.donnee then f.Choisit(r.donnee) end end)

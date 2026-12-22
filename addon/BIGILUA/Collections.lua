@@ -1,5 +1,5 @@
 local _, B = ...
--- Collections : une galerie. La monture ou la mascotte se tient au centre, en grand.
+-- Collections : modèle 3D au centre, liste à gauche.
 B.ModuleFenetre("collections", function()
   local G = B.GLACE
   local f, filtre, choix = nil, "", {}
@@ -49,7 +49,7 @@ B.ModuleFenetre("collections", function()
     if neuf then
       if forme and not d.jouet then f.bete.Image(forme) f.bete.Tourne() end
       f.socle.Nait()
-      -- Le sujet précédent sort dans la lumière, le nouveau en vient.
+      -- Transition entre deux modèles.
       B.Tween(f.scene, "m_i", 0, 1, .75, function(_, v)
         local s = math.sin(v * math.pi)
         f.jour:SetPoint("CENTER", f.scene, "CENTER", -420 + 840 * v, 0) f.jour:SetAlpha(s * .8)
@@ -69,7 +69,7 @@ B.ModuleFenetre("collections", function()
     local change = not d
     if not d then for _, x in ipairs(t) do if x.actif then d = x end end d = d or t[1] choix[vue] = d and d.id end
     f.liste.Donne(t, neuf)
-    f.vide:SetText(#t > 0 and "" or filtre ~= "" and "Rien à ce nom." or ({ "Tu n'as pas encore de monture.", "Tu n'as pas encore de mascotte.", "Tu n'as pas encore de jouet." })[vue])
+    f.vide:SetText(#t > 0 and "" or filtre ~= "" and "Rien à ce nom." or ({ "Aucune monture pour l'instant.", "Aucune mascotte pour l'instant.", "Aucun jouet pour l'instant." })[vue])
     expose(d, neuf or change)
   end
   f = B.Fen({ cle = "collections", titre = "Collections", scene = "plein", maj = B.Garde("collections", maj), evs = { "NEW_MOUNT_ADDED", "COMPANION_UPDATE", "PET_JOURNAL_LIST_UPDATE", "TOYS_UPDATED", "MOUNT_JOURNAL_USABILITY_CHANGED", "PLAYER_MOUNT_DISPLAY_CHANGED" } })

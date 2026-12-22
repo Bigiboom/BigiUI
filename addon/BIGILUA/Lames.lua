@@ -102,7 +102,7 @@ local function lame(i)
   -- Coins arrondis, et l'emplacement en creux qui reste visible pendant la recharge.
   l.creux = B.Lamelle(l, .02, .03, .04, .72)
   B.Masque(l, false, l.icone, l.lueur)
-  -- Touche pressée : un jet de lumière monte de la lame.
+  -- Effet lumineux à l'appui.
   l.jet = B.Lumiere(l, "cone", 90, 150, B.GLACE, 1, "BACKGROUND", -1) l.jet:SetPoint("BOTTOM", l, "BOTTOM", 10, 0) l.jet:SetAlpha(0)
   l.touche = B.Texte(vue, 14, "CENTER")
   -- Temps restant au milieu de la lame, écrit par le jeu.
@@ -271,7 +271,7 @@ local function dessine(_, dt)
   ligne.vie:ClearAllPoints() ligne.vie:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS)
   ligne.mana:ClearAllPoints() ligne.mana:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS - 6)
   B.ouvert = ouvert
-  -- Au repos il ne reste rien : la vie manquante se lit sur ton cadre.
+  -- Barres masquées au repos.
   ligne.vie:SetAlpha(ouvert)
   ligne.mana:SetAlpha(ouvert)
   ligne.dock:SetSize(math.max(total, 200) + 24, 34 + HAUT * ouvert + 14)
@@ -291,7 +291,7 @@ B.modules[#B.modules + 1] = { "lames", function()
   for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar",
     "PlayerFrame", "TargetFrame", "PlayerCastingBarFrame" }) do B.Cacher(_G[n]) end
 
-  -- Le socle de verre qui porte les lames.
+  -- Fond des barres.
   ligne.dock = CreateFrame("Frame", nil, vue)
   ligne.dock:SetPoint("BOTTOM", vue, "BOTTOM", 0, BAS - 34)
   ligne.dock:SetFrameLevel(1)

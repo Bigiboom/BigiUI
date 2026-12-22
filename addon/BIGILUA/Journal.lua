@@ -1,5 +1,5 @@
 local _, B = ...
--- Journal : tes quêtes à gauche, la quête choisie à droite. La carte reste à OpenMap.
+-- Journal : liste des quêtes à gauche, détail à droite. La carte du monde n'est pas gérée ici.
 B.ModuleFenetre("journal", function()
   local G = B.GLACE
   local f, choisie, sur, maj = nil, nil, false, nil
@@ -32,7 +32,7 @@ B.ModuleFenetre("journal", function()
     f.resume:SetText(resume or "")
     local y = (f.resume:GetStringHeight() or 20) + 30
     local o = C_QuestLog.GetQuestObjectives(q.questID) or {}
-    -- Chaque objectif est une étape : son compte en grand, sa lame qui se remplit.
+    -- Objectifs : compteur et barre de progression.
     for i = 1, math.max(#o, #f.buts) do
       local b = f.buts[i]
       if not b then
@@ -97,7 +97,7 @@ B.ModuleFenetre("journal", function()
     f.liste.Donne(l, neuf)
     courante = nil
     for _, q in ipairs(l) do if q.questID and q.questID == choisie then courante = q end end
-    -- Nouvelle quête choisie : la fiche se rejoue.
+    -- Animation relancée au changement de quête.
     local change = neuf or montree ~= choisie
     montree = choisie
     if change and not neuf then B.Tween(f.fiche, "vu", 0, 1, .3, function() f.sale = true end) end
@@ -138,7 +138,7 @@ B.ModuleFenetre("journal", function()
   f.liste:SetPoint("TOPLEFT")
   f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("LEFT", 700, 60) f.vide:SetText("Aucune quête en cours.") f.vide:SetTextColor(.82, .88, .91)
   f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 40, delai = .08, prof = -6 })
-  -- L'avis de quête, épinglé sur la carte.
+  -- Fiche de la quête.
   B.Nuit(f.fiche, 1240, 1060, -130, 130, .75)
   local avis = f.fiche:CreateTexture(nil, "BACKGROUND", nil, 0) avis:SetTexture(B.IMG .. "feuillet") avis:SetPoint("TOPLEFT", -44, 36) avis:SetSize(1010, 700) avis:SetVertexColor(1, .955, .87)
   for _, x in ipairs({ -14, 936 }) do local o = B.Image(f.fiche, "rond", 22, "ARTWORK") o:SetPoint("CENTER", f.fiche, "TOPLEFT", x + 4, 8) o:SetVertexColor(0, 0, 0, .35) local c = B.Image(f.fiche, "rond", 18, "OVERLAY") c:SetPoint("CENTER", f.fiche, "TOPLEFT", x, 12) c:SetVertexColor(.62, .16, .13) local e = B.Lumiere(f.fiche, "point", 12, 12, { 1, .85, .7 }, .8, "OVERLAY", 2) e:SetPoint("CENTER", f.fiche, "TOPLEFT", x - 3, 15) end

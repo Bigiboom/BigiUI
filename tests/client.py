@@ -1,4 +1,4 @@
-# Le faux client du jeu, prêt à jouer : partagé par le tournage des vidéos (film.py).
+# Simulateur du client, partagé avec film.py.
 import sys, re, os, pathlib
 P = pathlib.Path(__file__).resolve().parents[1]
 BT = P.parent / "BigiTools"

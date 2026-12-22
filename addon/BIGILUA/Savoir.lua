@@ -25,7 +25,7 @@ B.ModuleFenetre("grimoire", function()
         end
       end
     end
-    -- Ce que tu sais lancer d'abord, puis le passif, puis ce qui reste à apprendre.
+    -- Ordre : sorts utilisables, passifs, puis sorts à apprendre.
     local function poids(s) return s.futur and 3 or s.passif and 2 or 1 end
     table.sort(l, function(a, b) local x, y = poids(a), poids(b) if x ~= y then return x < y end return a.i < b.i end)
     return l
@@ -60,7 +60,7 @@ B.ModuleFenetre("grimoire", function()
   end, 1, 6)
   f.familles:SetPoint("TOPLEFT")
   local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) GameTooltip:Show() end
-  -- Le livre : deux pages reliées, vingt-quatre sorts sous les yeux. Une feuille passe d'une page à l'autre.
+  -- Livre : deux pages, vingt-quatre sorts affichés.
   local LP, HP, PAR = 690, 730, 12
   local livre = f.Bloc(LP * 2, HP, "TOPLEFT", 438, -254, { dy = -30, duree = .4, prof = -6 })
   B.Ombre(livre, .85)
@@ -90,7 +90,7 @@ B.ModuleFenetre("grimoire", function()
   local vol = CreateFrame("Frame", nil, livre) vol:SetFrameLevel(livre:GetFrameLevel() + 14) vol:SetSize(2, HP * .951) vol:SetPoint("TOP", 0, -HP * .02) vol:Hide()
   local flanc = CreateFrame("Frame", nil, vol) flanc:SetAllPoints()
   local feuil = flanc:CreateTexture(nil, "BACKGROUND", nil, 1) feuil:SetTexture(B.IMG .. "feuille")
-  -- L'ombre du pli, le bord qui accroche la lumière, et l'ombre portée sur la page d'à côté.
+  -- Ombres et liseré de la feuille qui tourne.
   local om = flanc:CreateTexture(nil, "BACKGROUND", nil, 2) om:SetColorTexture(.12, .06, .03)
   local bord = flanc:CreateTexture(nil, "BACKGROUND", nil, 3) bord:SetColorTexture(1, .95, .82) bord:SetWidth(2)
   local porte = flanc:CreateTexture(nil, "BACKGROUND", nil, 0) porte:SetTexture(B.IMG .. "fuite") porte:SetVertexColor(.08, .04, .02)
@@ -110,7 +110,7 @@ B.ModuleFenetre("grimoire", function()
     remplit(depart) vol:Show() vol.pose = false
     local pan, encre = pans[arrivee], encres[arrivee]
     B.Tween(vol, "m_p", 0, 1, .3, function(_, v)
-      -- La feuille quitte la page de départ, se dresse sur la reliure, se couche de l'autre côté.
+      -- La largeur de la feuille passe à zéro à la reliure, puis augmente de l'autre côté.
       local x = math.cos(v * math.pi) * sens
       local l, d = math.max(1, math.abs(x) * LB), x > 0
       local ici, la = d and "LEFT" or "RIGHT", d and "RIGHT" or "LEFT"
@@ -119,7 +119,7 @@ B.ModuleFenetre("grimoire", function()
       om:ClearAllPoints() om:SetAllPoints(feuil) om:SetAlpha(.5 * (1 - math.abs(x)))
       bord:ClearAllPoints() bord:SetPoint("TOP" .. la, feuil, "TOP" .. la) bord:SetPoint("BOTTOM" .. la, feuil, "BOTTOM" .. la) bord:SetAlpha(.8 * (1 - math.abs(x)))
       local p = math.min(70, LB - l) porte:SetTexCoord(d and 0 or 1, d and 1 or 0, 0, 1) porte:ClearAllPoints() porte:SetPoint("TOP" .. ici, feuil, "TOP" .. la) porte:SetSize(math.max(1, p), HB) porte:SetAlpha(.55)
-      -- L'ancienne page s'éteint sous l'ombre ; la nouvelle est écrite sur la feuille qui se couche.
+      -- L'ancien contenu s'efface, le nouveau est dessiné sur la feuille qui arrive.
       if v < .5 then encre:SetAlpha(1 - math.max(0, v - .2) / .3)
       else
         if not vol.pose then vol.pose = true remplit(arrivee) encre:SetAlpha(1) pan:SetFrameLevel(vol:GetFrameLevel() + 4) end
@@ -146,7 +146,7 @@ B.ModuleFenetre("grimoire", function()
     local r = CreateFrame("Button", nil, encres[k > PAR and 2 or 1]) cases[k] = r
     local droite, n = k > PAR, (k - 1) % PAR
     r:SetSize(276, 84) r:SetPoint("TOPLEFT", (droite and LP + 66 or 56) + (n % 2) * 284, -104 - math.floor(n / 2) * 92)
-    -- Au survol, l'encre se dore.
+    -- Texte doré au survol.
     r.or_ = B.Lumiere(r, "lueur", 330, 130, { 1, .72, .3 }, 1, "BACKGROUND") r.or_:SetPoint("CENTER", -20, 0) r.or_:SetAlpha(0)
     r.c = B.Case(r, 60) r.c:SetPoint("LEFT", 2, 0)
     r.t = B.Encre(B.Texte(r, 18, "LEFT")) r.t:SetPoint("TOPLEFT", 72, -19) r.t:SetSize(208, 23) r.t:SetWordWrap(false)
@@ -176,14 +176,14 @@ B.ModuleFenetre("grimoire", function()
   B.Origine(f, SpellbookMicroButton)
 end)
 
--- Talents : trois courants de lumière. On avance de gauche à droite, chaque point allume la suite.
+-- Talents : trois arbres horizontaux, progression de gauche à droite.
 -- Clic gauche : ajouter un point. Clic droit : le reprendre. Rien n'est définitif avant « Valider ».
 B.ModuleFenetre("talents", function()
   local G = B.GLACE
   local X0, LARGE, HAUT, YN = 384, 1270, 258, 214
   local COULEURS = {}
   for i = 1, 3 do COULEURS[i] = select(2, B.Spe(i)) end
-  -- Le lieu derrière les talents est celui de ta spécialisation. Il change quand tu cliques un arbre ou que tu y places un point, jamais au simple passage.
+  -- Décor lié à la spécialisation : change au clic sur un arbre ou à l'ajout d'un point, pas au survol.
   local montre
   local function lieu(i) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.Fond(e, 0, c, true) end
   local f, noeuds, traits, courants, groupe = nil, {}, {}, {}, 1
@@ -204,7 +204,7 @@ B.ModuleFenetre("talents", function()
     if not n.meetsEdgeRequirements then GameTooltip:AddLine("Il manque le talent relié.", 1, .5, .45) elseif not n.isAvailable then GameTooltip:AddLine(b.seuil or "Pas assez de points dans cet arbre.", 1, .5, .45) end
     GameTooltip:Show()
   end
-  -- Le chemin d'un talent : ce qui y mène reste éclairé, le reste recule.
+  -- Au survol, met en évidence les prérequis du talent.
   local function chemin(b)
     local vus, n = {}, 0
     if b then
@@ -259,16 +259,16 @@ B.ModuleFenetre("talents", function()
     if t then return t end
     t = f.Bloc(1500, HAUT, "TOPLEFT", 0, -YN - (i - 1) * HAUT, { dx = -60, delai = .06 + i * .07 })
     t.c = COULEURS[(i - 1) % 3 + 1]
-    -- Le territoire de l'arbre : une lame à peine teintée.
+    -- Fond de l'arbre.
     local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(.02, .027, .037, .84)
     -- Les étages : un filet entre deux.
     t.filets = {}
     for k = 1, 9 do local x = terre:CreateTexture(nil, "ARTWORK") x:SetColorTexture(1, 1, 1, .09) x:SetSize(1, HAUT - 18) x:Hide() t.filets[k] = x end
-    -- La part ouverte par tes points est éclairée, une lame marque la frontière et dit ce qu'il manque.
+    -- Étages accessibles éclairés, avec le nombre de points manquants pour le suivant.
     t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .2, .035 + t.c[2] * .2, .045 + t.c[3] * .2, .8)
     t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(3, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3])
     t.manque = B.Texte(t, 16, "LEFT", "SemiBold") t.manque:SetPoint("TOPLEFT", t, "LEFT", 122, -52) t.manque:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)
-    -- Le nom de l'arbre se clique : son lieu s'installe derrière.
+    -- Clic sur le nom de l'arbre : change le décor.
     local nomme = CreateFrame("Button", nil, t) nomme:SetPoint("LEFT", 100, 0) nomme:SetSize(180, 130)
     nomme:SetScript("OnEnter", function() B.Anime(t, "m_n", 1, 14, function(_, v) t.brume:SetAlpha(.15 + .3 * v) end) end)
     nomme:SetScript("OnLeave", function() B.Anime(t, "m_n", 0, 8, function(_, v) t.brume:SetAlpha(.15 + .3 * v) end) end)
@@ -371,7 +371,7 @@ B.ModuleFenetre("talents", function()
     for i, a in ipairs(arbres) do
       local t, n = courant(i), depense[a.groupID] or 0
       t.t:SetText(a.displayName) t.n:SetText(n)
-      -- La lumière avance jusqu'à la frontière. Un étage demande cinq points de plus que le précédent.
+      -- Limite des étages accessibles. Un étage demande cinq points de plus que le précédent.
       local e, pas = math.max(1, ouverts[i] or 1), (LARGE - 60) / math.max(1, #etages - 1)
       local fini_, but = e >= #etages, 0
       but = fini_ and LARGE + 180 or 134 + (e - .5) * pas
@@ -404,14 +404,14 @@ B.ModuleFenetre("talents", function()
   f.activer = B.Bouton(bs, 170, 34, "Activer celle-ci", function() if not InCombatLockdown() then C_SpecializationInfo.SetActiveSpecGroup(groupe) end end, true) f.activer:SetPoint("LEFT", f.segments, "RIGHT", 40, 0)
   f.arbre = f.Bloc(1700, 780, "TOPLEFT", 0, -YN, { duree = .2, prof = -7 })
   f.paliers = {}
-  -- Le lieu se tait derrière les talents.
+  -- Décor assombri.
   B.Nuit(f, 1760, 960, 200, -130, .5)
   -- Les liens passent devant les territoires.
   f.arbre:SetFrameLevel(f:GetFrameLevel() + 4)
   local bv = f.Bloc(300, 40, "TOPLEFT", 1250, -132, { delai = .1 })
   f.valider = B.Bouton(bv, 150, 38, "Valider", function() if not InCombatLockdown() then C_Traits.CommitConfig(config) f.Rafraichit() end end, true) f.valider:SetPoint("RIGHT")
   f.annuler = B.Bouton(bv, 120, 38, "Annuler", function() C_Traits.RollbackConfig(config) f.Rafraichit() end) f.annuler:SetPoint("RIGHT", -162, 0)
-  -- La vie des courants : une impulsion parcourt les liens actifs, les talents à portée respirent, l'anneau tourne sous la souris.
+  -- Animations : impulsion sur les liens actifs, pulsation des talents disponibles, anneau au survol.
   local t = 0
   f.arbre:SetScript("OnUpdate", B.Garde("courants", function(_, dt)
     t = t + dt

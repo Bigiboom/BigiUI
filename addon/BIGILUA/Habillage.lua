@@ -1,5 +1,5 @@
 local _, B = ...
--- Tout le reste du jeu dans le même langage : police, infobulles, bulles, discussion, suivi de quêtes, fenêtres.
+-- Habillage des éléments Blizzard conservés : police, infobulles, bulles, discussion, suivi de quêtes, fenêtres.
 -- Règle : on n'écrit rien dans les tables de Blizzard et on ne déplace rien. On efface ses décors et on pose nos aplats.
 UNIT_NAME_FONT, DAMAGE_TEXT_FONT, STANDARD_TEXT_FONT, NAMEPLATE_FONT = B.POLICE, B.POLICE, B.POLICE, B.POLICE
 local FOND = { .03, .045, .065 }
@@ -210,7 +210,7 @@ module("fenêtres", function()
     suivies[nom] = w
     B.Ombre(w)
     B.Carte(w, 14, FOND[1], FOND[2], FOND[3], .97, "BACKGROUND", -7)
-    -- La même lumière que nos écrans : une lueur de fond, un filet en haut, une lame qui passe à l'ouverture.
+    -- Même traitement que les écrans BIGILUA : lueur de fond, filet supérieur, reflet à l'ouverture.
     local j = CreateFrame("Frame", nil, w) j:SetAllPoints() j:SetFrameLevel(math.min(9000, w:GetFrameLevel() + 60)) j:EnableMouse(false)
     local fond = B.Lumiere(w, "lueur", 10, 10, B.GLACE, .1, "BACKGROUND", -6) fond:ClearAllPoints() fond:SetAllPoints()
     local filet = B.Lumiere(j, "fuite", 10, 2, B.GLACE, .9, "OVERLAY") filet:SetPoint("TOPLEFT", 14, 0)
