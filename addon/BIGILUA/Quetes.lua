@@ -67,6 +67,7 @@ end
 local function pose(titre, niveau, texte, r2, g2, b2)
   for _, c in ipairs(cases) do c:Hide() end
   for _, b in ipairs(rangs) do b:Hide() end
+  for _, t in ipairs(f.groupes_) do t:Hide() end
   f.nom:SetText(UnitName("questnpc") or UnitName("npc") or "")
   f.titre:SetText(titre)
   f.niveau:SetText(niveau or "")
@@ -128,7 +129,7 @@ end
 local function objets(liste)
   local x, y = 0, 0
   -- Récompense au choix et récompenses garanties : deux groupes nommés.
-  local deux = #liste > 1 and liste[1][1] == "choice" and liste[#liste][1] == "reward"
+  local deux = #liste > 2 and liste[2][1] == "choice" and liste[#liste][1] == "reward"
   for _, t in ipairs(f.groupes_) do t:Hide() end
   local function nomme(k, texte) local t = f.groupes_[k] t:SetText(texte) t:SetPoint("TOPLEFT", 12, -34 - y) t:Show() y = y + 22 end
   if deux then nomme(1, "À choisir") end

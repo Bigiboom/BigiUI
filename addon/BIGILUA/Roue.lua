@@ -1,7 +1,7 @@
 local _, B = ...
 local AB = C_ActionBar
 local COTE, TAILLE = 720, 46
-local roue, bouton, tete, icones, textes, compte = nil, nil, nil, {}, {}, 0
+local roue, bouton, tete, icones, disques, textes, compte = nil, nil, nil, {}, {}, {}, 0
 local bornes = {}
 
 -- Une place de la roue : un emplacement de barre, ou un écran ({ clic, image, nom }) en mode manette.
@@ -20,6 +20,76 @@ local function tient(n, a, couronnes)
   local t = 0
   for k = 1, couronnes do t = t + places(a, k) end
   return t >= n
+end
+
+local function pastille(liste, n)
+  local ic = liste[n]
+  if ic then return ic end
+  ic = CreateFrame("Frame", nil, roue)
+  ic.t = ic:CreateTexture(nil, "ARTWORK")
+  ic.t:SetAllPoints()
+  ic.t:SetTexCoord(.07, .93, .07, .93)
+  B.Rond(ic.t)
+  ic.fd = B.Image(ic, "rond", nil, "BACKGROUND") ic.fd:SetAllPoints() ic.fd:SetVertexColor(.03, .045, .062, .94)
+  ic.g = B.Image(ic, "user", 22, "ARTWORK") ic.g:SetPoint("CENTER")
+  ic.a = B.Image(ic, "anneau", nil, "OVERLAY")
+  ic.a:SetPoint("TOPLEFT", -3, 3)
+  ic.a:SetPoint("BOTTOMRIGHT", 3, -3)
+  ic.n = B.Texte(ic, 13, "RIGHT")
+  ic.n:SetPoint("BOTTOMRIGHT", 3, -2)
+  liste[n] = ic
+  return ic
+end
+local function garnit(ic, contenu, base, glyphe)
+  local ecran = type(contenu) == "table" and contenu or nil
+  ic.slot, ic.ecran, ic.base, ic.s = contenu, ecran, base, base
+  ic.g:SetSize(glyphe, glyphe) ic.g:SetShown(ecran ~= nil) ic.t:SetShown(ecran == nil)
+  if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(AB.GetActionTexture(contenu)) end
+  ic:Show()
+end
+local function attribue(n, ic)
+  bouton:SetAttribute("x" .. n, ic.x)
+  bouton:SetAttribute("y" .. n, ic.y)
+  bouton:SetAttribute("f" .. n, ic.f)
+  bouton:SetAttribute("s" .. n, not ic.ecran and ic.slot or nil)
+  bouton:SetAttribute("c" .. n, ic.ecran and ic.ecran.clic or nil)
+end
+
+-- À la manette : une couronne de familles, puis une couronne d'actions. Douze directions au plus, donc trente degrés pour chacune.
+local RP, PARTS = 172, 12
+local function parEtages(ordre, fam)
+  local noms, listes = {}, {}
+  for _, f in ipairs(ordre) do
+    for d = 1, #fam[f], PARTS do
+      local l = {}
+      for i = d, math.min(#fam[f], d + PARTS - 1) do l[#l + 1] = fam[f][i] end
+      noms[#noms + 1], listes[#listes + 1] = d == 1 and f or f .. " " .. (d - 1) / PARTS + 1, l
+    end
+  end
+  compte = 0
+  for k, l in ipairs(listes) do
+    local a = math.pi / 2 - (k - 1) * 2 * math.pi / #listes
+    local d = pastille(disques, k)
+    d.x, d.y, d.f = math.cos(a) * RP, math.sin(a) * RP, k
+    garnit(d, noms[k] == "Écrans" and { image = "grille" } or l[1], 92, 38)
+    bouton:SetAttribute("fx" .. k, d.x) bouton:SetAttribute("fy" .. k, d.y)
+    local t = textes[k] or B.Texte(roue, 18, "CENTER", "SemiBold")
+    textes[k] = t t:SetText(noms[k]) t:ClearAllPoints() t:SetPoint("TOP", d, "BOTTOM", 0, -6) t:Show()
+    for i, contenu in ipairs(l) do
+      local b = math.pi / 2 - (i - 1) * 2 * math.pi / #l
+      compte = compte + 1
+      local ic = pastille(icones, compte)
+      ic.x, ic.y, ic.f = math.cos(b) * RP, math.sin(b) * RP, k
+      garnit(ic, contenu, 68, 30)
+      attribue(compte, ic)
+    end
+  end
+  for _, p in ipairs(bornes) do p:Hide() end
+  roue.rayon = RP
+  bouton:SetAttribute("compte", compte) bouton:SetAttribute("rayon", RP)
+  bouton:SetAttribute("fcompte", #listes) bouton:SetAttribute("etages", true)
+  B.familles = noms
+  B.Note("roue", compte .. " actions, " .. #listes .. " familles, en deux étapes")
 end
 
 -- La roue contient tout ce qui est posé sur les barres sans avoir de touche, une seule fois chacun.
@@ -62,6 +132,10 @@ function B.RoueRemplit()
     fam.Divers, garde[#garde + 1] = divers, "Divers"
     ordre = garde
   end
+  for _, l in ipairs({ icones, disques, textes }) do for _, i in ipairs(l) do i:Hide() end end
+  bouton:SetAttribute("etage", nil) bouton:SetAttribute("garde", nil)
+  if B.manette and B.db.manetteRoueVue ~= "dense" and #ordre > 0 then return parEtages(ordre, fam) end
+  bouton:SetAttribute("etages", nil)
   -- Le moins de couronnes possible, et à chaque famille l'angle dont elle a besoin.
   local ecart, angles, couronnes, somme = #ordre > 1 and .22 or 0, {}, 0, nil
   repeat
@@ -73,8 +147,6 @@ function B.RoueRemplit()
     end
   until somme <= 2 * math.pi or couronnes == 5
   compte = 0
-  for _, i in ipairs(icones) do i:Hide() end
-  for _, t in ipairs(textes) do t:Hide() end
   -- La place qui reste élargit chaque famille : la roue fait le tour complet.
   local libre = 2 * math.pi - #ordre * ecart
   for i = 1, #ordre do angles[i] = angles[i] * libre / (somme - #ordre * ecart) end
@@ -88,32 +160,10 @@ function B.RoueRemplit()
       for j = 0, n - 1 do
         local a = centre - (j - (n - 1) / 2) * PAS / rayon
         compte = compte + 1
-        local ic = icones[compte]
-        if not ic then
-          ic = CreateFrame("Frame", nil, roue)
-          ic.t = ic:CreateTexture(nil, "ARTWORK")
-          ic.t:SetAllPoints()
-          ic.t:SetTexCoord(.07, .93, .07, .93)
-          B.Rond(ic.t)
-          ic.fd = B.Image(ic, "rond", nil, "BACKGROUND") ic.fd:SetAllPoints() ic.fd:SetVertexColor(.03, .045, .062, .94)
-          ic.g = B.Image(ic, "user", 22, "ARTWORK") ic.g:SetPoint("CENTER")
-          ic.a = B.Image(ic, "anneau", nil, "OVERLAY")
-          ic.a:SetPoint("TOPLEFT", -3, 3)
-          ic.a:SetPoint("BOTTOMRIGHT", 3, -3)
-          ic.n = B.Texte(ic, 13, "RIGHT")
-          ic.n:SetPoint("BOTTOMRIGHT", 3, -2)
-          icones[compte] = ic
-        end
-        ic.x, ic.y, ic.slot, ic.s, ic.f = math.cos(a) * rayon, math.sin(a) * rayon, l[i + j], TAILLE, k
-        local ecran = type(ic.slot) == "table" and ic.slot or nil
-        ic.ecran = ecran
-        ic.g:SetShown(ecran ~= nil) ic.t:SetShown(ecran == nil)
-        if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(AB.GetActionTexture(ic.slot)) end
-        ic:Show()
-        bouton:SetAttribute("x" .. compte, ic.x)
-        bouton:SetAttribute("y" .. compte, ic.y)
-        bouton:SetAttribute("s" .. compte, not ecran and ic.slot or nil)
-        bouton:SetAttribute("c" .. compte, ecran and ecran.clic or nil)
+        local ic = pastille(icones, compte)
+        ic.x, ic.y, ic.f = math.cos(a) * rayon, math.sin(a) * rayon, k
+        garnit(ic, l[i + j], TAILLE, 22)
+        attribue(compte, ic)
       end
       i, c = i + n, c + 1
     end
@@ -182,7 +232,11 @@ B.modules[#B.modules + 1] = { "roue", function()
   tete:WrapScript(bouton, "OnClick", [[
     local roue = owner:GetFrameRef("roue")
     self:SetAttribute("type", nil)
+    local etages = self:GetAttribute("etages")
     if down then
+      -- Deuxième appui : la famille choisie est déjà affichée.
+      if etages and roue:IsShown() then return end
+      self:SetAttribute("etage", etages and (self:GetAttribute("fcompte") == 1 and 1 or 0) or nil)
       roue:ClearAllPoints()
       -- À la manette, la roue s'ouvre au centre de l'écran et se vise au stick droit.
       if self:GetAttribute("manette") then roue:SetPoint("CENTER", "$screen", "CENTER", 0, 0) else roue:SetPoint("CENTER", "$cursor") end
@@ -198,13 +252,24 @@ B.modules[#B.modules + 1] = { "roue", function()
       mx, my = roue:GetMousePosition()
       if mx then mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[ end
     end
-    if garde then mx, my = self:GetAttribute("x" .. garde), self:GetAttribute("y" .. garde) end
+    local etage = self:GetAttribute("etage")
+    local cx, cy = "x", "y"
+    if etage == 0 then cx, cy = "fx", "fy" end
+    if garde then mx, my = self:GetAttribute(cx .. garde), self:GetAttribute(cy .. garde) end
     if roue:IsShown() and mx then
       local mieux, choix = large, nil
-      for i = 1, self:GetAttribute("compte") or 0 do
-        local dx, dy = mx - self:GetAttribute("x" .. i), my - self:GetAttribute("y" .. i)
-        local d = dx * dx + dy * dy
-        if d < mieux then mieux, choix = d, i end
+      for i = 1, self:GetAttribute(etage == 0 and "fcompte" or "compte") or 0 do
+        if not etage or etage == 0 or self:GetAttribute("f" .. i) == etage then
+          local dx, dy = mx - self:GetAttribute(cx .. i), my - self:GetAttribute(cy .. i)
+          local d = dx * dx + dy * dy
+          if d < mieux then mieux, choix = d, i end
+        end
+      end
+      -- Famille choisie : la roue reste ouverte et montre ses actions.
+      if etage == 0 and choix then
+        self:SetAttribute("garde", nil)
+        self:SetAttribute("etage", choix)
+        return
       end
       local ecran = choix and self:GetAttribute("c" .. choix)
       if ecran then
@@ -227,10 +292,15 @@ B.modules[#B.modules + 1] = { "roue", function()
       local x, y, l = B.Manette.Stick()
       if l > .35 then mx, my, large = x * s.rayon, y * s.rayon, 1e6 else mx, my, large = 0, 0, 1 end
     end
+    local et = B.manette and bouton:GetAttribute("etage") or nil
+    if et ~= s.et_ then s.et_, s.t, s.avant, s.gardeC, s.quand = et, GetTime(), nil, nil, nil end
+    local liste = et == 0 and disques or icones
+    local nombre = et == 0 and #B.familles or compte
+    local function la(c) return not et or et == 0 or c.f == et end
     local o = 1 - (1 - math.min(1, (GetTime() - (s.t or 0)) / .18)) ^ 3
     s:SetAlpha(o)
     local mieux, vise, rang = large, nil, nil
-    for i = 1, compte do local c = icones[i] local d = (mx - c.x) ^ 2 + (my - c.y) ^ 2 if d < mieux then mieux, vise, rang = d, c, i end end
+    for i = 1, nombre do local c = liste[i] local d = la(c) and (mx - c.x) ^ 2 + (my - c.y) ^ 2 or 9e9 if d < mieux then mieux, vise, rang = d, c, i end end
     if B.manette then
       if vise and vise ~= s.avant then B.Manette.Vibre(.3, .015) end
       s.avant = vise
@@ -239,18 +309,23 @@ B.modules[#B.modules + 1] = { "roue", function()
       if not InCombatLockdown() then
         local g = vise and rang or GetTime() - (s.quand or -9) < .25 and s.gardeC or nil
         if g ~= s.gardeC then s.gardeC = g bouton:SetAttribute("garde", g) end
-        if not vise and g then vise = icones[g] end
+        if not vise and g then vise = liste[g] end
       end
     end
-    for i = 1, compte do
-      local c = icones[i]
-      c.s = B.Vers(c.s, c == vise and 64 or TAILLE, dt, 20)
+    if et then
+      for k in ipairs(B.familles) do disques[k]:SetShown(et == 0) end
+      if et == 0 then for i = 1, compte do icones[i]:Hide() end end
+    end
+    for i = 1, nombre do
+      local c = liste[i]
+      c:SetShown(la(c))
+      c.s = B.Vers(c.s, c.base * (c ~= vise and 1 or et and 1.2 or 1.39), dt, 20)
       c:SetSize(c.s, c.s)
       c:ClearAllPoints()
       c:SetPoint("CENTER", s, "CENTER", c.x * (.6 + .4 * o), c.y * (.6 + .4 * o))
       c:SetFrameLevel(s:GetFrameLevel() + (c == vise and 9 or 2))
       -- La famille visée reste claire, les autres s'effacent.
-      c.al = B.Vers(c.al or 1, (not vise or vise.f == c.f) and 1 or .6, dt, 14)
+      c.al = B.Vers(c.al or 1, (et or not vise or vise.f == c.f) and 1 or .6, dt, 14)
       c:SetAlpha(c.al)
       c.a:SetAlpha(c == vise and 1 or .22)
     end
@@ -264,14 +339,14 @@ B.modules[#B.modules + 1] = { "roue", function()
       end
       p:SetShown(vise ~= nil)
     end
-    for k in ipairs(B.familles) do textes[k]:SetAlpha((not vise or vise.f == k) and 1 or .3) end
+    for k in ipairs(B.familles) do textes[k]:SetAlpha(et and et > 0 and 0 or (not vise or vise.f == k) and 1 or et and .7 or .3) end
     local n = ""
-    if vise and vise.ecran then n = vise.ecran.nom elseif vise then
+    if et == 0 then n = vise and B.familles[vise.f] or "" elseif vise and vise.ecran then n = vise.ecran.nom elseif vise then
       local t, id = GetActionInfo(vise.slot)
       n = t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(vise.slot) or ""
     end
     s.nom:SetText(n)
-    s.aide:SetText(B.manette and (vise and "Relâcher pour choisir" or "Incliner le stick pour viser") or "")
+    s.aide:SetText(not B.manette and "" or not vise and "Incliner le stick pour viser" or et == 0 and "Relâcher pour ouvrir" or et and "Appuyer pour choisir" or "Relâcher pour choisir")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
   roue:EnableGamePadStick(true)

@@ -272,7 +272,7 @@ local function cadre(vue, sec, unite, cote)
   c:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", vue, "BOTTOM", cote * ECART, BAS)
   c:SetAlpha(0)
   -- Cadre sans fond : deux barres, un nom et une ombre portée.
-  B.Ombre(c, .66)
+  B.Fond(c, .56)
   -- Joueur et cible en miroir : valeur de vie vers le centre, nom vers l'extérieur.
   local lui = cote > 0
   local dedans, dehors, sens = lui and "LEFT" or "RIGHT", lui and "RIGHT" or "LEFT", lui and -1 or 1
@@ -422,7 +422,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance.tsort:ClearAllPoints() lance.tsort:SetPoint("LEFT", lance.isort, "RIGHT", 8, 0)
   lance.ttemps:ClearAllPoints() lance.ttemps:SetPoint("BOTTOMRIGHT", lance.sort, "TOPRIGHT", 0, 7)
   -- Fond doux derrière le nom du sort : lisible sur un sol clair.
-  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Ombre(sous, .4)
+  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Fond(sous, .46)
   B.Poignee("incantation", "Incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
   local m = CreateFrame("Frame")
   if B.db.cadreIncante then for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end end
@@ -490,6 +490,10 @@ B.modules[#B.modules + 1] = { "cadres", function()
     local actif = cible or InCombatLockdown() or moi.survol or moi.blesse or moi.vide or moi:IsMouseOver(110, -130, -90, 60)
     B.actif = actif
     local occupe = B.Occupe()
+    if B.db.effetsDiscrets then
+      local combat = InCombatLockdown()
+      for _, b in ipairs(replis) do local v = combat and not b:IsMouseOver() and .55 or 1 b.clair_ = B.Vers(b.clair_ or 1, v, dt, 10) b:SetAlpha(b.clair_) end
+    end
     if autres and B.db.cadreAutres == "survol" then autres.o = B.Vers(autres.o or 0, cible and (lui.survol or lui:IsMouseOver(2 * TD + 30, 0, 0, 0)) and 1 or 0, dt, 14) autres:SetAlpha(autres.o) end
     for _, b in ipairs(replis) do
       b.h = B.Vers(b.h, b:IsMouseOver() and (TB + 10) + 4 * (TB + 8) or TB + 10, dt, 14)

@@ -52,7 +52,7 @@ function B.Catalogue()
     choix("forme", "Forme des éléments", "Barres, lames, boutons et panneaux.", B.FORMES),
     choix("police", "Police", "Toutes les polices fournies sont libres.", (function() local l = { { "theme", "Celle du thème" } } for _, p in ipairs(B.POLICES) do l[#l + 1] = p end return l end)()),
     curseur("tailleTextes", "Taille des textes", "Agrandit les textes sans changer les cadres.", .85, 1.3, .05, "%"),
-    choix("contraste", "Lisibilité des textes", "Normale : lettres cernées de noir par-dessus le décor. Renforcée : dans les fenêtres aussi.", { { "doux", "Douce" }, { "normal", "Normale" }, { "fort", "Renforcée" } }),
+    choix("contraste", "Lisibilité des textes", "Normale : lettres cernées de noir par-dessus le décor. Renforcée : dans les fenêtres aussi. Le compteur et les objectifs ont leur propre fond.", { { "doux", "Douce" }, { "normal", "Normale" }, { "fort", "Renforcée" } }),
     curseur("lueurs", "Lumières", "Force des halos et des reflets. À zéro, l'interface devient mate.", 0, 1.5, .1, "%"),
     choix("decors", "Fond des grands écrans", "Personnage, grimoire, talents, carte…", { { "theme", "Du thème" }, { "lieux", "Paysages" }, { "uni", "Uni" } }),
     curseur("decorForce", "Luminosité des paysages", "Les textes restent lisibles quand le fond est plus sombre.", .3, 1.2, .1, "%"),
@@ -94,7 +94,7 @@ function B.Catalogue()
     choix("cadreValeurs", "Vie et ressource", nil, { { "tout", "3400 / 5000" }, { "actuel", "3400" }, { "aucun", "Aucun" } }, true), choix("cadreNombres", "Écriture", "Abrégés : 3,4 k.", { { "entiers", "Entiers" }, { "courts", "Abrégés" } }, true),
     case("cadrePct", "Pourcentage de vie"), case("cadreNiveau", "Niveau"), case("cadreBouclier", "Montant du bouclier", "Affiché à l'intérieur de la barre, à l'opposé de la vie."), case("cadreClasse", "Joueurs en couleur de classe", nil, true),
     titre("Effets"),
-    case("cadreBuffs", "Améliorations"), curseur("cadreTailleBuffs", "Taille des améliorations", nil, 20, 48, 1, "px"), case("cadreDebuffs", "Effets négatifs"), choix("cadreAutres", "Effets des autres joueurs sur la cible", "Au survol : seuls ceux du joueur restent affichés.", { { "survol", "Au survol" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }), curseur("cadreTailleDebuffs", "Taille des effets négatifs", nil, 20, 48, 1, "px"), case("cadreDurees", "Durée sur les icônes"),
+    case("effetsDiscrets", "Améliorations discrètes en combat", "Elles pâlissent pour laisser ressortir les effets négatifs. Pleines au survol.", true), case("cadreBuffs", "Améliorations"), curseur("cadreTailleBuffs", "Taille des améliorations", nil, 20, 48, 1, "px"), case("cadreDebuffs", "Effets négatifs"), choix("cadreAutres", "Effets des autres joueurs sur la cible", "Au survol : seuls ceux du joueur restent affichés.", { { "survol", "Au survol" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }), curseur("cadreTailleDebuffs", "Taille des effets négatifs", nil, 20, 48, 1, "px"), case("cadreDurees", "Durée sur les icônes"),
     titre("Incantations et repères"),
     case("cadreIncante", "Incantation du joueur", "Désactivée : la barre du jeu revient."), case("cadreSortCible", "Incantation de la cible"), case("cadreVise", "Cible de la cible"), case("cadreChevron", "Chevron au-dessus de la cible", nil, true), case("cadreDanger", "Bords rouges quand la vie est critique") })
   page("Combat", "groupe", "Groupe et raid", "users", "Les cadres des alliés, du familier et du focus.", {
@@ -133,6 +133,7 @@ function B.Catalogue()
     titre("Boutons"),
     choix("manetteSymboles", "Symboles", "Automatique : selon la manette branchée.", { { "auto", "Auto" }, { "Letters", "Xbox" }, { "Shapes", "PlayStation" }, { "Reverse", "Nintendo" } }, true, manette), case("manetteCouleurs", "Symboles colorés", nil, true, manette),
     choix("manetteRoue", "Bouton de la roue", "Automatique : le premier bouton que le jeu n'utilise pas.", { { "auto", "Auto" }, { "PADPADDLE1", "P1" }, { "PADPADDLE2", "P2" }, { "PADPADDLE3", "P3" }, { "PADPADDLE4", "P4" }, { "PADLSTICK", "Stick G" }, { "PADRSTICK", "Stick D" }, { "PADSOCIAL", "Partage" }, { "PADBACK", "Vue" }, { "aucun", "Aucun" } }, true, manette),
+    choix("manetteRoueVue", "Roue à la manette", "En deux étapes : une famille, puis une action, avec de larges directions.", { { "etages", "En deux étapes" }, { "dense", "Tout à la fois" } }, true, manette),
     curseur("manetteVibre", "Vibrations", "Sort disponible, bord d'une fenêtre, choix dans la roue. À zéro : aucune.", 0, 1, .05, "%", true),
     titre("Dans les fenêtres"),
     curseur("manetteVitesse", "Vitesse de répétition", "Quand la croix directionnelle reste enfoncée.", 4, 18, 1, " /s", true), case("manetteLegende", "Rappel des boutons", "En bas de l'écran, selon la fenêtre ouverte.", true), case("manetteBulle", "Infobulles", "Description de l'élément visé.", true) })
@@ -190,25 +191,27 @@ B.DISPOSITIONS = {
   { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 138 }, groupe = { 380, -130 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
-local function copie(t) local c = {} for k, v in pairs(t or {}) do c[k] = { v[1], v[2] } end return c end
+local function copie(t, seules) local c = {} for k, v in pairs(t or {}) do if not seules or k:find("^fen_") then c[k] = { v[1], v[2] } end end return c end
 -- Des places différentes de celles de la disposition active ont été choisies à la main : elles restent dans le profil, tailles comprises.
 local function garde(p, force)
   local d for _, x in ipairs(B.DISPOSITIONS) do if x.cle == (p.disposition or "centre") then d = x.places end end
   local a, somme = p.places or {}, 0
   local function ecart(u, v) u, v = u or { 0, 0 }, v or { 0, 0 } return math.abs(u[1] - v[1]) + math.abs(u[2] - v[2]) end
-  for k, v in pairs(a) do somme = somme + ecart(v, d and d[k]) end
+  -- Les fenêtres déplacées ne font pas partie d'une disposition.
+  for k, v in pairs(a) do if not k:find("^fen_") then somme = somme + ecart(v, d and d[k]) end end
   for k, v in pairs(d or {}) do if not a[k] then somme = somme + ecart(v) end end
   -- Un placement déjà gardé ne se remplace que par le bouton « Garder les places actuelles ».
   if force and not next(a) and not next(p.echelles or {}) then return false end -- places d'origine : rien à garder
-  if not force and (somme == 0 or next(p.placesMain or {})) then return end
+  if not force and (somme == 0 or B.AMain()) then return end
   p.placesMain, p.echellesMain = copie(a), {}
   for k, v in pairs(p.echelles or {}) do p.echellesMain[k] = v end
   return true
 end
 function B.GardePlaces() return garde(B.profil, true) end
+function B.AMain() local p = B.profil return next(p.placesMain or {}) ~= nil or next(p.echellesMain or {}) ~= nil end
 function B.PlacesMain()
   local p = B.profil
-  if InCombatLockdown() or not next(p.placesMain or {}) then return end
+  if InCombatLockdown() or not B.AMain() then return end
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
   p.places, p.echelles, p.disposition = copie(p.placesMain), {}, nil
   for k, v in pairs(p.echellesMain or {}) do p.echelles[k] = v end
@@ -227,7 +230,7 @@ function B.PoseDisposition(d)
   local p, e = B.profil, {}
   garde(p)
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
-  p.places = {}
+  p.places = copie(p.places, true)
   for k, v in pairs(d.places) do p.places[k] = { v[1], v[2] } end
   for k, v in pairs(d.echelles) do e[k] = v end
   p.echelles = e

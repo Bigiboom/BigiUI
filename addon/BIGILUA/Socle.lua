@@ -31,20 +31,23 @@ local surDecor = setmetatable({}, { __mode = "k" })
 local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
+B.reglageDe = {}
 function B.Racine(nom, reglage, place)
   local r = CreateFrame("Frame", nom, UIParent)
   if JEU[nom] then surDecor[r] = true end
   r:SetAllPoints(UIParent)
   local function echelle()
     if InCombatLockdown() then return end
-    local s = UIParent:GetHeight() / 1080 * (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1)
+    local k = (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1)
+    local s = UIParent:GetHeight() / 1080 * k
     r:SetScale(s)
     r:ClearAllPoints()
     local d = place and B.db.places[place]
-    r:SetPoint("BOTTOM", UIParent, "BOTTOM", d and d[1] or 0, d and d[2] or 0)
+    r:SetPoint("BOTTOM", UIParent, "BOTTOM", d and d[1] / k or 0, d and d[2] / k or 0) -- le jeu compte ce décalage à l'échelle de l'élément
     r:SetSize(UIParent:GetWidth() / s, UIParent:GetHeight() / s)
   end
   echelle()
+  if reglage and place then B.reglageDe[place] = reglage end
   B.echelles = B.echelles or {}
   B.echelles[#B.echelles + 1] = echelle
   return r
@@ -154,28 +157,28 @@ B.DEFAUTS = {
   lameCible = true, lameAttente = 4, lameLarge = 52, lamePleine = 66, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
   -- Joueur et cible
   cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
-  cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
+  cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", effetsDiscrets = true, cadreTailleBuffs = 27, cadreTailleDebuffs = 34, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
   -- Groupe et raid
-  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
+  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 3, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
   raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
-  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 6, plaqueBuffs = 4, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
+  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
   -- Compteur, discussion, suivi, annonces
   degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .8, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette
-  manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto",
+  manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages",
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,
   contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }
 -- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
 local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true, queteTexte = true }
-local TABLES = { places = true, placesMain = true, echellesMain = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
+local TABLES = { sacsPlies = true, places = true, placesMain = true, echellesMain = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
 B.LIBRES, B.TABLES = LIBRES, TABLES
 -- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
 local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
-  places = "table", placesMain = "table", echellesMain = "number", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
+  sacsPlies = "boolean", places = "table", placesMain = "table", echellesMain = "number", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
 local function saine(k, v)
   if TABLES[k] then
     if type(v) ~= "table" then return false end
@@ -237,6 +240,20 @@ function B.Prepare()
       end
     end
     d.version = 6
+  end
+  -- Avant la 0.18, une place choisie à la main était multipliée par la taille de l'élément.
+  if d.version < 7 then
+    local de = { joueur = "tailleCadres", cible = "tailleCadres", incantation = "tailleCadres", annexes = "tailleCadres", focus = "tailleCadres", familier = "tailleCadres", groupe = "tailleGroupe", raid = "tailleGroupe", lames = "tailleLames", postures = "tailleLames", barreFamilier = "tailleLames", descendre = "tailleLames", degats = "tailleCompteur", suivi = "tailleSuivi", menu = "tailleMenu", procs = "tailleProcs", quetes = "tailleQuetes", manette = "manetteTaille" }
+    for _, x in pairs(d.profils) do
+      if type(x) == "table" and type(x.places) == "table" and not x.disposition then
+        for n, v in pairs(x.places) do
+          local a, b = x[de[n] or n:find("^fen_") and "tailleFenetres" or ""], type(x.echelles) == "table" and x.echelles[n]
+          local k = (type(a) == "number" and a or 1) * (type(b) == "number" and b or 1)
+          if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" then x.places[n] = { v[1] * k, v[2] * k } end
+        end
+      end
+    end
+    d.version = 7
   end
   B.profil, B.nomProfil = p, nom
   -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.

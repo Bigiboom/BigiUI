@@ -76,7 +76,7 @@ function B.Accueil()
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAAccueil"
   local l = {}
   local function peint() for _, b in ipairs(l) do local la = (B.db.disposition or "centre") == b.disposition b.fond_:SetVertexColor(la and B.GLACE[1] or .7, la and B.GLACE[2] or .82, la and B.GLACE[3] or .9, la and .26 or .07) end end
-  for i, x in ipairs({ { "centre", "Exploration : le milieu reste dégagé." }, { "resserre", "Combat : tout se lit d'un seul regard." }, { "soigneur", "Soin : groupe agrandi, près du centre." } }) do
+  for i, x in ipairs({ { "centre", "Exploration : le milieu reste dégagé." }, { "resserre", "En groupe, conseillé : tout est proche." }, { "soigneur", "Soin : groupe agrandi, près du centre." } }) do
     for _, d in ipairs(B.DISPOSITIONS) do if d.cle == x[1] then
       local b = CreateFrame("Button", nil, f) b:SetSize(274, 206) b:SetPoint("TOPLEFT", 26 + (i - 1) * 287, -78) b.disposition = d.cle
       b.fond_ = B.Carte(b, 8, .7, .82, .9, .07) B.Schema(b, d):SetPoint("TOP", 0, -4) B.Survol(b, 8, .1)

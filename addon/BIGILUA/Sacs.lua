@@ -55,9 +55,13 @@ end
 local function bande(k)
   local b = bandes[k]
   if b then return b end
-  b = CreateFrame("Frame", nil, f.corps)
-  b:SetSize(LARGEUR, 24)
-  b.t = B.Texte(b, 17, "LEFT") b.t:SetPoint("LEFT") b.t:SetText(FAMILLES[k])
+  -- Un clic sur le nom d'une famille la replie ; le choix est gardé.
+  b = CreateFrame("Button", nil, f.corps)
+  b:SetSize(LARGEUR - 40, 26)
+  b.pli_ = B.Image(b, "fleche", 13) b.pli_:SetPoint("LEFT", 0, 0) b.pli_:SetAlpha(.6)
+  b:SetScript("OnEnter", function() b.pli_:SetAlpha(1) end) b:SetScript("OnLeave", function() b.pli_:SetAlpha(.6) end)
+  b:SetScript("OnClick", function() B.db.sacsPlies["f" .. k] = not B.db.sacsPlies["f" .. k] or nil f.Rafraichit() end)
+  b.t = B.Texte(b, 17, "LEFT") b.t:SetPoint("LEFT", 20, 0) b.t:SetText(FAMILLES[k])
   b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.78, .85, .89)
   b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .5) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
   function b.Entre(_, v) b:SetAlpha(v) b.l:SetWidth(math.max(1, (LARGEUR - 190) * v)) end
@@ -108,7 +112,7 @@ local function maj(_, neuf)
     b:Show()
   end
   -- La première place libre reste visible : c'est là qu'on dépose.
-  if vide and not trie then local d = 5 for i = 5, 1, -1 do if #rangees[i] > 0 then d = i break end end rangees[d].vide = vide end
+  if vide and not trie then local d = 5 for i = 5, 1, -1 do if #rangees[i] > 0 and not B.db.sacsPlies["f" .. i] then d = i break end end rangees[d].vide = vide end
   for i, r in ipairs(rangees) do
     if #r > 0 or r.vide then
       -- Le plus rare d'abord, puis par nom : l'ordre ne bouge pas quand un objet part.
@@ -118,8 +122,11 @@ local function maj(_, neuf)
       t.n:SetText(#r)
       if neuf then B.Tween(t, "m_e", 0, 1, .16, t.Entre, rang * .01) t.Entre(nil, 0) else t.Entre(nil, 1) end
       t:Show() vues[t] = true
+      local plie = not trie and B.db.sacsPlies["f" .. i]
+      t.pli_:SetRotation(plie and math.pi / 2 or 0)
       y = y + 31
-      for n, x in ipairs(r) do
+      if plie then for _, x in ipairs(r) do if x[3] then connus[x[1] * 1000 + x[2]] = x[3].itemID end end end
+      for n, x in ipairs(plie and {} or r) do
         local b, o = case(x[1], x[2]), x[3]
         b.op = 1
         pose(b, n, y)
@@ -137,8 +144,8 @@ local function maj(_, neuf)
         else b.vue.Met(nil) b.titre_:SetText("") b.combien:SetText("") b.op = b.op * .5 end
         if b.Cooldown then local d, t2, a = C_Container.GetContainerItemCooldown(x[1], x[2]) CooldownFrame_Set(b.Cooldown, d, t2, a) end
       end
-      local n = #r
-      if r.vide then
+      local n = plie and 0 or #r
+      if r.vide and not plie then
         n = n + 1
         local b = case(r.vide[1], r.vide[2])
         b.op = 1

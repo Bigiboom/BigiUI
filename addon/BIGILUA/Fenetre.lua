@@ -399,7 +399,7 @@ function speciales.dispositions(p)
   local retour = bouton(p, 236, 34, "Reprendre la précédente", function() B.RetourDisposition() change() end) retour:SetPoint("TOPLEFT", 610, -466)
   local main = bouton(p, 236, 34, "Places choisies à la main", function() B.PlacesMain() change() end) main:SetPoint("TOPLEFT", 610, -506)
   bouton(p, 262, 34, "Garder les places actuelles", function() UIErrorsFrame:AddMessage(B.GardePlaces() and "BIGILUA : places gardées." or "BIGILUA : rien n'a été déplacé, rien à garder.", .6, .9, 1) change() end):SetPoint("TOPLEFT", 330, -506)
-  rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) main:SetShown(next(B.db.placesMain) ~= nil) end
+  rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) main:SetShown(B.AMain()) end
   return 550
 end
 function speciales.touches(p)

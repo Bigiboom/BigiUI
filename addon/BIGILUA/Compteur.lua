@@ -124,7 +124,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   -- Le premier déplacement part de la place affichée, relevée ou non.
   B.poignees[#B.poignees].depart = function() return { 0, (B.compteurY - 110) * B.db.tailleCompteur * (B.db.echelles.degats or 1) } end
   local titre = CreateFrame("Button", nil, f) titre:SetSize(190, 24) titre:SetPoint("TOPLEFT") titre:RegisterForClicks("LeftButtonUp", "RightButtonUp") titre:EnableMouseWheel(true)
-  B.Ombre(titre, .6)
+  B.Fond(titre, .62)
   titre.t = B.Texte(titre, 17, "LEFT", "SemiBold") titre.t:SetPoint("LEFT")
   titre.s = B.Texte(titre, 14, "LEFT") titre.s:SetPoint("LEFT", titre.t, "RIGHT", 9, -1) titre.s:SetTextColor(.7, .78, .83)
   local function change(sens) K.Mode(MODES[(K.mode.i - 1 + sens) % #MODES + 1]) end

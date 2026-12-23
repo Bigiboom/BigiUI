@@ -238,6 +238,9 @@ B.ModuleFenetre("talents", function()
     b.t = B.Texte(b.c, 15, "CENTER", "SemiBold") b.t:SetPoint("LEFT", b.c, "CENTER", 30, 0) b.t:SetSize(36, 20)
     b.nom_ = B.Texte(b.c, 14, "CENTER") b.nom_:SetPoint("TOP", b.c, "BOTTOM", 0, -3) b.nom_:SetSize(170, 18) b.nom_:SetWordWrap(false)
     b.verrou = B.Image(b.c, "cadenas", 17, "OVERLAY") b.verrou:SetPoint("CENTER", 15, 15) b.verrou:SetVertexColor(.8, .86, .9)
+    -- « + » : un point peut y être placé maintenant.
+    b.plus_ = CreateFrame("Frame", nil, b.c) b.plus_:SetSize(19, 19) b.plus_:SetPoint("CENTER", 17, 17) b.plus_:SetFrameLevel(b.c:GetFrameLevel() + 3)
+    B.Image(b.plus_, "rond", 19, "BACKGROUND"):SetPoint("CENTER") local pl = B.Texte(b.plus_, 17, "CENTER", "SemiBold") pl:SetPoint("CENTER", 0, 1) pl:SetText("+") pl:SetTextColor(.03, .05, .07) pl:SetShadowColor(0, 0, 0, 0)
     -- Un point posé mais pas encore validé garde un anneau doré.
     b.neuf = B.Lumiere(b.c, "orbite", 60, 60, B.OR, 1, "OVERLAY", 4) b.neuf:SetPoint("CENTER") b.neuf:Hide()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -349,7 +352,8 @@ B.ModuleFenetre("talents", function()
       b.i:SetTexture(d and (d.overrideIcon or d.spellID and C_Spell.GetSpellTexture(d.spellID)))
       local pris, plein = n.currentRank > 0, n.currentRank >= n.maxRanks
       local ouvert = pris or n.canPurchaseRank
-      b.pris, b.pret = pris, not pris and n.canPurchaseRank
+      b.pris, b.pret = pris, n.canPurchaseRank or false
+      b.plus_:SetShown(b.pret and (large or trois()))
       b.i:SetDesaturated(not ouvert) b.i:SetAlpha(pris and 1 or ouvert and 1 or .5)
       -- Un étage est ouvert dès qu'un de ses talents l'est ; le cadenas ne reste que là où il manque le talent relié.
       if n.isAvailable or pris then ouverts[g[3]] = math.max(ouverts[g[3]] or 0, vus[n.posY]) end

@@ -13,7 +13,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   local zone = CreateFrame("Frame", nil, r)
   zone:SetPoint("TOPRIGHT", -DROITE, HAUT) zone:SetSize(L, 1)
   -- Fond doux derrière la liste : elle se lit aussi sur la neige ou un ciel clair.
-  zone.nuit = B.Ombre(zone, .9) zone.nuit:Hide()
+  zone.nuit = B.Fond(zone, .72) zone.nuit:Hide()
   local blocs, ordre, objets, libres = {}, {}, {}, {}
   local debut, sale, opac, reste = 1, true, 0, nil
   local coupe -- instance : pas de quêtes en arène

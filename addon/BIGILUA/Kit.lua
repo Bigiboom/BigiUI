@@ -108,6 +108,14 @@ function B.Ombre(p, a)
   t:SetVertexColor(0, 0, 0, a or .7)
   return t
 end
+-- Fond compact sous un bloc de texte du jeu : uni au milieu, bord doux de largeur constante.
+function B.Fond(p, a)
+  local t = B.Arrondi(p:CreateTexture(nil, "BACKGROUND", nil, -8), 24, "pan")
+  t:SetPoint("TOPLEFT", -20, 14)
+  t:SetPoint("BOTTOMRIGHT", 20, -16)
+  t:SetVertexColor(.012, .018, .026, a)
+  return t
+end
 -- Lumière : une image blanche ajoutée au décor.
 function B.Lumiere(p, nom, l, h, c, a, couche, sous)
   local t = p:CreateTexture(nil, couche or "ARTWORK", nil, sous)
@@ -686,10 +694,10 @@ function B.Fen(o)
     t:RegisterForDrag("LeftButton")
     t:RegisterForClicks("RightButtonUp")
     local place = "fen_" .. o.cle
-    local function pose() local d = B.db.places[place] or { 0, 0 } r:ClearAllPoints() r:SetPoint("BOTTOM", UIParent, "BOTTOM", d[1], d[2]) end
+    local function pose() local d = B.db.places[place] or { 0, 0 } r:ClearAllPoints() local k = B.db.tailleFenetres * (B.db.echelles[place] or 1) r:SetPoint("BOTTOM", UIParent, "BOTTOM", d[1] / k, d[2] / k) end
     t:SetScript("OnDragStart", function()
       local x0, y0 = GetCursorPosition()
-      local d, e = B.db.places[place] or { 0, 0 }, r:GetEffectiveScale()
+      local d, e = B.db.places[place] or { 0, 0 }, r:GetEffectiveScale() / (B.db.tailleFenetres * (B.db.echelles[place] or 1))
       t:SetScript("OnUpdate", function() local x1, y1 = GetCursorPosition() B.db.places[place] = { d[1] + (x1 - x0) / e, d[2] + (y1 - y0) / e } pose() end)
     end)
     t:SetScript("OnDragStop", function() t:SetScript("OnUpdate", nil) end)

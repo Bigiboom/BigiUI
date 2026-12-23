@@ -89,3 +89,6 @@ sauve("orbite", anneau(128, 62, 3));
 m = np.array(anneau(256, 125, 1.6)).astype(float) / 255; x, y = grille(256, 256); champ("orbitefuite", m * ((np.arctan2(y - .5, x - .5) / (2 * np.pi)) % 1) ** 1.5)
 m = Image.new("L", (64, 64)); ImageDraw.Draw(m).rectangle((22, 22, 41, 41), fill=255); sauve("ombre", m.filter(ImageFilter.GaussianBlur(9)))
 for v in D.glob("masque[0-9]*.tga"): v.unlink()
+# Fond compact des textes du jeu : bord doux de 24 pixels, étiré en neuf morceaux.
+x, y = grille(72, 72); bord = lambda v: (lambda u: u * u * (3 - 2 * u))(np.clip(np.minimum(v, 1 - v) * 3, 0, 1))
+champ("pan24", bord(x) * bord(y))
