@@ -3,6 +3,7 @@ local AB = C_ActionBar
 local COTE, TAILLE = 720, 42
 local roue, bouton, tete, icones, textes, compte = nil, nil, nil, {}, {}, 0
 
+-- Une place de la roue : un emplacement de barre, ou un écran ({ clic, image, nom }) en mode manette.
 local function famille(slot)
   local t, id = GetActionInfo(slot)
   if t == "item" then return "Objets" elseif t == "macro" then return "Macros" elseif t == "summonmount" or t == "companion" then return "Montures" end
@@ -25,11 +26,16 @@ function B.RoueRemplit()
   if not roue then return end
   if InCombatLockdown() then B.roueARefaire = true return end
   local pris, vus, fam, ordre = {}, {}, {}, {}
-  for _, p in pairs(B.pages or {}) do for _, e in pairs(p) do
+  -- À la manette : les écrans d'abord, puis ce que la croix ne montre pas.
+  if B.manette then
+    local e = B.Manette.Ecrans()
+    if #e > 0 then fam["Écrans"], ordre[1] = e, "Écrans" end
+    B.Manette.Pris(vus)
+  else for _, p in pairs(B.pages or {}) do for _, e in pairs(p) do
     pris[e.slot] = true
     local t, id = GetActionInfo(e.slot)
     if t then vus[t .. ":" .. tostring(id)] = true end
-  end end
+  end end end
   for _, b in ipairs(B.BARRES) do
     for s = b[2], b[2] + 11 do
       if not pris[s] and AB.HasAction(s) then
@@ -88,6 +94,8 @@ function B.RoueRemplit()
           ic.t:SetAllPoints()
           ic.t:SetTexCoord(.07, .93, .07, .93)
           B.Rond(ic.t)
+          ic.fd = B.Image(ic, "rond", nil, "BACKGROUND") ic.fd:SetAllPoints() ic.fd:SetVertexColor(.03, .045, .062, .94)
+          ic.g = B.Image(ic, "user", 22, "ARTWORK") ic.g:SetPoint("CENTER")
           ic.a = B.Image(ic, "anneau", nil, "OVERLAY")
           ic.a:SetPoint("TOPLEFT", -3, 3)
           ic.a:SetPoint("BOTTOMRIGHT", 3, -3)
@@ -96,11 +104,15 @@ function B.RoueRemplit()
           icones[compte] = ic
         end
         ic.x, ic.y, ic.slot, ic.s, ic.f = math.cos(a) * rayon, math.sin(a) * rayon, l[i + j], TAILLE, k
-        ic.t:SetTexture(AB.GetActionTexture(ic.slot))
+        local ecran = type(ic.slot) == "table" and ic.slot or nil
+        ic.ecran = ecran
+        ic.g:SetShown(ecran ~= nil) ic.t:SetShown(ecran == nil)
+        if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(AB.GetActionTexture(ic.slot)) end
         ic:Show()
         bouton:SetAttribute("x" .. compte, ic.x)
         bouton:SetAttribute("y" .. compte, ic.y)
-        bouton:SetAttribute("s" .. compte, ic.slot)
+        bouton:SetAttribute("s" .. compte, not ecran and ic.slot or nil)
+        bouton:SetAttribute("c" .. compte, ecran and ecran.clic or nil)
       end
       i, c = i + n, c + 1
     end
@@ -113,6 +125,8 @@ function B.RoueRemplit()
     t:Show()
   end
   bouton:SetAttribute("compte", compte)
+  roue.rayon = R0 + (couronnes - 1) * DR + 12
+  bouton:SetAttribute("rayon", roue.rayon)
   B.familles = ordre
   B.Note("roue", compte .. " actions, " .. #ordre .. " familles, " .. couronnes .. " couronnes")
 end
@@ -121,6 +135,8 @@ function B.RoueTouche()
   if InCombatLockdown() then return end
   ClearOverrideBindings(tete)
   SetOverrideBindingClick(tete, true, B.db.roue, "BIGILUARoue", "LeftButton")
+  local pad = B.manette and B.Manette.ToucheRoue()
+  if pad then SetOverrideBindingClick(tete, true, pad, "BIGILUARoue", "LeftButton") end
 end
 
 B.modules[#B.modules + 1] = { "roue", function()
@@ -152,34 +168,63 @@ B.modules[#B.modules + 1] = { "roue", function()
     self:SetAttribute("type", nil)
     if down then
       roue:ClearAllPoints()
-      roue:SetPoint("CENTER", "$cursor")
+      -- À la manette, la roue s'ouvre au centre de l'écran et se vise au stick droit.
+      if self:GetAttribute("manette") then roue:SetPoint("CENTER", "$screen", "CENTER", 0, 0) else roue:SetPoint("CENTER", "$cursor") end
       roue:Show()
       return
     end
-    local mx, my = roue:GetMousePosition()
+    local mx, my, large, garde = nil, nil, 28 * 28, nil
+    if self:GetAttribute("manette") then
+      local e = GetGamePadState()
+      local b = e and e.sticks and e.sticks[self:GetAttribute("stick") or 2]
+      if b and b.len > .35 then mx, my, large = b.x * self:GetAttribute("rayon"), b.y * self:GetAttribute("rayon"), 1000000 else garde = self:GetAttribute("garde") end
+    else
+      mx, my = roue:GetMousePosition()
+      if mx then mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[ end
+    end
+    if garde then mx, my = self:GetAttribute("x" .. garde), self:GetAttribute("y" .. garde) end
     if roue:IsShown() and mx then
-      mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[
-      local mieux, choix = 28 * 28, nil
+      local mieux, choix = large, nil
       for i = 1, self:GetAttribute("compte") or 0 do
         local dx, dy = mx - self:GetAttribute("x" .. i), my - self:GetAttribute("y" .. i)
         local d = dx * dx + dy * dy
-        if d < mieux then mieux, choix = d, self:GetAttribute("s" .. i) end
+        if d < mieux then mieux, choix = d, i end
       end
-      if choix then
+      local ecran = choix and self:GetAttribute("c" .. choix)
+      if ecran then
+        self:SetAttribute("type", "macro")
+        self:SetAttribute("macrotext", ecran)
+      elseif choix then
         self:SetAttribute("type", "action")
-        self:SetAttribute("action", choix)
+        self:SetAttribute("action", self:GetAttribute("s" .. choix))
       end
     end
     roue:Hide()
   ]])
-  roue:SetScript("OnShow", function(s) s.t = GetTime() for i = 1, compte do icones[i].n:SetText(AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
+  roue:SetScript("OnShow", function(s) s.t = GetTime() for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
   roue:SetScript("OnUpdate", B.Garde("dessin de la roue", function(s, dt)
     local mx, my = B.Souris(s)
     mx, my = mx - COTE / 2, my - COTE / 2
+    local large = 28 * 28
+    if B.manette then
+      local x, y, l = B.Manette.Stick()
+      if l > .35 then mx, my, large = x * s.rayon, y * s.rayon, 1e6 else mx, my, large = 0, 0, 1 end
+    end
     local o = 1 - (1 - math.min(1, (GetTime() - (s.t or 0)) / .18)) ^ 3
     s:SetAlpha(o)
-    local mieux, vise = 28 * 28, nil
-    for i = 1, compte do local c = icones[i] local d = (mx - c.x) ^ 2 + (my - c.y) ^ 2 if d < mieux then mieux, vise = d, c end end
+    local mieux, vise, rang = large, nil, nil
+    for i = 1, compte do local c = icones[i] local d = (mx - c.x) ^ 2 + (my - c.y) ^ 2 if d < mieux then mieux, vise, rang = d, c, i end end
+    if B.manette then
+      if vise and vise ~= s.avant then B.Manette.Vibre(.3, .015) end
+      s.avant = vise
+      -- Le stick revient souvent au centre un instant avant le bouton : hors combat, le dernier choix tient un quart de seconde.
+      if vise then s.quand = GetTime() end
+      if not InCombatLockdown() then
+        local g = vise and rang or GetTime() - (s.quand or -9) < .25 and s.gardeC or nil
+        if g ~= s.gardeC then s.gardeC = g bouton:SetAttribute("garde", g) end
+        if not vise and g then vise = icones[g] end
+      end
+    end
     for i = 1, compte do
       local c = icones[i]
       c.s = B.Vers(c.s, c == vise and 54 or TAILLE, dt, 20)
@@ -194,12 +239,16 @@ B.modules[#B.modules + 1] = { "roue", function()
     end
     for k in ipairs(B.familles) do textes[k]:SetAlpha((not vise or vise.f == k) and 1 or .3) end
     local n = ""
-    if vise then
+    if vise and vise.ecran then n = vise.ecran.nom elseif vise then
       local t, id = GetActionInfo(vise.slot)
       n = t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(vise.slot) or ""
     end
     s.nom:SetText(n)
   end))
+  -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
+  roue:EnableGamePadStick(true)
+  roue:SetScript("OnGamePadStick", function(_, stick) return stick ~= "Camera" end)
+  roue:HookScript("OnHide", function(s) s.gardeC, s.avant, s.quand = nil, nil, nil if not InCombatLockdown() then bouton:SetAttribute("garde", nil) end end)
   local e = CreateFrame("Frame")
   e:RegisterEvent("PLAYER_REGEN_ENABLED")
   e:RegisterEvent("PLAYER_ENTERING_WORLD")

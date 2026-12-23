@@ -251,7 +251,7 @@ local ACTION = { GOSSIP_SHOW = dialogue, QUEST_GREETING = accueil, QUEST_DETAIL 
 local function ouvre(e)
   attente, choix, paye = nil, 0, false
   -- Le clavier ne se prend et ne se rend que hors combat.
-  f.clavier = not InCombatLockdown()
+  f.clavier = not InCombatLockdown() and not B.manette -- à la manette, l'anneau et la légende remplacent Espace et 1 à 9
   if f.clavier then f:EnableKeyboard(true) f:SetPropagateKeyboardInput(true) end
   if ACTION[e]() then return end
   visage()

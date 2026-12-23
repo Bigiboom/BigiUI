@@ -43,3 +43,7 @@ DURS = {
 }
 for _n, _o in DURS.items():
     for _e in ("PLEIN", "VIDE"): PLANS[_e.lower() + "_" + _n] = (_e + "()", [("", .1), (_o, 2.2)] + ([("SUR(NS.fenetres.%s.liste.rangs[6], .3)" % _n, .4), ("CLIQUE()", 1.5)] if _e == "PLEIN" and _n in ("metiers", "collections", "marchand", "courrier", "journal", "social") else []))
+# Mode manette : plans à part.
+import scenarios_manette
+MOCK = scenarios_manette.MOCK
+PLANS.update(scenarios_manette.plans(COMBAT)); PLANS.update(scenarios_manette.poses())

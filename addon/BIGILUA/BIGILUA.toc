@@ -40,5 +40,7 @@ Historique.lua
 Moments.lua
 Menu.lua
 Lanceur.lua
+Manette.lua
+ManetteNav.lua
 Fenetre.lua
 Placer.lua

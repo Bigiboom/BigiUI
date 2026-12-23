@@ -77,6 +77,9 @@ B.modules[#B.modules + 1] = { "lanceur", function()
   tete:SetScript("OnEnter", function() garde = .5 if ouvert == 0 then range() end end)
   tete:SetScript("OnClick", function() garde = 6 end)
   -- Les boutons que les autres addons déclarent au jeu.
+  function B.LanceurOuvre() range() garde = 6 end
+  function B.LanceurFerme() garde = 0 if liste then liste:Hide() end end
+  function B.LanceurCadre() return centre, ouvert > .5, liste and liste:IsShown() and liste or nil end
   function B.AutresAddons(source) B.MontreMenu(AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons or {}, source) end
   function B.MontreMenu(l, source, garder)
     if not l then return end
@@ -117,6 +120,8 @@ B.modules[#B.modules + 1] = { "lanceur", function()
   tete:SetScript("OnUpdate", B.Garde("lanceur", function(_, dt)
     local dedans = tete:IsMouseOver(4, -4, -4, 4) or liste and liste:IsShown() and liste:IsMouseOver(12, -12, -12, 12)
     if ouvert > .3 then for _, b in ipairs(vus) do if b:IsMouseOver(12, -12, -14, 12) then dedans = true end end end
+    -- À la manette, la colonne reste ouverte tant que l'anneau s'y trouve.
+    if B.lanceurTenu then dedans = true end
     if dedans then garde = math.max(garde, .45) else garde = garde - dt end
     local but = garde > 0 and 1 or 0
     if but == 0 and liste then liste:Hide() end
