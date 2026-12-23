@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 0.32.0 et BigiTools 0.20.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 1.0.0 et BigiTools 1.0.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -133,25 +133,26 @@ BIGILUA_DB.messages[cle] = {
 L'installateur est celui de BigiTools, auquel s'ajoute le dossier `BIGILUA`.
 
 1. Refuser de continuer tant que le jeu est ouvert.
-2. Montrer la liste de ce qui va être déplacé, puis demander l'accord.
+2. Montrer ce qui va être mis de côté, puis demander l'accord.
 3. Copier `WTF` avant tout changement.
 4. Renommer `Interface\AddOns` en `Interface\AddOns.old-AAAA-MM-JJ`. Ne rien supprimer.
 5. Créer un dossier `AddOns` neuf avec BigiTools, ses cartes `BigiTools_Nav_*` et BigiUI. Reprendre depuis l'ancien dossier les fichiers que l'app écrit dans l'addon BigiTools : `Needs.lua`, `Reminder.lua`, `ItemTips.lua`, `Plan.lua`. Ne jamais les remplacer par les fichiers vides du paquet.
-6. Remettre les addons cochés par l'utilisateur.
-7. Proposer « Revenir à l'ancienne interface », qui remet l'ancien dossier `AddOns` en place. La copie de `WTF` ne revient que sur demande : elle effacerait les réglages faits depuis.
+6. Ne remettre aucun autre addon. Seule exception : `TradeSkillMaster_AppHelper`, dossier de prix écrit par l'application TSM. Sans l'addon `TradeSkillMaster`, dont il dépend, le jeu ne le charge pas.
+7. Ensuite, à la demande, remettre un addon depuis l'ancien dossier, avec ceux dont il dépend (page Addons de l'app, « Anciens addons »).
+8. Proposer « Revenir à l'ancienne interface », qui remet l'ancien dossier `AddOns` en place. La copie de `WTF` ne revient que sur demande : elle effacerait les réglages faits depuis.
 
-Addons dont l'app tire des données. Les écarter sans prévenir ferait perdre une fonction :
+Tous les addons sont mis de côté :
 
-| Addon | Ce que l'app y lit | Choix par défaut |
+| Addon | Ce que l'app y lit | Remarque |
 |---|---|---|
-| `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Gardé, avec `TradeSkillMaster` |
-| `Auctionator` | Prix relevés à l'hôtel des ventes, s'il est présent | Écarté, à cocher pour le garder |
-| `ForeverDungeonJournal`, `Questie`, `QuestieDB` | Plus rien depuis BigiTools 0.19.0 : l'app télécharge leurs données | Écartés |
-| `OpenMap`, `TomTom` | Utilisés seulement s'ils sont présents | Écartés |
-| `WIM` | Messages privés | Écarté : BigiUI reprend l'historique au premier lancement si les deux ont été chargés ensemble une fois |
-| `DBM-*` | Rien | Gardé : BigiUI ne remplace pas les alertes de combat de groupe |
+| `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Dossier gardé pour les prix. `TradeSkillMaster` est désactivé s'il est réinstallé par l'application TSM, sauf s'il a été remis depuis l'ancien dossier |
+| `Auctionator` | Prix relevés à l'hôtel des ventes, s'il est présent | Facultatif |
+| `ForeverDungeonJournal`, `Questie`, `QuestieDB` | Plus rien depuis BigiTools 0.19.0 : l'app télécharge leurs données | Inutiles |
+| `OpenMap`, `TomTom` | Utilisés seulement s'ils sont présents | Facultatifs |
+| `WIM` | Messages privés | L'installateur copie son historique, repris par BigiUI au premier lancement |
+| `DBM-*` | Rien | Compatible : la liste d'objectifs de BigiUI s'efface pendant un boss pour laisser la place à ses barres |
 
-L'historique de WIM n'est lisible en jeu que si WIM est chargé. L'installateur peut éviter cette étape en laissant l'app convertir `WIM.lua`.
+L'historique de WIM est copié par l'installateur dans un addon de données, `BIGILUA_WIM`, retiré une fois lu.
 
 Réglages de départ : ceux de BigiUI sont dans l'addon, distance de caméra maximale comprise. Aucun fichier `WTF` n'est à fournir. Touches, macros et barres d'action viennent du compte et ne changent pas.
 

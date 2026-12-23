@@ -61,9 +61,13 @@ Hors combat, la plupart des éléments se masquent et reviennent au survol. Les 
 
 ## Installation
 
-1. Télécharger le projet (**Code → Download ZIP**).
-2. Copier le dossier `addon/BIGILUA` dans `World of Warcraft/_forever_/Interface/AddOns/`.
-3. Lancer le jeu, ou le relancer s'il était ouvert.
+1. Télécharger et lancer l'installeur de [BigiTools](https://github.com/Bigiboom/bigitools/releases/latest) (Windows ou Mac).
+2. Fermer le jeu, puis cliquer sur « Tout installer ».
+3. Lancer le jeu.
+
+BigiTools met de côté les addons déjà présents, sans rien supprimer, et installe BigiUI. Il le tient ensuite à jour et peut remettre un ancien addon ou l'ancienne interface complète.
+
+Sans BigiTools : copier le dossier `addon/BIGILUA` dans `World of Warcraft/_forever_/Interface/AddOns/`, puis relancer le jeu.
 
 Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'option « Animations » désactive les effets.
 
@@ -71,9 +75,9 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 
 - La minicarte n'est pas modifiée.
 - BigiTools : son itinéraire peut s'afficher sur la carte, et le bouton de la minicarte donne accès à ses fonctions. Le raccord est décrit dans [docs/CONTRAT-BIGITOOLS.md](docs/CONTRAT-BIGITOOLS.md).
-- DBM fonctionne en parallèle.
+- DBM fonctionne en parallèle. Pendant un boss, la liste d'objectifs s'efface pour laisser la place à ses barres.
 - La carte n'a besoin d'aucun autre addon. OpenMap peut rester installé, la touche de la carte ouvre celle de BIGILUA.
-- TSM garde la priorité sur les métiers, le courrier et le marchand quand sa fenêtre est active. Son bouton « WoW UI » affiche BIGILUA.
+- TSM n'est pas nécessaire en jeu : BigiTools lit les prix de l'application TSM pour ordinateur. Si l'addon est actif, il garde la priorité sur les métiers, le courrier et le marchand quand sa fenêtre est active. Son bouton « WoW UI » affiche BIGILUA.
 - La messagerie est désactivée si WIM est chargé.
 
 Fenêtres du jeu conservées, avec un habillage :
@@ -88,7 +92,9 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.32.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 1.0.0, première version publique. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
+
+Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 
 ## Développement
 
