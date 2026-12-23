@@ -116,10 +116,10 @@ end
 
 -- Sans ce réglage du jeu, aucune barre n'existe au-dessus des monstres : sur un client neuf il est coupé.
 local VOULU = { nameplateShowEnemies = "1", nameplateShowAll = "1", nameplateMaxDistance = "41", nameplateMinAlpha = "1", nameplateMinScale = "1", nameplateMaxScale = "1", nameplateSelectedScale = "1" }
-local function regle()
+local function regle(portee)
   if InCombatLockdown() then return false end
   local n = 0
-  for k, v in pairs(VOULU) do
+  for k, v in pairs(portee and { nameplateMaxDistance = VOULU.nameplateMaxDistance } or VOULU) do
     local ok, a = pcall(C_CVar.GetCVar, k)
     if ok and a ~= nil and tonumber(a) ~= tonumber(v) and pcall(C_CVar.SetCVar, k, v) then n = n + 1 end
   end
@@ -134,7 +134,7 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
   if type(BIGILUA_DB.plaquesPosees) ~= "table" then BIGILUA_DB.plaquesPosees = {} end
   local deja, cle = BIGILUA_DB.plaquesPosees, B.CleProfil()
   local pose = regle
-  regle = function() if deja[cle] == B.db.plaqueDistance then return true end local ok = pose() if ok then deja[cle] = B.db.plaqueDistance end return ok end
+  regle = function() if deja[cle] == B.db.plaqueDistance then return true end local ok = pose(deja[cle] ~= nil) if ok then deja[cle] = B.db.plaqueDistance end return ok end
   local regles = regle()
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end

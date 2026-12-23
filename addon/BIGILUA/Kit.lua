@@ -833,13 +833,14 @@ function B.Vol(image, depuis, delai, taille)
 end
 -- Une grande scène est ouverte : les cadres de combat lui laissent la place, sauf en combat.
 function B.Occupe()
-  if InCombatLockdown() then return false end
+  if InCombatLockdown() or B.apercu then return false end
   if B.fenetre and B.fenetre:IsShown() then return true end
   for _, f in pairs(B.fenetres) do if f.o.scene and f.temoin:IsShown() then return true end end
   return false
 end
 -- Une fenêtre est ouverte par-dessus ce cadre (sacs, marchand…) : il s'efface au lieu de se lire au travers.
 function B.Couvert(c)
+  if B.apercu then return false end
   if B.Occupe() then return true end
   local k = c:GetEffectiveScale()
   local g, h = (c:GetLeft() or 0) * k, (c:GetTop() or 0) * k

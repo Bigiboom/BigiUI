@@ -274,8 +274,10 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   zone:EnableMouseWheel(true)
   zone:SetScript("OnMouseWheel", function(_, d) local n = #ordre if n > 1 then debut = math.max(1, math.min(n, debut - d)) sale = true end end)
   local e, tic = CreateFrame("Frame"), 0
-  for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_TURNED_IN", "QUEST_AUTOCOMPLETE", "QUEST_POI_UPDATE", "PLAYER_MONEY", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN" }) do pcall(e.RegisterEvent, e, n) end
+  for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_TURNED_IN", "QUEST_AUTOCOMPLETE", "QUEST_POI_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN" }) do pcall(e.RegisterEvent, e, n) end
   e:SetScript("OnEvent", B.Garde("suivi", function(_, n)
+    -- Le combat commence : les objets reprennent la souris tant que le jeu le permet encore.
+    if n == "PLAYER_REGEN_DISABLED" then e.sourd = false for _, o in ipairs(objets) do o:EnableMouse(true) end return end
     if n == "PLAYER_ENTERING_WORLD" then local _, t = IsInInstance() coupe = t == "arena" end
     if n == "BAG_UPDATE_COOLDOWN" then
       for _, o in ipairs(objets) do if o.index and o:IsVisible() and GetQuestLogSpecialItemCooldown then local a, d = GetQuestLogSpecialItemCooldown(o.index) if B.Connu(a) and B.Connu(d) then o.cd:SetCooldown(a, d) end end end

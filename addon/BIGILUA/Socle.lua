@@ -48,7 +48,7 @@ B.poignees = {}
 function B.Poignee(place, titre, racine, point, x, y, l, h) B.poignees[#B.poignees + 1] = { place = place, titre = titre, racine = racine, point = point, x = x, y = y, l = l, h = h } end
 -- Le client français écrit une espace insécable avant les deux-points : sans ce passage, un découpage la coupe en deux et laisse un caractère illisible.
 function B.Espaces(t) return (t:gsub("\194\160", " "):gsub("\226\128\175", " ")) end
-function B.Connu(v) return v ~= nil and not issecretvalue(v) end
+function B.Connu(v) return not issecretvalue(v) and v ~= nil end
 function B.Aplat(p, r, g, b, a, couche, sous)
   local t = p:CreateTexture(nil, couche or "BACKGROUND", nil, sous)
   t:SetAllPoints()
@@ -167,6 +167,19 @@ B.DEFAUTS = {
 local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true }
 local TABLES = { places = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
 B.LIBRES, B.TABLES = LIBRES, TABLES
+-- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
+local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string",
+  places = "table", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
+local function saine(k, v)
+  if TABLES[k] then
+    if type(v) ~= "table" then return false end
+    for x, y in pairs(v) do if type(y) ~= FORMES[k] or FORMES[k] == "table" and (type(y[1]) ~= "number" or type(y[2]) ~= "number") then v[x] = nil end end
+    return true
+  end
+  local f = B.DEFAUTS[k]
+  if f ~= nil then return type(v) == type(f) end
+  return not LIBRES[k] or type(v) == (FORMES[k] or "boolean")
+end
 local function reglage(k) return B.DEFAUTS[k] ~= nil or LIBRES[k] or TABLES[k] end
 function B.CleProfil() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "") end
 -- B.db : un seul accès pour tout. Les réglages vont dans le profil actif, le reste (messages, journal) reste commun.
@@ -185,7 +198,7 @@ function B.Prepare()
   d.profils, d.attribue = table_(d.profils), table_(d.attribue)
   for k, p in pairs(d.profils) do
     if type(p) ~= "table" then d.profils[k] = nil
-    else for c, v in pairs(p) do if TABLES[c] and type(v) ~= "table" or B.DEFAUTS[c] ~= nil and type(v) ~= type(B.DEFAUTS[c]) then p[c] = nil end end end
+    else for c, v in pairs(p) do if not saine(c, v) then p[c] = nil end end end
   end
   local cle = B.CleProfil()
   local nom = d.attribue[cle]
@@ -193,7 +206,7 @@ function B.Prepare()
   d.profils[nom] = d.profils[nom] or {}
   local p = d.profils[nom]
   -- Avant la 0.12, un seul jeu de réglages, à la racine : il devient le profil « Général ».
-  for k, v in pairs(d) do if reglage(k) then if p[k] == nil and v ~= B.DEFAUTS[k] and (B.DEFAUTS[k] == nil or type(v) == type(B.DEFAUTS[k])) and (not TABLES[k] or type(v) == "table") then p[k] = v end d[k] = nil end end
+  for k, v in pairs(d) do if reglage(k) then if p[k] == nil and v ~= B.DEFAUTS[k] and saine(k, v) then p[k] = v end d[k] = nil end end
   -- Avant la 0.12, la présence se réglait par des cases séparées.
   local m = p.modes or {}
   for ancien, x in pairs({ lamesFixes = "lames", cadreFixe = "joueur", menu = "menu", compteurFixe = "degats" }) do

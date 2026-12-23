@@ -484,19 +484,28 @@ end
 local depuis, decide
 function M.Demande()
   if M.question or InCombatLockdown() then return end
+  if BIGILUADemandeManette then M.question = BIGILUADemandeManette BIGILUADemandeManette:Show() return end
   local f = CreateFrame("Frame", "BIGILUADemandeManette", UIParent) M.question = f
   f:SetSize(470, 156) f:SetPoint("TOP", 0, -210) f:SetFrameStrata("DIALOG") f:EnableMouse(true)
   B.Carte(f, 14, .035, .05, .065, .96)
   local t = B.Texte(f, 22, "LEFT", "Light") t:SetPoint("TOPLEFT", 24, -18) t:SetText("Manette détectée")
-  local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 24, -48) s:SetWidth(420) s:SetTextColor(.74, .82, .86) s:SetText("Passer à l'interface manette dès qu'elle sert ? Réglage modifiable à tout moment.")
-  local function choisit(v) B.db.manetteMode = v f:Hide() decide() end
+  local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 24, -48) s:SetWidth(420) s:SetTextColor(.74, .82, .86) s:SetText("Passer à l'interface manette dès qu'elle sert ? A : activer. B : plus tard. Réglage modifiable à tout moment.")
+  local function choisit(v) B.db.manetteMode = v M.question = nil f:Hide() decide() end
+  -- Échap ou B : pas de réponse, la question reviendra à la prochaine connexion.
+  UISpecialFrames[#UISpecialFrames + 1] = "BIGILUADemandeManette"
+  f:EnableGamePadButton(true)
+  f:SetScript("OnGamePadButtonDown", function(_, k) if k == "PAD1" then choisit("auto") elseif k == "PAD2" then f:Hide() end end)
   B.Bouton(f, 190, 34, "Activer", function() choisit("auto") end, true):SetPoint("BOTTOMRIGHT", -20, 16)
   B.Bouton(f, 190, 34, "Rester au clavier", function() choisit("clavier") end):SetPoint("BOTTOMRIGHT", -220, 16)
 end
 function decide()
   local r = B.db.manetteMode
   -- Première manette détectée : rien ne change sans l'accord du joueur.
-  if r == "demande" then if M.sert == true then M.Demande() end return end
+  if r == "demande" then
+    if B.manette then M.veut = false demande(false) end
+    if M.sert == true then M.Demande() end
+    return
+  end
   if r == "manette" then M.veut = true elseif r == "clavier" then M.veut = false
   elseif M.sert == true then M.veut = true
   elseif M.sert == false and GetTime() - (depuis or 0) >= (B.db.manetteRetour or 4) then M.veut = false end

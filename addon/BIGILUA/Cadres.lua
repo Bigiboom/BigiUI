@@ -5,7 +5,7 @@ local PL, PH = 100, 116 -- portrait, du côté extérieur
 local cadres, marque = {}, nil
 local ELITE = { elite = "élite", rare = "rare", rareelite = "rare élite", worldboss = "boss" }
 
-local function connu(v) return v ~= nil and not issecretvalue(v) end
+local connu = B.Connu
 local function fond(p, r, g, b, a)
   local t = p:CreateTexture(nil, "BACKGROUND")
   t:SetAllPoints()
@@ -170,7 +170,7 @@ local MANA = { .15, .34, .64 }
 B.MANA = MANA
 -- À côté du niveau : jeu contre joueurs, repos, chef de groupe.
 local function statut(c)
-  local u, s = c.unite, c.rang_ or ""
+  local u, s = c.unite, B.db.cadreNiveau and tostring(c.rang_ or "") or ""
   local moi = u == "player"
   local function vrai(f, ...) if not f then return false end local v = f(...) return connu(v) and v and true or false end
   if vrai(UnitIsPVPFreeForAll, u) or vrai(UnitIsPVP, u) then
@@ -278,7 +278,7 @@ local function cadre(vue, sec, unite, cote)
   c.nom:SetWordWrap(false)
   c.niveau = B.Texte(c, 15, dehors)
   c.niveau:SetPoint(dehors, c.nom, dehors, 0, 21)
-  c.niveau:SetTextColor(.7, .77, .82) c.niveau:SetShown(B.db.cadreNiveau)
+  c.niveau:SetTextColor(.7, .77, .82) c.niveau:SetSize(math.max(120, L - 124), 19) c.niveau:SetWordWrap(false)
   c.vie = B.BarreRonde(c, B.VIE, 6, 46)
   c.vie.miroir = lui
   c.vie:SetPoint("TOPLEFT", 0, -44)
@@ -312,6 +312,11 @@ local function cadre(vue, sec, unite, cote)
   c.pct = B.Texte(t, 48, dedans, "Light")
   c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 24, -5)
   local pc = B.Texte(t, 17, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
+  -- Côté cible, le nombre vient quand même avant son signe : 72 %.
+  if lui then
+    c.pct:ClearAllPoints() c.pct:SetPoint("BOTTOMLEFT", c.vie, "TOPLEFT", 2, -5)
+    pc:ClearAllPoints() pc:SetPoint("BOTTOMLEFT", c.pct, "BOTTOMRIGHT", 5, 10)
+  end
   c.signe = pc
   c.pct:SetAlpha(B.db.cadrePct and 1 or 0) pc:SetAlpha(B.db.cadrePct and 1 or 0)
   c.energie = B.BarreRonde(c, B.GLACE, 3, 30)
@@ -421,7 +426,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   end)()
   B.Garde("chevron", chevron)()
   -- Effets de boss que le jeu dessine lui-même : ils n'existent que si une place leur est réservée.
-  B.Garde("effets privés", function() B.EffetsPrives(moi, "player", 3, 38, "BOTTOMRIGHT", "TOPRIGHT", -96, 8, -1) end)()
+  B.Garde("effets privés", function() B.EffetsPrives(moi, "player", 3, 38, "BOTTOMRIGHT", "TOPRIGHT", -96, 18 + 2 * (TD + 6), -1) end)()
 
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do e:RegisterEvent(n) end

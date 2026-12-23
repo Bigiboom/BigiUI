@@ -179,6 +179,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
       if #l > 0 then B.Auras(c, c.u, false, l, false, ligne and { "TOPLEFT", "BOTTOMLEFT", 0, -4, GL } or { "TOPLEFT", "TOPRIGHT", 6, -4, 260 }) end
     end)()
   end
+  for _, c in ipairs(g.l) do B.Garde("effets privés du groupe", function() B.EffetsPrives(c, c.u, 1, 34, "CENTER", "LEFT", 7 - PL / 2, 6, 1) end)() end
   local d = bloc("BIGILUARaid", "[group:raid]show;hide")
   local RL, RH = D.raidLarge, D.raidHaut
   local pl, ph, lignes = RL + D.raidEcart, RH + D.raidEcart, D.raidSens == "lignes"
@@ -192,10 +193,11 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     B.Garde("effets du raid", function()
       local l = { { filtre = "HELPFUL|PLAYER", taille = 14, max = 1 } }
       if D.raidDebuffs > 0 then table.insert(l, 1, { filtre = D.raidFiltre == "tous" and "HARMFUL" or "HARMFUL|RAID", taille = 18, max = D.raidDebuffs }) end
-      B.EffetsPrives(c, c.u, 1, 22, "CENTER", "CENTER", 0, 0, 1)
       B.Auras(c, c.u, true, l, false, { "BOTTOMLEFT", "BOTTOMLEFT", 7, 1, 90 })
     end)()
   end
+
+  for _, c in ipairs(d.l) do B.Garde("effets privés du raid", function() B.EffetsPrives(c, c.u, 1, 22, "CENTER", "CENTER", 0, 0, 1) end)() end
 
   local x = B.Racine("BIGILUAFocus", "tailleCadres", "focus")
   local focus = unite(x, "focus", 200, 34)
