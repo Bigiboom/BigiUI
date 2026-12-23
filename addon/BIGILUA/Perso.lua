@@ -46,6 +46,7 @@ local function poseCase(e)
   b.lieu_ = B.Texte(b, 16, "LEFT") b.lieu_:SetPoint("LEFT", 56, 0) b.lieu_:SetSize(104, 20) b.lieu_:SetWordWrap(false) b.lieu_:SetText(e[2]) b.lieu_:SetTextColor(.62, .69, .74)
   b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 166, 0) b.t:SetSize(250, 23) b.t:SetWordWrap(false)
   b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.82, .88, .91)
+  b.etat = B.Texte(b, 15, "RIGHT") b.etat:SetPoint("RIGHT", -66, 0) b.etat:SetTextColor(1, .5, .42)
   b.usure = B.BarreRonde(b, B.ROUGE)
   b.usure:SetSize(60, 3)
   b.usure:SetPoint("BOTTOMLEFT", 164, 2)
@@ -82,7 +83,7 @@ local function equipement()
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
-    b.lieu_:SetText(use and ("%s  %d %%"):format(b.titre, math.floor(100 * d / m)) or b.titre) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
+    b.etat:SetText(use and ("usure %d %%"):format(math.floor(100 - 100 * d / m)) or "") b.t:SetWidth(use and 170 or 250) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
     if use then b.usure:SetMinMaxValues(0, m) b.usure:SetValue(d) end
   end
 end

@@ -478,7 +478,9 @@ end
 local function demande(v)
   if InCombatLockdown() or M.refus or mode() == v or C_CVar.GetCVar("InputDeviceInterfaceStyle") == nil then return end
   if v then retient() end
-  M.parNous = v
+  -- Gardé par personnage : le réglage du jeu survit à un rechargement.
+  if type(BIGILUA_DB.manetteParNous) ~= "table" then BIGILUA_DB.manetteParNous = {} end
+  BIGILUA_DB.manetteParNous[B.CleProfil()] = v or nil
   local ok, err = pcall(C_CVar.SetCVar, "InputDeviceInterfaceStyle", v and "1" or "0")
   C_Timer.After(1, B.Garde("bascule", function() if mode() ~= v and not InCombatLockdown() and M.veut == v then M.refus = true B.Note("bascule manette", "le jeu garde son mode : " .. tostring(ok and "réglage sans effet" or err)) end end))
 end
@@ -512,7 +514,7 @@ function decide()
   -- Première manette détectée : rien ne change sans l'accord du joueur.
   if r == "demande" then
     -- Un mode manette choisi dans les options du jeu reste en place : seul celui que l'addon a activé est rendu.
-    if B.manette then if M.parNous then M.veut = false demande(false) end return end
+    if B.manette then if type(BIGILUA_DB.manetteParNous) == "table" and BIGILUA_DB.manetteParNous[B.CleProfil()] then M.veut = false demande(false) end return end
     if M.sert == true then M.Demande() end
     return
   end

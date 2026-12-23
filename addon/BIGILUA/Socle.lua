@@ -218,6 +218,18 @@ function B.Prepare()
   if d.visages == false then p.cadrePortraits = "image" end
   for ancien, x in pairs({ quetes = "quêtes", procs = "procs", plaques = "plaques de nom", moments = "moments" }) do if d[ancien] == false then p.eteints = p.eteints or {} p.eteints[x] = true end d[ancien] = nil end
   d.groupeFixe, d.visages, p.modes = nil, nil, m
+  -- Avant la 0.12.1, groupe et raid partageaient une place : le raid garde celle choisie à la main.
+  if d.version < 6 then
+    for _, x in pairs(d.profils) do
+      if type(x) == "table" and x.disposition ~= "soigneur" then
+        for _, t in ipairs({ "places", "echelles" }) do
+          local l = x[t]
+          if type(l) == "table" and l.raid == nil then local g = l.groupe l.raid = type(g) == "table" and { g[1], g[2] } or g end
+        end
+      end
+    end
+    d.version = 6
+  end
   B.profil, B.nomProfil = p, nom
   -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.
   local charge = {} for k, v in pairs(p) do if type(v) == "table" then local t = {} for a, b in pairs(v) do t[a] = b end charge[k] = t else charge[k] = v end end

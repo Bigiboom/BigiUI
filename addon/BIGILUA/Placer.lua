@@ -23,7 +23,7 @@ local function construit()
     if p.sur then z:SetAllPoints(p.sur) z:SetParent(p.racine)
     else
       -- Les coins des cadres sont comptés depuis le bas au milieu de l'écran, ceux du menu et du groupe depuis les bords.
-      local ancre = (p.place == "menu" or p.place == "groupe" or p.place == "quetes" or p.place == "suivi") and p.point or "BOTTOM"
+      local ancre = (p.place == "menu" or p.place == "groupe" or p.place == "raid" or p.place == "quetes" or p.place == "suivi") and p.point or "BOTTOM"
       z:SetPoint(p.point, p.racine, ancre, p.x, p.y)
       z:SetSize(p.l, p.h)
     end

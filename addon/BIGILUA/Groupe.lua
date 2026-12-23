@@ -146,16 +146,20 @@ end
 
 B.modules[#B.modules + 1] = { "groupe et raid", function()
   local r = B.Racine("BIGILUAGroupeRacine", "tailleGroupe", "groupe")
+  -- Le raid a sa propre place : huit colonnes ne tiennent pas là où quatre cadres se rapprochent du centre.
+  local rr = B.Racine("BIGILUARaidRacine", "tailleGroupe", "raid")
   local groupes = {}
-  local function bloc(nom, condition)
-    local g = CreateFrame("Frame", nom, r, "SecureFrameTemplate")
-    g:SetPoint("TOPLEFT", r, "TOPLEFT", 40, -300)
+  local function bloc(nom, condition, racine)
+    racine = racine or r
+    local g = CreateFrame("Frame", nom, racine, "SecureFrameTemplate")
+    g:SetPoint("TOPLEFT", racine, "TOPLEFT", 40, -300)
     RegisterStateDriver(g, "visibility", condition)
     g.o, g.l = 0, {}
     groupes[#groupes + 1] = g
     return g
   end
-  B.Poignee("groupe", "Groupe et raid", r, "TOPLEFT", 40, -300, 540, 220)
+  B.Poignee("groupe", "Groupe", r, "TOPLEFT", 40, -300, 300, 220)
+  B.Poignee("raid", "Raid", rr, "TOPLEFT", 350, -300, 555, 220)
   local g = bloc("BIGILUAGroupe", "[group:raid]hide;[group:party]show;hide")
   local D = B.db
   local GL, GH, ligne = D.groupeLarge, D.groupeHaut, D.groupeSens == "ligne"
@@ -180,7 +184,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     end)()
   end
   for _, c in ipairs(g.l) do B.Garde("effets privés du groupe", function() B.EffetsPrives(c, c.u, 1, 34, "CENTER", "LEFT", 7 - PL / 2, 6, 1) end)() end
-  local d = bloc("BIGILUARaid", "[group:raid]show;hide")
+  local d = bloc("BIGILUARaid", "[group:raid]show;hide", rr)
   local RL, RH = D.raidLarge, D.raidHaut
   local pl, ph, lignes = RL + D.raidEcart, RH + D.raidEcart, D.raidSens == "lignes"
   d:SetSize((lignes and 5 or 8) * pl, (lignes and 8 or 5) * ph)
