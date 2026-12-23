@@ -105,15 +105,16 @@ local function visage()
     if ok then f.modele:SetPortraitZoom(1) else f.modele:Hide() f.sans:Show() B.Note("visage", tostring(e)) end
   end
 end
-local function boutons(oui, action, non)
-  main = action
+local function boutons(oui, action, non, delicat)
+  -- JcJ ou paiement : la barre d'espace, aussi touche de saut, ne confirme pas.
+  main, f.delicat_ = action, delicat
   f.oui.t:SetText(oui or "")
   f.oui:SetShown(oui ~= nil)
   f.oui.eteint = action == nil
   f.oui.Peint()
   f.non:SetShown(non ~= nil)
   f.non.t:SetText(non or "")
-  local aide = oui ~= nil and action ~= nil and f.clavier and true or false
+  local aide = oui ~= nil and action ~= nil and not delicat and f.clavier and true or false
   f.aide:SetShown(aide)
   f.oui.t:SetPoint("CENTER", 0, aide and 7 or 0)
 end
@@ -190,7 +191,7 @@ local function offre()
   if auto then boutons("D'accord", function() AcknowledgeAutoAcceptQuest() f:Hide() end)
   elseif QuestFlagsPVP() then
     -- Accepter cette quête active le JcJ : on demande une seconde fois, dans le bouton.
-    boutons("Accepter (JcJ)", function() boutons("Oui, activer le JcJ", AcceptQuest, "Refuser") end, "Refuser")
+    boutons("Accepter (JcJ)", function() boutons("Oui, activer le JcJ", AcceptQuest, "Refuser", true) end, "Refuser")
   else boutons("Accepter", AcceptQuest, "Refuser") end
 end
 local function encours()
@@ -216,7 +217,7 @@ local function rendre()
   recompenses()
   if n > 1 and choix == 0 then boutons("Choisissez un objet", nil, "Plus tard")
   elseif cout > 0 and not paye then boutons("Terminer", function() paye = true f.maj() end, "Plus tard")
-  else boutons(cout > 0 and "Payer " .. argent(cout) or "Terminer", function() GetQuestReward(choix) end, "Plus tard") end
+  else boutons(cout > 0 and "Payer " .. argent(cout) or "Terminer", function() GetQuestReward(choix) end, "Plus tard", cout > 0) end
 end
 
 local function liste(titre, texte, l)
@@ -375,7 +376,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
     local fait
     if GetTime() - f.depuis > .35 and f.but == 1 and not IsModifierKeyDown() then
       local b = tonumber(k) and rangs[tonumber(k)]
-      if k == "SPACE" and f.oui:IsShown() then fait = main elseif b and b:IsShown() then fait = b.fait end
+      if k == "SPACE" and f.oui:IsShown() and not f.delicat_ then fait = main elseif b and b:IsShown() then fait = b.fait end
     end
     f:SetPropagateKeyboardInput(fait == nil)
     if fait then fait() end

@@ -130,7 +130,9 @@ B.ModuleFenetre("groupes", function()
     r.p = {}
     for k = 1, 5 do local x = CreateFrame("Frame", nil, r) x:SetSize(36, 34) x:SetPoint("RIGHT", -388 + k * 32, 11) x.x = B.Lamelle(x, 1, 1, 1, 1) x.i = B.Image(x, "shield", 19) x.i:SetPoint("CENTER") r.p[k] = x end
     r.q = B.Texte(r, 16, "RIGHT") r.q:SetPoint("BOTTOMRIGHT", -230, 14) r.q:SetSize(252, 19) r.q:SetWordWrap(false)
-    r.b = B.Bouton(r, 172, 40, "", function() local d = r.donnee if not d or not d.chef then return end if d.membres == 1 and not IsInGroup() then C_PartyInfo.InviteUnit(d.chef) else f.temoin:Hide() ChatFrameUtil.SendTell(d.chef) end end, true) r.b:SetPoint("RIGHT", -20, 0)
+    r.b = B.Bouton(r, 172, 40, "", function() local d = r.donnee if not d or not d.chef then return end if r.vise_ and r.vise_ ~= d.chef then r.vise_ = d.chef return end if d.membres == 1 and not IsInGroup() then C_PartyInfo.InviteUnit(d.chef) else f.temoin:Hide() ChatFrameUtil.SendTell(d.chef) end end, true) r.b:SetPoint("RIGHT", -20, 0)
+    -- La liste a bougé sous la souris : le premier clic ne vise plus le même joueur, il est ignoré.
+    r.b:HookScript("OnEnter", function() r.vise_ = r.donnee and r.donnee.chef end) r.b:HookScript("OnLeave", function() r.vise_ = nil end)
     r.nb = B.Texte(r, 26, "RIGHT", "Light") r.nb:SetPoint("RIGHT", -226, 0)
   end, function(r, d)
     r.titre_:SetText(d.marche or "") r.fond:SetShown(not d.marche) r:EnableMouse(not d.marche) r.b:SetShown(not d.marche)

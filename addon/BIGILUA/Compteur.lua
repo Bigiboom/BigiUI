@@ -201,7 +201,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local vueD, choix = "sorts", nil
   local function memeJoueur(x)
     if not choix then return false end
-    if choix.menace or x.menace then return choix.menace and x.menace and B.Connu(x.name) and x.name == choix.nom or false end
+    if choix.menace or x.menace then return choix.menace and x.menace and B.Connu(x.name) and B.Connu(choix.nom) and x.name == choix.nom or false end
     if x.isLocalPlayer ~= nil and choix.moi then return x.isLocalPlayer end
     if B.Connu(x.sourceGUID) and choix.guid then return x.sourceGUID == choix.guid and x.sourceCreatureID == choix.creature end
     -- Un ennemi peut ne porter que le numéro de son espèce.

@@ -98,7 +98,8 @@ B.ModuleFenetre("social", function()
     end
     for k = n + 1, #etoiles do etoiles[k]:Hide() end
   end
-  local function panneau()
+  local panneau
+  function panneau()
     local d, vue = choisi, f.segments.choisi
     f.Montre(f.fiche, d ~= nil) f.Montre(f.salon, d == nil and vue == 2)
     f.fiche:SetShown(d ~= nil) f.salon:SetShown(d == nil and vue == 2)
@@ -107,7 +108,7 @@ B.ModuleFenetre("social", function()
     f.fvrai:SetText(d.vrai or d.rang or "")
     f.flieu:SetText((d.niv and "Niveau " .. d.niv .. "   " or "") .. (d.sous or ""))
     f.fnote:SetText((d.prof and d.prof .. "\n\n" or "") .. ((d.note or "") ~= "" and "« " .. d.note .. " »" or ""))
-    local lib, act = {}, {}
+    local lib, act, rangs_ = {}, {}, {}
     local function a(t, g) lib[#lib + 1] = t act[#act + 1] = g end
     if not d.moi and not d.ignore then
       if d.en then a("Chuchoter", function() f.temoin:Hide() if d.bnet then ChatFrameUtil.SendBNetTell(d.vrai) else ChatFrameUtil.SendTell(d.perso) end end) end
@@ -120,13 +121,19 @@ B.ModuleFenetre("social", function()
     if d.membre and not d.moi and d.guid and d.ordre then
       for _, x in ipairs({ { "Promouvoir", -1 }, { "Rétrograder", 1 } }) do
         local o = d.ordre + x[2]
-        if o >= 1 and C_GuildInfo.IsGuildRankAssignmentAllowed(d.guid, o) then a(x[1], function() C_GuildInfo.SetGuildRankOrder(d.guid, o) C_GuildInfo.GuildRoster() end) end
+        if o >= 1 and C_GuildInfo.IsGuildRankAssignmentAllowed(d.guid, o) then
+          local cle = d.cle .. x[1]
+          a(sur == cle and "Confirmer" or x[1], function()
+            if sur ~= cle then sur = cle panneau() C_Timer.After(4, function() if sur == cle then sur = nil panneau() end end) return end
+            sur = nil C_GuildInfo.SetGuildRankOrder(d.guid, o) C_GuildInfo.GuildRoster() panneau()
+          end) rangs_[#lib] = true
+        end
       end
     end
     local y = 256
     for k, b in ipairs(f.actions) do
       -- Gestion des rangs, séparée des actions courantes.
-      if lib[k] == "Promouvoir" or lib[k] == "Rétrograder" and lib[k - 1] ~= "Promouvoir" then y = y + 40 end
+      if rangs_[k] and not rangs_[k - 1] then y = y + 40 end
       b:SetPoint("TOPLEFT", 0, -y) y = y + 52
       b:SetShown(lib[k] ~= nil) b.agit = act[k] if lib[k] then b.t:SetText(lib[k]) end end
   end
@@ -189,7 +196,16 @@ B.ModuleFenetre("social", function()
     end
     f.chercher:ClearFocus()
   end
-  f.chercher:SetScript("OnEnterPressed", lance)
+  -- Entrée ouvre la fiche du joueur trouvé. L'invitation ou l'ajout d'un nom absent de la liste passe par le même geste, sinon par le bouton.
+  f.chercher:SetScript("OnEnterPressed", function()
+    local v, t = f.segments.choisi, B.Pli(strtrim(f.chercher:GetText() or ""))
+    if v ~= 3 and v ~= 6 and t ~= "" then
+      local d
+      for _, x in ipairs(f.liste.donnees or {}) do if x.cle then if B.Connu(x.nom) and B.Pli(x.nom) == t then d = x break end d = d or x end end
+      if d then f.chercher:ClearFocus() if not (choisi and choisi.cle == d.cle) then f.Choisit(d) end return end
+    end
+    lance()
+  end)
   f.lancer = B.Bouton(bc, 120, 36, "Valider", lance) f.lancer:SetPoint("LEFT", 346, 0)
   -- Fond assombri derrière les commandes et le tableau.
   B.Nuit(f, 1500, 940, 0, -130, .9)

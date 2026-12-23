@@ -224,7 +224,7 @@ B.ModuleFenetre("maître", function()
     f.vide:SetShown(#l == 0)
     f.or_:SetText(B.Argent(GetMoney()))
     f.tout.t:SetText(n == 0 and "Rien à apprendre ici" or n == 1 and "Apprendre   " .. B.Argent(prix) or "Tout apprendre (" .. n .. ")   " .. B.Argent(prix))
-    local moins = math.huge for _, s in ipairs(l) do if s.ok and (n == 1 or not s.metier) then moins = math.min(moins, s.cout) end end
+    local moins = math.huge for _, s in ipairs(l) do if s.ok and not s.metier then moins = math.min(moins, s.cout) end end
     f.tout.eteint = n == 0 or moins > GetMoney() f.tout.Peint()
     -- « Tout apprendre » : un sort à la fois, au rythme des réponses du serveur. Un nouveau métier se choisit à la main.
     if suite then
