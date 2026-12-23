@@ -155,6 +155,7 @@ B.modules[#B.modules + 1] = { "roue", function()
   roue.nom = B.Texte(roue, 18, "CENTER")
   roue.nom:SetPoint("CENTER")
   roue.nom:SetWidth(160)
+  roue.aide = B.Texte(roue, 14, "CENTER") roue.aide:SetPoint("CENTER", 0, -26) roue.aide:SetWidth(170) roue.aide:SetTextColor(.72, .79, .84)
 
   bouton = CreateFrame("Button", "BIGILUARoue", racine, "SecureActionButtonTemplate")
   bouton:SetSize(1, 1)
@@ -227,7 +228,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     end
     for i = 1, compte do
       local c = icones[i]
-      c.s = B.Vers(c.s, c == vise and 54 or TAILLE, dt, 20)
+      c.s = B.Vers(c.s, c == vise and 64 or TAILLE, dt, 20)
       c:SetSize(c.s, c.s)
       c:ClearAllPoints()
       c:SetPoint("CENTER", s, "CENTER", c.x * (.6 + .4 * o), c.y * (.6 + .4 * o))
@@ -244,6 +245,7 @@ B.modules[#B.modules + 1] = { "roue", function()
       n = t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(vise.slot) or ""
     end
     s.nom:SetText(n)
+    s.aide:SetText(B.manette and (vise and "Relâcher pour choisir" or "Incliner le stick pour viser") or "")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
   roue:EnableGamePadStick(true)

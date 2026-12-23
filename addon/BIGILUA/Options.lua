@@ -187,6 +187,7 @@ B.DISPOSITIONS = {
   { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } }, echelles = {} },
   { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -132, 172 }, cible = { 132, 172 }, incantation = { 0, -24 } }, echelles = {} },
   { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, degats = .85, postures = .85 } },
+  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 100 }, groupe = { 380, -130 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
 function B.PoseDisposition(d)

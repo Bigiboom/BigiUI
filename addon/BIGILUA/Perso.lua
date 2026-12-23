@@ -1,11 +1,11 @@
 local _, B = ...
 -- Personnage : modèle 3D, équipement avec nom des emplacements, caractéristiques.
 -- Au survol, un trait relie l'emplacement à la partie du corps concernée.
-local EMPLACEMENTS = {
+local EMPLACEMENTS = { "Armure",
   { "HeadSlot", "Tête", .5, .1 }, { "NeckSlot", "Cou", .5, .19 }, { "ShoulderSlot", "Épaules", .64, .22 }, { "BackSlot", "Dos", .6, .36 }, { "ChestSlot", "Torse", .5, .32 },
-  { "WristSlot", "Poignets", .69, .44 }, { "HandsSlot", "Mains", .71, .5 }, { "WaistSlot", "Taille", .5, .47 }, { "LegsSlot", "Jambes", .55, .66 }, { "FeetSlot", "Pieds", .56, .9 }, false,
-  { "Finger0Slot", "Anneau", .71, .52 }, { "Finger1Slot", "Anneau", .29, .52 }, { "Trinket0Slot", "Bijou", .5, .4 }, { "Trinket1Slot", "Bijou", .5, .4 }, false,
-  { "MainHandSlot", "Main droite", .29, .5 }, { "SecondaryHandSlot", "Main gauche", .71, .5 }, { "RangedSlot", "À distance", .4, .4 }, { "AmmoSlot", "Munitions", .4, .4 }, false,
+  { "WristSlot", "Poignets", .69, .44 }, { "HandsSlot", "Mains", .71, .5 }, { "WaistSlot", "Taille", .5, .47 }, { "LegsSlot", "Jambes", .55, .66 }, { "FeetSlot", "Pieds", .56, .9 }, "Bijoux",
+  { "Finger0Slot", "Anneau", .71, .52 }, { "Finger1Slot", "Anneau", .29, .52 }, { "Trinket0Slot", "Bijou", .5, .4 }, { "Trinket1Slot", "Bijou", .5, .4 }, "Armes",
+  { "MainHandSlot", "Main droite", .29, .5 }, { "SecondaryHandSlot", "Main gauche", .71, .5 }, { "RangedSlot", "À distance", .4, .4 }, { "AmmoSlot", "Munitions", .4, .4 }, "Tenue",
   { "ShirtSlot", "Chemise", .5, .3 }, { "TabardSlot", "Tabard", .5, .38 },
 }
 local HONNEUR = 2800
@@ -34,6 +34,8 @@ local function poseCase(e)
   local b = CreateFrame("Button", nil, f.pile)
   b:SetSize(490, HL)
   b.id, b.vide, b.titre, b.cx, b.cy = id, vide, e[2], e[3], e[4]
+  -- Une chemise, un tabard ou un carquois absents ne manquent pas au personnage.
+  b.compte_ = not ({ ShirtSlot = 1, TabardSlot = 1, AmmoSlot = 1, RangedSlot = 1, SecondaryHandSlot = 1 })[e[1]]
   B.Survol(b, nil, .22)
   b.fond = b:CreateTexture(nil, "BACKGROUND", nil, 1)
   b.fond:SetTexture(B.IMG .. "fuite") b.fond:SetAllPoints() b.fond:SetVertexColor(.03, .045, .06, .8)
@@ -74,12 +76,13 @@ local function equipement()
     b.c.i:SetAlpha(t and 1 or .22)
     local id = t and GetInventoryItemID("player", b.id)
     b.t:SetText(t and (lien and lien:match("%[(.-)%]") or id and C_Item.GetItemNameByID(id)) or "Vide")
-    if t then b.t:SetTextColor(B.Qualite(q)) else b.t:SetTextColor(.42, .49, .54) end
+    if t then b.t:SetTextColor(B.Qualite(q)) elseif b.compte_ then b.t:SetTextColor(1, .72, .4) else b.t:SetTextColor(.55, .62, .67) end
     b.n:SetText(t and (lien or id) and niveauObjet(lien or id) or "")
     b.fond:SetAlpha(t and .8 or .5)
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
+    b.lieu_:SetText(use and ("%s  %d %%"):format(b.titre, math.floor(100 * d / m)) or b.titre) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
     if use then b.usure:SetMinMaxValues(0, m) b.usure:SetValue(d) end
   end
 end
@@ -263,7 +266,9 @@ B.ModuleFenetre("personnage", function()
   B.Nuit(f.pile, 700, 1020, -40, 60, .84)
   local y = 0
   for _, e in ipairs(EMPLACEMENTS) do
-    if not e then y = y + 16
+    if type(e) == "string" then
+      if y > 0 then y = y + 30 end
+      local t = B.Texte(f.pile, 14, "LEFT") t:SetPoint("BOTTOMLEFT", f.pile, "TOPLEFT", 60, -y + 4) t:SetText(e) t:SetTextColor(G[1], G[2], G[3])
     else
       local b = poseCase(e)
       if b then
