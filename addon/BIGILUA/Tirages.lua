@@ -127,7 +127,7 @@ B.modules[#B.modules + 1] = { "tirages", function()
       elseif c then
         for _, b in ipairs({ c.besoin, c.cupide, c.modele_, c.passer }) do b:Hide() end
         c.b:Hide() c.resultat = GetTime() + 5
-        local son = gagne and SOUNDKIT.UI_NEED_ROLL_POSITIVE or SOUNDKIT.UI_NEED_ROLL_NEGATIVE if son then PlaySound(son) end
+        local son = gagne and SOUNDKIT.UI_NEED_ROLL_POSITIVE or SOUNDKIT.UI_NEED_ROLL_NEGATIVE if son and not manette() then PlaySound(son) end
         c.res:SetText(gagne and "Remporté avec " .. a or "Perdu avec " .. a)
         if gagne then c.res:SetTextColor(.5, .92, .56) else c.res:SetTextColor(1, .54, .5) end
       end

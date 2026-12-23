@@ -147,10 +147,11 @@ local function vie(c)
   c.blesse = blesse(v, m)
   B.MajBouclier(c, u, UnitIsDeadOrGhost(u))
   B.Vie(c.vie, v, m)
-  local danger = UnitHealthPercent(u, true, B.CRITIQUE)
+  -- Mort : plus rien à sauver, aucune alerte.
+  local danger = UnitIsDeadOrGhost(u) and 0 or UnitHealthPercent(u, true, B.CRITIQUE)
   c.alerte:SetAlpha(danger)
   if c.urgence_ then c.urgence_:SetAlpha(danger) end
-  if c.danger then c.danger:SetAlpha(UnitHealthPercent(u, true, B.CRITIQUE)) end
+  if c.danger then c.danger:SetAlpha(danger) end
   if UnitIsDeadOrGhost(u) then c.pv:SetText("Mort") c.pct:SetText("") c.signe:Hide() return end
   c.signe:Show()
   chiffres(c.pv, v, m)
@@ -375,7 +376,7 @@ local function cadre(vue, sec, unite, cote)
   local b = CreateFrame("Button", "BIGILUACadre_" .. unite, sec, "SecureUnitButtonTemplate")
   b:SetSize(L + PL - 5, H)
   b:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", sec, "BOTTOM", cote * ECART, BAS)
-  b:SetHitRectInsets(0, 0, H - PH, 0)
+  b:SetHitRectInsets(0, 0, math.min(0, H - PH), 0)
   b:RegisterForClicks("AnyUp")
   b:SetAttribute("unit", unite)
   b:SetAttribute("type1", "target")
