@@ -14,7 +14,7 @@ function B.Destinataires(p, champ, l)
     local function a(nom, code) if nom and B.Connu(nom) then nom = Ambiguate(nom, "none") if not vus[nom] then vus[nom] = true t[#t + 1] = { nom, code } end end end
     for _, n in ipairs(B.db.destinataires) do a(n[1], n[2]) end
     for k, c in pairs(B.db.persos) do local n, q = k:match("^(.-)|(.*)$") if q == royaume then a(n, c) end end
-    for i = 1, C_FriendList.GetNumFriends() do local x = C_FriendList.GetFriendInfoByIndex(i) if x and x.connected then a(x.name) end end
+    for i = 1, C_FriendList.GetNumFriends() or 0 do local x = C_FriendList.GetFriendInfoByIndex(i) if x and x.connected then a(x.name) end end
     local id = C_Club.GetGuildClubId()
     if id and not (C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then for _, m in ipairs(C_Club.GetClubMembers(id) or {}) do local x = C_Club.GetMemberInfo(id, m) if x and x.presence == Enum.ClubMemberPresence.Online then local c = x.classID and C_CreatureInfo.GetClassInfo(x.classID) a(x.name, c and c.classFile) end end end
     return t
@@ -74,30 +74,36 @@ B.ModuleFenetre("courrier", function()
     end
     return l
   end
-  -- Une lettre se reconnaît à son contenu, jamais à son rang : une arrivée ou un départ décale toute la liste.
+  -- Une lettre se reconnaît à son contenu, jamais à son rang seul : une arrivée ou un départ décale toute la liste.
+  -- Jumelles (même expéditeur, même objet, même âge) : leur ordre entre elles ne change pas tant que leur nombre est le même.
+  local function jumelles(o, l)
+    local t = {}
+    for k, d in ipairs(l) do if d.de == o.de and d.objet == o.objet and math.abs((d.reste or 0) - (o.reste or 0)) < .1 then t[#t + 1] = k end end
+    return t
+  end
+  local function repere(i, l)
+    local d, t = l[i], jumelles(l[i], l)
+    for k, j in ipairs(t) do if j == i then return { de = d.de, objet = d.objet, reste = d.reste, k = k, n = #t } end end
+  end
+  local function reperes(l) for i, d in ipairs(l) do d.repere = repere(i, l) end return l end
+  -- Nombre de jumelles différent : impossible de dire laquelle est partie ou arrivée, aucune n'est rendue.
   local function retrouve(o, l)
-    local i, n, ecart = nil, 0, .1
-    for k, d in ipairs(l) do if d.de == o.de and d.objet == o.objet then
-      local e = math.abs((d.reste or 0) - (o.reste or 0))
-      if e < .1 then n = n + 1 end
-      if e < ecart then i, ecart = k, e end
-    end end
-    return i, n
+    local t = o and jumelles(o, l)
+    return t and #t == o.n and t[o.k] or nil
   end
   local function choisit(i)
     local l = lettres()
     local d = i and l[i]
-    choisi, sur, ouverte, f.page.i = d and i or nil, nil, d and { de = d.de, objet = d.objet, reste = d.reste } or nil, d and i or nil
-    if ouverte then ouverte.n = select(2, retrouve(ouverte, l)) end
+    choisi, sur, ouverte, f.page.i = d and i or nil, nil, d and repere(i, l) or nil, d and i or nil
   end
-  -- Rang actuel de la lettre ouverte. Rien si elle est partie, ou si une lettre identique est partie : le doute ferme la page.
+  -- Rang actuel de la lettre ouverte. Rien si elle est partie, ou si le nombre de lettres identiques a changé : le doute ferme la page.
   local function ici()
     if not ouverte then return end
     local l = lettres()
-    local i, n = retrouve(ouverte, l)
-    if not i or n < ouverte.n then choisit() return end
+    local i = retrouve(ouverte, l)
+    if not i then choisit() return end
     -- Le temps restant baisse pour toutes les lettres : il est suivi, sinon une jumelle plus récente finirait par sembler la plus proche.
-    ouverte.n, ouverte.reste, choisi, f.page.i = n, l[i].reste, i, i
+    ouverte.reste, choisi, f.page.i = l[i].reste, i, i
     return i
   end
   local function montre(i, neuf)
@@ -153,7 +159,7 @@ B.ModuleFenetre("courrier", function()
     f.detail:SetText(#l == 0 and "vide" or #l .. (#l > 1 and " lettres" or " lettre"))
     f.vide:SetShown(#l == 0 and not ecrire)
     local la = ici()
-    f.liste.Donne(l, neuf)
+    reperes(l) f.liste.Donne(l, neuf)
     f.page:SetShown(not ecrire)
     montre(not ecrire and la or nil)
     if ecrire then envoi() if neuf then f.noms.Maj() if (f.a:GetText() or "") == "" then f.a:SetFocus() end end end
@@ -170,12 +176,14 @@ B.ModuleFenetre("courrier", function()
   -- Tout ramasser : une prise à la fois, au rythme du serveur. Les contre-remboursements et les lettres de MJ ne sont jamais touchés.
   local function arrete() if tout then tout:Cancel() tout = nil fini_ = pris_ > 0 and (pris_ > 1 and pris_ .. " récupérés" or "1 récupéré") or nil C_Timer.After(1.6, function() fini_ = nil f.Rafraichit() end) if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(false) end f.Rafraichit() end end
   local function pas()
-    if not f.session or C_Container.CalculateTotalNumberOfFreeBagSlots() == 0 then arrete() return end
+    if not f.session then arrete() return end
+    -- Sacs pleins : l'or se ramasse quand même.
+    local place = C_Container.CalculateTotalNumberOfFreeBagSlots() > 0
     if C_Mail.IsCommandPending() then return end
     for i, d in ipairs(lettres()) do
       if d.cr == 0 and not d.mj then
         if d.argent > 0 then TakeInboxMoney(i) return end
-        for k = NB, 1, -1 do
+        for k = place and NB or 0, 1, -1 do
           if HasInboxItem(i, k) then
             local _, id, image = GetInboxItem(i, k)
             if not sautes[id or 0] then local de = f.page.i == i and f.pieces[k]:IsShown() and f.pieces[k] if not de then for _, r in ipairs(f.liste.rangs) do if r:IsShown() and r.donnee and r.donnee.i == i then de = r.c or r end end end B.Vol(image, de or f.liste.rangs[1]) TakeInboxItem(i, k) return end
@@ -209,9 +217,9 @@ B.ModuleFenetre("courrier", function()
     r:SetScript("OnClick", function(_, b) local v = r.donnee
       if not v then return end
       -- La liste a pu bouger depuis le dernier affichage : le clic vise la lettre lue, pas son rang.
-      local i = retrouve(v, lettres())
+      local i = retrouve(v.repere, lettres())
       if not i then f.Rafraichit() return end
-      choisit(i) montre(i, true) if b == "RightButton" then prend() end f.liste.Donne(lettres())
+      choisit(i) montre(i, true) if b == "RightButton" then prend() end f.liste.Donne(reperes(lettres()))
     end)
   end, function(r, d)
     r.c.Met(d.icone, nil, d.nb) r.t:SetText(d.de) r.s:SetText(d.objet) r.j:SetText(jours(d.reste))
@@ -395,10 +403,12 @@ B.ModuleFenetre("banque", function()
   local function maj(_, neuf)
     local vus = {}
     f.titre:SetText(quoi == Enum.BankType.Account and "Banque du compte" or "Banque")
-    local rangees, libres, total, vide = {}, 0, 0, nil
+    local rangees, libres, total, vide, nus = {}, 0, 0, nil, 0
     for i = 1, #FAMILLES do rangees[i] = {} end
     for _, s in ipairs(C_Bank.FetchPurchasedBankTabIDs(quoi) or {}) do
-      for i = 1, C_Container.GetContainerNumSlots(s) do
+      local taille = C_Container.GetContainerNumSlots(s) or 0
+      if taille == 0 then nus = nus + 1 end
+      for i = 1, taille do
         local o = C_Container.GetContainerItemInfo(s, i)
         total = total + 1
         if o then if filtre == "" or B.Pli(o.itemName):find(filtre, 1, true) then local r = rangees[famille(o)] r[#r + 1] = { s, i, o } end else libres = libres + 1 vide = vide or { s, i } end
@@ -452,7 +462,9 @@ B.ModuleFenetre("banque", function()
     local dep = C_Bank.DoesBankTypeSupportAutoDeposit(quoi) f.depot:SetShown(dep or false)
     f.or_:SetText(C_Bank.DoesBankTypeSupportMoneyTransfer(quoi) and "En banque   " .. B.Argent(C_Bank.FetchDepositedMoney(quoi)) or "")
     -- Le clic droit du jeu vise toujours la banque du personnage.
-    f.aide:SetShown(quoi == Enum.BankType.Account)
+    local compte = quoi == Enum.BankType.Account
+    f.aide:SetShown(compte or nus > 0)
+    f.aide:SetText(nus > 0 and nus .. (nus > 1 and " emplacements achetés sans sac" or " emplacement acheté sans sac") .. " : « Fenêtre d'origine » pour en poser un." or "Pour déposer ici, glissez l'objet sur la case +.")
   end
   f = B.Fen({ cle = "banque", titre = "Banque", scene = "cote", maj = B.Garde("banque", maj), evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED", "PLAYER_MONEY", "ACCOUNT_MONEY", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() f.Coffre() end, ferme = function() f.chercher:SetText("") filtre = "" f.Quitte() end })

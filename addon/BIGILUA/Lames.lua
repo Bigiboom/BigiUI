@@ -193,6 +193,7 @@ end
 
 local function rempli(slot)
   if AB.HasAction(slot) then return true end
+  if slot <= 12 and AB.HasAction(reel(slot)) then return true end -- véhicule ou créature contrôlée : leurs sorts ont leur propre page
   if slot <= 12 then for p = 7, 10 do if AB.HasAction((p - 1) * 12 + slot) then return true end end end
 end
 -- Les lames viennent des raccourcis du joueur : une par touche seule, puis une page par Maj, Ctrl, Alt.
@@ -370,7 +371,14 @@ B.modules[#B.modules + 1] = { "lames", function()
   tete = CreateFrame("Frame", "BIGILUATete", sec, "SecureHandlerStateTemplate")
   tete:SetAllPoints(sec)
   tete:SetAttribute("_onstate-page", [[ control:ChildUpdate("page", newstate) self:CallMethod("Posture", newstate) ]])
-  tete.Posture = B.Garde("posture", function(_, p) bonus = tonumber(p) or 1 tout() end)
+  tete.Posture = B.Garde("posture", function(_, p)
+    local avant = bonus
+    bonus = tonumber(p) or 1
+    -- Entrée ou sortie d'un véhicule : ses sorts peuvent occuper des touches vides d'habitude. En combat, à la fin du combat.
+    local function autre(n) return n > 1 and n < 7 or n > 10 end
+    if avant ~= bonus and (autre(avant) or autre(bonus)) then construit() end
+    tout()
+  end)
 
   for _, n in ipairs({ "MainActionBar", "MainMenuBar", "StatusTrackingBarManager" }) do B.Cacher(_G[n], true) end
   for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar" }) do B.Cacher(_G[n]) end

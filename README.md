@@ -78,6 +78,7 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 - DBM fonctionne en parallèle. Pendant un boss, la liste d'objectifs s'efface pour laisser la place à ses barres.
 - La carte n'a besoin d'aucun autre addon. OpenMap peut rester installé, la touche de la carte ouvre celle de BIGILUA.
 - TSM n'est pas nécessaire en jeu : BigiTools lit les prix de l'application TSM pour ordinateur. Si l'addon est actif, il garde la priorité sur les métiers, le courrier et le marchand quand sa fenêtre est active. Son bouton « WoW UI » affiche BIGILUA.
+- Les lames montrent la première page de la barre principale et les barres supplémentaires. Les sorts rangés sur la page 2 de la barre principale sont à déplacer sur une autre barre.
 - La messagerie est désactivée si WIM est chargé.
 
 Fenêtres du jeu conservées, avec un habillage :
@@ -92,7 +93,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.2. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
+Version 1.0.3. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 

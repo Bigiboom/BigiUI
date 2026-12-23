@@ -144,8 +144,13 @@ B.ModuleFenetre("marchand", function()
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 474, 0)
   B.Relais(f, { cadre = function() return MerchantFrame end, tsm = "VENDORING", ferme = CloseMerchant })
   local e = CreateFrame("Frame")
+  -- Le jeu peut filtrer les articles selon la classe, et son menu de filtre n'est pas repris ici : tout est demandé.
+  local function tousArticles()
+    if not SetMerchantFilter or not LE_LOOT_FILTER_ALL or GetMerchantFilter and GetMerchantFilter() == LE_LOOT_FILTER_ALL then return end
+    SetMerchantFilter(LE_LOOT_FILTER_ALL) if f:IsShown() then f.Rafraichit() end
+  end
   e:RegisterEvent("MERCHANT_SHOW") e:RegisterEvent("MERCHANT_CLOSED")
-  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.Ouvre() else f.Finit() end end))
+  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) tousArticles() f.Ouvre() C_Timer.After(.1, tousArticles) else f.Finit() end end))
 end)
 
 -- Butin : liste à droite, lueur proportionnelle à la rareté, animation vers le sac au ramassage.

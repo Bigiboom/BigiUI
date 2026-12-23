@@ -24,7 +24,7 @@ B.ModuleFenetre("social", function()
         l[#l + 1] = { cle = "b" .. (a.bnetAccountID or i), nom = ici and j.characterName or a.battleTag or "Ami Battle.net", vrai = a.accountName, sous = ici and (j.areaName or "") or j.isOnline and (j.richPresence or "Dans un autre jeu") or "Hors ligne", niv = ici and j.characterLevel, code = ici and j.classFilename, en = j.isOnline or false, ici = ici, absent = a.isAFK or a.isDND, note = a.note, jeu = j.gameAccountID, compte = a.bnetAccountID, bnet = true, perso = ici and j.characterName }
       end
     end
-    for i = 1, C_FriendList.GetNumFriends() do
+    for i = 1, C_FriendList.GetNumFriends() or 0 do
       local a = C_FriendList.GetFriendInfoByIndex(i)
       if a and a.name then l[#l + 1] = { cle = "f" .. a.name, nom = a.name, sous = a.connected and (a.area or "") or "Hors ligne", niv = a.connected and a.level, code = code(a.className), en = a.connected, ici = a.connected, absent = a.afk or a.dnd, note = a.notes, perso = a.name, ami = true } end
     end
@@ -63,7 +63,7 @@ B.ModuleFenetre("social", function()
   end
   local function ignores()
     local l = {}
-    for i = 1, C_FriendList.GetNumIgnores() do local n = C_FriendList.GetIgnoreName(i) if n then l[#l + 1] = { cle = "i" .. n, nom = n, sous = "Ignoré", en = false, ignore = true, perso = n } end end
+    for i = 1, C_FriendList.GetNumIgnores() or 0 do local n = C_FriendList.GetIgnoreName(i) if n then l[#l + 1] = { cle = "i" .. n, nom = n, sous = "Ignoré", en = false, ignore = true, perso = n } end end
     return l
   end
   local function messages() return B.Messages and B.Messages.Liste() or {} end

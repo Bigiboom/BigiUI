@@ -87,7 +87,7 @@ function B.Catalogue()
     module("roue", "Utiliser la roue"), { t = "touche", nom = "Touche de la roue", aide = "À maintenir pour ouvrir la roue." }, taille("tailleRoue", "Taille") })
   page("Combat", "cadres", "Joueur et cible", "heart-pulse", "Vie, ressources, incantations et effets.", {
     module("cadres", "Utiliser ces cadres", "Désactivé : les cadres du joueur et de la cible du jeu restent en place."),
-    presence("joueur", "Présence du joueur", "Automatique : combat, cible, blessure ou survol."), { t = "curseur", table = "opacites", cle = "joueur", depart = 1, nom = "Opacité du joueur", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true },
+    presence("joueur", "Présence du joueur", "Automatique : combat, cible ou survol."), { t = "curseur", table = "opacites", cle = "joueur", depart = 1, nom = "Opacité du joueur", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true },
     presence("cible", "Présence de la cible"), { t = "curseur", table = "opacites", cle = "cible", depart = 1, nom = "Opacité de la cible", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true }, taille("tailleCadres", "Taille"),
     titre("Forme"),
     curseur("cadreLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("cadreVieHaut", "Hauteur de la vie", nil, 14, 44, 1, "px"), curseur("cadreManaHaut", "Hauteur de la ressource", nil, 4, 20, 1, "px"),

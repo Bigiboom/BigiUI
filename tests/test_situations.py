@@ -47,4 +47,24 @@ local l = getmetatable(UIParent) local f = UIParent.GetWidth UIParent.GetWidth =
 return apres < avant and math.abs(apres - 1440 / 1860) < .02 and (a.echelle or 1) == avant or avant .. '/' .. tostring(apres)""")
 ok("talents indisponibles : l'ancien arbre ne reste pas cliquable", """NS.fenetres.talents.temoin:Show() AVANCE(1) local f = NS.fenetres.talents if not f.arbre.shown then return 'absent au départ' end
 local g = C_SpecializationInfo.GetCombatConfigIDForSpecGroup C_SpecializationInfo.GetCombatConfigIDForSpecGroup = function() end f.o.maj(f) local a = f.arbre.shown for _, x in ipairs(CADRES) do if rawget(x, 'filets') and x.shown then a = true end end C_SpecializationInfo.GetCombatConfigIDForSpecGroup = g f.o.maj(f) return not a and f.arbre.shown == true""")
+ok("véhicule : ses sorts ont une lame, même sur une touche vide d'habitude", VUS + """
+for i = 1, 12 do LIAISONS['ACTIONBUTTON' .. i] = 'A' .. i end for s = 1, 200 do ACTIONS[s] = nil end for s = 1, 3 do ACTIONS[s] = { 'spell', s } end EV('UPDATE_BINDINGS') AVANCE(2)
+local a = vus() for s = 1, 6 do ACTIONS[180 + s] = { 'spell', s } end BIGILUATete.Posture(BIGILUATete, 16) AVANCE(1) local b = vus() BIGILUATete.Posture(BIGILUATete, 1) AVANCE(1) local c = vus()
+return a == 3 and b == 6 and c == 3 or a .. '/' .. b .. '/' .. c""")
+ok("réglages ouverts en combat : la capture de touche marche ensuite", """COMBAT = true local bon, e = pcall(NS.Fenetre) COMBAT = false return bon or e""")
+ok("social : listes du jeu indisponibles", """local faute C_FriendList.GetNumFriends = function() end C_FriendList.GetNumIgnores = function() end local p = print print = function(t) if tostring(t):find('erreur dans') then faute = t end end
+local f = NS.fenetres.social f.temoin:Show() AVANCE(1) for i = 1, #f.segments.boutons do f.segments.Va(i) AVANCE(.5) end print = p return faute == nil or faute""")
+COURRIER = """local L = {} local function lettre(id, or_, objets, cr) return { id = id, or_ = or_ or 0, n = objets or 0, cr = cr or 0 } end
+GetInboxNumItems = function() return #L end
+GetInboxHeaderInfo = function(i) local d = L[i] return 1, 1, 'Hotel', 'Vente', d.or_, d.cr, 29.5, d.n, true, false, true, true, false end
+HasInboxItem = function(i, k) return L[i] ~= nil and k <= L[i].n end GetInboxItem = function() return 'Objet', 2589, 1, 1, 1 end InboxItemCanDelete = function() return true end
+local f = NS.fenetres.courrier local fait DeleteInboxItem = function(i) fait = L[i].id end AutoLootMailItem = function(i) fait = L[i].id end
+local function clic(i) local r = f.liste.rangs[i] r.scripts.OnClick(r, 'LeftButton') end """
+ok("courrier : lettres jumelles, le clic ouvre et supprime la bonne", COURRIER + """
+L = { lettre('a'), lettre('b'), lettre('c') } EV('MAIL_SHOW') f.temoin:Show() AVANCE(1) EV('MAIL_INBOX_UPDATE') AVANCE(1)
+clic(2) f.jeter.scripts.OnClick(f.jeter) if fait ~= 'b' then return 'supprime ' .. tostring(fait) end
+table.remove(L, 1) fait = nil clic(2) f.jeter.scripts.OnClick(f.jeter) return fait == nil or 'doute ignoré : ' .. fait""")
+ok("courrier : sacs pleins, l'or se ramasse quand même", COURRIER + """
+local pris, objet = 0, false TakeInboxMoney = function(i) pris = pris + L[i].or_ L[i].or_ = 0 end TakeInboxItem = function() objet = true end C_Mail.IsCommandPending = function() return false end C_Container.CalculateTotalNumberOfFreeBagSlots = function() return 0 end
+L = { lettre('a', 0, 2), lettre('b', 500), lettre('c', 70) } EV('MAIL_SHOW') f.temoin:Show() AVANCE(1) EV('MAIL_INBOX_UPDATE') AVANCE(1) f.tout.scripts.OnClick(f.tout) AVANCE(2) return pris == 570 and not objet or pris .. tostring(objet)""")
 sys.exit(1 if ko else 0)

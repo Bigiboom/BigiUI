@@ -25,6 +25,7 @@ end
 -- Capture d'une touche : tout l'écran écoute, clavier, boutons de souris et molette.
 local function capture(titre, commande, valider)
   if InCombatLockdown() then voile.combat() return end
+  voile:EnableKeyboard(true) -- interdit en combat : fait ici, pas à la création de la fenêtre
   voile.titre:SetText(titre)
   voile.info:SetText("Appuyez sur la touche voulue, avec Maj, Ctrl ou Alt si besoin.\nÉchap ou clic : annuler.")
   voile.attend, voile.commande, voile.valider = nil, commande, valider
@@ -302,7 +303,7 @@ local speciales = {}
 function speciales.decouvrir(p)
   local y = 0
   for _, l in ipairs({
-    { "Écran vide au repos", "Hors combat, l'interface s'efface. La souris, un combat ou une blessure font revenir l'élément utile." },
+    { "Écran vide au repos", "Hors combat, l'interface s'efface. La souris, un combat ou une cible font revenir l'élément utile." },
     { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent les touches déjà choisies dans le jeu." },
     { "Maj, Ctrl, Alt", "Une de ces touches maintenue : les lames montrent ce qu'elle lance." },
     { "La roue", "Maintenir sa touche, viser une icône, relâcher : l'action part. Relâcher au centre annule." },
@@ -749,7 +750,8 @@ local function construit()
   f.voir:SetScript("OnMouseUp", fin) f.voir:HookScript("OnHide", fin)
   f.voir:HookScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_BOTTOM") GameTooltip:SetText("Maintenir pour voir l'interface", 1, 1, 1) GameTooltip:Show() end) f.voir:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.origine = bouton(f, 170, 30, "Valeurs d'origine", function()
-    if not f.origine.sur then f.origine.sur = true B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
+    -- La confirmation ne vaut que pour la page où elle a été demandée.
+    if f.origine.sur ~= courante then f.origine.sur = courante B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
     if B.Double() then return end
     f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine")
     for _, o in ipairs(pages[courante].def) do if o.cle and o.t ~= "titre" and o.t ~= "action" and o.t ~= "touche" then B.EcritOption(o, B.DepartOption(o)) end end
@@ -801,7 +803,6 @@ local function construit()
   voile.titre = B.Texte(voile, 30, "CENTER") voile.titre:SetPoint("CENTER", 0, 40)
   voile.info = B.Texte(voile, 18, "CENTER") voile.info:SetPoint("CENTER", 0, -20) voile.info:SetSpacing(6)
   voile:Hide()
-  voile:EnableKeyboard(true)
   voile:EnableMouse(true)
   voile:EnableMouseWheel(true)
   voile:SetScript("OnKeyDown", function(_, k) recu(k) end)
@@ -846,6 +847,7 @@ function B.Fenetre(k)
   f.titre:SetText(p.def.nom) f.resume:SetText(p.def.resume)
   local reglable = k == "themes"
   for _, o in ipairs(p.def) do if o.cle and o.t ~= "touche" then reglable = true end end
+  if f.origine.sur and f.origine.sur ~= courante then f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end
   f.origine:SetShown(reglable)
   f:Show()
   pose(p)

@@ -505,7 +505,7 @@ local function ecritLegende()
   local r, l = haute(), {}
   local n = cible and cible.n
   if pose then
-    l = { { "PADDUP", nil, "Choisir la place" }, { "PADLTRIGGER", "PADRTRIGGER", "Autre groupe" }, { "PAD2", nil, "Annuler" } }
+    l = { { "PADDUP", nil, "Choisir la place" }, { "PADLTRIGGER", "PADRTRIGGER", "Autre groupe" }, { "PAD2", nil, "Annuler (gâchettes relâchées)" } }
   elseif r then
     local genre = n and n:GetObjectType()
     local verbe = "Choisir"
