@@ -180,7 +180,7 @@ local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "
 local function saine(k, v)
   if TABLES[k] then
     if type(v) ~= "table" then return false end
-    for x, y in pairs(v) do if type(y) ~= FORMES[k] or FORMES[k] == "table" and (type(y[1]) ~= "number" or type(y[2]) ~= "number") then v[x] = nil end end
+    for x, y in pairs(v) do if type(x) ~= "string" or type(y) ~= FORMES[k] or FORMES[k] == "table" and (type(y[1]) ~= "number" or type(y[2]) ~= "number") then v[x] = nil end end
     return true
   end
   local f = B.DEFAUTS[k]

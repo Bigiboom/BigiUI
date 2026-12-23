@@ -191,7 +191,7 @@ B.DISPOSITIONS = {
   { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, 18 } }, echelles = { groupe = 1.15 } },
 }
--- Places des versions précédentes. Un profil resté exactement sur l'une d'elles reçoit les places actuelles ; un placement fait à la main n'est jamais touché.
+-- Places des versions précédentes. Un profil dont tous les éléments de la disposition sont restés sur l'une d'elles reçoit les places actuelles ; ce que le joueur a déplacé n'est jamais touché.
 local AVANT = {
   classique = { { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } } },
   large = {
@@ -204,8 +204,7 @@ local AVANT = {
   soigneur = { { groupe = { 336, -196 } }, { groupe = { 330, -96 } } },
 }
 local function memes(a, b)
-  for k, v in pairs(a) do if not k:find("^fen_") and not (type(v) == "table" and b[k] and v[1] == b[k][1] and v[2] == b[k][2]) then return false end end
-  for k in pairs(b) do if not a[k] then return false end end
+  for k, v in pairs(b) do local u = a[k] if type(u) ~= "table" or u[1] ~= v[1] or u[2] ~= v[2] then return false end end
   return true
 end
 -- Vrai si cette place vient d'une version, passée ou actuelle, de la disposition.
@@ -218,8 +217,10 @@ end
 function B.MetAJourDisposition(p)
   if type(p.places) ~= "table" then return end
   local d for _, x in ipairs(B.DISPOSITIONS) do if x.cle == p.disposition then d = x end end
-  for _, l in ipairs(d and AVANT[d.cle] or {}) do if memes(p.places, l) then
-    for k, v in pairs(d.places) do p.places[k] = { v[1], v[2] } end
+  -- De la plus récente à la plus ancienne : la plus complète est reconnue en premier.
+  local anciennes = d and AVANT[d.cle] or {}
+  for i = #anciennes, 1, -1 do local l = anciennes[i] if memes(p.places, l) then
+    for k, v in pairs(d.places) do if l[k] or p.places[k] == nil then p.places[k] = { v[1], v[2] } end end
     p.echelles = type(p.echelles) == "table" and p.echelles or {}
     for k, v in pairs(d.echelles) do if p.echelles[k] == nil then p.echelles[k] = v end end
     return true
@@ -348,6 +349,8 @@ function B.ImporteProfil(texte)
       n = n + 1
     end
   end
+  -- Un profil partagé depuis une version passée reçoit lui aussi les places actuelles.
+  B.MetAJourDisposition(p)
   p.roue, p.manetteMode = B.db.roue, B.db.manetteMode ~= B.DEFAUTS.manetteMode and B.db.manetteMode or nil
   return p, n
 end
