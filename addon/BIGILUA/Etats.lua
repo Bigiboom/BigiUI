@@ -67,8 +67,8 @@ end)
 module("contrôle", function()
   if not C_LossOfControl or not LossOfControlFrame then return end
   local r = B.Racine("BIGILUAControle", "tailleCadres", "controle")
-  B.Poignee("controle", "Perte de contrôle", r, "CENTER", 0, 170, 290, 64)
-  local f = CreateFrame("Frame", nil, r) f:SetSize(290, 64) f:SetPoint("CENTER", 0, 170) f:SetFrameStrata("HIGH") f:Hide()
+  B.Poignee("controle", "Perte de contrôle", r, "CENTER", 0, 6, 290, 64)
+  local f = CreateFrame("Frame", nil, r) f:SetSize(290, 64) f:SetPoint("CENTER", 0, 6) f:SetFrameStrata("HIGH") f:Hide()
   B.Fond(f, .62)
   f.i = B.Case(f, 56) f.i:SetPoint("LEFT") f.i.Met(nil)
   f.t = B.Texte(f, 24, "LEFT", "SemiBold") f.t:SetPoint("TOPLEFT", f, "TOPLEFT", 70, -5) f.t:SetWidth(220) f.t:SetWordWrap(false) f.t:SetTextColor(1, .62, .55)
@@ -80,6 +80,8 @@ module("contrôle", function()
   local ENTIER, BREF = 2, 1
   local fin
   local function montre(d, index, entre)
+    -- Alerte coupée dans les options du jeu : elle le reste ici.
+    if C_CVar.GetCVar("lossOfControl") == "0" then f:Hide() return end
     -- En combat le jeu peut cacher le nom, l'icône et la durée : ils sont affichés sans être lus.
     local nom = d.displayText
     if B.Connu(d.locType) and d.locType == "SCHOOL_INTERRUPT" and B.Connu(d.lockoutSchool) and d.lockoutSchool ~= 0 and LOSS_OF_CONTROL_DISPLAY_INTERRUPT_SCHOOL then
@@ -101,7 +103,12 @@ module("contrôle", function()
     local d = C_LossOfControl.GetActiveLossOfControlData(1)
     if d and d.displayType == ENTIER then montre(d, 1, entre) elseif not fin then f:Hide() end
   end
-  f:SetScript("OnUpdate", function() if fin and GetTime() > fin then fin = nil actuel() end end)
+  -- Le jeu est aussi interrogé cinq fois par seconde : l'alerte part même si la fin de l'effet n'est pas annoncée.
+  local tour = 0
+  f:SetScript("OnUpdate", B.Garde("fin de perte de contrôle", function(_, dt)
+    tour = tour + dt
+    if fin and GetTime() > fin then fin = nil actuel() elseif not fin and tour > .2 then tour = 0 if not C_LossOfControl.GetActiveLossOfControlData(1) then f:Hide() end end
+  end))
   B.Cacher(LossOfControlFrame)
   local e = ecoute({ "PLAYER_ENTERING_WORLD" }, "perte de contrôle", function(_, n, _, index)
     if n == "LOSS_OF_CONTROL_ADDED" then
@@ -186,7 +193,7 @@ module("usure", function()
     GameTooltip:AddLine("Un marchand qui répare remet tout à neuf.", .74, .81, .85, true) GameTooltip:Show()
   end)
   f:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f:SetScript("OnUpdate", function(_, dt) f.o = B.Vers(f.o or 0, InCombatLockdown() and .45 or 1, dt, 8) f:SetAlpha(f.o) end)
+  f:SetScript("OnUpdate", function(_, dt) f.o = B.Vers(f.o or 0, B.menuVise and 0 or InCombatLockdown() and .45 or 1, dt, B.menuVise and 24 or 8) f:SetAlpha(f.o) end)
   B.Cacher(DurabilityFrame)
   ecoute({ "PLAYER_ENTERING_WORLD", "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS", "PLAYER_EQUIPMENT_CHANGED" }, "usure de l'équipement", maj)
   B.Note("usure", "en place")

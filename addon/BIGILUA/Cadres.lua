@@ -147,7 +147,9 @@ local function vie(c)
   c.blesse = blesse(v, m)
   B.MajBouclier(c, u, UnitIsDeadOrGhost(u))
   B.Vie(c.vie, v, m)
-  c.alerte:SetAlpha(UnitHealthPercent(u, true, B.CRITIQUE))
+  local danger = UnitHealthPercent(u, true, B.CRITIQUE)
+  c.alerte:SetAlpha(danger)
+  if c.urgence_ then c.urgence_:SetAlpha(danger) end
   if c.danger then c.danger:SetAlpha(UnitHealthPercent(u, true, B.CRITIQUE)) end
   if UnitIsDeadOrGhost(u) then c.pv:SetText("Mort") c.pct:SetText("") c.signe:Hide() return end
   c.signe:Show()
@@ -307,6 +309,16 @@ local function cadre(vue, sec, unite, cote)
   c.alerte:SetColorTexture(.95, .16, .14, 1)
   c.alerte:AddMaskTexture(c.vie.masque) c.alerte:AddMaskTexture(c.vie.bout)
   c.alerte:SetAlpha(0)
+  -- Le joueur en danger : deux filets clairs et une lueur, que la barre rouge d'un ennemi n'a jamais.
+  if cote < 0 then
+    c.alerte:SetColorTexture(1, .3, .1, 1)
+    local g = CreateFrame("Frame", nil, c.pouls) g:SetAllPoints() g:SetAlpha(0) c.urgence_ = g
+    B.Lumiere(g, "lueur", L * 1.25, V * 4.2, { 1, .3, .1 }, .5, "BACKGROUND", -2):SetPoint("CENTER")
+    for _, v in ipairs({ { "BOTTOM", "TOP", 2 }, { "TOP", "BOTTOM", -1 } }) do
+      local x = g:CreateTexture(nil, "OVERLAY") x:SetColorTexture(1, .9, .62, 1) x:SetHeight(2)
+      x:SetPoint(v[1] .. "LEFT", c.vie, v[2] .. "LEFT", 0, v[3]) x:SetPoint(v[1] .. "RIGHT", c.vie, v[2] .. "RIGHT", 0, v[3])
+    end
+  end
   if cote < 0 and B.db.cadreDanger then
     -- Vie critique : voile rouge sur les bords de l'écran.
     local d = CreateFrame("Frame", nil, UIParent) d:SetAllPoints(UIParent) d:SetFrameStrata("BACKGROUND") d:SetAlpha(.34)
@@ -400,7 +412,7 @@ end
 
 B.modules[#B.modules + 1] = { "cadres", function()
   L, V = B.db.cadreLarge, B.db.cadreVieHaut
-  H = 58 + V PH = H + 32
+  H = 58 + V local t = B.db.cadrePortraitTaille PL, PH = math.floor(100 * t + .5), math.floor((H + 32) * t + .5)
   for _, n in ipairs({ "PlayerFrame", "TargetFrame" }) do B.Cacher(_G[n]) end
   local vue, vue2 = B.Racine("BIGILUACadres", "tailleCadres", "joueur"), B.Racine("BIGILUACadreCible", "tailleCadres", "cible")
   local moi = cadre(vue, B.Racine("BIGILUACadresClic", "tailleCadres", "joueur"), "player", -1)

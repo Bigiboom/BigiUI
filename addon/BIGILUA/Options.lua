@@ -89,7 +89,7 @@ function B.Catalogue()
     presence("cible", "Présence de la cible"), { t = "curseur", table = "opacites", cle = "cible", depart = 1, nom = "Opacité de la cible", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true }, taille("tailleCadres", "Taille"),
     titre("Forme"),
     curseur("cadreLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("cadreVieHaut", "Hauteur de la vie", nil, 14, 44, 1, "px"), curseur("cadreManaHaut", "Hauteur de la ressource", nil, 4, 20, 1, "px"),
-    choix("cadrePortraits", "Portraits", "Animé : le modèle du personnage réagit aux coups et aux sorts.", { { "anime", "Animés" }, { "image", "Image fixe" }, { "aucun", "Aucun" } }),
+    choix("cadrePortraits", "Portraits", "Animé : le modèle du personnage réagit aux coups et aux sorts.", { { "anime", "Animés" }, { "image", "Image fixe" }, { "aucun", "Aucun" } }), curseur("cadrePortraitTaille", "Taille des portraits", nil, .5, 1.2, .02, "%"),
     titre("Nombres"),
     choix("cadreValeurs", "Vie et ressource", nil, { { "tout", "3400 / 5000" }, { "actuel", "3400" }, { "aucun", "Aucun" } }, true), choix("cadreNombres", "Écriture", "Abrégés : 3,4 k.", { { "entiers", "Entiers" }, { "courts", "Abrégés" } }, true),
     case("cadrePct", "Pourcentage de vie"), case("cadreNiveau", "Niveau"), case("cadreBouclier", "Montant du bouclier", "Affiché à l'intérieur de la barre, à l'opposé de la vie."), case("cadreClasse", "Joueurs en couleur de classe", nil, true),
@@ -185,7 +185,7 @@ function B.Catalogue()
   page("Échanges", "fenetres", "Fenêtres", "backpack", "Sacs, personnage, marchands… Chacune peut revenir à celle du jeu.", fen)
   page("Échanges", "marchands", "Chez le marchand", "backpack", "Ce qui se fait tout seul à l'ouverture.", {
     case("repareAuto", "Tout réparer", "Avec l'or du personnage, si le marchand répare. Le prix payé s'affiche.", true),
-    case("venteAuto", "Vendre les objets gris", "Ils restent rachetables chez le marchand.", true) })
+    case("venteAuto", "Vendre les objets gris", "Sans demander de confirmation. Les douze derniers restent rachetables.", true) })
   page("Échanges", "menu", "Menu et bouton", "menu", "Les icônes en bas à droite et le bouton qui regroupe les addons.", {
     module("menu et sacs", "Menu et sacs"), presence("menu", nil, "Automatique : seuls les sacs restent affichés au repos."), taille("tailleMenu", "Taille"), module("lanceur", "Bouton BIGILUA") })
 
@@ -204,7 +204,7 @@ B.DISPOSITIONS = {
   { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 }, raid = { 0, -40 } }, echelles = {} },
   { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 190, 172 } }, echelles = {} },
   { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 }, manette = { 0, -12 } }, echelles = { manette = .85, lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, raid = .85, degats = .85, postures = .85 } },
-  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } }, echelles = {} },
+  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 }, controle = { 0, 46 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, 18 } }, echelles = { groupe = 1.15 } },
 }
 -- Places des versions précédentes. Un profil dont tous les éléments de la disposition sont restés sur l'une d'elles reçoit les places actuelles ; ce que le joueur a déplacé n'est jamais touché.
@@ -216,7 +216,8 @@ local AVANT = {
   compact = { { joueur = { 0, -40 }, cible = { 0, -40 }, incantation = { 0, -40 } }, { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } } },
   resserre = {
     { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 100 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 138 }, groupe = { 380, -130 } },
-    { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } } },
+    { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } },
+    { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } } },
   soigneur = { { groupe = { 336, -196 } }, { groupe = { 330, -96 } } },
 }
 local function memes(a, b)
@@ -299,10 +300,12 @@ end
 -- Profils --------------------------------------------------------------------
 -- Texte de partage lisible : « BigiUI1;theme=encre;places.lames=12,40 ». Rien n'est exécuté à la lecture : chaque valeur est contrôlée.
 local function valeur(v) if type(v) == "table" then local l = {} for i, x in ipairs(v) do l[i] = ("%.4g"):format(x) end return table.concat(l, ",") end return tostring(v) end
+-- Ces réglages dépensent de l'or ou vendent des objets : seul le joueur les active.
+B.PERSONNELS = { repareAuto = true, venteAuto = true }
 function B.ExporteProfil()
   local l = {}
   for k, v in pairs(B.profil) do
-    if k == "placesMain" or k == "echellesMain" then -- sauvegarde personnelle, jamais partagée
+    if k == "placesMain" or k == "echellesMain" or B.PERSONNELS[k] then -- propres au joueur, jamais partagés
     elseif B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
     elseif k ~= "carteTaille" and k ~= "roue" and k ~= "manetteMode" then l[#l + 1] = k .. "=" .. valeur(v) end
   end
@@ -358,7 +361,7 @@ function B.ImporteProfil(texte)
   local p, n = {}, 0
   for m in texte:sub(9):gmatch("[^;]+") do
     local k, s = m:match("^(.-)=(.*)$")
-    local v if k then v = controle(k, lit(s)) end
+    local v if k and not B.PERSONNELS[k] then v = controle(k, lit(s)) end
     if v ~= nil then
       local t, cle = k:match("^(%a+)%.(.+)$")
       if t then p[t] = p[t] or {} p[t][cle] = v else p[k] = v end
@@ -368,6 +371,7 @@ function B.ImporteProfil(texte)
   -- Un profil partagé depuis une version passée reçoit lui aussi les places actuelles.
   B.MetAJourDisposition(p)
   p.roue, p.manetteMode = B.db.roue, B.db.manetteMode ~= B.DEFAUTS.manetteMode and B.db.manetteMode or nil
+  for k in pairs(B.PERSONNELS) do p[k] = B.db[k] or nil end
   return p, n
 end
 local function copie(t) if type(t) ~= "table" then return t end local c = {} for k, v in pairs(t) do c[k] = copie(v) end return c end

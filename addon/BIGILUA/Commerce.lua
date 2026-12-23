@@ -139,21 +139,9 @@ B.ModuleFenetre("marchand", function()
   f.gris = B.Bouton(bb, 210, 42, "Vendre le gris", function() C_MerchantFrame.SellAllJunkItems() end) f.gris:SetPoint("LEFT", 238, 0)
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 474, 0)
   B.Relais(f, { cadre = function() return MerchantFrame end, tsm = "VENDORING", ferme = CloseMerchant })
-  -- Au choix du joueur, désactivé au départ : vendre le gris puis tout réparer dès l'ouverture. Une ligne dit ce qui a été fait.
-  local function automatique()
-    local dit = {}
-    local gris = B.db.venteAuto and C_MerchantFrame.IsSellAllJunkEnabled() and C_MerchantFrame.GetNumJunkItems() or 0
-    if gris > 0 then C_MerchantFrame.SellAllJunkItems() dit[1] = gris .. (gris > 1 and " objets gris vendus" or " objet gris vendu") end
-    if B.db.repareAuto and CanMerchantRepair() then
-      local cout, possible = GetRepairAllCost()
-      if possible and cout > 0 and cout <= GetMoney() then RepairAllItems() PlaySound(SOUNDKIT.ITEM_REPAIR) dit[#dit + 1] = "Réparé pour " .. B.Argent(cout)
-      elseif possible and cout > GetMoney() then dit[#dit + 1] = "Pas assez d'or pour tout réparer" end
-    end
-    if #dit > 0 and B.Avis then B.Avis(table.concat(dit, "   ")) end
-  end
   local e = CreateFrame("Frame")
   e:RegisterEvent("MERCHANT_SHOW") e:RegisterEvent("MERCHANT_CLOSED")
-  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.Ouvre() automatique() else f.Finit() end end))
+  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) f.Ouvre() else f.Finit() end end))
 end)
 
 -- Butin : liste à droite, lueur proportionnelle à la rareté, animation vers le sac au ramassage.
@@ -275,3 +263,29 @@ B.ModuleFenetre("maître", function()
     if n == "TRAINER_SHOW" then f.temoin:Show() elseif n == "TRAINER_CLOSED" then f.temoin:Hide() end
   end))
 end)
+
+-- Vente du gris et réparation automatiques, au choix du joueur et désactivées au départ. Elles marchent aussi avec la fenêtre du jeu.
+B.modules[#B.modules + 1] = { "marchand automatique", function()
+  local ouvert, attend
+  local function dit(s) if B.Avis then B.Avis(s) elseif DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(s) end end
+  local function repare()
+    attend = false
+    if not ouvert or not B.db.repareAuto or not CanMerchantRepair() then return end
+    local cout, possible = GetRepairAllCost()
+    if not possible or cout <= 0 then return end
+    if cout > GetMoney() then return true end
+    RepairAllItems() PlaySound(SOUNDKIT.ITEM_REPAIR) dit("Réparé pour " .. B.Argent(cout))
+  end
+  local e = CreateFrame("Frame")
+  for _, n in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_MONEY" }) do e:RegisterEvent(n) end
+  e:SetScript("OnEvent", B.Garde("marchand automatique", function(_, n)
+    if n == "MERCHANT_CLOSED" then ouvert, attend = false, false return end
+    -- L'or de la vente arrive après elle : la réparation est retentée à ce moment.
+    if n == "PLAYER_MONEY" then if attend then attend = repare() or false end return end
+    ouvert = true
+    local gris = B.db.venteAuto and C_MerchantFrame.IsSellAllJunkEnabled() and C_MerchantFrame.GetNumJunkItems() or 0
+    if gris > 0 then C_MerchantFrame.SellAllJunkItems() dit(gris .. (gris > 1 and " objets gris vendus" or " objet gris vendu")) end
+    attend = repare() or false
+    if attend then C_Timer.After(3, function() if ouvert and attend then attend = false dit("Pas assez d'or pour tout réparer") end end) end
+  end))
+end }

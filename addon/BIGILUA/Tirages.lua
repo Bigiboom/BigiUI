@@ -2,7 +2,7 @@ local _, B = ...
 -- Tirages de butin en groupe : besoin, cupidité ou passer. À la manette, le jeu garde sa propre liste, faite pour elle.
 B.modules[#B.modules + 1] = { "tirages", function()
   if not RollOnLoot or not GetLootRollItemInfo or not GroupLootContainer then return end
-  local NB, L, H, PAS, Y = 4, 340, 74, 84, 660
+  local NB, L, H, PAS, Y = 4, 340, 74, 80, 672
   local r = B.Racine("BIGILUATirages", nil, "tirages")
   -- Entre le centre de l'écran et la liste des objectifs, objets de quête compris.
   local X = math.min(390, r:GetWidth() / 2 - 380 - L / 2)
@@ -103,6 +103,14 @@ B.modules[#B.modules + 1] = { "tirages", function()
     for _, id in ipairs(GetActiveLootRollIDs() or {}) do ajoute(id, C_Loot.GetLootRollDuration(id)) end
   end
   B.Cacher(GroupLootContainer)
+  -- Les quatre cartes du jeu n'ont pas ce cadre pour parent : elles se masquent une par une.
+  for i = 1, 4 do B.Cacher(_G["GroupLootFrame" .. i]) end
+  -- Le tirage bonus reste celui du jeu. Il dépendait du cadre masqué : il reçoit sa propre place.
+  if GroupLootContainer_Update then
+    hooksecurefunc("GroupLootContainer_Update", function()
+      for _, n in ipairs({ "BonusRollFrame", "BonusRollLootWonFrame", "BonusRollMoneyWonFrame" }) do local b = _G[n] if b then b:ClearAllPoints() b:SetPoint("CENTER", UIParent, "CENTER", 0, 110) end end
+    end)
+  end
   local function manette() local ok, v = pcall(function() return InputUtil.IsGamepadUIEnabled() end) return ok and v or false end
   C_Timer.NewTicker(.5, function() local v = not manette() if v ~= r:IsShown() then r:SetShown(v) end end)
   local e = CreateFrame("Frame")
@@ -119,6 +127,7 @@ B.modules[#B.modules + 1] = { "tirages", function()
       elseif c then
         for _, b in ipairs({ c.besoin, c.cupide, c.modele_, c.passer }) do b:Hide() end
         c.b:Hide() c.resultat = GetTime() + 5
+        local son = gagne and SOUNDKIT.UI_NEED_ROLL_POSITIVE or SOUNDKIT.UI_NEED_ROLL_NEGATIVE if son then PlaySound(son) end
         c.res:SetText(gagne and "Remporté avec " .. a or "Perdu avec " .. a)
         if gagne then c.res:SetTextColor(.5, .92, .56) else c.res:SetTextColor(1, .54, .5) end
       end

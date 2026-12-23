@@ -132,7 +132,7 @@ B.ModuleFenetre("courrier", function()
     end
     f.somme:SetText(d.cr > 0 and "|cffff8a80À payer|r   " .. B.Argent(d.cr) or d.argent > 0 and B.Argent(d.argent) or "")
     f.prendre:SetShown(n > 0 or d.argent > 0)
-    f.prendre.t:SetText(sur == "paye" and "Confirmer : payer" or d.cr > 0 and "Payer et prendre" or "Tout prendre")
+    f.prendre.t:SetText(sur == "paye" and "Confirmer : payer" or d.cr > 0 and "Payer et prendre" or "Prendre cette lettre")
     f.prendre.eteint = d.cr > GetMoney() f.prendre.Peint()
     f.repondre.eteint = not d.repond f.repondre.Peint()
     f.jeter.t:SetText(sur == "jette" and "Confirmer" or InboxItemCanDelete(i) and "Supprimer" or "Renvoyer")
@@ -252,7 +252,7 @@ B.ModuleFenetre("courrier", function()
   -- Boutons hors de la zone découpée : utilisables dès l'ouverture.
   f.gestes = CreateFrame("Frame", nil, p) f.gestes:SetAllPoints(p)
   f.somme = B.Texte(f.gestes, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
-  f.prendre = B.Bouton(f.gestes, 200, 42, "Tout prendre", prend, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
+  f.prendre = B.Bouton(f.gestes, 200, 42, "Prendre cette lettre", prend, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
   f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() if parti_ then return end local i = ici() local d = i and lettres()[i] if not d then return end
     -- Une réponse part d'une feuille vide : ni le texte, ni l'or, ni les objets prévus pour quelqu'un d'autre.
     for k = 1, ENVOI do if HasSendMailItem(k) then ClickSendMailItemButton(k, true) end end

@@ -179,6 +179,8 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     -- Le plateau reste ouvert le temps d'y monter la souris.
     if vise and vise.cle == "backpack" or plateau:IsShown() and plateau:IsMouseOver(10, -40, -10, 10) and (not vise or vise.cle == "backpack") then reste = .25 else reste = reste - dt end
     if not InCombatLockdown() or not plateau:IsProtected() then plateau:SetShown(reste > 0) end
+    -- L'alerte de durabilité laisse la place au nom et aux sacs.
+    B.menuVise = vise ~= nil or plateau:IsShown()
     nom:SetText(vise and (vise.cle == "backpack" and "Sacs   " .. (B.places or "") or vise.titre) or "")
     local _, y = B.Souris(r)
     ox = B.Vers(ox, y < 12 and 1 or 0, dt, 9)

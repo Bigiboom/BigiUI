@@ -159,6 +159,12 @@ local function creeCarte(g, k)
   l.lien:SetEnabled(true)
   l.nombre = B.Texte(dessus, 14, "RIGHT", "SemiBold")
   l.nombre:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", -HC * B.PENTE - 2, 2)
+  -- Le bouton à presser, sur l'action elle-même. Seul le groupe actif le montre.
+  if g ~= "classe" then
+    local s = M.Symbole(dessus, 19, TOUCHES[k]) s:SetPoint("CENTER", l, "TOPLEFT", HC * B.PENTE + 3, -2) s:SetAlpha(0)
+    if k < 5 then s.fleche = B.Lumiere(s, "m_bras", 21, 21, B.GLACE, 1) s.fleche:SetPoint("CENTER") s.fleche:SetRotation(({ math.pi / 2, 0, -math.pi / 2, math.pi })[k]) s.forme:SetAlpha(.5) end
+    l.bouton_ = s
+  end
   l.groupeC, l.rangC, l.eclat, l.e = g, k, -9, 0
   -- À la souris, hors combat : lire, poser ou reprendre un sort. Le clic reste au jeu.
   l:EnableMouse(true)
@@ -349,6 +355,7 @@ local function dessine(_, dt)
       voile_(l.lueur, math.max(l.e * .4, l.proc and .22 + .14 * math.sin(t * 5) or 0))
       voile_(l.jet, math.max(l.e * .6, l.proc and .42 + .12 * math.sin(t * 5) or 0))
       voile_(l.vif, devant and .07 or .04)
+      voile_(l.bouton_, devant and 1 or 0)
       local lisible = e[4] > .6
       voile_(l.reste, lisible and 1 or 0) voile_(l.nombre, lisible and 1 or 0)
     end
@@ -357,10 +364,11 @@ local function dessine(_, dt)
   if n8.gele and n.isMeleeAttacking then voile_(n8.jet, .35 + .2 * math.sin(t * 6)) end
   for k, s in ipairs(grappes) do
     local c = s.cS
-    s:SetAlpha(ouvert)
+    -- Au centre, le bouton ne s'allume qu'une fois pressé : chaque action porte déjà le sien.
+    s:SetAlpha(ouvert * (s.bras and 1 or s.e))
     if s.bras then s.bras:SetAlpha(s.e) else s.halo:SetAlpha(s.e * .8) s:SetScale(1 + .16 * s.e) s:SetPoint("CENTER", vue, "BOTTOM", c[1] / (1 + .16 * s.e), c[2] / (1 + .16 * s.e)) end
   end
-  M.croix:SetAlpha(ouvert * .55)
+  M.croix:SetAlpha(ouvert * .3)
   for g, s in pairs(etiquettes) do
     -- La gâchette tenue s'affiche en grand au milieu de la croix ; les autres restent près de leur groupe.
     local tenu = g == actif

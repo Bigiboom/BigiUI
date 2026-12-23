@@ -82,7 +82,7 @@ Fenêtres du jeu conservées, avec un habillage :
 - Carte du maître de vol, complétée par la liste des destinations.
 - Tirages de butin à la manette, avec la liste du jeu prévue pour elle.
 - Échange entre joueurs, dont la saisie d'or et la validation sont réservées au jeu.
-- Garde-robe et héritage, accessibles par « Version du jeu » dans Collections.
+- Garde-robe et héritage, accessibles par « Fenêtre d'origine » dans Collections.
 - Menu du jeu en combat, que les addons ne peuvent pas fermer.
 
 ## État du projet

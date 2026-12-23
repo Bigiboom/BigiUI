@@ -146,7 +146,7 @@ B.ModuleFenetre("groupes", function()
     -- Rôles manquants, en doré si le rôle du joueur est recherché.
     local t, h, g = d.TANK == 0, d.HEALER == 0, 3 - d.DAMAGER
     local recherche = t and roles.tank or h and roles.healer or g > 0 and roles.dps
-    local m = {} if t then m[1] = "1 tank" end if h then m[#m + 1] = "1 soin" end if g > 0 then m[#m + 1] = g .. " dégâts" end
+    local m = {} if t then m[1] = "1 tank" end if h then m[#m + 1] = "1 soin" end if g > 0 then m[#m + 1] = g .. " DPS" end
     r.q:SetText(grand and "" or #m == 0 and "Complet" or d.membres == 1 and "Joueur disponible" or "Cherche " .. table.concat(m, ", "))
     if recherche then r.q:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else r.q:SetTextColor(.78, .84, .88) end
     r.b.t:SetText(d.membres == 1 and not IsInGroup() and "Inviter ce joueur" or "Contacter")
