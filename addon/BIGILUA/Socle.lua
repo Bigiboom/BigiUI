@@ -162,7 +162,7 @@ B.DEFAUTS = {
   -- Barres de nom des ennemis
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
   -- Compteur, discussion, suivi, annonces
-  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .8, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
+  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .6, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette
@@ -242,23 +242,27 @@ function B.Prepare()
   -- Avant la 0.18, une place choisie à la main était multipliée par la taille de l'élément.
   if d.version < 7 then
     local de = { joueur = "tailleCadres", cible = "tailleCadres", incantation = "tailleCadres", annexes = "tailleCadres", focus = "tailleCadres", familier = "tailleCadres", groupe = "tailleGroupe", raid = "tailleGroupe", lames = "tailleLames", postures = "tailleLames", barreFamilier = "tailleLames", descendre = "tailleLames", degats = "tailleCompteur", suivi = "tailleSuivi", menu = "tailleMenu", procs = "tailleProcs", quetes = "tailleQuetes", messages = "tailleMessages", manette = "manetteTaille" }
-    local function convertit(x, places, echelles, garde)
+    local function convertit(x, places, echelles, dispo)
       if type(places) ~= "table" then return end
       for n, v in pairs(places) do
-        local a, b, g = x[de[n] or n:find("^fen_") and "tailleFenetres" or ""], type(echelles) == "table" and echelles[n], garde and garde[n]
+        local a, b = x[de[n] or n:find("^fen_") and "tailleFenetres" or ""], type(echelles) == "table" and echelles[n]
         local k = (type(a) == "number" and a or 1) * (type(b) == "number" and b or 1)
-        if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" and not (g and g[1] == v[1] and g[2] == v[2]) then places[n] = { v[1] * k, v[2] * k } end
+        if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" and not (dispo and B.PlaceDeDisposition and B.PlaceDeDisposition(dispo, n, v)) then places[n] = { v[1] * k, v[2] * k } end
       end
     end
     for _, x in pairs(d.profils) do
       if type(x) == "table" then
         -- Les places d'une disposition restent celles de la disposition.
-        local pose for _, y in ipairs(B.DISPOSITIONS or {}) do if y.cle == x.disposition then pose = y.places end end
-        convertit(x, x.places, x.echelles, pose)
+        convertit(x, x.places, x.echelles, x.disposition)
         convertit(x, x.placesMain, x.echellesMain)
       end
     end
     d.version = 7
+  end
+  -- Les dispositions ont été ajustées en 0.27 : les profils restés dessus suivent.
+  if d.version < 8 then
+    for _, x in pairs(d.profils) do if type(x) == "table" and B.MetAJourDisposition then B.MetAJourDisposition(x) end end
+    d.version = 8
   end
   B.profil, B.nomProfil = p, nom
   -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.

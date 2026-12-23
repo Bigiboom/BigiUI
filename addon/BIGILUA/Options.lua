@@ -186,11 +186,45 @@ end
 B.DISPOSITIONS = {
   { cle = "centre", nom = "Centre", texte = "Joueur et cible de chaque côté du personnage.", places = {}, echelles = {} },
   { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 }, raid = { 0, -40 } }, echelles = {} },
-  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 0, 172 } }, echelles = {} },
-  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, raid = .85, degats = .85, postures = .85 } },
-  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } }, echelles = {} },
-  { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
+  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 190, 172 } }, echelles = {} },
+  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 }, manette = { 0, -12 } }, echelles = { manette = .85, lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, raid = .85, degats = .85, postures = .85 } },
+  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } }, echelles = {} },
+  { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, 18 } }, echelles = { groupe = 1.15 } },
 }
+-- Places des versions précédentes. Un profil resté exactement sur l'une d'elles reçoit les places actuelles ; un placement fait à la main n'est jamais touché.
+local AVANT = {
+  classique = { { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } } },
+  large = {
+    { joueur = { -132, 172 }, cible = { 132, 172 }, incantation = { 0, -24 } }, { joueur = { -48, 172 }, cible = { 48, 172 }, incantation = { 0, -24 } },
+    { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 } }, { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 0, 172 } } },
+  compact = { { joueur = { 0, -40 }, cible = { 0, -40 }, incantation = { 0, -40 } }, { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } } },
+  resserre = {
+    { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 100 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 138 }, groupe = { 380, -130 } },
+    { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } } },
+  soigneur = { { groupe = { 336, -196 } }, { groupe = { 330, -96 } } },
+}
+local function memes(a, b)
+  for k, v in pairs(a) do if not k:find("^fen_") and not (type(v) == "table" and b[k] and v[1] == b[k][1] and v[2] == b[k][2]) then return false end end
+  for k in pairs(b) do if not a[k] then return false end end
+  return true
+end
+-- Vrai si cette place vient d'une version, passée ou actuelle, de la disposition.
+function B.PlaceDeDisposition(cle, n, v)
+  for _, d in ipairs(B.DISPOSITIONS) do if d.cle == cle then
+    for _, l in ipairs({ d.places, unpack(AVANT[cle] or {}) }) do if l[n] and l[n][1] == v[1] and l[n][2] == v[2] then return true end end
+  end end
+  return false
+end
+function B.MetAJourDisposition(p)
+  if type(p.places) ~= "table" then return end
+  local d for _, x in ipairs(B.DISPOSITIONS) do if x.cle == p.disposition then d = x end end
+  for _, l in ipairs(d and AVANT[d.cle] or {}) do if memes(p.places, l) then
+    for k, v in pairs(d.places) do p.places[k] = { v[1], v[2] } end
+    p.echelles = type(p.echelles) == "table" and p.echelles or {}
+    for k, v in pairs(d.echelles) do if p.echelles[k] == nil then p.echelles[k] = v end end
+    return true
+  end end
+end
 local function copie(t, seules) local c = {} for k, v in pairs(t or {}) do if not seules or k:find("^fen_") then c[k] = { v[1], v[2] } end end return c end
 -- Des places différentes de celles de la disposition active ont été choisies à la main : elles restent dans le profil, tailles comprises.
 local function garde(p, force)

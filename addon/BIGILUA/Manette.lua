@@ -84,6 +84,7 @@ local LC, HC, DX, DY = 58, 44, 62, 48
 local GROUPES = { "topBar", "leftBar", "rightBar", "bottomBar" }
 -- Une place : centre, écart entre ses deux grappes, hauteur, échelle.
 local PLACES = { devant = { 0, 108, 126, 1 }, gauche = { -350, 66, 100, .66 }, droite = { 350, 66, 100, .66 }, milieu = { 10, 37, 189, .38 } }
+M.PLACES = PLACES
 local MAISON = { topBar = "devant", leftBar = "gauche", rightBar = "droite", bottomBar = "milieu" }
 local SENS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }
 local vue, cartes, etiquettes, pions, vie, mana, dock, grappes = nil, {}, {}, {}, nil, nil, nil, {}
@@ -369,7 +370,7 @@ local function dessine(_, dt)
       s:SetScale(e) s:SetPoint("CENTER", vue, "BOTTOM", (tenu and 0 or s.x_) / e, (tenu and 82 or s.y_) / e)
     end
     s.v = B.Vers(s.v, tenu and 1 or .8, dt, 14)
-    s:SetAlpha(ouvert * s.v * ((tenu or B.db.manettePetits) and 1 or 0))
+    s:SetAlpha(ouvert * s.v * ((tenu or B.db.manettePetits and (g ~= "bottomBar" or utile)) and 1 or 0))
   end
   for i, p in ipairs(pions) do
     p.v = B.Vers(p.v or 0, i == pageVue and 1 or 0, dt, 14)
