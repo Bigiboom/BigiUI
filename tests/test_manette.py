@@ -95,7 +95,7 @@ elif partie == "nav":
 elif partie == "nav2":
     rt = monte(); x = rt.execute
     ok("personnage : onglets LB et RB", x("BIGILUAMenu_user:Click() AVANCE(1) local s = NS.fenetres.perso.segments TAPE('PADRSHOULDER') local a = s.choisi TAPE('PADLSHOULDER') return a == 2 and s.choisi == 1"))
-    ok("personnage : l'anneau part de l'équipement", x("TAPE('PAD2') AVANCE(.6) BIGILUAMenu_user:Click() AVANCE(1.2) local _, b = VISE():GetCenter() return b > 200 or b"))
+    ok("personnage : l'anneau part de l'équipement", x("TAPE('PAD2') AVANCE(.6) BIGILUAMenu_user:Click() AVANCE(1.2) local _, b = VISE():GetCenter() local p = VISE():GetParent() return b > 200 and not (p.boutons and p.Va) or b"))
     ok("équipement : clic droit sécurisé", x("AVANCE(.5) COUPS = {} TAPE('PAD3') return COUPS[1] and COUPS[1]:find('^item:') ~= nil or tostring(COUPS[1])"))
     ok("longue liste : la ligne suivante arrive toujours", x("TAPE('PAD2') AVANCE(.5) PLEIN() BIGILUAMenu_pawprint:Click() AVANCE(1.2) for i = 1, 4 do if VISE() and VISE().donnee then break end TAPE('PADDDOWN') end local l = NS.fenetres.collections.liste local d0 for i, d in ipairs(l.donnees) do if d == VISE().donnee then d0 = i end end PAD('PADDDOWN', true) AVANCE(3) PAD('PADDDOWN', false) AVANCE(.5) local d1 for i, d in ipairs(l.donnees) do if d == VISE().donnee then d1 = i end end return d0 and d1 and d1 - d0 >= 18 or tostring(d0) .. ' ' .. tostring(d1)"))
     ok("l'élément visé reste visible", x("local l = NS.fenetres.collections.liste local a, b = VISE():GetTop(), l:GetTop() return a <= b + 3 and VISE():GetBottom() >= l:GetBottom() - 3"))

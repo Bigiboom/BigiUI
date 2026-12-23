@@ -8,12 +8,21 @@ local function lire(o)
   if v == nil then return o.depart end
   return v
 end
-local function ecrire(o, v)
+-- Derniers changements, pour les annuler un par un. Un curseur que l'on tire ne compte que pour un.
+local pile = {}
+local function ecrire(o, v, retour)
+  if not retour then
+    local avant, p = nil, pile[#pile]
+    if o.table then avant = B.db[o.table][o.cle] else avant = rawget(B.profil, o.cle) end
+    if not (p and p.o == o and GetTime() - p.t < 1.5) then pile[#pile + 1] = { o = o, v = avant, t = GetTime() } if #pile > 40 then table.remove(pile, 1) end else p.t = GetTime() end
+  end
   if v == o.depart then v = nil end
   if o.table then B.db[o.table][o.cle] = v else B.db[o.cle] = v end
   if o.suite then o.suite(v) end
 end
 B.LitOption, B.EcritOption = lire, ecrire
+function B.AnnuleOption() local p = table.remove(pile) if p then ecrire(p.o, p.v, true) return p.o end end
+function B.PeutAnnuler() return #pile > 0 and pile[#pile].o.nom end
 function B.DepartOption(o) if o.table or o.depart ~= nil then return o.depart end return B.DEFAUTS[o.cle] end
 
 local function case(cle, nom, aide, direct, suite) return { t = "case", cle = cle, nom = nom, aide = aide, direct = direct, suite = suite } end
@@ -43,6 +52,7 @@ function B.Catalogue()
     choix("forme", "Forme des éléments", "Barres, lames, boutons et panneaux.", B.FORMES),
     choix("police", "Police", "Toutes les polices fournies sont libres.", (function() local l = { { "theme", "Celle du thème" } } for _, p in ipairs(B.POLICES) do l[#l + 1] = p end return l end)()),
     curseur("tailleTextes", "Taille des textes", "Agrandit les textes sans changer les cadres.", .85, 1.3, .05, "%"),
+    choix("contraste", "Lisibilité des textes", "Renforcée : chaque lettre est cernée de noir.", { { "normal", "Normale" }, { "fort", "Renforcée" } }),
     curseur("lueurs", "Lumières", "Force des halos et des reflets. À zéro, l'interface devient mate.", 0, 1.5, .1, "%"),
     choix("decors", "Fond des grands écrans", "Personnage, grimoire, talents, carte…", { { "theme", "Du thème" }, { "lieux", "Paysages" }, { "uni", "Uni" } }),
     curseur("decorForce", "Luminosité des paysages", "Les textes restent lisibles quand le fond est plus sombre.", .3, 1.2, .1, "%"),
@@ -63,8 +73,9 @@ function B.Catalogue()
   page("Combat", "lames", "Lames", "barres", "Les barres d'action, en bas de l'écran.", {
     module("lames", "Utiliser les lames", "Désactivé : les barres d'action du jeu restent en place."),
     presence("lames", nil, "Automatique : combat, souris proche, Maj, Ctrl ou Alt."), opacite("lames"), taille("tailleLames", "Taille"),
+    case("lameCible", "Visibles avec une cible attaquable", "Pour préparer une attaque avant le combat.", true), curseur("lameAttente", "Délai avant de s'effacer", "Après le combat ou la dernière touche.", 0, 30, 1, "s", true),
     titre("Forme"),
-    curseur("lameLarge", "Largeur au repos", nil, 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
+    curseur("lameLarge", "Largeur au repos", "À 52, les icônes sont presque entières.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
     curseur("lameFond", "Fond sous les lames", nil, 0, .5, .05, "x2", true),
     titre("Informations"),
     case("lameTouches", "Raccourcis sous les lames", nil, true), case("lameDecompte", "Temps de recharge en chiffres", "La recharge globale n'est jamais comptée.", true), case("lamePortee", "Raccourci rouge hors de portée", nil, true), case("lameEclat", "Éclairage à l'appui", nil, true), case("lameVie", "Traits de vie et de mana sous les lames", nil, true),

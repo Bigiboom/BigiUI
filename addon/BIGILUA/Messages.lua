@@ -92,7 +92,10 @@ B.modules[#B.modules + 1] = { "messages", function()
     if nb > 0 then B.db.wimRepris = dernier B.Note("messages repris de WIM", nb) end
     if not retrait then WIM3_History, WIM3_HistoryArchive = nil, nil end
   end
-  if type(WIM3_History) == "table" or type(WIM3_HistoryArchive) == "table" then B.Garde("reprise de WIM", reprendWIM)() end
+  local function reprise() if type(WIM3_History) == "table" or type(WIM3_HistoryArchive) == "table" then B.Garde("reprise de WIM", reprendWIM)() end end
+  reprise()
+  -- La copie laissée par l'installateur peut arriver juste après nous : une seconde lecture la rattrape.
+  C_Timer.After(3, reprise)
   if retrait then B.Note("messages", "WIM est actif, la messagerie BIGILUA reste en retrait") return end
   B.Messages = M
   local function duCompte(id)

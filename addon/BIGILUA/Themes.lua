@@ -73,6 +73,7 @@ function B.PoseTheme()
   for _, x in ipairs(B.POLICES) do if x[1] == d.police then p = x[1] end end
   B.POLICE = [[Interface\AddOns\BIGILUA\Fonts\]] .. p .. "-Medium.ttf"
   B.CORPS = (p == t.police and t.corps or 1) * (d.tailleTextes or 1)
+  B.CONTOUR = d.contraste == "fort" and "OUTLINE" or ""
   B.LUEUR = t.lueur * (d.lueurs or 1)
   neutre, nuit, bord = t.neutre, t.nuit, t.bord
   change = t.cle ~= "givre" or d.accent ~= "theme" or B.LUEUR ~= 1

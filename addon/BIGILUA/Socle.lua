@@ -59,7 +59,7 @@ end
 -- Graisses : Light pour les grands titres, SemiBold pour les chiffres, Medium sinon.
 function B.Texte(parent, taille, align, graisse)
   local t = parent:CreateFontString(nil, "OVERLAY")
-  t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, "")
+  t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, B.CONTOUR)
   t:SetShadowColor(0, 0, 0, 1)
   t:SetShadowOffset(1, -1)
   if align then t:SetJustifyH(align) end
@@ -143,7 +143,7 @@ B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chi
 B.DEFAUTS = {
   roue = "T", anims = true, habillage = true, fenetres = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
   -- Lames
-  lameLarge = 28, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
+  lameCible = true, lameAttente = 4, lameLarge = 34, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
   -- Joueur et cible
   cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
   cadreBuffs = true, cadreDebuffs = true, cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
@@ -159,7 +159,7 @@ B.DEFAUTS = {
   -- Manette
   manetteMode = "auto", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto",
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,
-  theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
+  contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }
 -- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
 local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true }

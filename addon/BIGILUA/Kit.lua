@@ -838,6 +838,20 @@ function B.Occupe()
   for _, f in pairs(B.fenetres) do if f.o.scene and f.temoin:IsShown() then return true end end
   return false
 end
+-- Une fenêtre est ouverte par-dessus ce cadre (sacs, marchand…) : il s'efface au lieu de se lire au travers.
+function B.Couvert(c)
+  if B.Occupe() then return true end
+  local k = c:GetEffectiveScale()
+  local g, h = (c:GetLeft() or 0) * k, (c:GetTop() or 0) * k
+  local d, b = g + c:GetWidth() * k, h - c:GetHeight() * k
+  for _, f in pairs(B.fenetres) do
+    if f.temoin:IsShown() and not f.o.scene and f:GetLeft() then
+      local e = f:GetEffectiveScale()
+      if f:GetLeft() * e < d and f:GetRight() * e > g and f:GetTop() * e > b and f:GetBottom() * e < h then return true end
+    end
+  end
+  return false
+end
 function B.Bascule(cle, vue)
   local f = B.fenetres[cle]
   if not f then return end

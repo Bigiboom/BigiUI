@@ -87,7 +87,7 @@ function M:Show() protege(self) local a = self.shown self.shown = true if not a 
 function M:Hide() protege(self) local a = self.shown self.shown = false if a and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
 function M:IsVisible() return self.shown end
-function M:HookScript(k, g) local a = self.scripts[k] self.scripts[k] = function(...) if a then a(...) end g(...) end end
+function M:HookScript(k, g) if k == "OnUpdate" then ACTIFS = nil end local a = self.scripts[k] self.scripts[k] = function(...) if a then a(...) end g(...) end end
 function M:SetIgnoreParentAlpha(v) self._libre = v end
 function M:IsForbidden() return false end
 function M:GetObjectType() return self.genre == "Texte" and "FontString" or self.genre end
@@ -114,7 +114,7 @@ function M:SetTexture(t) self.texture, self.aplat = t, nil end
 function M:SetAtlas(a) self.atlas = a end
 function M:SetAttribute(k, v) protege(self) self.attrs[k] = v end
 function M:GetAttribute(k) return self.attrs[k] end
-function M:SetScript(k, f) self.scripts[k] = f end
+function M:SetScript(k, f) if k == "OnUpdate" then ACTIFS = nil end self.scripts[k] = f end
 function M:RegisterEvent(e) self.evs[e] = true end
 function M:RegisterUnitEvent(e) self.evs[e] = true end
 function M:UnregisterAllEvents() self.evs = {} end
@@ -187,7 +187,8 @@ function AVANCE(s)
     local m = MINUTEURS MINUTEURS = {}
     for _, x in ipairs(m) do if x[1] <= T then x[2]() else MINUTEURS[#MINUTEURS + 1] = x end end
     for _, x in ipairs(TICS) do if x[2] <= T then x[2] = T + x[1] x[3]() end end
-    for _, f in ipairs(CADRES) do if f.veille then local v = UnitExists(f.attrs.unit) and true or false if v ~= f.shown then f.shown = v end end if f.scripts.OnUpdate and VISIBLE(f) then f.scripts.OnUpdate(f, 1 / 60) end end
+    if not ACTIFS then ACTIFS = {} for _, f in ipairs(CADRES) do if f.veille or f.scripts and f.scripts.OnUpdate then ACTIFS[#ACTIFS + 1] = f end end end
+    for _, f in ipairs(ACTIFS) do if f.veille then local v = UnitExists(f.attrs.unit) and true or false if v ~= f.shown then f.shown = v end end if f.scripts.OnUpdate and VISIBLE(f) then f.scripts.OnUpdate(f, 1 / 60) end end
   end
 end
 -- Clic sécurisé : exécuté par Blizzard, donc permis en combat.
@@ -268,7 +269,7 @@ nouveau("Frame", "BuffFrame", UIParent) nouveau("Frame", "DebuffFrame", UIParent
 function UnitIsPlayer(u) return u == "player" end function UnitClass() return "Mage", "MAGE" end function UnitIsTapDenied() return false end function UnitReaction() return 2 end
 function UnitClassification(u) return u == "target" and "elite" or "normal" end function UnitPowerType() return 0, "MANA" end function UnitIsDeadOrGhost() return false end
 PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
-function RegisterUnitWatch(b) b.veille = true end function GameTooltip_SetDefaultAnchor() end
+function RegisterUnitWatch(b) b.veille = true ACTIFS = nil end function GameTooltip_SetDefaultAnchor() end
 function UnitChannelDuration() return "canal" end
 CVARS_ = nil
 

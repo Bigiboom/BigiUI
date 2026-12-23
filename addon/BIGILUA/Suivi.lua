@@ -283,17 +283,19 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   local function range() if s:GetParent() ~= r.cave and not InCombatLockdown() then s:SetParent(r.cave) end end
   r.cave = CreateFrame("Frame") r.cave:Hide()
   range()
+  local vu_, survol, cachee = 0, false, false
   e:SetScript("OnUpdate", B.Garde("suivi, image", function(_, dt)
     tic = tic + dt
     if tic > 1 then tic = 0 sale = true range() end
     if sale then maj() end
-    local survol = zone:IsMouseOver(16, -16, -60, 16)
+    vu_ = vu_ - dt
+    if vu_ <= 0 then vu_, survol, cachee = .1, zone:IsMouseOver(16, -16, -60, 16), B.Couvert(zone) end
     local v = B.Vise("suivi", 1, survol)
     if InCombatLockdown() and not survol and v > 0 then v = B.db.suiviCombat end
-    if B.Occupe() then v = 0 end
+    if cachee then v = 0 end
     opac = B.Vers(opac, v, dt, 7)
     zone:SetAlpha(opac * B.Opacite("suivi"))
-    for _, o in ipairs(objets) do o:SetAlpha(B.Occupe() and 0 or math.max(opac, InCombatLockdown() and .85 or 0)) end
+    for _, o in ipairs(objets) do o:SetAlpha(cachee and 0 or math.max(opac, InCombatLockdown() and .85 or 0)) end
     for k, b in pairs(blocs) do
       if b.part then
         b.o, b.x = B.Vers(b.o, 0, dt, 9), B.Vers(b.x, 40, dt, 9)

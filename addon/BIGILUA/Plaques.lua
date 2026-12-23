@@ -85,7 +85,7 @@ local function cree(p)
   B.Garde("effets sur les plaques", function()
     local D = B.db
     if D.plaqueDebuffs > 0 then B.Auras(c, "target", true, { { filtre = "HARMFUL|PLAYER", taille = D.plaqueTaille, max = D.plaqueDebuffs } }, false, { "BOTTOMLEFT", "TOPLEFT", 0, 24, math.max(L, D.plaqueTaille * 7) }) end
-    if D.plaqueBuffs > 0 then B.Auras(c, "target", true, { { filtre = "HELPFUL", taille = math.floor(D.plaqueTaille * .77), max = D.plaqueBuffs } }, false, { "LEFT", "RIGHT", 20, 0, D.plaqueTaille * 4 }) end
+    if D.plaqueBuffs > 0 then B.Auras(c, "target", true, { { filtre = "HELPFUL", taille = math.floor(D.plaqueTaille * .77), max = D.plaqueBuffs } }, false, { "LEFT", "RIGHT", 28, 0, D.plaqueTaille * 4 }) end
   end)()
   return c
 end

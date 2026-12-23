@@ -560,8 +560,9 @@ local function image(_, dt)
       M.defileur = h and chercheDefileur(h) ~= nil and not surCarte()
       if h and h.neuve then
         local n = premier(h)
-        -- La fenêtre apparaît en fondu : ses liens du bas ne sont visés que si rien d'autre n'arrive.
-        if n and (n.y >= HE * .07 or t - h.quand > .9) then h.neuve = nil vise(n) end
+        -- La fenêtre apparaît en fondu : ses onglets et ses liens du bas ne sont visés que si rien d'autre n'arrive.
+        local p = n and n.n:GetParent()
+        if n and (n.y >= HE * .07 and not (p and p.boutons and p.Va) or t - h.quand > .9) then h.neuve = nil vise(n) end
       end
     end
   end

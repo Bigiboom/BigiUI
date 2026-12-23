@@ -116,7 +116,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
   end
   C_Timer.After(1, B.Garde("place du lanceur", function() situe() range() end))
   B.echelles[#B.echelles + 1] = function() C_Timer.After(.1, situe) end
-  local tic = 0
+  local tic, couvert, clair = 0, false, 1
   tete:SetScript("OnUpdate", B.Garde("lanceur", function(_, dt)
     local dedans = tete:IsMouseOver(4, -4, -4, 4) or liste and liste:IsShown() and liste:IsMouseOver(12, -12, -12, 12)
     if ouvert > .3 then for _, b in ipairs(vus) do if b:IsMouseOver(12, -12, -14, 12) then dedans = true end end end
@@ -128,7 +128,8 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     local avant = ouvert
     ouvert = B.db.anims and math.max(0, math.min(1, ouvert + (but > ouvert and dt / .38 or -dt / .22))) or but
     if ouvert ~= avant then pose() end
-    tete.i:SetRotation(ouvert * math.pi / 2) tete:SetAlpha(InCombatLockdown() and ouvert < .1 and .35 or .8 + .2 * ouvert) tete.g:SetAlpha(.45 * ouvert)
+    tete.i:SetRotation(ouvert * math.pi / 2) clair = B.Vers(clair, couvert and ouvert < .1 and 0 or 1, dt, 9) tete:SetAlpha((InCombatLockdown() and ouvert < .1 and .35 or .8 + .2 * ouvert) * clair) tete.g:SetAlpha(.45 * ouvert)
+    if tic % .2 < dt then couvert = B.Couvert(tete) end
     tic = tic + dt if tic > 1 then tic = 0 range() end
   end))
 end }
