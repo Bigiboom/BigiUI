@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 0.11.0 et BigiTools 0.18.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 0.11.1 et BigiTools 0.18.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -8,7 +8,7 @@ But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTo
 
 1. Chaque projet garde son dépôt. BigiUI ne modifie pas les fichiers de BigiTools, et inversement.
 2. Chaque addon vérifie la présence de l'autre avant de l'appeler. Aucun des deux n'exige l'autre.
-3. BigiUI ne touche ni à la minicarte ni à ce que BigiTools y pose (longue-vue, tracé, points de chasse).
+3. BigiUI ne touche ni à la minicarte ni à ce que BigiTools y pose (longue-vue, tracé, points de chasse). Sa taille, sa forme et sa place ne changent pas en cours de jeu : l'app lit son image pour situer le joueur en donjon.
 4. BigiUI n'écrit pas dans `BigiToolsDB`. Il appelle les fonctions et les commandes publiques de BigiTools.
 5. Un changement incompatible augmente `BigiUI.api`. Un ajout ne l'augmente pas.
 
@@ -35,8 +35,8 @@ BigiUI.Trace("bigitools", {
 })
 ```
 
-- Unités : mètres du monde, comme `UnitPosition`. BigiUI convertit et suit seul le zoom et le déplacement.
-- L'appel est accepté carte fermée. Pour économiser du calcul, n'envoyer que si `BigiUI.CarteVisible()` répond, deux à quatre fois par seconde.
+- Unités : yards du monde, comme `UnitPosition`. BigiUI convertit et suit seul le zoom et le déplacement.
+- L'appel est accepté carte fermée. BigiTools envoie à l'ouverture de la carte, puis quand quelque chose change, au plus toutes les 0,4 seconde. L'effacement part même carte fermée.
 - Envoyer une nouvelle table à chaque appel : BigiUI garde ses conversions par table.
 - Appeler `BigiUI.Trace("bigitools")` quand le guide est coupé, terminé, ou que `guideNoMapPath` est posé.
 - Limites de dessin : 500 segments et 300 points visibles. Rien n'est dessiné sur les plans de donjon.
@@ -59,9 +59,9 @@ Cadres dont BigiUI reprend seulement l'apparence : `BigiToolsOptionsFrame`, `Big
 
 | Zone | Occupant |
 |---|---|
-| Bord haut droit | `BigiToolsLiveStrip`. BigiUI n'y pose rien au-dessus. |
+| Bord haut droit | `BigiToolsLiveStrip`, déplaçable et de forme réglable. BigiUI ne pose rien au-dessus, où qu'elle soit. |
 | Haut centre, de 0 à 110 | Navigation et barre de quêtes de BigiUI. |
-| Haut centre, sous 110 | Flèche, consignes, bouton « Cibler », radar, question et rappel de BigiTools. |
+| Haut centre, sous 110 | BigiTools : bouton « Cibler » à 112, flèche et consignes à 150, question et rappel. Le radar passe à gauche (x = -360) quand la place est prise. |
 | Sous la flèche | Grands titres de BigiUI, décalés quand la flèche est à sa place d'origine. |
 | Bas gauche | `BigiToolsScreenStrip` pendant une capture, au-dessus de tout. |
 | Minicarte | Jeu et BigiTools. BigiUI pose un seul bouton, à côté. |
@@ -77,10 +77,13 @@ La barre de dialogue des quêtes descend plus bas que 110 le temps d'une convers
 | Tracé et chasse sur la grande carte | La touche M ouvre la carte de BigiUI : l'ancien tracé n'y est pas visible | **BigiTools : appeler `BigiUI.Trace`** |
 | Tracé sur la carte du jeu et sur OpenMap | Inchangé quand cette carte est ouverte | Aucun |
 | Destination sur la carte des vols | La fenêtre de vol reste celle du jeu | À vérifier en jeu |
-| Bouton « Cibler » et sa touche | Inchangé | Aucun |
-| Repère posé par `/bt va` | Affiché aussi sur la carte de BigiUI | Aucun |
+| Bouton « Cibler », sa touche, son illumination | Inchangé : les vraies barres de nom du jeu restent actives, leurs évènements aussi | À vérifier en jeu |
+| Repère posé par `/bt va` | TomTom s'il est présent, sinon le repère du jeu, affiché aussi sur la carte de BigiUI | Aucun |
 | Question avec ou sans capture | Longue-vue inchangée, entrées dans le menu BigiTools | Aucun |
-| Liaison en direct (bande de pixels) | Inchangée | À vérifier en jeu |
+| Liaison en direct (bande de pixels) : perso connecté, guide chargé, questions `/bt` | Inchangée | À vérifier en jeu |
+| Position en donjon, lue sur l'image de la minicarte | Inchangée tant que rien ne couvre la minicarte | À vérifier en jeu |
+| Avancement partagé avec le groupe (messages d'addon, préfixe `BigiTools`) | Inchangé | À vérifier en jeu |
+| Vitesse de monture mesurée, journal de la flèche | Inchangés | Aucun |
 | Radar de groupes, bouton « Chuchoter » | Ouvre la messagerie de BigiUI | À vérifier en jeu |
 | Prix et conseils dans les infobulles | Infobulles du jeu conservées dans toutes les fenêtres | À vérifier en jeu |
 | Relevés : sacs, banque, courrier, métiers, quêtes, talents, réputations, maîtres | Le jeu envoie toujours ses évènements : les fenêtres de BigiUI passent par lui | À vérifier en jeu |
@@ -97,13 +100,14 @@ BIGILUA_DB.royaume = "…"                    -- GetRealmName()
 BIGILUA_DB.messages[cle] = {
   nom = "Prénom Nom",                       -- correspondant
   bnet = true,                              -- facultatif : contact Battle.net, cle = "bn:Nom#1234"
-  l = { { t = 1766450000, m = 1, s = "texte", p = "Perso" }, ... },
+  l = { { t = 1766450000, m = 1, s = "texte", p = "Perso", k = "Perso-Royaume" }, ... },
 }
 ```
 
-- `t` : heure Unix. `m = 1` : message envoyé, absent : message reçu. `s` : texte. `p` : personnage du joueur.
+- `t` : heure Unix. `m = 1` : message envoyé, absent : message reçu. `s` : texte. `p` : nom du personnage. `k` : sa clé complète, la même que `BigiToolsKey`.
 - Une ligne avec `i = 1` est une information de l'interface : l'ignorer.
-- `p` manque sur les messages rangés avant la 0.11.0. Ceux repris de WIM sont déjà connus de l'app par `WIM.lua`.
+- `k` manque sur les messages rangés avant la 0.11.1 et sur ceux repris de WIM, qui ne connaît que le nom court. L'app retrouve alors le personnage d'après les sessions de jeu.
+- L'app n'importe pas deux fois un message : même contact, même sens, même texte, à 3 secondes près.
 - Durée de garde : 730 jours et 3 000 messages par conversation.
 - Côté app : ajouter `BIGILUA.lua` à `HANDLERS` dans `engine/src/ingest.js` et à `WATCHED` dans `engine/src/service.js`.
 
@@ -115,7 +119,7 @@ L'installateur est celui de BigiTools, auquel s'ajoute le dossier `BIGILUA`.
 2. Montrer la liste de ce qui va être déplacé, puis demander l'accord.
 3. Copier `WTF` avant tout changement.
 4. Renommer `Interface\AddOns` en `Interface\AddOns.old-AAAA-MM-JJ`. Ne rien supprimer.
-5. Créer un dossier `AddOns` neuf avec BigiTools, ses cartes `BigiTools_Nav_*` et BigiUI.
+5. Créer un dossier `AddOns` neuf avec BigiTools, ses cartes `BigiTools_Nav_*` et BigiUI. Reprendre depuis l'ancien dossier les fichiers que l'app écrit dans l'addon BigiTools : `Needs.lua`, `Reminder.lua`, `ItemTips.lua`, `Plan.lua`. Ne jamais les remplacer par les fichiers vides du paquet.
 6. Remettre les addons cochés par l'utilisateur.
 7. Proposer « Revenir à l'ancienne interface », qui remet l'ancien dossier `AddOns` en place. La copie de `WTF` ne revient que sur demande : elle effacerait les réglages faits depuis.
 
@@ -124,8 +128,9 @@ Addons dont l'app tire des données. Les écarter sans prévenir ferait perdre u
 | Addon | Ce que l'app y lit | Choix par défaut |
 |---|---|---|
 | `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Gardé, avec `TradeSkillMaster` |
-| `Auctionator` | Prix relevés à l'hôtel des ventes | Gardé |
-| `ForeverDungeonJournal` | Copie des quêtes de donjon par l'addon BigiTools | Gardé |
+| `Auctionator` | Prix relevés à l'hôtel des ventes, s'il est présent | Écarté, à cocher pour le garder |
+| `ForeverDungeonJournal`, `Questie`, `QuestieDB` | Plus rien depuis BigiTools 0.18.0 : l'app télécharge leurs données | Écartés |
+| `OpenMap`, `TomTom` | Utilisés seulement s'ils sont présents | Écartés |
 | `WIM` | Messages privés | Écarté : BigiUI reprend l'historique au premier lancement si les deux ont été chargés ensemble une fois |
 | `DBM-*` | Rien | Gardé : BigiUI ne remplace pas les alertes de combat de groupe |
 

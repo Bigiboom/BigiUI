@@ -56,7 +56,7 @@ image("b-ecran")
 ok("bouton Cibler : entrée en combat sans erreur", "COMBAT = true EV('PLAYER_REGEN_DISABLED') BigiToolsTarget.Clear() AVANCE(.5) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(.3) return not BigiToolsMarkButton.shown")
 rt.execute("BigiToolsRadarAlert:Hide()")
 ok("infobulles : BigiTools s'accroche au traitement du jeu", "local t, n = CreateFrame('Frame'), 0 t.AddDoubleLine = function() n = n + 1 end t.AddLine = function() n = n + 1 end BigiToolsItems = { t = 1, m = { x = { [42] = { 1200, 1 } } }, c = {}, held = {} } for _, f in ipairs(INFOBULLES) do f(t, { id = 42 }) end return n == 1 or n")
-ok("messages : le personnage est noté pour l'app", "return BIGILUA_DB.royaume ~= nil")
+ok("messages : le personnage est noté pour l'app", "EV('CHAT_MSG_WHISPER', 'salut', 'Rokhan Vent', '', '', '', '', 0, 0, '', 0, 1, 'g1') AVANCE(.5) local x for _, c in pairs(BIGILUA_DB.messages or {}) do local d = c.l[#c.l] if d and d.s == 'salut' then x = d end end return x and x.p == UnitName('player') and x.k == BigiToolsKey or x and tostring(x.k) .. ' / ' .. tostring(BigiToolsKey) or 'pas rangé'")
 ok("aucune erreur dans les journaux", "for _, l in ipairs(BIGILUA_DB.journal or {}) do if l:find('ERREUR') then return l end end return not BigiToolsDB.guideError or BigiToolsDB.guideError.err")
 with tempfile.TemporaryDirectory() as t:
     ps = []

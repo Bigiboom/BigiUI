@@ -16,7 +16,7 @@ function BigiUI.CarteVisible()
   return B.CartePetite:IsShown() and "petite" or "grande"
 end
 -- trace = { c = continent, pts = { { nord, ouest }, … }, points = { nord, ouest, nord, ouest, … }, but = { nord, ouest, nom }, couleur = { r, v, b } }
--- Coordonnées du monde en mètres, comme UnitPosition. « points », « but » et « couleur » sont facultatifs.
+-- Coordonnées du monde en yards, comme UnitPosition. « points », « but » et « couleur » sont facultatifs.
 -- Renvoie true si l'itinéraire est accepté. Peut être appelée carte fermée : le tracé attend l'ouverture.
 function BigiUI.Trace(cle, t)
   if cle == nil then return false end

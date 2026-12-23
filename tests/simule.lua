@@ -150,6 +150,7 @@ ETATS = {}
 function RegisterStateDriver(f, n, c) ETATS[n] = c end
 function CreateColor(r, g, b, a) return { r, g, b, a or 1, r = r, g = g, b = b, a = a or 1, GetRGB = function() return r, g, b end, GetRGBA = function() return r, g, b, a or 1 end } end
 unpack = unpack or table.unpack
+function UnitFullName(u) return UnitName(u), nil end
 SlashCmdList, RAID_CLASS_COLORS = {}, { MAGE = { r = .2, g = .8, b = .9 } }
 CurveConstants = { ScaleTo100 = {} }
 Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })

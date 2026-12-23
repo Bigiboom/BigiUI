@@ -22,8 +22,10 @@ B.modules[#B.modules + 1] = { "messages", function()
     c.l = l
     if #l == 0 then base[k] = nil end
   end
-  -- « p » : personnage qui a eu l'échange ; l'app BigiTools range les messages par personnage.
+  -- « p » : personnage qui a eu l'échange. « k » : sa clé complète, construite comme celle de BigiTools, qui range les messages par personnage.
   local perso = UnitName("player")
+  local prenom, serveur = UnitFullName("player")
+  local clePerso = (prenom or perso) .. "-" .. (serveur or GetRealmName() or "?")
   B.db.royaume = GetRealmName and GetRealmName() or ""
   local M = { fenetres = {} }
   local comptes, dernierRecu, dernierEcrit, poses = {}, nil, nil, {}
@@ -492,7 +494,7 @@ B.modules[#B.modules + 1] = { "messages", function()
   local function recoit(cle, texte, code, race, nomClasse, moi)
     local c = base[cle]
     c.code, c.race, c.classe = code or c.code, race or c.race, nomClasse or c.classe
-    local w, i = ajoute(cle, { t = time(), m = moi and 1 or nil, s = texte, p = perso })
+    local w, i = ajoute(cle, { t = time(), m = moi and 1 or nil, s = texte, p = perso, k = clePerso })
     if moi then dernierEcrit = cle if not w and not InCombatLockdown() then M.Ouvre(cle) end return end
     dernierRecu = cle
     if GetTime() - dernierSon > 2 then dernierSon = GetTime() PlaySound(SOUNDKIT.TELL_MESSAGE) end
