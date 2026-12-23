@@ -116,6 +116,57 @@ local function ajoute(u)
   B.Note("vie des ennemis", "affichée")
 end
 
+-- Dégâts : le jeu dessine ses chiffres dans le décor, donc derrière les barres. Ici ils se rangent à droite, le plus récent en haut.
+-- L'événement ne dit pas qui a frappé : en groupe, les chiffres du jeu reprennent la main pour ne montrer que ceux du joueur.
+local ECOLES = { [2] = { 1, .9, .5 }, [4] = { 1, .55, .22 }, [8] = { .5, .92, .42 }, [16] = { .5, .84, 1 }, [32] = { .74, .56, 1 }, [64] = { .96, .62, 1 } }
+local RATES = { MISS = "Raté", DODGE = "Esquive", PARRY = "Parade", BLOCK = "Bloqué", RESIST = "Résisté", ABSORB = "Absorbé", IMMUNE = "Insensible", EVADE = "Évite", DEFLECT = "Dévié", REFLECT = "Renvoyé" }
+local libres, coups, derniers = {}, {}, {}
+local function lineaire(x) return x end
+local function placeCoup(f) f:ClearAllPoints() f:SetPoint("LEFT", f.plaque, "CENTER", (L * .57 + 18) / f.echelle, -(16 + f.y) / f.echelle) end
+local function rang(f, v) f.y = v placeCoup(f) end
+local function vieCoup(f, v)
+  f:SetAlpha(v > .62 and (1 - v) / .38 or 1)
+  f.echelle = 1 + (f.crit and .55 or .25) * math.max(0, 1 - v / .13)
+  f:SetScale(f.echelle)
+  placeCoup(f)
+end
+local function rend(f)
+  for i, x in ipairs(coups) do if x == f then table.remove(coups, i) break end end
+  f:Hide() libres[#libres + 1] = f
+end
+local function degats(u, action, drapeau, montant, ecole)
+  local d = derniers[u]
+  local p = actives[u] and C_NamePlate.GetNamePlateForUnit(u) or d and GetTime() - d.t < .5 and d.p
+  if not p or not B.Connu(action) or action == "HEAL" or action == "ENERGIZE" then return end
+  local f = table.remove(libres)
+  if not f then
+    f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(120, 20) f:SetFrameStrata("LOW") B.SurDecor(f)
+    f.chiffre = B.Texte(f, 17, "LEFT", "SemiBold") f.chiffre:SetPoint("LEFT")
+  end
+  f.plaque, f.crit, f.y, f.echelle = p, B.Connu(drapeau) and drapeau == "CRITICAL", 0, 1
+  f.chiffre:SetFont(B.POLICE:gsub("Medium", "SemiBold"), (f.crit and 23 or 17) * B.CORPS, B.CONTOURJEU)
+  local mot = RATES[action] or B.Connu(drapeau) and RATES[drapeau]
+  if action == "WOUND" and (not mot or drapeau == "BLOCK" or drapeau == "RESIST" or drapeau == "ABSORB") then
+    -- Montant caché par le jeu : affiché tel quel, jamais lu. Un coup à zéro laisse seulement le mot.
+    local n = C_StringUtil.TruncateWhenZero(montant)
+    if mot then f.chiffre:SetFormattedText("%s %s", n, mot) else f.chiffre:SetText(n) end
+  else f.chiffre:SetText(mot or "") end
+  local c = B.Connu(ecole) and ECOLES[ecole] or { 1, 1, 1 }
+  if mot and action ~= "WOUND" then c = { .72, .78, .82 } end
+  f.chiffre:SetTextColor(c[1], c[2], c[3])
+  -- Les coups précédents du même ennemi descendent d'un cran, quatre au plus.
+  local n = 0
+  for i = #coups, 1, -1 do
+    local x = coups[i]
+    if x.plaque == p then n = n + 1 if n > 3 then B.Tween(x, "v", .8, 1, .12, vieCoup, 0, lineaire, rend) else B.Anime(x, "y", n * 21, 20, rang) end end
+  end
+  coups[#coups + 1] = f
+  f:Show()
+  B.Tween(f, "v", 0, 1, f.crit and 1.6 or 1.25, vieCoup, 0, lineaire, rend)
+end
+B.Degats = degats
+
 -- Sans ce réglage du jeu, aucune barre n'existe au-dessus des monstres : sur un client neuf il est coupé.
 local VOULU = { nameplateShowEnemies = "1", nameplateShowAll = "1", nameplateMaxDistance = "41", nameplateMinAlpha = "1", nameplateMinScale = "1", nameplateMaxScale = "1", nameplateSelectedScale = "1" }
 local function regle(portee)
@@ -158,5 +209,32 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
     else identite(c) end
   end))
   -- Blizzard remet parfois la sienne : on la réefface.
+  if B.db.plaqueDegats then
+    local function reglage()
+      for _, k in ipairs({ "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatDamage" }) do
+        local ok, v = pcall(C_CVar.GetCVar, k)
+        if ok and v ~= nil then return k, v end
+      end
+    end
+    -- Les chiffres du jeu ne s'éteignent qu'une fois ceux-ci vus sur ce client, et reviennent à la déconnexion.
+    local eteint
+    local function natif(sortie)
+      local couper = not sortie and BIGILUA_DB.degatsVus and not IsInGroup() and true or false
+      if couper == (eteint or false) then return end
+      local cle, v = reglage()
+      if not cle or couper and v == "0" then return end
+      if pcall(C_CVar.SetCVar, cle, couper and "0" or "1") then eteint = couper end
+    end
+    local g = CreateFrame("Frame")
+    for _, n in ipairs({ "UNIT_COMBAT", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD" }) do g:RegisterEvent(n) end
+    g:SetScript("OnEvent", B.Garde("dégâts", function(_, n, u, ...)
+      if n == "NAME_PLATE_UNIT_REMOVED" then local p = C_NamePlate.GetNamePlateForUnit(u) derniers[u] = p and { p = p, t = GetTime() } or nil return end
+      if n ~= "UNIT_COMBAT" then natif(n == "PLAYER_LOGOUT") return end
+      if type(u) ~= "string" or not u:find("^nameplate") or IsInGroup() then return end
+      if not BIGILUA_DB.degatsVus and actives[u] then BIGILUA_DB.degatsVus = true natif() B.Note("dégâts", "affichés à côté des barres") end
+      degats(u, ...)
+    end))
+    natif()
+  end
   C_Timer.NewTicker(.3, B.Garde("plaques d'origine", function() for _, c in pairs(actives) do if c.origine then c.origine:SetAlpha(0) end end end))
 end }

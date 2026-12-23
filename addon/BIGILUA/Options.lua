@@ -116,6 +116,7 @@ function B.Catalogue()
     curseur("plaqueLarge", "Largeur", nil, 90, 260, 2, "px"), curseur("plaqueHaut", "Hauteur", nil, 8, 30, 1, "px"), case("plaqueGrossit", "La cible grandit", nil, true), curseur("plaqueAutres", "Opacité des autres ennemis", "Quand une cible est choisie.", .2, 1, .05, "%", true), curseur("plaqueDistance", "Distance d'affichage", nil, 20, 60, 1, " m"),
     titre("Informations"),
     case("plaqueNom", "Nom"), case("plaqueNiveau", "Niveau"), case("plaquePct", "Pourcentage de vie"), case("plaqueMenace", "Couleur quand l'ennemi vise le joueur", "En groupe seulement.", true),
+    case("plaqueDegats", "Dégâts à droite de la barre", "En solo. En groupe, les chiffres du jeu reviennent : ils ne montrent que les coups du joueur."),
     titre("Effets"),
     curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
   page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort devient gratuit ou instantané.", {
