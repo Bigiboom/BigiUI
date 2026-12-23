@@ -20,7 +20,8 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
 | Grimoire | Sorts classés par école, recherche, glisser vers les barres |
 | Talents | Trois arbres sur un écran, prérequis mis en évidence, validation ou annulation avant application |
-| Quêtes | Journal, suivi, partage, dialogues et récompenses des PNJ |
+| Quêtes | Journal, partage, dialogues et récompenses des PNJ |
+| Suivi des objectifs | Liste sous la minicarte : progression, distance, niveau, objets de quête cliquables |
 | Métiers | Recettes, composants en sac et requis, fabrication en série |
 | Sacs et banque | Objets regroupés par usage, recherche, dépôt et retrait par clic droit |
 | Courrier | Lecture, envoi, ramassage de toute la boîte en un clic (hors contre-remboursement) |
@@ -30,6 +31,24 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Messages privés | Fenêtres à onglets, historique complet avec recherche, reprise de l'historique de WIM, copie des liens |
 | Collections | Montures, mascottes et jouets |
 | Rappels | Totems, enchantements d'arme temporaires, humeur du familier, sortie de vol ou de véhicule |
+
+## Thèmes et réglages
+
+![Page des thèmes](docs/reglages.jpg)
+
+Cinq thèmes : Givre, Encre, Braise, Brume et Légende. La couleur, la forme, la police et le fond se choisissent aussi séparément.
+
+![Les cinq thèmes en combat](docs/themes.jpg)
+
+Plus de 180 réglages sont répartis en 24 pages, avec recherche, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
+
+## Manette
+
+![Croix d'actions à la manette](docs/manette.jpg)
+
+La croix d'actions remplace les barres dès que la manette sert. Les gâchettes changent de groupe de sorts, les sticks pilotent la roue, et les fenêtres se parcourent sans souris. Le retour au clavier est automatique. Ce mode a été testé dans le simulateur, pas encore dans le jeu.
+
+## Affichage
 
 Un bouton au bord de la minicarte ouvre la carte, le compteur, les messages, les quêtes, les réglages et les autres addons.
 
@@ -61,7 +80,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.10.3, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.12.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 
@@ -72,6 +91,9 @@ python tests/film.py tout <dossier>          # produit les vidéos avec le simul
 python outils/carte.py <OpenMap> <grottes> <Map.csv> <pylua> # génère les données de la carte
 python tests/test_addon.py <pylua> <doc API> # lance les tests
 python tests/test_carte.py <pylua> <doc API> # tests de la carte, du compteur et des messages
+python tests/test_reglages.py                # tests des réglages, thèmes et profils
+python tests/test_manette.py                 # tests du mode manette
+python tests/test_bigitools.py               # tests du raccord avec BigiTools
 ```
 
 Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. La documentation de l'API (`BIGILUA_DOC`) et les icônes du jeu (`maquettes/icones`) appartiennent à Blizzard et ne sont pas distribuées avec le projet.
