@@ -27,6 +27,8 @@ local function construit()
       z:SetPoint(p.point, p.racine, ancre, p.x, p.y)
       z:SetSize(p.l, p.h)
     end
+    -- Le groupe et le raid partent du même coin : la zone du groupe, plus petite, reste saisissable au-dessus.
+    if p.place == "groupe" then z:SetFrameLevel(z:GetFrameLevel() + 5) end
     local pale = p.montre and .22 or .88
     local f = B.Aplat(z, .16, .27, .34, pale)
     local n = B.Texte(z, 15, "CENTER") n:SetPoint("CENTER") n:SetText(p.titre)

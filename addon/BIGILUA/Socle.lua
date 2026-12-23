@@ -221,7 +221,7 @@ function B.Prepare()
   -- Avant la 0.12.1, groupe et raid partageaient une place : le raid garde celle choisie à la main.
   if d.version < 6 then
     for _, x in pairs(d.profils) do
-      if type(x) == "table" and x.disposition ~= "soigneur" then
+      if type(x) == "table" and x.disposition ~= "soigneur" and x.disposition ~= "resserre" then
         for _, t in ipairs({ "places", "echelles" }) do
           local l = x[t]
           if type(l) == "table" and l.raid == nil then local g = l.groupe l.raid = type(g) == "table" and { g[1], g[2] } or g end

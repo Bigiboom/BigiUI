@@ -159,7 +159,6 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     return g
   end
   B.Poignee("groupe", "Groupe", r, "TOPLEFT", 40, -300, 300, 220)
-  B.Poignee("raid", "Raid", rr, "TOPLEFT", 350, -300, 555, 220)
   local g = bloc("BIGILUAGroupe", "[group:raid]hide;[group:party]show;hide")
   local D = B.db
   local GL, GH, ligne = D.groupeLarge, D.groupeHaut, D.groupeSens == "ligne"
@@ -188,6 +187,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   local RL, RH = D.raidLarge, D.raidHaut
   local pl, ph, lignes = RL + D.raidEcart, RH + D.raidEcart, D.raidSens == "lignes"
   d:SetSize((lignes and 5 or 8) * pl, (lignes and 8 or 5) * ph)
+  B.Poignee("raid", "Raid", rr, "TOPLEFT", 40, -300, d:GetWidth(), d:GetHeight())
   for i = 1, 40 do
     local c = unite(d, "raid" .. i, RL, RH, true, not D.raidPortraits)
     local a, b = math.floor((i - 1) / 5), (i - 1) % 5
