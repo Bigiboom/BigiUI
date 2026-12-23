@@ -180,7 +180,7 @@ function B.ExporteProfil()
   local l = {}
   for k, v in pairs(B.profil) do
     if B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
-    elseif k ~= "carteTaille" then l[#l + 1] = k .. "=" .. valeur(v) end
+    elseif k ~= "carteTaille" and k ~= "roue" then l[#l + 1] = k .. "=" .. valeur(v) end
   end
   table.sort(l)
   return "BigiUI1;" .. table.concat(l, ";")
@@ -190,24 +190,56 @@ local function lit(s, modele)
   if s:find("^%-?[%d%.]+,") then local l = {} for n in s:gmatch("[^,]+") do l[#l + 1] = tonumber(n) end return (#l == 2 or #l == 3) and l or nil end
   return tonumber(s) or #s < 60 and not s:find("|") and s or nil
 end
-local GENRES = { places = "table", couleurs = "table", echelles = "number", opacites = "number", modes = "string", eteints = "boolean" }
+-- Un profil vient souvent de quelqu'un d'autre : chaque clé doit être connue, chaque nombre borné, chaque choix dans sa liste.
+-- La touche de la roue reste celle du profil en cours : importée, elle prendrait la place d'une touche déjà utilisée.
+local function nombre(v, mini, maxi) if type(v) == "number" and v == v and v > -1e6 and v < 1e6 then return math.max(mini, math.min(maxi, v)) end end
+local function teinte(v)
+  if type(v) ~= "table" or #v ~= 3 then return end
+  local r, g, b = nombre(v[1], 0, 1), nombre(v[2], 0, 1), nombre(v[3], 0, 1)
+  return r and g and b and { r, g, b } or nil
+end
+local function parmi(v, l) for _, x in ipairs(l) do if (x.cle or x[1]) == v then return v end end end
+local bornes
+local function connus()
+  if bornes then return bornes end
+  bornes = {}
+  for _, p in ipairs(B.Catalogue()) do for _, o in ipairs(p) do if o.cle then bornes[(o.table and o.table .. "." or "") .. o.cle] = o end end end
+  return bornes
+end
+local function controle(k, v)
+  local t, cle = k:match("^(%a+)%.(.+)$")
+  if t == "places" then
+    if type(v) ~= "table" or #v ~= 2 or not cle:find("^%w+$") then return end
+    local x, y = nombre(v[1], -4000, 4000), nombre(v[2], -4000, 4000)
+    return x and y and { x, y } or nil
+  end
+  if t == "echelles" then return cle:find("^%w+$") and nombre(v, .5, 2) or nil end
+  if k == "theme" then return parmi(v, B.THEMES) end
+  if k == "disposition" then return parmi(v, B.DISPOSITIONS) end
+  if k == "carteFormat" then return parmi(v, { { "petite" }, { "grande" } }) end
+  if k == "compteurMode" then return type(v) == "string" and v:find("^%a+$") and v or nil end
+  if k == "carteZoomPetit" or k == "carteZoomGrand" then return nombre(v, 1, 200) end
+  local o = connus()[k]
+  if not o then return end
+  if o.t == "case" then if type(v) == "boolean" then return v end
+  elseif o.t == "curseur" then return nombre(v, o.mini, o.maxi)
+  elseif o.t == "choix" then return parmi(v, o.valeurs)
+  elseif o.t == "couleur" then return teinte(v) end
+end
 function B.ImporteProfil(texte)
   texte = strtrim(texte or "")
-  if texte:sub(1, 8) ~= "BigiUI1;" then return nil, "Ce texte n'est pas un profil BigiUI." end
+  if texte:sub(1, 8) ~= "BigiUI1;" or #texte > 20000 then return nil, "Ce texte n'est pas un profil BigiUI." end
   local p, n = {}, 0
   for m in texte:sub(9):gmatch("[^;]+") do
     local k, s = m:match("^(.-)=(.*)$")
-    local t, cle
-    if k then t, cle = k:match("^(%a+)%.(.+)$") end
-    if t and GENRES[t] then
-      local v = lit(s)
-      if type(v) == GENRES[t] and (t ~= "places" or #v == 2) and (t ~= "couleurs" or #v == 3) then p[t] = p[t] or {} p[t][cle] = v n = n + 1 end
-    elseif k and not B.TABLES[k] then
-      local v = lit(s)
-      local d = B.DEFAUTS[k]
-      if d ~= nil and type(v) == type(d) or k == "accentCouleur" and type(v) == "table" and #v == 3 or B.LIBRES[k] and k ~= "accentCouleur" and type(v) ~= "table" and v ~= nil then p[k] = v n = n + 1 end
+    local v if k then v = controle(k, lit(s)) end
+    if v ~= nil then
+      local t, cle = k:match("^(%a+)%.(.+)$")
+      if t then p[t] = p[t] or {} p[t][cle] = v else p[k] = v end
+      n = n + 1
     end
   end
+  p.roue = B.db.roue
   return p, n
 end
 local function copie(t) if type(t) ~= "table" then return t end local c = {} for k, v in pairs(t) do c[k] = copie(v) end return c end

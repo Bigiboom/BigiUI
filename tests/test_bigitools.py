@@ -57,6 +57,14 @@ ok("bouton Cibler : entrée en combat sans erreur", "COMBAT = true EV('PLAYER_RE
 rt.execute("BigiToolsRadarAlert:Hide()")
 ok("infobulles : BigiTools s'accroche au traitement du jeu", "local t, n = CreateFrame('Frame'), 0 t.AddDoubleLine = function() n = n + 1 end t.AddLine = function() n = n + 1 end BigiToolsItems = { t = 1, m = { x = { [42] = { 1200, 1 } } }, c = {}, held = {} } for _, f in ipairs(INFOBULLES) do f(t, { id = 42 }) end return n == 1 or n")
 ok("messages : le personnage est noté pour l'app", "EV('CHAT_MSG_WHISPER', 'salut', 'Rokhan Vent', '', '', '', '', 0, 0, '', 0, 1, 'g1') AVANCE(.5) local x for _, c in pairs(BIGILUA_DB.messages or {}) do local d = c.l[#c.l] if d and d.s == 'salut' then x = d end end return x and x.p == UnitName('player') and x.k == BigiToolsKey or x and tostring(x.k) .. ' / ' .. tostring(BigiToolsKey) or 'pas rangé'")
+# De bout en bout : c'est la flèche de BigiTools qui envoie, pas le test. Seule la quête du guide est fournie.
+rt.execute("""ENVOIS = {} local vrai = BigiUI.Trace BigiUI.Trace = function(s, t) ENVOIS[#ENVOIS + 1] = t or false return vrai(s, t) end
+OBJECTIF = { i = 1, guide = 'Guide', lines = { { text = 'Rapporter le fruit' } }, target = { c = POS[3], X = POS[1] - 300, Y = POS[2] + 200 }, mz = { { p = { POS[1] - 290, POS[2] + 190, POS[1] - 310, POS[2] + 215 } } } }
+OBJECTIF.also = {} TICK, PLAN = BigiToolsSteps.Tick, BigiToolsSteps.Plan BigiToolsSteps.Tick = function() return OBJECTIF end BigiToolsSteps.Plan = function() return { title = 'Guide' } end BigiToolsGuide.Refresh() AVANCE(3)""")
+ok("flèche : rien n'est envoyé carte fermée", "return #ENVOIS == 0 or #ENVOIS")
+ok("flèche : à l'ouverture de la carte, son chemin s'y dessine", "NS.CarteOuvre('petite') AVANCE(2.5) local t = ENVOIS[#ENVOIS] return t and t.c == POS[3] and t.but[3] == 'Rapporter le fruit' and #t.pts >= 2 and #t.points == 4 and TRACES() > 0 or #ENVOIS .. ' envois, ' .. TRACES() .. ' traits ' .. tostring(BigiToolsDB.guideError and BigiToolsDB.guideError.err)")
+ok("flèche : sans changement, pas de nouvel envoi", "local n = #ENVOIS AVANCE(3) return #ENVOIS - n <= 1 or #ENVOIS - n")
+ok("flèche : objectif terminé carte fermée, le chemin s'efface", "NS.CarteFerme() AVANCE(1) OBJECTIF = nil BigiToolsGuide.Refresh() AVANCE(3) local d = ENVOIS[#ENVOIS] BigiToolsSteps.Tick, BigiToolsSteps.Plan = TICK, PLAN return d == false or 'encore là'")
 ok("aucune erreur dans les journaux", "for _, l in ipairs(BIGILUA_DB.journal or {}) do if l:find('ERREUR') then return l end end return not BigiToolsDB.guideError or BigiToolsDB.guideError.err")
 with tempfile.TemporaryDirectory() as t:
     ps = []
