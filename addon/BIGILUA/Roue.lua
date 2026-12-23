@@ -132,8 +132,19 @@ function B.RoueRemplit()
     fam.Divers, garde[#garde + 1] = divers, "Divers"
     ordre = garde
   end
+  -- Contenu inchangé : rien n'est refait, et une roue ouverte le reste. Un simple changement de touche ne la ferme pas.
+  local signe = { tostring(B.manette), B.db.manetteRoueVue }
+  for _, f in ipairs(ordre) do
+    signe[#signe + 1] = f
+    for _, s in ipairs(fam[f]) do
+      if type(s) == "table" then signe[#signe + 1] = s.clic else local t, id = GetActionInfo(s) signe[#signe + 1] = s .. tostring(t) .. tostring(id) end
+    end
+  end
+  signe = table.concat(signe, ";")
+  if signe == roue.signe_ then return end
+  roue.signe_ = signe
   for _, l in ipairs({ icones, disques, textes }) do for _, i in ipairs(l) do i:Hide() end end
-  -- Refaite pendant qu'elle est ouverte, la roue se ferme : ce qui était visé n'existe plus.
+  -- Refaite pendant qu'elle est ouverte, la roue se ferme : ce qui était visé a changé de place.
   roue:Hide()
   bouton:SetAttribute("etage", nil) bouton:SetAttribute("garde", nil)
   if B.manette and B.db.manetteRoueVue ~= "dense" and #ordre > 0 then return parEtages(ordre, fam) end
@@ -199,7 +210,8 @@ function B.RoueRemplit()
 end
 
 function B.RoueTouche()
-  if InCombatLockdown() then return end
+  if not roue or InCombatLockdown() then return end
+  roue:Hide()
   ClearOverrideBindings(tete)
   SetOverrideBindingClick(tete, true, B.db.roue, "BIGILUARoue", "LeftButton")
   local pad = B.manette and B.Manette.ToucheRoue()
@@ -259,6 +271,11 @@ B.modules[#B.modules + 1] = { "roue", function()
     local cx, cy = "x", "y"
     if etage == 0 then cx, cy = "fx", "fy" end
     if garde then mx, my = self:GetAttribute(cx .. garde), self:GetAttribute(cy .. garde) end
+    -- Stick resté dans la direction de la famille : ce premier appui ne compte pas, l'action placée là n'a pas été choisie.
+    if etage and etage > 0 and self:GetAttribute("neuf") then
+      self:SetAttribute("neuf", nil)
+      if mx and roue:IsShown() and mx * self:GetAttribute("vx") + my * self:GetAttribute("vy") > .87 * self:GetAttribute("rayon") * (mx * mx + my * my) ^ .5 then return end
+    end
     if roue:IsShown() and mx then
       local mieux, choix = large, nil
       for i = 1, self:GetAttribute(etage == 0 and "fcompte" or "compte") or 0 do
@@ -272,6 +289,9 @@ B.modules[#B.modules + 1] = { "roue", function()
       if etage == 0 and choix then
         self:SetAttribute("garde", nil)
         self:SetAttribute("etage", choix)
+        local l = (mx * mx + my * my) ^ .5
+        self:SetAttribute("vx", mx / l * self:GetAttribute("rayon")) self:SetAttribute("vy", my / l * self:GetAttribute("rayon"))
+        self:SetAttribute("neuf", true)
         return
       end
       local ecran = choix and self:GetAttribute("c" .. choix)
@@ -307,6 +327,12 @@ B.modules[#B.modules + 1] = { "roue", function()
     if B.manette then
       if vise and vise ~= s.avant then B.Manette.Vibre(.3, .015) end
       s.avant = vise
+      if et and et > 0 and not InCombatLockdown() then
+        -- Un quart de seconde suffit pour lire ; une roue oubliée ou couverte par une fenêtre se ferme.
+        if GetTime() - s.t > .25 and bouton:GetAttribute("neuf") then bouton:SetAttribute("neuf", nil) end
+        if vise then s.vu_ = GetTime() end
+        if B.Occupe() or GetTime() - math.max(s.vu_ or 0, s.t) > 8 then s:Hide() return end
+      end
       -- Le stick revient souvent au centre un instant avant le bouton : hors combat, le dernier choix tient un quart de seconde.
       if vise then s.quand = GetTime() end
       if not InCombatLockdown() then
@@ -355,6 +381,13 @@ B.modules[#B.modules + 1] = { "roue", function()
   roue:EnableGamePadStick(true)
   roue:SetScript("OnGamePadStick", function(_, stick) return stick ~= "Camera" end)
   roue:HookScript("OnHide", function(s) s.gardeC, s.avant, s.quand = nil, nil, nil if not InCombatLockdown() then bouton:SetAttribute("garde", nil) end end)
+  -- Mort, véhicule ou barre imposée : la roue se ferme, en combat aussi.
+  local veille = CreateFrame("Frame", "BIGILUAVeilleRoue", racine, "SecureHandlerStateTemplate")
+  veille:SetFrameRef("roue", roue) veille:SetFrameRef("bouton", bouton)
+  veille:SetAttribute("_onstate-ferme", [[
+    if newstate == "oui" then self:GetFrameRef("roue"):Hide() self:GetFrameRef("bouton"):SetAttribute("etage", nil) end
+  ]])
+  RegisterStateDriver(veille, "ferme", "[@player,dead][vehicleui][overridebar][possessbar]oui;non")
   local e = CreateFrame("Frame")
   e:RegisterEvent("PLAYER_REGEN_ENABLED")
   e:RegisterEvent("PLAYER_REGEN_DISABLED")

@@ -201,9 +201,10 @@ local function garde(p, force)
   for k, v in pairs(a) do if not k:find("^fen_") then somme = somme + ecart(v, d and d[k]) end end
   for k, v in pairs(d or {}) do if not a[k] then somme = somme + ecart(v) end end
   -- Un placement déjà gardé ne se remplace que par le bouton « Enregistrer ces places ».
-  if force and not next(a) and not next(p.echelles or {}) then return false end -- places d'origine : rien à garder
+  local g = {} for k, v in pairs(copie(a)) do if not k:find("^fen_") then g[k] = v end end
+  if force and not next(g) and not next(p.echelles or {}) then return false end -- places d'origine : rien à garder
   if not force and (somme == 0 or B.AMain()) then return end
-  p.placesMain, p.echellesMain = copie(a), {}
+  p.placesMain, p.echellesMain = g, {}
   for k, v in pairs(p.echelles or {}) do p.echellesMain[k] = v end
   return true
 end

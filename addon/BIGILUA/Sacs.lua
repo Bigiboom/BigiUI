@@ -5,7 +5,7 @@ local LT, HT, PAS, RANG, COL, LARGEUR = 50, 50, 58, 58, 9, 540
 local FAMILLES = { "Équipement", "Consommables", "Quête", "Matériaux", "Divers", "À vendre", "Clés" }
 -- Filtres rapides. Chacun reçoit la famille, le sac, la place et l'objet.
 local FILTRES = { { "Tout" }, { "Équipable", function(k, _, _, o) return k == 1 and C_Item.IsUsableItem(o.itemID) and true or false end }, { "Quête", function(k) return k == 3 end }, { "Récents", function(_, s, i) return C_NewItems.IsNewItem(s, i) end }, { "À vendre", function(k) return k == 6 end } }
-local LL, HL = 300, 34 -- une ligne de la vue en liste
+local LL, HL = 350, 34 -- une ligne de la vue en liste
 local rapide = 1
 local f, parents, cases, bandes, filtre, connus, ordre, refaire = nil, {}, {}, {}, "", nil, nil, 0
 
