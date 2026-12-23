@@ -38,10 +38,13 @@ B.modules[#B.modules + 1] = { "moments", function()
     haut:SetText(o.haut or "") haut:SetTextColor(c[1], c[2], c[3]) grand:SetText(o.grand) bas:SetText(o.bas or "")
     for _, g in ipairs(grains) do g.a, g.v, g.s = math.random() * 6.28, 120 + math.random() * 330, 6 + math.random() * 20 g:SetVertexColor(c[1], c[2], c[3]) g:SetSize(g.s, g.s) end
     f:SetAlpha(1) f:Show()
-    local tient = o.tient or 2.4
+    -- En combat, le niveau gagné tient en une ligne courte : rien ne couvre la cible.
+    local fete = o.fete and not InCombatLockdown()
+    local tient = o.fete and not fete and 1 or o.tient or 2.4
+    nuit:SetAlpha(o.fete and not fete and .4 or 1) f:SetScale(o.fete and not fete and .6 or 1)
     -- Niveau gagné : grand chiffre, colonne lumineuse et deux ondes.
-    local k = o.fete and 62 or 0
-    grand:SetFont((B.POLICE:gsub("Medium", "Light")), o.fete and 190 or 76, "")
+    local k = fete and 62 or 0
+    grand:SetFont((B.POLICE:gsub("Medium", "Light")), fete and 190 or 76, "")
     -- Dans WoW, le 4e argument d'une couleur remplace SetAlpha : on colore sans lui.
     colonne:SetVertexColor(c[1], c[2], c[3]) colonne:SetAlpha(0) for _, a in ipairs(ondes) do a:SetVertexColor(c[1], c[2], c[3]) a:SetAlpha(0) end
     -- Titre, trait de soulignement et faisceau.
@@ -54,8 +57,8 @@ B.modules[#B.modules + 1] = { "moments", function()
       bas:SetAlpha(B.Sortie((t - .35) / .6)) bas:SetPoint("TOP", f, "CENTER", 0, -56 - k - 14 * (1 - B.Sortie((t - .35) / .6)))
       lame:SetWidth(math.max(1, 640 * B.Sortie((t - .12) / .8) * (1 - s)))
       lame:SetPoint("CENTER", 0, -46 - k)
-      halo:SetAlpha((o.fete and .75 or .34) * e)
-      if o.fete then
+      halo:SetAlpha((fete and .75 or .34) * e)
+      if fete then
         local m = B.Sortie(t / 1.1)
         colonne:SetSize(520, 80 + 620 * m) colonne:SetAlpha(.85 * m * (1 - .55 * B.Douce((t - .9) / 1.2)))
         for i, a in ipairs(ondes) do local q = (t - .08 - i * .16) / 1.1 local v = B.Sortie(q) a:SetSize(120 + 900 * v, 120 + 900 * v) a:SetAlpha(q > 0 and q < 1 and (1 - q) * .8 or 0) end
@@ -63,7 +66,7 @@ B.modules[#B.modules + 1] = { "moments", function()
       local p = (t - .1) / .8
       rayon:SetPoint("CENTER", -560 + 1120 * B.Douce(p), 0) rayon:SetAlpha(p > 0 and p < 1 and math.sin(p * math.pi) * .9 or 0)
       for _, g in ipairs(grains) do
-        local q = o.fete and (t - .15) / 1.5 or 0
+        local q = fete and (t - .15) / 1.5 or 0
         g:SetAlpha(q > 0 and q < 1 and (1 - q) or 0)
         g:SetPoint("CENTER", f, "CENTER", math.cos(g.a) * g.v * 1.7 * B.Sortie(q), math.sin(g.a) * g.v * .5 * B.Sortie(q) - 60 * math.max(0, q) ^ 2)
       end

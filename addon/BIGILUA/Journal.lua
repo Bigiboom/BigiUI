@@ -88,7 +88,7 @@ B.ModuleFenetre("journal", function()
     f.zone.Hauteur(y + (f.recit:GetStringHeight() or 100) + 20)
     f.suivre.t:SetText(q.suivie and "Ne plus suivre" or "Suivre")
     f.partager.eteint = not (C_QuestLog.IsPushableQuest(q.questID) and IsInGroup()) f.partager.Peint()
-    f.lacher.t:SetText(sur and "Oui, abandonner" or "Abandonner")
+    f.lacher.t:SetText(sur and sur == choisie and "Oui, abandonner" or "Abandonner")
     f.lacher.eteint = not C_QuestLog.CanAbandonQuest(q.questID) f.lacher.Peint()
   end
   local courante, montree
@@ -156,7 +156,7 @@ B.ModuleFenetre("journal", function()
   f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")
   f.partager = B.Bouton(f.actions, 140, 40, "Partager", function() QuestLogPushQuest(courante.index) end) f.partager:SetPoint("LEFT", 176, 0)
   f.lacher = B.Bouton(f.actions, 180, 40, "Abandonner", function()
-    if not sur then sur = true maj() C_Timer.After(4, function() if sur then sur = false f.Rafraichit() end end) return end
+    if not sur or sur ~= choisie then sur = choisie maj() C_Timer.After(4, function() if sur then sur = false f.Rafraichit() end end) return end
     sur = false
     C_QuestLog.SetSelectedQuest(choisie) C_QuestLog.SetAbandonQuest() C_QuestLog.AbandonQuest()
   end) f.lacher:SetPoint("LEFT", 322, 0)

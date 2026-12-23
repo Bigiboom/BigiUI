@@ -166,7 +166,7 @@ B.DEFAUTS = {
   momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette
-  manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages",
+  manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages", manetteRoueNoms = true,
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,
   contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }

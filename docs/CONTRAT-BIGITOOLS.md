@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 0.21.0 et BigiTools 0.19.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 0.22.0 et BigiTools 0.19.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 

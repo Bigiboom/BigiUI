@@ -53,7 +53,7 @@ B.ModuleFenetre("groupes", function()
     local l = {}
     for i = 1, GetMaxBattlefieldID() do
       local etat, carte = GetBattlefieldStatus(i)
-      if etat == "queued" then l[#l + 1] = "En file : " .. (carte or "") elseif etat == "confirm" then l[#l + 1] = "|cffe9bd77Ton champ de bataille est prêt : " .. (carte or "") .. "|r" end
+      if etat == "queued" then l[#l + 1] = "En file : " .. (carte or "") elseif etat == "confirm" then l[#l + 1] = "|cffe9bd77Champ de bataille prêt : " .. (carte or "") .. "|r" end
     end
     return table.concat(l, "   ")
   end
@@ -77,7 +77,7 @@ B.ModuleFenetre("groupes", function()
     f.proposer.t:SetText(inscrit and "Retirer mon annonce" or "Proposer mon groupe")
     f.proposer.eteint = not inscrit and n == 0 f.proposer.Peint()
     f.lancer.eteint = #cs == 0 f.lancer.Peint()
-    local x = L.HasActiveEntryInfo() and "|cff9fe8b0Ton annonce est en ligne.|r" or ""
+    local x = L.HasActiveEntryInfo() and "|cff9fe8b0Annonce en ligne.|r" or ""
     f.etat:SetText(x .. (x ~= "" and "   " or "") .. attente())
     for k, b in ipairs(f.roles) do B.Anime(b, "m_r", roles[({ "tank", "healer", "dps" })[k]] and 1 or 0, 12, b.Teinte) end
   end

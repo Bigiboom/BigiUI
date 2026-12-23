@@ -21,7 +21,7 @@ B.ModuleFenetre("social", function()
         local j = a.gameAccountInfo or {}
         local ici = j.isOnline and j.clientProgram == BNET_CLIENT_WOW and j.wowProjectID == WOW_PROJECT_ID
         -- Le nom Battle.net est protégé par le jeu : on l'affiche, on ne le lit pas.
-        l[#l + 1] = { cle = "b" .. i, nom = ici and j.characterName or a.battleTag or "Ami Battle.net", vrai = a.accountName, sous = ici and (j.areaName or "") or j.isOnline and (j.richPresence or "Dans un autre jeu") or "Hors ligne", niv = ici and j.characterLevel, code = ici and j.classFilename, en = j.isOnline or false, ici = ici, absent = a.isAFK or a.isDND, note = a.note, jeu = j.gameAccountID, compte = a.bnetAccountID, bnet = true, perso = ici and j.characterName }
+        l[#l + 1] = { cle = "b" .. (a.bnetAccountID or i), nom = ici and j.characterName or a.battleTag or "Ami Battle.net", vrai = a.accountName, sous = ici and (j.areaName or "") or j.isOnline and (j.richPresence or "Dans un autre jeu") or "Hors ligne", niv = ici and j.characterLevel, code = ici and j.classFilename, en = j.isOnline or false, ici = ici, absent = a.isAFK or a.isDND, note = a.note, jeu = j.gameAccountID, compte = a.bnetAccountID, bnet = true, perso = ici and j.characterName }
       end
     end
     for i = 1, C_FriendList.GetNumFriends() do
@@ -47,7 +47,7 @@ B.ModuleFenetre("social", function()
     local l = {}
     for i = 1, (C_FriendList.GetNumWhoResults()) do
       local a = C_FriendList.GetWhoInfo(i)
-      if a and B.Connu(a.fullName) then l[#l + 1] = { cle = "q" .. i, nom = propre(a.fullName), sous = (a.area or "") .. ((a.fullGuildName or "") ~= "" and "   <" .. a.fullGuildName .. ">" or ""), niv = a.level, code = a.filename, en = true, ici = true, perso = a.fullName } end
+      if a and B.Connu(a.fullName) then l[#l + 1] = { cle = "q" .. a.fullName, nom = propre(a.fullName), sous = (a.area or "") .. ((a.fullGuildName or "") ~= "" and "   <" .. a.fullGuildName .. ">" or ""), niv = a.level, code = a.filename, en = true, ici = true, perso = a.fullName } end
     end
     return l
   end
@@ -56,7 +56,7 @@ B.ModuleFenetre("social", function()
     for i = 1, GetNumGroupMembers() do
       if IsInRaid() then
         local nom, rang, groupe, niv, _, c, zone, en, mort = GetRaidRosterInfo(i)
-        if nom then l[#l + 1] = { cle = "r" .. i, nom = nom, sous = "Groupe " .. groupe .. "   " .. (mort and "Mort" or zone or ""), niv = niv, code = c, en = en, ici = en, perso = nom, i = i, groupe = groupe, rang = rang == 2 and "Chef" or rang == 1 and "Assistant" or nil, raid = true } end
+        if nom then l[#l + 1] = { cle = "r" .. (B.Connu(nom) and nom or i), nom = nom, sous = "Groupe " .. groupe .. "   " .. (mort and "Mort" or zone or ""), niv = niv, code = c, en = en, ici = en, perso = nom, i = i, groupe = groupe, rang = rang == 2 and "Chef" or rang == 1 and "Assistant" or nil, raid = true } end
       end
     end
     return l

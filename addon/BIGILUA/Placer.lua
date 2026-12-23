@@ -15,7 +15,10 @@ local function construit()
   local t = B.Texte(c, 26, "CENTER") t:SetPoint("CENTER", 0, 66) t:SetText("Glissez les éléments")
   local d = B.Texte(c, 16, "CENTER") d:SetPoint("CENTER", 0, 34) d:SetText("Clic droit sur un élément : position d'origine.") d:SetTextColor(.7, .77, .82)
   B.Bouton(c, 200, 38, "Terminé", finit, true):SetPoint("CENTER", 0, -10)
-  B.Bouton(c, 200, 34, "Tout remettre en place", function() B.db.places = {} B.Echelles() end):SetPoint("CENTER", 0, -56)
+  local tout tout = B.Bouton(c, 200, 34, "Tout remettre en place", function()
+    if not tout.sur_ then tout.sur_ = true tout.t:SetText("Confirmer") C_Timer.After(4, function() tout.sur_ = nil tout.t:SetText("Tout remettre en place") end) return end
+    tout.sur_ = nil tout.t:SetText("Tout remettre en place") B.db.places = {} B.Echelles()
+  end) tout:SetPoint("CENTER", 0, -56)
   for i, p in ipairs(B.poignees) do
     local z = CreateFrame("Button", nil, p.racine)
     z:SetFrameStrata("FULLSCREEN")

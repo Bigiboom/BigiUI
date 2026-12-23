@@ -75,10 +75,12 @@ local function maj(_, neuf)
   local liste, garde_ = B.db.sacsVue == "liste", FILTRES[rapide][2]
   -- Recherche et filtre rapide : seuls les objets qui correspondent restent, rien ne se cache plus bas.
   local trie = garde_ or filtre ~= ""
+  -- Places fixes : chaque objet reste dans sa case, dans l'ordre des sacs, cases vides comprises.
+  local fixe = B.db.sacsVue == "fixe" and not trie
   local function passe(k, s, i, o) return (not garde_ or garde_(k, s, i, o)) and (filtre == "" or (B.Pli(o.itemName or C_Item.GetItemNameByID(o.itemID)):find(filtre, 1, true) and true or false)) end
   local colonnes, pasX, pasY = liste and 2 or COL, liste and LL + 4 or PAS, liste and HL + 2 or RANG
   -- Tant que les sacs sont ouverts, chaque objet garde sa place : vendre vite ne fait jamais glisser le suivant sous la souris.
-  local garde = ordre and not neuf and GetTime() > refaire
+  local garde = ordre and not neuf and not fixe and GetTime() > refaire
   local rangees, places = {}, {}
   for i = 1, #FAMILLES do
     rangees[i] = {}
@@ -91,7 +93,7 @@ local function maj(_, neuf)
       local o = C_Container.GetContainerItemInfo(s, i)
       total = total + 1
       local x = places[s * 1000 + i]
-      if x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if passe(k, s, i, o) then r[#r + 1] = { s, i, o } end else vide = vide or { s, i } end
+      if fixe then rangees[1][#rangees[1] + 1] = { s, i, o } elseif x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if passe(k, s, i, o) then r[#r + 1] = { s, i, o } end else vide = vide or { s, i } end
       if not o then libres = libres + 1 end
     end
   end
@@ -116,13 +118,15 @@ local function maj(_, neuf)
   for i, r in ipairs(rangees) do
     if #r > 0 or r.vide then
       -- Le plus rare d'abord, puis par nom : l'ordre ne bouge pas quand un objet part.
-      if not garde then table.sort(r, function(a, b) local p, q = a[3].quality or 1, b[3].quality or 1 if p ~= q then return p > q end p, q = a[3].itemName or "", b[3].itemName or "" if p ~= q then return p < q end return a[1] * 1000 + a[2] < b[1] * 1000 + b[2] end) end
+      if not garde and not (fixe and i == 1) then table.sort(r, function(a, b) local p, q = a[3].quality or 1, b[3].quality or 1 if p ~= q then return p > q end p, q = a[3].itemName or "", b[3].itemName or "" if p ~= q then return p < q end return a[1] * 1000 + a[2] < b[1] * 1000 + b[2] end) end
       local t = bande(i)
       t:SetPoint("TOPLEFT", f.corps, "TOPLEFT", 14, -y)
-      t.n:SetText(#r)
+      local seul = fixe and i == 1
+      t.t:SetText(seul and "Tous les sacs" or FAMILLES[i]) t.pli_:SetShown(not seul) t:EnableMouse(not seul)
+      t.n:SetText(seul and total - libres or #r)
       if neuf then B.Tween(t, "m_e", 0, 1, .16, t.Entre, rang * .01) t.Entre(nil, 0) else t.Entre(nil, 1) end
       t:Show() vues[t] = true
-      local plie = not trie and B.db.sacsPlies["f" .. i]
+      local plie = not trie and not seul and B.db.sacsPlies["f" .. i]
       t.pli_:SetRotation(plie and math.pi / 2 or 0)
       y = y + 31
       if plie then for _, x in ipairs(r) do if x[3] then connus[x[1] * 1000 + x[2]] = x[3].itemID end end end
@@ -187,12 +191,12 @@ B.ModuleFenetre("sacs", function()
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c
   f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
-  f.chercher = B.Recherche(f, 280, function(t) filtre = B.Pli(t) ordre = nil f.zone.Haut() f.Rafraichit() end) f.chercher:SetPoint("TOPLEFT", 2, -56)
+  f.chercher = B.Recherche(f, 264, function(t) filtre = B.Pli(t) ordre = nil f.zone.Haut() f.Rafraichit() end) f.chercher:SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)
-  -- Icônes ou liste avec les noms, au choix.
-  local vue_ vue_ = B.Bouton(f, 100, 32, "", function() if InCombatLockdown() then return end B.db.sacsVue = B.db.sacsVue ~= "liste" and "liste" or nil ordre = nil vue_.Nomme() f.zone.Haut() f.Rafraichit() end)
+  -- Familles, liste avec les noms ou places fixes, au choix. Le bouton annonce la vue suivante.
+  local vue_ vue_ = B.Bouton(f, 124, 32, "", function() if InCombatLockdown() then return end local v = B.db.sacsVue B.db.sacsVue = v == nil and "liste" or v == "liste" and "fixe" or nil ordre = nil vue_.Nomme() f.zone.Haut() f.Rafraichit() end)
   vue_:SetPoint("TOPRIGHT", -120, -56) f.bvue = vue_
-  function vue_.Nomme() vue_.t:SetText(B.db.sacsVue == "liste" and "Icônes" or "Liste") end vue_.Nomme()
+  function vue_.Nomme() local v = B.db.sacsVue vue_.t:SetText(v == nil and "Liste" or v == "liste" and "Places fixes" or "Familles") end vue_.Nomme()
   local noms = {} for i, x in ipairs(FILTRES) do noms[i] = x[1] end
   f.filtres = B.Segments(f, noms, function(i) rapide = i ordre = nil f.zone.Haut() f.Rafraichit() end, 15) f.filtres:SetPoint("TOPLEFT", 2, -100) f.filtres.Va(1, true)
   f.rien = B.Texte(f.corps, 17, "CENTER") f.rien:SetPoint("TOP", 0, -20) f.rien:SetText("Aucun objet ici.") f.rien:SetTextColor(.7, .77, .82) f.rien:Hide()

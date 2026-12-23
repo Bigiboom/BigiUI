@@ -281,7 +281,7 @@ B.ModuleFenetre("talents", function()
     t.filets = {}
     for k = 1, 9 do local x = terre:CreateTexture(nil, "ARTWORK") x:SetColorTexture(1, 1, 1, .09) x:SetSize(1, HAUT - 18) x:Hide() t.filets[k] = x end
     -- Étages accessibles éclairés, avec le nombre de points manquants pour le suivant.
-    t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .2, .035 + t.c[2] * .2, .045 + t.c[3] * .2, .8)
+    t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .09, .035 + t.c[2] * .09, .045 + t.c[3] * .09, .7)
     t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(3, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3])
     t.manque = B.Texte(t, 16, "LEFT", "SemiBold") t.manque:SetPoint("TOPLEFT", t, "LEFT", 122, -52) t.manque:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)
     -- Clic sur le nom de l'arbre : change le décor.
@@ -391,11 +391,11 @@ B.ModuleFenetre("talents", function()
         X[1], Y[1], X[4], Y[4] = ax, ay, bx, by
         X[3], Y[3], X[2], Y[2] = droit and bx or pli, droit and by or b.py, droit and ax or pli, droit and ay or a.py
         t.f:ClearAllPoints() t.f:SetPoint("CENTER", f.arbre, "TOPLEFT", bx, -by) t.f:SetRotation(meme and (b.py > a.py and 0 or math.pi) or math.pi / 2) t.f:Show()
-        if e.isActive then t.f:SetVertexColor(c[1], c[2], c[3], 1) else t.f:SetVertexColor(.5, .61, .67, 1) end
+        if e.isActive then t.f:SetVertexColor(c[1], c[2], c[3], 1) else t.f:SetVertexColor(.5, .61, .67, .7) end
         t.long = 0
         for q, l in ipairs(t.l) do
           l:SetThickness(e.isActive and 3 or 2)
-          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.5, .61, .67, .95) end
+          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.5, .61, .67, .6) end
           l:SetStartPoint("TOPLEFT", f.arbre, X[q], -Y[q]) l:SetEndPoint("TOPLEFT", f.arbre, X[q + 1], -Y[q + 1])
           local d = math.sqrt((X[q + 1] - X[q]) ^ 2 + (Y[q + 1] - Y[q]) ^ 2) t[q] = d t.long = t.long + d l:SetShown(d > 1)
         end

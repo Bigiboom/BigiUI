@@ -43,7 +43,13 @@ function B.Destinataires(p, champ, l)
     for i = n + 1, #bs do bs[i]:Hide() end
   end
   function s.Maj() source = tous() pose() end
-  function s.Premier() local q = strtrim(champ:GetText() or "") if q ~= "" and liste[1] and #q < #liste[1][1] then champ:SetText(liste[1][1]) end end
+  -- Tab complète avec la première suggestion. Un nom déjà connu reste tel quel : Bob ne devient jamais Bobby.
+  function s.Complete()
+    local q = strtrim(champ:GetText() or "")
+    if q == "" or not liste[1] then return end
+    for _, d in ipairs(source) do if d[1]:lower() == q:lower() then return end end
+    champ:SetText(liste[1][1]) return true
+  end
   function s.Retient(nom)
     local l2 = { { nom } }
     for _, d in ipairs(B.db.destinataires) do if d[1]:lower() == nom:lower() then l2[1][2] = d[2] elseif #l2 < 8 then l2[#l2 + 1] = d end end
@@ -57,7 +63,7 @@ end
 
 B.ModuleFenetre("courrier", function()
   local G = B.GLACE
-  local f, choisi, tout, sautes, sur = nil, nil, nil, {}, nil
+  local f, choisi, tout, sautes, sur, ouverte, parti_ = nil, nil, nil, {}, nil, nil, nil
   local total_, pris_, fini_ = 0, 0, nil
   local NB, ENVOI = ATTACHMENTS_MAX_RECEIVE or 16, ATTACHMENTS_MAX_SEND or 12
   local function lettres()
@@ -68,11 +74,34 @@ B.ModuleFenetre("courrier", function()
     end
     return l
   end
+  -- Une lettre se reconnaît à son contenu, jamais à son rang : une arrivée ou un départ décale toute la liste.
+  local function retrouve(o, l)
+    local i, n, ecart = nil, 0, .1
+    for k, d in ipairs(l) do if d.de == o.de and d.objet == o.objet then
+      local e = math.abs((d.reste or 0) - (o.reste or 0))
+      if e < .1 then n = n + 1 end
+      if e < ecart then i, ecart = k, e end
+    end end
+    return i, n
+  end
+  local function choisit(i)
+    local l = lettres()
+    local d = i and l[i]
+    choisi, sur, ouverte, f.page.i = d and i or nil, nil, d and { de = d.de, objet = d.objet, reste = d.reste } or nil, d and i or nil
+    if ouverte then ouverte.n = select(2, retrouve(ouverte, l)) end
+  end
+  -- Rang actuel de la lettre ouverte. Rien si elle est partie, ou si une lettre identique est partie : le doute ferme la page.
+  local function ici()
+    if not ouverte then return end
+    local i, n = retrouve(ouverte, lettres())
+    if not i or n < ouverte.n then choisit() return end
+    ouverte.n, choisi, f.page.i = n, i, i
+    return i
+  end
   local function montre(i, neuf)
     local d = i and lettres()[i]
     f.Montre(f.page, d ~= nil)
     if not d then return end
-    f.page.i = i
     f.objet:SetText(d.objet) f.de:SetText(d.de .. (d.retour and "   |cff6b5a50retournée|r" or "")) f.reste:SetText(jours(d.reste))
     -- Lire le texte marque la lettre comme lue : seulement quand on l'ouvre.
     if neuf then
@@ -101,10 +130,10 @@ B.ModuleFenetre("courrier", function()
     end
     f.somme:SetText(d.cr > 0 and "|cffff8a80À payer|r   " .. B.Argent(d.cr) or d.argent > 0 and B.Argent(d.argent) or "")
     f.prendre:SetShown(n > 0 or d.argent > 0)
-    f.prendre.t:SetText(sur == i and "Confirmer : payer" or d.cr > 0 and "Payer et prendre" or "Tout prendre")
+    f.prendre.t:SetText(sur == "paye" and "Confirmer : payer" or d.cr > 0 and "Payer et prendre" or "Tout prendre")
     f.prendre.eteint = d.cr > GetMoney() f.prendre.Peint()
     f.repondre.eteint = not d.repond f.repondre.Peint()
-    f.jeter.t:SetText(sur == -i and "Confirmer" or InboxItemCanDelete(i) and "Supprimer" or "Renvoyer")
+    f.jeter.t:SetText(sur == "jette" and "Confirmer" or InboxItemCanDelete(i) and "Supprimer" or "Renvoyer")
   end
   local function envoi()
     for k = 1, ENVOI do
@@ -121,10 +150,10 @@ B.ModuleFenetre("courrier", function()
     SetSendMailShowing(ecrire)
     f.detail:SetText(#l == 0 and "vide" or #l .. (#l > 1 and " lettres" or " lettre"))
     f.vide:SetShown(#l == 0 and not ecrire)
+    local la = ici()
     f.liste.Donne(l, neuf)
     f.page:SetShown(not ecrire)
-    if choisi and not l[choisi] then choisi = nil end
-    montre(not ecrire and choisi or nil)
+    montre(not ecrire and la or nil)
     if ecrire then envoi() if neuf then f.noms.Maj() if (f.a:GetText() or "") == "" then f.a:SetFocus() end end end
     local a, objets, or_, sommes = 0, 0, 0, 0
     for _, d in ipairs(l) do if d.cr == 0 and not d.mj and (d.argent > 0 or d.nb > 0) then a, objets, or_, sommes = a + 1, objets + d.nb, or_ + d.argent, sommes + (d.argent > 0 and 1 or 0) end end
@@ -154,16 +183,17 @@ B.ModuleFenetre("courrier", function()
     end
     arrete()
   end
-  local function prend(i)
-    local d = lettres()[i]
+  local function prend()
+    local i = ici()
+    local d = i and lettres()[i]
     if not d then return end
-    if d.cr > 0 and sur ~= i then sur = i montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if d.cr > 0 and sur ~= "paye" then sur = "paye" montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
     sur = nil
     for k = 1, NB do if HasInboxItem(i, k) then local _, _, image = GetInboxItem(i, k) B.Vol(image, f.pieces[k], (k - 1) * .05) end end
     if d.cr > 0 then for k = 1, NB do if HasInboxItem(i, k) then TakeInboxItem(i, k) return end end else AutoLootMailItem(i) end
   end
   f = B.Fen({ cle = "courrier", titre = "Courrier", scene = "cote", maj = B.Garde("courrier", maj), evs = { "MAIL_INBOX_UPDATE", "MAIL_SEND_INFO_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED" },
-    ouvre = function() choisi, sur, sautes = nil, nil, {} f.segments.Va(1, true) f.page.vu, f.page.but = 0, false end,
+    ouvre = function() choisit() sautes, parti_ = {}, nil f.segments.Va(1, true) f.page.vu, f.page.but = 0, false end,
     ferme = function() arrete() if not f.cede then SetSendMailShowing(false) end f.Quitte() end })
   local bs = f.Bloc(400, 40, "TOPLEFT", 122, -182, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Reçu", "Écrire" }, function() maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
@@ -173,7 +203,13 @@ B.ModuleFenetre("courrier", function()
     r.pli = B.Lumiere(r, "point", 26, 26, G, 1, "OVERLAY") r.pli:SetPoint("TOPRIGHT", -8, -8)
     r.s:SetSize(r.large - 172, 18)
     r.j = B.Texte(r, 15, "RIGHT") r.j:SetPoint("BOTTOMRIGHT", -16, 10) r.j:SetTextColor(.78, .85, .89)
-    r:SetScript("OnClick", function(_, b) if not r.donnee then return end choisi = r.donnee.i sur = nil if b == "RightButton" then prend(choisi) else montre(choisi, true) f.liste.Donne(lettres()) end end)
+    r:SetScript("OnClick", function(_, b) local v = r.donnee
+      if not v then return end
+      -- La liste a pu bouger depuis le dernier affichage : le clic vise la lettre lue, pas son rang.
+      local i = retrouve(v, lettres())
+      if not i then f.Rafraichit() return end
+      choisit(i) montre(i, true) if b == "RightButton" then prend() end f.liste.Donne(lettres())
+    end)
   end, function(r, d)
     r.c.Met(d.icone, nil, d.nb) r.t:SetText(d.de) r.s:SetText(d.objet) r.j:SetText(jours(d.reste))
     if d.lu and d.i ~= choisi then r.s:SetTextColor(.64, .7, .74) else r.s:SetTextColor(.82, .88, .91) end
@@ -207,21 +243,21 @@ B.ModuleFenetre("courrier", function()
   end
   for k = 1, NB do
     local c = piece(bp, 60)
-    c.bulle = function() GameTooltip:SetOwner(c, "ANCHOR_RIGHT") GameTooltip:SetInboxItem(p.i, c.k) GameTooltip:Show() end
-    c:SetScript("OnClick", function() local d = lettres()[p.i] if d and d.cr > 0 then prend(p.i) elseif d and c.image then B.Vol(c.image, c) TakeInboxItem(p.i, c.k) end end)
+    c.bulle = function() local i = ici() if i then GameTooltip:SetOwner(c, "ANCHOR_RIGHT") GameTooltip:SetInboxItem(i, c.k) GameTooltip:Show() end end
+    c:SetScript("OnClick", function() local i = ici() local d = i and lettres()[i] if d and d.cr > 0 then prend() elseif d and c.image then B.Vol(c.image, c) TakeInboxItem(i, c.k) end end)
     f.pieces[k] = c
   end
   -- Boutons hors de la zone découpée : utilisables dès l'ouverture.
   f.gestes = CreateFrame("Frame", nil, p) f.gestes:SetAllPoints(p)
   f.somme = B.Texte(f.gestes, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
-  f.prendre = B.Bouton(f.gestes, 200, 42, "Tout prendre", function() prend(p.i) end, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
-  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() local d = lettres()[p.i] if not d then return end f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
+  f.prendre = B.Bouton(f.gestes, 200, 42, "Tout prendre", prend, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
+  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() local i = ici() local d = i and lettres()[i] if not d then return end f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
   f.jeter = B.Bouton(f.gestes, 140, 42, "Supprimer", function()
-    local i = p.i local d = lettres()[i]
+    local i = ici() local d = i and lettres()[i]
     if not d then return end
     -- Une lettre qui contient encore quelque chose demande un second clic.
-    if (d.nb > 0 or d.argent > 0) and sur ~= -i then sur = -i montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
-    sur, choisi = nil, nil
+    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur = "jette" montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    choisit()
     if InboxItemCanDelete(i) then DeleteInboxItem(i) else ReturnInboxItem(i) end
   end) f.jeter:SetPoint("TOPLEFT", p, "TOPLEFT", 364, -602)
   -- Action principale à côté du titre.
@@ -236,7 +272,7 @@ B.ModuleFenetre("courrier", function()
   local w = f.Bloc(1130, 660, "TOPLEFT", 122, -250, { dx = -40, duree = .4, prof = -5 })
   f.plume = w
   f.a = B.Champ(w, 520, "Destinataire", 77) f.a:SetPoint("TOPLEFT") f.a:SetFont(B.POLICE, 24, "") f.a:SetHeight(40)
-  -- Suggestions : derniers destinataires, personnages du compte, amis et guilde connectés. La saisie filtre, Entrée choisit la première.
+  -- Suggestions : derniers destinataires, personnages du compte, amis et guilde connectés. La saisie filtre, Tab complète, Entrée garde ce qui est écrit.
   local noms = B.Destinataires(w, f.a, 520) noms:SetPoint("TOPLEFT", 0, -48)
   f.noms = noms
   f.suj = B.Champ(w, 520, "Objet", 64) f.suj:SetPoint("TOPLEFT", 0, -92) f.suj:SetHeight(34)
@@ -244,7 +280,8 @@ B.ModuleFenetre("courrier", function()
   noms.apres = function() f.suj:SetFocus() end
   local suivant = { [f.a] = f.suj, [f.suj] = f.mot, [f.mot] = f.a }
   for a, b in pairs(suivant) do a:SetScript("OnTabPressed", function() b:SetFocus() end) end
-  f.a:SetScript("OnEnterPressed", function() noms.Premier() f.suj:SetFocus() end) f.suj:SetScript("OnEnterPressed", function() f.mot:SetFocus() end)
+  f.a:SetScript("OnTabPressed", function() if not noms.Complete() then f.suj:SetFocus() end end)
+  f.a:SetScript("OnEnterPressed", function() f.suj:SetFocus() end) f.suj:SetScript("OnEnterPressed", function() f.mot:SetFocus() end)
   local tj = B.Texte(w, 19, "LEFT") tj:SetPoint("TOPLEFT", 610, -8) tj:SetText("Pièces jointes") tj:SetTextColor(G[1], G[2], G[3])
   local ta = B.Texte(w, 16, "LEFT") ta:SetPoint("TOPLEFT", 610, -34) ta:SetText("Clic droit dans un sac, ou glissez un objet ici.") ta:SetTextColor(.78, .85, .89)
   f.joint = {}
@@ -275,7 +312,7 @@ B.ModuleFenetre("courrier", function()
     f.avis:SetText("")
     SetSendMailCOD(0) SetSendMailMoney(0)
     if cr then SetSendMailCOD(n) elseif n > 0 then SetSendMailMoney(n) end
-    noms.Retient(a)
+    parti_ = a
     SendMail(a, s, f.mot:GetText() or "")
   end, true) f.envoyer:SetPoint("TOPLEFT", 0, -488)
   -- Animation d'envoi.
@@ -288,10 +325,12 @@ B.ModuleFenetre("courrier", function()
     if n == "MAIL_SHOW" then CheckInbox() f.Ouvre() OpenAllBags()
     elseif n == "MAIL_CLOSED" then f.Finit()
     elseif n == "MAIL_SEND_SUCCESS" then
+      -- Un nom n'est proposé plus tard que si la lettre est vraiment partie.
+      if parti_ then noms.Retient(parti_) parti_ = nil end
       parti() vide() f.avis:SetText("|cff9fe8b0Lettre envoyée.|r") f.Rafraichit()
       -- La fenêtre du jeu, invisible, reprend le clavier après un envoi : on le lui retire.
       C_Timer.After(0, function() if SendMailNameEditBox then SendMailNameEditBox:ClearFocus() end end)
-    elseif n == "MAIL_FAILED" then if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
+    elseif n == "MAIL_FAILED" then parti_ = nil if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
     else arrete() end
   end))
 end)

@@ -95,6 +95,7 @@ local function ajoute(u)
   local c, d = plaques[p], p.UnitFrame
   local mienne = UnitCanAttack("player", u) and not UnitNameplateShowsWidgetsOnly(u) and not UnitIsGameObject(u)
   if not mienne then
+    actives[u] = nil
     if c then c:Hide() end
     if d then d:SetAlpha(1) end
     return

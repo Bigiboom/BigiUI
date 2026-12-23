@@ -9,7 +9,17 @@ B.ModuleFenetre("historique", function()
   local fil
   local function surligne(s)
     if mot == "" then return s end
-    local a, b = s:lower():find(brut, 1, true)
+    local bas, a, b, de = s:lower(), nil, nil, 1
+    -- Un mot trouvé dans le code d'un lien ou d'une couleur n'est pas surligné : le lien serait cassé.
+    repeat
+      a, b = bas:find(brut, de, true)
+      local code
+      if a then for _, m in ipairs({ "|h.-|h", "|c%x%x%x%x%x%x%x%x", "|cn.-:", "|t.-|t", "|a.-|a", "|r" }) do
+        local x, y = bas:find(m)
+        while x do if a <= y and b >= x then code = y end x, y = bas:find(m, y + 1) end
+      end end
+      de = code and code + 1
+    until not code
     return a and s:sub(1, a - 1) .. "|cffffd15c" .. s:sub(a, b) .. "|r" .. s:sub(b + 1) or s
   end
   local rangs = {}
@@ -27,6 +37,7 @@ B.ModuleFenetre("historique", function()
   end
   -- Du plus ancien au plus récent, par pages : remonter en haut charge la suite.
   fil = function(position)
+    if f.sur and f.sur ~= choisie then f.sur = nil f.oublie_.t:SetText("Supprimer") end
     local c = choisie and M.Fil(choisie)
     f.fiche:SetShown(c ~= nil) f.vide:SetShown(c == nil)
     if not c then for _, r in ipairs(rangs) do r:Hide() end return end
@@ -101,9 +112,9 @@ B.ModuleFenetre("historique", function()
   local ecrire = B.Bouton(f.fiche, 110, 32, "Écrire", function() if choisie then M.Ouvre(choisie, true) end end, true) ecrire:SetPoint("TOPRIGHT", -8, -2)
   local oublie oublie = B.Bouton(f.fiche, 110, 32, "Supprimer", function()
     if not choisie then return end
-    if not f.sur then f.sur = true oublie.t:SetText("Confirmer") C_Timer.After(3, function() f.sur = nil oublie.t:SetText("Supprimer") end) return end
+    if f.sur ~= choisie then f.sur = choisie oublie.t:SetText("Confirmer") C_Timer.After(3, function() f.sur = nil oublie.t:SetText("Supprimer") end) return end
     f.sur = nil oublie.t:SetText("Supprimer") M.Oublie(choisie) choisie = nil liste(true) fil()
-  end) oublie:SetPoint("RIGHT", ecrire, "LEFT", -10, 0)
+  end) f.oublie_ = oublie oublie:SetPoint("RIGHT", ecrire, "LEFT", -10, 0)
   f.zone = B.Zone(f.fiche, 630, 480) f.zone:SetPoint("TOPLEFT", 0, -72)
   f.zone:HookScript("OnMouseWheel", function(_, s) if s > 0 and f.reste and f.zone.but <= 0 then montre = montre + PAGE fil("garde") end end)
   f.vide = B.Texte(f, 18, "LEFT") f.vide:SetPoint("TOPLEFT", 352, -118) f.vide:SetTextColor(.78, .85, .89)

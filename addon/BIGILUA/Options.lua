@@ -133,7 +133,7 @@ function B.Catalogue()
     titre("Boutons"),
     choix("manetteSymboles", "Symboles", "Automatique : selon la manette branchée.", { { "auto", "Auto" }, { "Letters", "Xbox" }, { "Shapes", "PlayStation" }, { "Reverse", "Nintendo" } }, true, manette), case("manetteCouleurs", "Symboles colorés", nil, true, manette),
     choix("manetteRoue", "Bouton de la roue", "Automatique : le premier bouton que le jeu n'utilise pas.", { { "auto", "Auto" }, { "PADPADDLE1", "P1" }, { "PADPADDLE2", "P2" }, { "PADPADDLE3", "P3" }, { "PADPADDLE4", "P4" }, { "PADLSTICK", "Stick G" }, { "PADRSTICK", "Stick D" }, { "PADSOCIAL", "Partage" }, { "PADBACK", "Vue" }, { "aucun", "Aucun" } }, true, manette),
-    choix("manetteRoueVue", "Roue à la manette", "En deux étapes : une famille, puis une action, avec de larges directions.", { { "etages", "En deux étapes" }, { "dense", "Tout à la fois" } }, true, manette),
+    choix("manetteRoueVue", "Roue à la manette", "En deux étapes : une famille, puis une action, avec de larges directions.", { { "etages", "En deux étapes" }, { "dense", "Tout à la fois" } }, true, manette), case("manetteRoueNoms", "Noms autour de la roue", "À la deuxième étape, chaque action porte son nom.", true),
     curseur("manetteVibre", "Vibrations", "Sort disponible, bord d'une fenêtre, choix dans la roue. À zéro : aucune.", 0, 1, .05, "%", true),
     titre("Dans les fenêtres"),
     curseur("manetteVitesse", "Vitesse de répétition", "Quand la croix directionnelle reste enfoncée.", 4, 18, 1, " /s", true), case("manetteLegende", "Rappel des boutons", "En bas de l'écran, selon la fenêtre ouverte.", true), case("manetteBulle", "Infobulles", "Description de l'élément visé.", true) })
@@ -289,7 +289,7 @@ local function controle(k, v)
   if t == "echelles" then return cle:find("^%w+$") and nombre(v, .5, 2) or nil end
   if k == "theme" then return parmi(v, B.THEMES) end
   if k == "disposition" then return parmi(v, B.DISPOSITIONS) end
-  if k == "sacsVue" then return parmi(v, { { "liste" } }) end
+  if k == "sacsVue" then return parmi(v, { { "liste" }, { "fixe" } }) end
   if k == "talentsVue" then return parmi(v, { { "trois" } }) end
   if k == "carteFormat" then return parmi(v, { { "petite" }, { "grande" } }) end
   if k == "compteurMode" then return type(v) == "string" and v:find("^%a+$") and v or nil end

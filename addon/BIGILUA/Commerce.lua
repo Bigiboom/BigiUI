@@ -68,11 +68,14 @@ B.ModuleFenetre("marchand", function()
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
     if o.rachat then BuybackItem(o.i) return end
-    -- Un objet contre des jetons ou très cher : un second clic confirme.
-    if (o.hasExtendedCost or o.price >= 50000) and sur ~= o.i then sur = o.i maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    -- Un objet contre des jetons, ou plus de cinq pièces d'or au total : un second clic confirme. Le prix affiché vaut pour un lot.
+    local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
+    local total = (o.price or 0) * (n and n / math.max(1, o.stackCount or 1) or 1)
+    local cle = o.name .. (n or 0)
+    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
     sur = nil
     B.Vol(o.texture, f.liste.vise and f.liste.vise.c, 0, 1.3)
-    if nombre > 1 and not o.hasExtendedCost then BuyMerchantItem(o.i, math.min(nombre, GetMerchantItemMaxStack(o.i) or 1)) else BuyMerchantItem(o.i) end
+    if n then BuyMerchantItem(o.i, n) else BuyMerchantItem(o.i) end
   end
   function maj(_, neuf)
     local rachat = f.segments.choisi == 2
@@ -104,7 +107,7 @@ B.ModuleFenetre("marchand", function()
   f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
   local quantites = { 1, 5, 10, 20 }
   f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.78, .85, .89)
-  f.nombre = B.Segments(bs, { "1", "5", "10", "20" }, function(i) nombre = quantites[i] end) f.nombre:SetPoint("LEFT", 338, 0) f.nombre.Va(1, true)
+  f.nombre = B.Segments(bs, { "1", "5", "10", "20" }, function(i) nombre = quantites[i] if sur then sur = nil f.Rafraichit() end end) f.nombre:SetPoint("LEFT", 338, 0) f.nombre.Va(1, true)
   local bl = f.Bloc(560, 594, "TOPLEFT", 512, -262, { duree = .3, prof = -5 })
   f.liste = B.Liste(bl, 540, 594, 54, function(r)
     ligne(r, 54)
@@ -117,7 +120,7 @@ B.ModuleFenetre("marchand", function()
   end, function(r, o)
     r.c.Met(o.texture, o.q, o.stackCount)
     nomme(r, o.name, o.q)
-    r.s:SetText(sur == o.i and not o.rachat and "|cffe9bd77Encore un clic|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "  |cffa9b8c1reste " .. o.numAvailable .. "|r" or ""))
+    r.s:SetText(sur and not o.rachat and sur:gsub("%d+$", "") == o.name and "|cffe9bd77Encore un clic|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "  |cffa9b8c1reste " .. o.numAvailable .. "|r" or ""))
     r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .6 or 1
     if o.isUsable then r.c.i:SetVertexColor(1, 1, 1) else r.c.i:SetVertexColor(1, .35, .3) end
   end, 1, 6, "droit")
@@ -221,7 +224,8 @@ B.ModuleFenetre("maître", function()
     f.vide:SetShown(#l == 0)
     f.or_:SetText(B.Argent(GetMoney()))
     f.tout.t:SetText(n == 0 and "Rien à apprendre ici" or n == 1 and "Apprendre   " .. B.Argent(prix) or "Tout apprendre (" .. n .. ")   " .. B.Argent(prix))
-    f.tout.eteint = n == 0 or l[1].cout > GetMoney() f.tout.Peint()
+    local moins = math.huge for _, s in ipairs(l) do if s.ok and (n == 1 or not s.metier) then moins = math.min(moins, s.cout) end end
+    f.tout.eteint = n == 0 or moins > GetMoney() f.tout.Peint()
     -- « Tout apprendre » : un sort à la fois, au rythme des réponses du serveur. Un nouveau métier se choisit à la main.
     if suite then
       local o = nil
@@ -239,13 +243,13 @@ B.ModuleFenetre("maître", function()
     r:SetScript("OnClick", function()
       local o = r.donnee
       if not o or not o.ok or o.cout > GetMoney() then return end
-      if o.metier and sur ~= o.i then sur = o.i maj() return end
+      if o.metier and sur ~= o.nom then sur = o.nom maj() return end
       sur = nil BuyTrainerService(o.i)
     end)
     r:HookScript("OnEnter", function() if r.donnee then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetTrainerService(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, o)
     r.c.Met(o.t) r.c.i:SetDesaturated(not o.ok) r.t:SetText(o.nom) r.opacite = o.ok and 1 or .5
-    r.s:SetText(sur == o.i and "|cffe9bd77Nouveau métier : cliquez à nouveau pour confirmer|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76prérequis manquant|r"))
+    r.s:SetText(sur == o.nom and "|cffe9bd77Nouveau métier : cliquez à nouveau pour confirmer|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76prérequis manquant|r"))
   end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")
   f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tout est déjà appris ici.") f.vide:SetTextColor(.82, .88, .91)

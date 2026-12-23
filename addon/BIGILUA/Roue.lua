@@ -37,6 +37,8 @@ local function pastille(liste, n)
   ic.a:SetPoint("BOTTOMRIGHT", 3, -3)
   ic.n = B.Texte(ic, 13, "RIGHT")
   ic.n:SetPoint("BOTTOMRIGHT", 3, -2)
+  -- Nom de l'action, du côté extérieur de la couronne.
+  ic.nom_ = B.Texte(ic, 16) ic.nom_:SetWordWrap(false) ic.nom_:Hide()
   liste[n] = ic
   return ic
 end
@@ -46,6 +48,24 @@ local function garnit(ic, contenu, base, glyphe)
   ic.g:SetSize(glyphe, glyphe) ic.g:SetShown(ecran ~= nil) ic.t:SetShown(ecran == nil)
   if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(AB.GetActionTexture(contenu)) end
   ic:Show()
+end
+local function nomDe(c)
+  if c.ecran then return c.ecran.nom end
+  local t, id = GetActionInfo(c.slot)
+  return t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(c.slot) or ""
+end
+-- À l'étape 2, chaque action porte son nom : rien à deviner à partir de l'icône.
+local function nomme(etage)
+  for i = 1, compte do
+    local c = icones[i]
+    local v = etage and etage > 0 and c.f == etage and B.db.manetteRoueNoms
+    c.nom_:SetShown(v and true or false)
+    if v then
+      c.nom_:SetText(nomDe(c)) c.nom_:ClearAllPoints()
+      if math.abs(c.x) < 20 then c.nom_:SetJustifyH("CENTER") c.nom_:SetSize(240, 20) c.nom_:SetPoint(c.y > 0 and "BOTTOM" or "TOP", c, c.y > 0 and "TOP" or "BOTTOM", 0, c.y > 0 and 8 or -8)
+      else local d = c.x > 0 c.nom_:SetJustifyH(d and "LEFT" or "RIGHT") c.nom_:SetSize(200, 20) c.nom_:SetPoint(d and "LEFT" or "RIGHT", c, d and "RIGHT" or "LEFT", d and 12 or -12, 0) end
+    end
+  end
 end
 local function attribue(n, ic)
   bouton:SetAttribute("x" .. n, ic.x)
@@ -317,7 +337,7 @@ B.modules[#B.modules + 1] = { "roue", function()
       if l > .35 then mx, my, large = x * s.rayon, y * s.rayon, 1e6 else mx, my, large = 0, 0, 1 end
     end
     local et = B.manette and bouton:GetAttribute("etage") or nil
-    if et ~= s.et_ then s.occ_ = B.Occupe() s.et_, s.t, s.avant, s.gardeC, s.quand = et, GetTime(), nil, nil, nil end
+    if et ~= s.et_ then s.occ_ = B.Occupe() s.et_, s.t, s.avant, s.gardeC, s.quand = et, GetTime(), nil, nil, nil nomme(et) end
     local liste = et == 0 and disques or icones
     local nombre = et == 0 and #B.familles or compte
     local function la(c) return not et or et == 0 or c.f == et end
@@ -371,10 +391,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     end
     for k in ipairs(B.familles) do textes[k]:SetAlpha(et and et > 0 and 0 or (not vise or vise.f == k) and 1 or et and .7 or .3) end
     local n = ""
-    if et == 0 then n = vise and B.familles[vise.f] or "" elseif vise and vise.ecran then n = vise.ecran.nom elseif vise then
-      local t, id = GetActionInfo(vise.slot)
-      n = t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(vise.slot) or ""
-    end
+    if et == 0 then n = vise and B.familles[vise.f] or "" elseif vise then n = nomDe(vise) end
     s.nom:SetText(n)
     -- Combat : l'action placée dans la direction de la famille demande une confirmation.
     local deux = vise and et and et > 0 and bouton:GetAttribute("neuf") and vise.x * bouton:GetAttribute("vx") + vise.y * bouton:GetAttribute("vy") > .87 * s.rayon * (vise.x ^ 2 + vise.y ^ 2) ^ .5
