@@ -224,6 +224,8 @@ local function construit()
   for i = 1, nb do if pages[""][i] then coeur = i end end
   if coeur == 0 then coeur = nb end
   local large = coeur * (LARGE + ECART)
+  B.demiLames = large / 2
+  if B.CalePostures then B.CalePostures() end
   for i = 1, nb do
     lames[i] = lames[i] or lame(i)
     local c = lames[i].clic

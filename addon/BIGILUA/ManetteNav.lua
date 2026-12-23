@@ -177,7 +177,7 @@ local function premier(r)
     if n.r == r then
       local s = (HE - n.y) + n.x * .35
       if n.n == f.oui then s = f.oui.eteint and 5e4 or -1e5 elseif r.cle == "quete" and n.n.sorte == "choice" then s = s - 2e4
-      elseif n.s then s = s - 1e4 elseif n.genre == "EditBox" then s = s + (r.cle:find("^message") and -2e4 or 4e3) end
+      elseif n.s or r.cle == "sacs" and n.genre == "ItemButton" then s = s - 1e4 elseif n.genre == "EditBox" then s = s + (r.cle:find("^message") and -2e4 or 4e3) end
       local p = n.n:GetParent()
       if p and p.boutons and p.Va then s = s + 6e3 end
       if n.d - n.g < 40 and n.h - n.b < 40 and not n.s then s = s + 3e3 end

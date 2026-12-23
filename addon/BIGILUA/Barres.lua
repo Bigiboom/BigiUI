@@ -45,6 +45,16 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
   B.Poignee("barreFamilier", "Ordres du familier", q, "BOTTOMLEFT", 380, 70, 10 * PAS, T)
   local postures = rangee(r, 10, -510, "StanceButton", function(i) GameTooltip:SetShapeshift(i) end)
   local ordres = rangee(q, 10, 380, "PetActionButton", function(i) GameTooltip:SetPetAction(i) end)
+  -- Les lames prennent la place dont elles ont besoin : postures et ordres se rangent de chaque côté.
+  local pr, pq = B.poignees[#B.poignees - 1], B.poignees[#B.poignees]
+  function B.CalePostures()
+    if InCombatLockdown() then return end
+    local d = B.demiLames or 0
+    pr.x, pq.x = -math.max(510, d + 14 + 6 * PAS), math.max(380, d + 14)
+    for i, b in ipairs(postures) do b:SetPoint("BOTTOMLEFT", r, "BOTTOM", pr.x + (i - 1) * PAS, 70) end
+    for i, b in ipairs(ordres) do b:SetPoint("BOTTOMLEFT", q, "BOTTOM", pq.x + (i - 1) * PAS, 70) end
+  end
+  B.CalePostures()
   B.Effacer(PetActionBar)
   for i = 1, 10 do local b = _G["PetActionButton" .. i] if b then b:EnableMouse(false) end end
   RegisterStateDriver(q, "visibility", "[pet]show;hide")

@@ -193,7 +193,7 @@ local function identite(c)
   local nom = UnitName(u)
   c.nom:SetText(nom)
   -- Un nom long passe en plus petit avant d'être coupé.
-  if connu(nom) then c.nom:SetFont(B.POLICE, (#nom > 24 and 15 or #nom > 18 and 17 or 19) * B.CORPS, B.CONTOUR) end
+  if connu(nom) then c.nom:SetFont(B.POLICE, ((#nom > 24 and 15 or #nom > 18 and 17 or 19) + (u == "target" and 3 or 0)) * B.CORPS, B.CONTOUR) end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.rang_ = (n < 0 and "??" or n) .. (t and " " .. t or "")
   statut(c)
@@ -219,6 +219,7 @@ local function incante(c)
   c.isort:SetTexture(icone)
   -- Gris : sort non interruptible. Valeur secrète, appliquée par le jeu sans être lue.
   if bloque == nil then c.gris:SetAlpha(0) else c.gris:SetAlphaFromBoolean(bloque, 1, 0) end
+  for _, t in ipairs(c.filets_ or {}) do if bloque == nil then t:SetAlpha(1) else t:SetAlphaFromBoolean(bloque, 0, 1) end end
 end
 B.Incante = incante
 B.SORT, B.SORTMOI = { .86, .56, .1 }, { .36, .74, .86 }
@@ -236,6 +237,14 @@ function B.BarreSort(c, l, h, taille, y)
   c.isort:SetPoint("RIGHT", c.sort, "LEFT", -3, 0)
   c.isort:SetTexCoord(.08, .92, .08, .92)
   B.Masque(c.sort, true, c.isort):SetAllPoints(c.isort)
+  -- Sort interruptible : deux filets clairs autour de la barre. Ils manquent quand il faut laisser passer.
+  if c.unite ~= "player" then
+    c.filets_ = {}
+    for k, v in ipairs({ { "BOTTOM", "TOP", 1 }, { "TOP", "BOTTOM", -1 } }) do
+      local t = c.sort:CreateTexture(nil, "OVERLAY") t:SetColorTexture(1, .93, .62, 1) t:SetHeight(2)
+      t:SetPoint(v[1] .. "LEFT", c.sort, v[2] .. "LEFT", 0, v[3]) t:SetPoint(v[1] .. "RIGHT", c.sort, v[2] .. "RIGHT", 0, v[3]) c.filets_[k] = t
+    end
+  end
   c.tsort = surTexte(c.sort, taille, "LEFT", 6)
   c.temps = C_DurationUtil.CreateDurationTextBinding()
   local f = C_StringUtil.CreateSecondsFormatter()
@@ -262,7 +271,7 @@ local function cadre(vue, sec, unite, cote)
   c:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", vue, "BOTTOM", cote * ECART, BAS)
   c:SetAlpha(0)
   -- Cadre sans fond : deux barres, un nom et une ombre portée.
-  B.Ombre(c, .42)
+  B.Ombre(c, .6)
   -- Joueur et cible en miroir : valeur de vie vers le centre, nom vers l'extérieur.
   local lui = cote > 0
   local dedans, dehors, sens = lui and "LEFT" or "RIGHT", lui and "RIGHT" or "LEFT", lui and -1 or 1
@@ -272,12 +281,12 @@ local function cadre(vue, sec, unite, cote)
   p:SetSize(10, 17)
   p:SetPoint(dehors, c, dehors == "LEFT" and "TOPLEFT" or "TOPRIGHT", sens * 8, -32)
   c.trait = B.Lamelle(p, 1, 1, 1, 1, "ARTWORK")
-  c.nom = B.Texte(c, 19, dehors)
+  c.nom = B.Texte(c, lui and 22 or 19, dehors, lui and "SemiBold" or nil)
   c.nom:SetPoint(dehors, p, dedans, sens * 8, 0)
-  c.nom:SetSize(math.max(120, L - 128), 23)
+  c.nom:SetSize(math.max(120, L - 118), lui and 27 or 23)
   c.nom:SetWordWrap(false)
   c.niveau = B.Texte(c, 15, dehors)
-  c.niveau:SetPoint(dehors, c.nom, dehors, 0, 21)
+  c.niveau:SetPoint(dehors, c.nom, dehors, 0, lui and 23 or 21)
   c.niveau:SetTextColor(.7, .77, .82) c.niveau:SetSize(math.max(120, L - 124), 19) c.niveau:SetWordWrap(false)
   c.vie = B.BarreRonde(c, B.VIE, 6, 46)
   c.vie.miroir = lui
@@ -309,13 +318,13 @@ local function cadre(vue, sec, unite, cote)
   B.Bouclier(c, c.vie, 4, c.vie.masque)
   -- À l'autre bout de la barre : il ne touche jamais la vie, quelle que soit la longueur des nombres.
   c.abs = B.Texte(t, 17, dedans, "SemiBold") c.abs:SetPoint(dedans, c.vie, dedans, -sens * 12, 0) c.abs:SetShown(B.db.cadreBouclier) c.abs:SetTextColor(.72, .94, 1)
-  c.pct = B.Texte(t, 48, dedans, "Light")
-  c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 24, -5)
-  local pc = B.Texte(t, 17, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
+  c.pct = B.Texte(t, 38, dedans, "Light")
+  c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 22, -3)
+  local pc = B.Texte(t, 16, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
   -- Côté cible, le nombre vient quand même avant son signe : 72 %.
   if lui then
-    c.pct:ClearAllPoints() c.pct:SetPoint("BOTTOMLEFT", c.vie, "TOPLEFT", 2, -5)
-    pc:ClearAllPoints() pc:SetPoint("BOTTOMLEFT", c.pct, "BOTTOMRIGHT", 5, 10)
+    c.pct:ClearAllPoints() c.pct:SetPoint("BOTTOMLEFT", c.vie, "TOPLEFT", 2, -3)
+    pc:ClearAllPoints() pc:SetPoint("BOTTOMLEFT", c.pct, "BOTTOMRIGHT", 4, 7)
   end
   c.signe = pc
   c.pct:SetAlpha(B.db.cadrePct and 1 or 0) pc:SetAlpha(B.db.cadrePct and 1 or 0)
@@ -331,18 +340,21 @@ local function cadre(vue, sec, unite, cote)
   c.portrait:SetFrameLevel(c:GetFrameLevel())
   p:SetFrameLevel(c:GetFrameLevel() + 4) c.energie:SetFrameLevel(c:GetFrameLevel() + 4)
   if unite == "target" then
-    B.BarreSort(c, L, 24, 16, -8)
+    B.BarreSort(c, L, 28, 18, -9)
     if not B.db.cadreSortCible then c.sort = nil end
-    c.vise = B.Texte(c, 13, "LEFT")
-    c.vise:SetPoint("TOPLEFT", c.portrait, "BOTTOMLEFT", 14, -6)
-    c.vise:SetTextColor(.8, .85, .88) c.vise:SetShown(B.db.cadreVise)
+    -- Cible de la cible : nom, vie, et un fond pour la détacher du décor.
+    c.tdt = CreateFrame("Frame", nil, c) c.tdt:SetSize(132, 40) c.tdt:SetPoint("TOPLEFT", c.portrait, "BOTTOMLEFT", 8, -4) c.tdt:SetShown(B.db.cadreVise)
+    B.Carte(c.tdt, 6, .02, .03, .04, .72)
+    c.vise = B.Texte(c.tdt, 16, "LEFT", "SemiBold") c.vise:SetPoint("TOPLEFT", 8, -4) c.vise:SetSize(118, 19) c.vise:SetWordWrap(false) c.vise:SetTextColor(.94, .97, .98)
+    c.viseb = B.BarreRonde(c.tdt, B.VIE, nil, 20) c.viseb:SetSize(74, 6) c.viseb:SetPoint("BOTTOMLEFT", 8, 8)
+    c.visep = B.Texte(c.tdt, 13, "RIGHT", "SemiBold") c.visep:SetPoint("BOTTOMRIGHT", -8, 4) c.visep:SetTextColor(.82, .88, .91)
     -- La cible de la cible se prend d'un clic, combat compris.
     if B.db.cadreVise then
       local v = CreateFrame("Button", "BIGILUACadre_targettarget", sec, "SecureUnitButtonTemplate")
-      v:SetSize(120, 38) v:SetPoint("TOPLEFT", sec, "BOTTOM", ECART + L + 5, BAS - 3)
+      v:SetSize(132, 40) v:SetPoint("TOPLEFT", sec, "BOTTOM", ECART + L + 5, BAS - 3)
       v:RegisterForClicks("AnyUp") v:SetAttribute("unit", "targettarget") v:SetAttribute("type1", "target") v:SetAttribute("type2", "togglemenu")
-      v:SetScript("OnEnter", function(s) c.vise:SetTextColor(1, 1, 1) GameTooltip_SetDefaultAnchor(GameTooltip, s) GameTooltip:SetUnit("targettarget") end)
-      v:SetScript("OnLeave", function() c.vise:SetTextColor(.8, .85, .88) GameTooltip:Hide() end)
+      v:SetScript("OnEnter", function(s) c.vise:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) GameTooltip_SetDefaultAnchor(GameTooltip, s) GameTooltip:SetUnit("targettarget") end)
+      v:SetScript("OnLeave", function() c.vise:SetTextColor(.94, .97, .98) GameTooltip:Hide() end)
       RegisterUnitWatch(v)
     end
   end
@@ -408,6 +420,8 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance.isort:ClearAllPoints() lance.isort:SetPoint("BOTTOMLEFT", lance.sort, "TOPLEFT", 6, 5) lance.isort:SetSize(26, 26)
   lance.tsort:ClearAllPoints() lance.tsort:SetPoint("LEFT", lance.isort, "RIGHT", 8, 0)
   lance.ttemps:ClearAllPoints() lance.ttemps:SetPoint("BOTTOMRIGHT", lance.sort, "TOPRIGHT", 0, 7)
+  -- Fond doux derrière le nom du sort : lisible sur un sol clair.
+  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Ombre(sous, .7)
   B.Poignee("incantation", "Incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
   local m = CreateFrame("Frame")
   if B.db.cadreIncante then for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end end
@@ -418,10 +432,18 @@ B.modules[#B.modules + 1] = { "cadres", function()
     if B.db.cadreBuffs then auras(repli(moi, -9), "player", false, { { filtre = "HELPFUL", taille = TB, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L }) B.Cacher(BuffFrame) end
     B.Note("buffs du joueur", "en place")
   end)()
+  local autres
   B.Garde("buffs de la cible", function()
     -- Effets du joueur en premier et en grand, ceux des autres ensuite.
-    if B.db.cadreDebuffs then auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = TD, max = 8 }, { filtre = "HARMFUL|!PLAYER", taille = math.floor(TD * .74), max = 12 } }) end
-    if B.db.cadreBuffs then auras(repli(lui, -36), "target", false, { { filtre = "HELPFUL", taille = TB, max = 24 } }, false, { "TOPLEFT", "TOPLEFT", 4, -5, L }) end
+    if B.db.cadreDebuffs then 
+      auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = TD, max = 8 } })
+      -- Ceux des autres joueurs forment une seconde rangée, montrée au survol : seuls les siens servent à décider.
+      if B.db.cadreAutres ~= "jamais" then
+        autres = CreateFrame("Frame", nil, lui) autres:SetAllPoints(lui) autres.auras = lui.auras autres:SetAlpha(B.db.cadreAutres == "toujours" and 1 or 0)
+        auras(autres, "target", true, { { filtre = "HARMFUL|!PLAYER", taille = math.floor(TD * .8), max = 12 } }, false, { "BOTTOMLEFT", "TOPLEFT", 0, 8 + TD + 8, L })
+      end
+    end
+    if B.db.cadreBuffs then auras(repli(lui, -41), "target", false, { { filtre = "HELPFUL", taille = TB, max = 24 } }, false, { "TOPLEFT", "TOPLEFT", 4, -5, L }) end
     B.Note("buffs de la cible", "en place")
   end)()
   B.Garde("chevron", chevron)()
@@ -453,7 +475,13 @@ B.modules[#B.modules + 1] = { "cadres", function()
   end))
   C_Timer.NewTicker(1, B.Garde("statut", function() for _, c in pairs(cadres) do if UnitExists(c.unite) then statut(c) end end end))
   C_Timer.NewTicker(.2, B.Garde("cible de la cible", function()
-    if UnitExists("targettarget") then lui.vise:SetFormattedText("vise %s\n%.0f %%", UnitName("targettarget"), UnitHealthPercent("targettarget", true, CurveConstants.ScaleTo100)) else lui.vise:SetText("") end
+    if UnitExists("targettarget") then 
+      lui.vise:SetText((UnitName("targettarget")))
+      lui.visep:SetFormattedText("%.0f %%", UnitHealthPercent("targettarget", true, CurveConstants.ScaleTo100))
+      lui.viseb:SetMinMaxValues(0, UnitHealthMax("targettarget")) lui.viseb:SetValue(UnitHealth("targettarget"))
+      local r, g, b = couleur("targettarget") lui.viseb:SetStatusBarColor(r, g, b)
+    end
+    lui.tdt:SetShown(B.db.cadreVise and UnitExists("targettarget") and true or false)
   end))
   vue:SetScript("OnUpdate", B.Garde("dessin des cadres", function(_, dt)
     local cible = UnitExists("target")
@@ -461,6 +489,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
     local actif = cible or InCombatLockdown() or moi.survol or moi.blesse or moi.vide or moi:IsMouseOver(110, -130, -90, 60)
     B.actif = actif
     local occupe = B.Occupe()
+    if autres and B.db.cadreAutres == "survol" then autres.o = B.Vers(autres.o or 0, cible and (lui.survol or lui:IsMouseOver(2 * TD + 30, 0, 0, 0)) and 1 or 0, dt, 14) autres:SetAlpha(autres.o) end
     for _, b in ipairs(replis) do
       b.h = B.Vers(b.h, b:IsMouseOver() and (TB + 10) + 4 * (TB + 8) or TB + 10, dt, 14)
       b:SetHeight(b.h)

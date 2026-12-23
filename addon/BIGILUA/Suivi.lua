@@ -12,6 +12,8 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   B.Poignee("suivi", "Objectifs", r, "TOPRIGHT", -DROITE, HAUT, L, 300)
   local zone = CreateFrame("Frame", nil, r)
   zone:SetPoint("TOPRIGHT", -DROITE, HAUT) zone:SetSize(L, 1)
+  -- Fond doux derrière la liste : elle se lit aussi sur la neige ou un ciel clair.
+  zone.nuit = B.Ombre(zone, .9) zone.nuit:Hide()
   local blocs, ordre, objets, libres = {}, {}, {}, {}
   local debut, sale, opac, reste = 1, true, 0, nil
   local coupe -- instance : pas de quêtes en arène
@@ -265,7 +267,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     local bas = 0
     for _, b in ipairs(ordre) do if b.vu then bas = b.but + b:GetHeight() + 9 end end
     plus:SetShown(caches > 0) plus:SetText("+ " .. caches .. (caches > 1 and " autres, à la molette" or " autre, à la molette")) plus:ClearAllPoints() plus:SetPoint("TOPRIGHT", 0, -bas)
-    zone:SetHeight(math.max(1, bas + (caches > 0 and 18 or 0)))
+    zone:SetHeight(math.max(1, bas + (caches > 0 and 18 or 0))) zone.nuit:SetShown(bas > 4)
     zone.plein = #l > 0
     poseObjets()
   end

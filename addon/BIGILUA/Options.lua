@@ -75,7 +75,7 @@ function B.Catalogue()
     presence("lames", nil, "Automatique : combat, souris proche, Maj, Ctrl ou Alt."), opacite("lames"), taille("tailleLames", "Taille"),
     case("lameCible", "Visibles avec une cible attaquable", "Pour préparer une attaque avant le combat.", true), curseur("lameAttente", "Délai avant de s'effacer", "Après le combat ou la dernière touche.", 0, 30, 1, "s", true),
     titre("Forme"),
-    curseur("lameLarge", "Largeur au repos", "À 52, les icônes sont presque entières.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
+    curseur("lameLarge", "Largeur au repos", "À 52, les icônes sont presque entières. Plus bas, des lames fines.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
     curseur("lameFond", "Fond sous les lames", nil, 0, .5, .05, "x2", true),
     titre("Informations"),
     case("lameTouches", "Raccourcis sous les lames", nil, true), case("lameDecompte", "Temps de recharge en chiffres", "La recharge globale n'est jamais comptée.", true), case("lamePortee", "Raccourci rouge hors de portée", nil, true), case("lameEclat", "Éclairage à l'appui", nil, true), case("lameVie", "Traits de vie et de mana sous les lames", nil, true),
@@ -94,7 +94,7 @@ function B.Catalogue()
     choix("cadreValeurs", "Vie et ressource", nil, { { "tout", "3400 / 5000" }, { "actuel", "3400" }, { "aucun", "Aucun" } }, true), choix("cadreNombres", "Écriture", "Abrégés : 3,4 k.", { { "entiers", "Entiers" }, { "courts", "Abrégés" } }, true),
     case("cadrePct", "Pourcentage de vie"), case("cadreNiveau", "Niveau"), case("cadreBouclier", "Montant du bouclier", "Affiché à l'intérieur de la barre, à l'opposé de la vie."), case("cadreClasse", "Joueurs en couleur de classe", nil, true),
     titre("Effets"),
-    case("cadreBuffs", "Améliorations"), curseur("cadreTailleBuffs", "Taille des améliorations", nil, 20, 48, 1, "px"), case("cadreDebuffs", "Effets négatifs"), curseur("cadreTailleDebuffs", "Taille des effets négatifs", nil, 20, 48, 1, "px"), case("cadreDurees", "Durée sur les icônes"),
+    case("cadreBuffs", "Améliorations"), curseur("cadreTailleBuffs", "Taille des améliorations", nil, 20, 48, 1, "px"), case("cadreDebuffs", "Effets négatifs"), choix("cadreAutres", "Effets des autres joueurs sur la cible", "Au survol : seuls ceux du joueur restent affichés.", { { "survol", "Au survol" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }), curseur("cadreTailleDebuffs", "Taille des effets négatifs", nil, 20, 48, 1, "px"), case("cadreDurees", "Durée sur les icônes"),
     titre("Incantations et repères"),
     case("cadreIncante", "Incantation du joueur", "Désactivée : la barre du jeu revient."), case("cadreSortCible", "Incantation de la cible"), case("cadreVise", "Cible de la cible"), case("cadreChevron", "Chevron au-dessus de la cible", nil, true), case("cadreDanger", "Bords rouges quand la vie est critique") })
   page("Combat", "groupe", "Groupe et raid", "users", "Les cadres des alliés, du familier et du focus.", {
@@ -190,9 +190,18 @@ B.DISPOSITIONS = {
   { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
+-- La disposition remplacée est gardée, places choisies à la main comprises : un clic la rend.
+function B.RetourDisposition()
+  local a, p = B.dispoAvant, B.profil
+  if not a or InCombatLockdown() then return end
+  B.dispoAvant = { places = p.places, echelles = p.echelles, disposition = p.disposition }
+  p.places, p.echelles, p.disposition = a.places, a.echelles, a.disposition
+  B.Echelles()
+end
 function B.PoseDisposition(d)
   if InCombatLockdown() then return end
   local p, e = B.profil, {}
+  B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
   p.places = {}
   for k, v in pairs(d.places) do p.places[k] = { v[1], v[2] } end
   for k, v in pairs(d.echelles) do e[k] = v end
@@ -244,6 +253,8 @@ local function controle(k, v)
   if t == "echelles" then return cle:find("^%w+$") and nombre(v, .5, 2) or nil end
   if k == "theme" then return parmi(v, B.THEMES) end
   if k == "disposition" then return parmi(v, B.DISPOSITIONS) end
+  if k == "sacsVue" then return parmi(v, { { "liste" } }) end
+  if k == "talentsVue" then return parmi(v, { { "trois" } }) end
   if k == "carteFormat" then return parmi(v, { { "petite" }, { "grande" } }) end
   if k == "compteurMode" then return type(v) == "string" and v:find("^%a+$") and v or nil end
   if k == "carteZoomPetit" or k == "carteZoomGrand" then return nombre(v, 1, 200) end

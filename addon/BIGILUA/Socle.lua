@@ -145,17 +145,17 @@ B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chi
 B.DEFAUTS = {
   roue = "T", anims = true, habillage = true, fenetres = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
   -- Lames
-  lameCible = true, lameAttente = 4, lameLarge = 42, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
+  lameCible = true, lameAttente = 4, lameLarge = 52, lamePleine = 66, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
   -- Joueur et cible
   cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
-  cadreBuffs = true, cadreDebuffs = true, cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
+  cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
   -- Groupe et raid
-  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 5, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
+  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 3, groupeBuffs = 3, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
   raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 6, plaqueBuffs = 4, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
   -- Compteur, discussion, suivi, annonces
-  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .5, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
+  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .8, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette
@@ -164,11 +164,11 @@ B.DEFAUTS = {
   contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }
 -- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
-local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true }
+local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true }
 local TABLES = { places = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
 B.LIBRES, B.TABLES = LIBRES, TABLES
 -- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
-local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string",
+local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
   places = "table", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
 local function saine(k, v)
   if TABLES[k] then

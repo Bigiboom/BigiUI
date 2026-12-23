@@ -158,7 +158,7 @@ def visage(i, w, h):
     return np.asarray(ImageOps.fit(Image.open(visages()[i]).convert("RGB"), (w, h), Image.LANCZOS), np.float32) / 255, np.ones((h, w), np.float32)
 @lru_cache(4)
 def decor(e, public):
-    im = Image.open(P / "maquettes/decor/decor.jpg").convert("RGB").resize((round(W * e), round(H * e)), Image.LANCZOS)
+    im = Image.open(os.environ.get("BIGILUA_DECOR") or P / "maquettes/decor/decor.jpg").convert("RGB").resize((round(W * e), round(H * e)), Image.LANCZOS)
     a = np.asarray(im, np.float32)
     if public: a = cv2.GaussianBlur(a, (0, 0), 8 * e) * .9
     return a

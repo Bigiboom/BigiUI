@@ -391,7 +391,9 @@ function speciales.dispositions(p)
     b.disposition = d.cle
     rafraichir[#rafraichir + 1] = function() local la = (B.db.disposition or "centre") == d.cle fond:SetVertexColor(la and B.GLACE[1] or .7, la and B.GLACE[2] or .82, la and B.GLACE[3] or .9, la and .26 or .07) if la then n:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else n:SetTextColor(1, 1, 1) end end
   end
-  local t = texte(p, 15, 12, -474, "Une disposition remplace les places choisies à la main. Elle s'applique aussitôt.", true) t:SetWidth(820) t:SetSpacing(4)
+  local t = texte(p, 15, 12, -474, "Une disposition remplace les places choisies à la main. Elle s'applique aussitôt.", true) t:SetWidth(560) t:SetSpacing(4)
+  local retour = bouton(p, 236, 34, "Reprendre la précédente", function() B.RetourDisposition() change() end) retour:SetPoint("TOPLEFT", 610, -466)
+  rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) end
   return 510
 end
 function speciales.touches(p)

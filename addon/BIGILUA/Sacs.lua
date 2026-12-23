@@ -3,6 +3,10 @@ local _, B = ...
 -- Les tuiles viennent du modèle officiel : utiliser, vendre, déposer marche aussi en combat.
 local LT, HT, PAS, RANG, COL, LARGEUR = 50, 50, 58, 58, 9, 540
 local FAMILLES = { "Équipement", "Consommables", "Quête", "Matériaux", "Divers", "À vendre", "Clés" }
+-- Filtres rapides. Chacun reçoit la famille, le sac, la place et l'objet.
+local FILTRES = { { "Tout" }, { "Équipable", function(k, _, _, o) return k == 1 and C_Item.IsUsableItem(o.itemID) and true or false end }, { "Quête", function(k) return k == 3 end }, { "Récents", function(_, s, i) return C_NewItems.IsNewItem(s, i) end }, { "À vendre", function(k) return k == 6 end } }
+local LL, HL = 262, 32 -- une ligne de la vue en liste
+local rapide = 1
 local f, parents, cases, bandes, filtre, connus, ordre, refaire = nil, {}, {}, {}, "", nil, nil, 0
 
 local function case(sac, i)
@@ -22,6 +26,8 @@ local function case(sac, i)
   if b.GetNormalTexture and b:GetNormalTexture() then b:GetNormalTexture():SetAlpha(0) end
   b.vue = B.Case(b, LT)
   b.vue:SetPoint("CENTER")
+  b.titre_ = B.Texte(b, 15, "LEFT") b.titre_:SetPoint("LEFT", 44, 0) b.titre_:SetSize(LL - 78, 19) b.titre_:SetWordWrap(false) b.titre_:Hide()
+  b.combien = B.Texte(b, 15, "RIGHT", "SemiBold") b.combien:SetPoint("RIGHT", -8, 0) b.combien:SetTextColor(.82, .88, .91) b.combien:Hide()
   -- Fond neutre et trait de rareté.
   b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil) b.vue.calme = .34
   b.trait = B.Bord(b.vue, 8, .82, .94, 1, 1) b.trait:SetAlpha(0)
@@ -29,9 +35,10 @@ local function case(sac, i)
   b.neuf = B.Carte(b.vue, 8, 1, 1, 1, 1, "OVERLAY", 4) b.neuf:SetAlpha(0)
   b.libre = B.Texte(b.vue, 14, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
   -- La tuile se soulève sous la souris.
-  local function leve(_, v) b.vue:SetPoint("CENTER", 0, 5 * v) b.vue:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.vue.Eveil(v) end
+  local function leve(_, v) if b.enListe then local e = .58 * (1 + .08 * v) b.vue:SetScale(e) b.vue:SetPoint("CENTER", b, "LEFT", 21 / e, 0) else b.vue:SetScale(1 + .13 * v) b.vue:SetPoint("CENTER", 0, 5 * v) end b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.vue.Eveil(v) end
   b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle]) end)
   b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) B.Jumeaux() end)
+  b.Leve = leve
   function b.Entre(_, v) b.oe = v b:SetAlpha(v * (b.op or 1)) if b.bx then b:SetPoint("TOPLEFT", f.corps, "TOPLEFT", b.bx + 60 * (1 - v), b.by) end end
   cases[cle] = b
   return b
@@ -61,6 +68,8 @@ B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsM
 local function brille(b) B.Tween(b.vue, "m_n", .9, 0, .9, function(_, v) b.neuf:SetAlpha(v) b.halo:SetAlpha(v) end) end
 local function maj(_, neuf)
   local vues, libres, total, vide = {}, 0, 0, nil
+  local liste, garde_ = B.db.sacsVue == "liste", FILTRES[rapide][2]
+  local colonnes, pasX, pasY = liste and 2 or COL, liste and LL + 4 or PAS, liste and HL + 2 or RANG
   -- Tant que les sacs sont ouverts, chaque objet garde sa place : vendre vite ne fait jamais glisser le suivant sous la souris.
   local garde = ordre and not neuf and GetTime() > refaire
   local rangees, places = {}, {}
@@ -75,23 +84,28 @@ local function maj(_, neuf)
       local o = C_Container.GetContainerItemInfo(s, i)
       total = total + 1
       local x = places[s * 1000 + i]
-      if x then x[3] = o elseif o then local r = rangees[famille(s, i, o)] r[#r + 1] = { s, i, o } else vide = vide or { s, i } end
+      if x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if not garde_ or garde_(k, s, i, o) then r[#r + 1] = { s, i, o } end else vide = vide or { s, i } end
       if not o then libres = libres + 1 end
     end
   end
   local k = Enum.BagIndex.Keyring
-  if C_ActionBar.ShouldShowKeyring() then for i = 1, C_Container.GetContainerNumSlots(k) do local o = C_Container.GetContainerItemInfo(k, i) local x = places[k * 1000 + i] if x then x[3] = o elseif o then rangees[7][#rangees[7] + 1] = { k, i, o } end end end
+  if C_ActionBar.ShouldShowKeyring() then for i = 1, C_Container.GetContainerNumSlots(k) do local o = C_Container.GetContainerItemInfo(k, i) local x = places[k * 1000 + i] if x then x[3] = o elseif o and not garde_ then rangees[7][#rangees[7] + 1] = { k, i, o } end end end
   local y, rang = 0, 0
   local function pose(b, n, haut)
-    local l, c = math.floor((n - 1) / COL), (n - 1) % COL
-    b.bx, b.by = c * PAS + 12, -haut - l * RANG
+    local l, c = math.floor((n - 1) / colonnes), (n - 1) % colonnes
+    b.bx, b.by = c * pasX + (liste and 6 or 12), -haut - l * pasY
+    if b.enListe ~= liste then
+      b.enListe = liste
+      if not InCombatLockdown() then b:SetSize(liste and LL or PAS, liste and HL or HT) end
+      b.titre_:SetShown(liste) b.combien:SetShown(liste) b.Leve(nil, 0)
+    end
     vues[b] = true
     b:ClearAllPoints()
     if neuf then B.Tween(b, "m_e", 0, 1, .16, b.Entre, rang * .01) b.Entre(nil, 0) else b.Entre(nil, 1) end
     b:Show()
   end
   -- La première place libre reste visible : c'est là qu'on dépose.
-  if vide then local d = 5 for i = 5, 1, -1 do if #rangees[i] > 0 then d = i break end end rangees[d].vide = vide end
+  if vide and not garde_ then local d = 5 for i = 5, 1, -1 do if #rangees[i] > 0 then d = i break end end rangees[d].vide = vide end
   for i, r in ipairs(rangees) do
     if #r > 0 or r.vide then
       -- Le plus rare d'abord, puis par nom : l'ordre ne bouge pas quand un objet part.
@@ -109,11 +123,15 @@ local function maj(_, neuf)
         b.libre:SetText("")
         local cle = x[1] * 1000 + x[2]
         if o then
-          b.vue.Met(o.iconFileID, o.quality, o.stackCount)
+          b.vue.Met(o.iconFileID, o.quality, not liste and o.stackCount or nil)
+          if liste then
+            b.titre_:SetText(o.itemName or C_Item.GetItemNameByID(o.itemID) or "") b.titre_:SetTextColor(B.Qualite(o.quality or 1))
+            b.combien:SetText((o.stackCount or 1) > 1 and o.stackCount or "")
+          end
           b.vue.eteint = o.isLocked b.vue.Eveil(b:IsMouseOver() and 1 or 0)
           connus[cle] = o.itemID
           if avant and avant[cle] ~= o.itemID then brille(b) end
-        else b.vue.Met(nil) b.op = b.op * .5 end
+        else b.vue.Met(nil) b.titre_:SetText("") b.combien:SetText("") b.op = b.op * .5 end
         if b.Cooldown then local d, t2, a = C_Container.GetContainerItemCooldown(x[1], x[2]) CooldownFrame_Set(b.Cooldown, d, t2, a) end
       end
       local n = #r
@@ -122,14 +140,16 @@ local function maj(_, neuf)
         local b = case(r.vide[1], r.vide[2])
         b.op = filtre == "" and 1 or .13
         pose(b, n, y)
-        b.vue.Met(nil) b.libre:SetText(libres .. "\nlibres")
+        b.vue.Met(nil) b.libre:SetText(liste and "" or libres .. "\nlibres") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres)
         if b.Cooldown then b.Cooldown:Hide() end
       end
-      y = y + math.ceil(n / COL) * RANG + 9
+      y = y + math.ceil(n / colonnes) * pasY + 9
       rang = rang + 1
     end
   end
   ordre = rangees
+  local rien = y == 0
+  f.rien:SetShown(rien) if rien then y = 60 end
   for _, b in pairs(cases) do if not vues[b] then b:Hide() end end
   for _, b in pairs(bandes) do if not vues[b] then b:Hide() end end
   f.place:SetText(libres .. (libres > 1 and " places libres" or " place libre"))
@@ -138,7 +158,7 @@ local function maj(_, neuf)
   local plein = total - libres
   B.Tween(f.jauge, "m_v", neuf and 0 or f.jauge.m_v or plein, plein, .4, function(_, v) f.jauge:SetValue(v) end)
   f.or_:SetText(B.Argent(GetMoney()))
-  local h = 104 + y + 34
+  local h = 142 + y + 34
   f:SetHeight(h)
   f:GetParent():SetHeight(h)
   -- Beaucoup d'objets : tout rétrécit plutôt que de sortir de l'écran.
@@ -150,12 +170,19 @@ B.ModuleFenetre("sacs", function()
   f = B.Fen({ cle = "sacs", titre = "Sacs", l = LARGEUR, h = 400, point = "BOTTOMRIGHT", x = -30, y = 84, maj = B.Garde("sacs", maj),
     evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() local p = B.fenetres.perso if p then p.Rafraichit() end end,
-    ferme = function() connus, ordre = nil, nil local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
-  f.corps = CreateFrame("Frame", nil, f) f.corps:SetPoint("TOPLEFT", 0, -104) f.corps:SetSize(LARGEUR, 10)
+    ferme = function() connus, ordre = nil, nil rapide = 1 f.filtres.Va(1, true) local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
+  f.corps = CreateFrame("Frame", nil, f) f.corps:SetPoint("TOPLEFT", 0, -142) f.corps:SetSize(LARGEUR, 10)
   f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
-  B.Recherche(f, 330, function(t) filtre = t f.Rafraichit() end):SetPoint("TOPLEFT", 2, -56)
+  B.Recherche(f, 280, function(t) filtre = t f.Rafraichit() end):SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)
+  -- Icônes ou liste avec les noms, au choix.
+  local vue_ vue_ = B.Bouton(f, 100, 32, "", function() if InCombatLockdown() then return end B.db.sacsVue = B.db.sacsVue ~= "liste" and "liste" or nil ordre = nil vue_.Nomme() f.Rafraichit() end)
+  vue_:SetPoint("TOPRIGHT", -120, -56) f.bvue = vue_
+  function vue_.Nomme() vue_.t:SetText(B.db.sacsVue == "liste" and "Icônes" or "Liste") end vue_.Nomme()
+  local noms = {} for i, x in ipairs(FILTRES) do noms[i] = x[1] end
+  f.filtres = B.Segments(f, noms, function(i) rapide = i ordre = nil f.Rafraichit() end, 15) f.filtres:SetPoint("TOPLEFT", 2, -100) f.filtres.Va(1, true)
+  f.rien = B.Texte(f.corps, 17, "CENTER") f.rien:SetPoint("TOP", 0, -20) f.rien:SetText("Aucun objet ici.") f.rien:SetTextColor(.7, .77, .82) f.rien:Hide()
   f.or_ = B.Texte(f, 20, "RIGHT", "SemiBold") f.or_:SetPoint("BOTTOMRIGHT", -6, 0)
   -- Les sacs du jeu continuent de s'ouvrir et de se fermer, sans se voir. La carte suit leur état.
   local jeu = { ContainerFrameCombinedBags }

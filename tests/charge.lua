@@ -17,3 +17,5 @@ function VIDE()
   C_Container.GetContainerNumFreeSlots = function() return 16 end
   for _, t in ipairs({ RECETTES, GR, MONT, VENTE, COURRIER, QUETES, BN }) do for k in pairs(t) do t[k] = nil end end
 end
+C_NewItems = { IsNewItem = function(s, i) return s == 0 and i < 4 end, RemoveNewItem = function() end }
+C_Item.IsUsableItem = C_Item.IsUsableItem or function(id) return id % 2 == 0, false end

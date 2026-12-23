@@ -187,6 +187,11 @@ B.ModuleFenetre("talents", function()
   local montre
   local function lieu(i) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.Fond(e, 0, c, true) end
   local f, noeuds, traits, courants, groupe = nil, {}, {}, {}, 1
+  -- Un arbre en grand, avec le nom de chaque talent ; les deux autres en résumé. La vue des trois arbres reste au choix.
+  local ouvertA, GRAND, PETIT = 1, 538, 118
+  local function trois() return B.db.talentsVue == "trois" end
+  local function haut(i) return trois() and HAUT or i == ouvertA and GRAND or PETIT end
+  local function sommet(i) local y = 0 for k = 1, i - 1 do y = y + haut(k) end return y end
   local config, neuve
   local function definition(n)
     local e = n.activeEntry and n.activeEntry.entryID or n.nextEntry and n.nextEntry.entryID or n.entryIDs[1]
@@ -231,13 +236,21 @@ B.ModuleFenetre("talents", function()
     b.tour = B.Lumiere(b.c, "orbitefuite", 62, 62, G, 1, "OVERLAY", 2) b.tour:SetPoint("CENTER") b.tour:SetAlpha(0)
     b.onde = B.Lumiere(b.c, "orbite", 50, 50, G, 1, "OVERLAY", 3) b.onde:SetPoint("CENTER") b.onde:SetAlpha(0)
     b.t = B.Texte(b.c, 15, "CENTER", "SemiBold") b.t:SetPoint("LEFT", b.c, "CENTER", 30, 0) b.t:SetSize(36, 20)
+    b.nom_ = B.Texte(b.c, 14, "CENTER") b.nom_:SetPoint("TOP", b.c, "BOTTOM", 0, -3) b.nom_:SetSize(170, 18) b.nom_:SetWordWrap(false)
     b.verrou = B.Image(b.c, "cadenas", 17, "OVERLAY") b.verrou:SetPoint("CENTER", 15, 15) b.verrou:SetVertexColor(.8, .86, .9)
     -- Un point posé mais pas encore validé garde un anneau doré.
     b.neuf = B.Lumiere(b.c, "orbite", 60, 60, B.OR, 1, "OVERLAY", 4) b.neuf:SetPoint("CENTER") b.neuf:Hide()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local function taille(_, v) b.c:SetScale((b.gros or 1) * (1 + .2 * v)) b.tour:SetAlpha(math.max(0, math.min(1, v))) end
-    b:SetScript("OnEnter", function() b.vise = true b:SetFrameLevel(f.arbre:GetFrameLevel() + 9) B.Ressort(b, "m_z", 1, taille, 420, 18) chemin(b) bulle(b) end)
-    b:SetScript("OnLeave", function() b.vise = false b:SetFrameLevel(f.arbre:GetFrameLevel() + 4) B.Ressort(b, "m_z", 0, taille, 300, 24) chemin() GameTooltip:SetMinimumWidth(0) GameTooltip:Hide() end)
+    b:SetScript("OnEnter", function() b.vise = true b:SetFrameLevel(f.arbre:GetFrameLevel() + 9) B.Ressort(b, "m_z", 1, taille, 420, 18) chemin(b) bulle(b) b.Nomme(true) end)
+    -- Au survol, la condition qui manque remplace le nom : il est déjà écrit en tête de l'infobulle.
+    function b.Nomme(v)
+      local n = b.n
+      local manque = v and not (n.currentRank > 0) and (not n.meetsEdgeRequirements and "Talent relié à prendre" or not n.isAvailable and b.seuil) or nil
+      b.nom_:SetSize(manque and 260 or 170, 18) b.nom_:SetText(manque or b.nomme_ or "")
+      if manque then b.nom_:SetTextColor(1, .6, .5) elseif b.clair then b.nom_:SetTextColor(.92, .95, .97) else b.nom_:SetTextColor(.62, .69, .74) end
+    end
+    b:SetScript("OnLeave", function() b.vise = false b:SetFrameLevel(f.arbre:GetFrameLevel() + 4) B.Ressort(b, "m_z", 0, taille, 300, 24) chemin() b.Nomme() GameTooltip:SetMinimumWidth(0) GameTooltip:Hide() end)
     function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("CENTER", f.arbre, "TOPLEFT", b.px + 46 * (1 - v), -b.py) end
     b:SetScript("OnClick", B.Garde("talent", function(_, bouton)
       if not permis() then return end
@@ -246,7 +259,7 @@ B.ModuleFenetre("talents", function()
       elseif n.canPurchaseRank then if #n.entryIDs > 1 and not n.activeEntry then fait = C_Traits.SetSelection(config, n.ID, n.entryIDs[1]) else fait = C_Traits.PurchaseRank(config, n.ID) end end
       if fait then
         -- Une onde part du talent.
-        for i, t in ipairs(courants) do if b.py > (i - 1) * HAUT and b.py <= i * HAUT then lieu(i, 0) B.Tween(t, "m_b", 1, 0, 1.1, function(_, v) t.brume:SetAlpha(.15 + .5 * v) end) end end
+        for i, t in ipairs(courants) do if b.rangee == i then lieu(i, 0) B.Tween(t, "m_b", 1, 0, 1.1, function(_, v) t.brume:SetAlpha(.15 + .5 * v) end) end end
         B.Tween(b, "m_e", 0, 1, .24, function(_, v) b.onde:SetSize(50 + 22 * v, 50 + 22 * v) b.onde:SetAlpha((1 - v) * (bouton == "RightButton" and .4 or 1)) b.i:SetScale(1 - .1 * math.sin(math.min(1, v * 1.5) * math.pi)) end)
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) f.Rafraichit() bulle(b)
       end
@@ -272,7 +285,18 @@ B.ModuleFenetre("talents", function()
     local nomme = CreateFrame("Button", nil, t) nomme:SetPoint("LEFT", 100, 0) nomme:SetSize(180, 130)
     nomme:SetScript("OnEnter", function() B.Anime(t, "m_n", 1, 14, function(_, v) t.brume:SetAlpha(.15 + .3 * v) end) end)
     nomme:SetScript("OnLeave", function() B.Anime(t, "m_n", 0, 8, function(_, v) t.brume:SetAlpha(.15 + .3 * v) end) end)
-    nomme:SetScript("OnClick", function() lieu(i) end) t.nomme = nomme
+    nomme:SetScript("OnClick", function() lieu(i) if not trois() and ouvertA ~= i then ouvertA = i GameTooltip:Hide() maj(nil, true) end end) t.nomme = nomme
+    -- La hauteur de chaque bande suit la vue choisie.
+    function t.Cale()
+      local h, petit = haut(i), not trois() and i ~= ouvertA
+      t.y = -YN - sommet(i) t:SetHeight(h) f.sale = true
+      for _, x in ipairs({ terre, t.ouvert, t.bord }) do x:SetHeight(h - 18) end
+      for _, x in ipairs(t.filets) do x:SetHeight(h - 18) end
+      t.petit = petit nomme:SetSize(petit and 1560 or 180, petit and h - 18 or 130)
+      t.n:SetPoint("LEFT", 118, petit and 16 or 44) t.t:SetPoint("LEFT", 122, petit and -30 or -10)
+      t.aide:SetShown(petit) t.manque:SetAlpha(petit and 0 or 1) t.ouvert:SetAlpha(petit and .35 or 1) t.bord:SetAlpha(petit and 0 or 1)
+    end
+    t.aide = B.Texte(t, 15, "RIGHT") t.aide:SetPoint("RIGHT", t, "LEFT", X0 + LARGE + 60, 0) t.aide:SetText("Ouvrir cet arbre") t.aide:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)
     t.brume = B.Lumiere(t, "lueur", 1500, 400, t.c, .15, "BACKGROUND") t.brume:SetPoint("CENTER", t, "LEFT", 420, 0)
     t.n = B.Texte(t, 74, "LEFT", "Light") t.n:SetPoint("LEFT", 118, 44) t.n:SetTextColor(t.c[1], t.c[2], t.c[3])
     t.t = B.Texte(t, 20, "LEFT") t.t:SetPoint("LEFT", 122, -10) t.t:SetTextColor(.82, .87, .9)
@@ -303,12 +327,18 @@ B.ModuleFenetre("talents", function()
     for k, y in ipairs(etages) do vus[y] = k end
     local ouverts, attend = {}, {}
     for _, id in ipairs(C_Traits.GetStagedChanges and C_Traits.ConfigHasStagedChanges(config) and C_Traits.GetStagedChanges(config) or {}) do attend[id] = true end
+    local resume = {}
     for i, n in ipairs(l) do
       local b, g = noeud(i), de(n) or { n.posX, n.posX + 1, 1 }
+      local A, large = g[3], not trois() and g[3] == ouvertA
       local c = COULEURS[(g[3] - 1) % 3 + 1]
       local colonne = (n.posX - g[1]) / math.max(1, g[2] - g[1]) - .5
-      local y = (g[3] - .5) * HAUT + colonne * (HAUT - 84)
+      local y = sommet(A) + haut(A) * .5 + colonne * (haut(A) - (large and 150 or 84)) - (large and 10 or 0)
       local x = X0 + 30 + (n.posY - y0) / math.max(1, y1 - y0) * (LARGE - 60)
+      -- Un arbre résumé n'aligne que les talents pris.
+      local efface = not trois() and not large and (n.currentRank == 0 or (resume[A] or 0) > 10)
+      if not trois() and not large and not efface then resume[A] = (resume[A] or 0) + 1 x, y = X0 - 20 + (resume[A] - 1) * 98, sommet(A) + haut(A) * .5 end
+      b.efface = efface
       b.n, b.px, b.py, b.rangee, pose[n.ID] = n, x, y, g[3], b
       local nom = arbres[g[3]] and arbres[g[3]].displayName b.seuil = nom and "Demande " .. (vus[n.posY] - 1) * 5 .. " points en " .. nom .. "."
       b:ClearAllPoints()
@@ -330,14 +360,16 @@ B.ModuleFenetre("talents", function()
       if plein then b.t:SetTextColor(c[1], c[2], c[3]) elseif ouvert then b.t:SetTextColor(.92, .95, .97) else b.t:SetTextColor(.7, .77, .81) end
       b.t:SetAlpha(ouvert and 1 or .6)
       b.neuf:SetShown(attend[n.ID] or false)
-      b.gros = n.maxRanks == 1 and 1.24 or 1.08 b.c:SetScale(b.gros)
-      b:Show()
+      b.nomme_, b.clair = d and (d.overrideName or d.spellID and C_Spell.GetSpellName(d.spellID)) or "", ouvert
+      b.nom_:SetShown(large) b.Nomme(b.vise)
+      b.gros = (n.maxRanks == 1 and 1.24 or 1.08) * (large and 1.12 or trois() and 1 or .9) b.c:SetScale(b.gros)
+      b:SetShown(not efface)
     end
     for i = #l + 1, #noeuds do noeuds[i]:Hide() end
     local k = 0
     for _, n in ipairs(l) do for _, e in ipairs(n.visibleEdges) do
       local a, b = pose[n.ID], pose[e.targetNode]
-      if a and b then
+      if a and b and not a.efface and not b.efface and (trois() or a.rangee == ouvertA) then
         k = k + 1
         local t = traits[k]
         if not t then t = { l = {}, x = {}, y = {}, g = B.Lumiere(f.arbre, "point", 26, 26, G, 1, "BORDER"), f = B.Image(f.arbre, "fleche", 17, "BORDER") } for q = 1, 3 do t.l[q] = f.arbre:CreateLine(nil, "BACKGROUND", nil, 1) end traits[k] = t end
@@ -348,7 +380,7 @@ B.ModuleFenetre("talents", function()
         -- Il part après le rang et s'arrête en pointe au bord du talent qu'il ouvre.
         local meme = vus[n.posY] == vus[b.n.posY]
         local ax, bx = meme and a.px or a.px + 82, meme and b.px or b.px - 38
-        local ay, by = meme and a.py + (b.py > a.py and 26 or -26) or a.py, meme and b.py + (b.py > a.py and -34 or 34) or b.py
+        local ay, by = meme and a.py + (b.py > a.py and (trois() and 26 or 56) or -30) or a.py, meme and b.py + (b.py > a.py and -34 or 34) or b.py
         local pli = bx - 34
         X[1], Y[1], X[4], Y[4] = ax, ay, bx, by
         X[3], Y[3], X[2], Y[2] = droit and bx or pli, droit and by or b.py, droit and ax or pli, droit and ay or a.py
@@ -371,6 +403,7 @@ B.ModuleFenetre("talents", function()
     for _, g in ipairs(#ids > 0 and C_Traits.GetGroupCurrencyInfo(config, ids) or {}) do depense[g.traitNodeGroupID] = g.currencyInfos[1] and g.currencyInfos[1].spent or 0 end
     for i, a in ipairs(arbres) do
       local t, n = courant(i), depense[a.groupID] or 0
+      t.Cale()
       t.t:SetText(a.displayName) t.n:SetText(n)
       -- Limite des étages accessibles. Un étage demande cinq points de plus que le précédent.
       local e, pas = math.max(1, ouverts[i] or 1), (LARGE - 60) / math.max(1, #etages - 1)
@@ -399,7 +432,7 @@ B.ModuleFenetre("talents", function()
     f.activer:SetShown(groupe ~= C_SpecializationInfo.GetActiveSpecGroup())
     f.segments:SetShown((GetNumSpecGroups() or 1) > 1)
   end
-  f = B.Fen({ cle = "talents", titre = "Talents", scene = "plein", ouvre = function() montre = B.MaSpe() groupe = C_SpecializationInfo.GetActiveSpecGroup() or 1 f.segments.Va(groupe, true) end, maj = B.Garde("talents", maj),
+  f = B.Fen({ cle = "talents", titre = "Talents", scene = "plein", ouvre = function() montre = B.MaSpe() ouvertA = montre or 1 groupe = C_SpecializationInfo.GetActiveSpecGroup() or 1 f.segments.Va(groupe, true) end, maj = B.Garde("talents", maj),
     evs = { "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED" } })
   local bs = f.Bloc(500, 40, "TOPLEFT", 122, -178, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Principale", "Secondaire" }, function(i) groupe = i maj(nil, true) end)
@@ -407,6 +440,8 @@ B.ModuleFenetre("talents", function()
   f.activer = B.Bouton(bs, 170, 34, "Activer celle-ci", function() if not InCombatLockdown() then C_SpecializationInfo.SetActiveSpecGroup(groupe) end end, true) f.activer:SetPoint("LEFT", f.segments, "RIGHT", 40, 0)
   f.arbre = f.Bloc(1700, 780, "TOPLEFT", 0, -YN, { duree = .2, prof = -7 })
   f.paliers = {}
+  local bvue bvue = B.Bouton(bs, 170, 34, "", function() B.db.talentsVue = not trois() and "trois" or nil bvue.Nomme() maj(nil, true) end) bvue:SetPoint("TOPLEFT", 1448, 46)
+  function bvue.Nomme() bvue.t:SetText(trois() and "Un arbre en grand" or "Les trois arbres") end bvue.Nomme()
   -- Décor assombri.
   B.Nuit(f, 1760, 960, 200, -130, .5)
   -- Les liens passent devant les territoires.
