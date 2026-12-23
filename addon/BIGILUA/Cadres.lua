@@ -167,7 +167,11 @@ local function energie(c)
   c.vide = type == "MANA" and blesse(v, m)
   c.energie:SetMinMaxValues(0, m)
   c.energie:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
-  chiffres(c.pe, v, m)
+  -- Maximum caché par le jeu : le texte se vide de lui-même quand il vaut zéro, un monstre sans mana n'affiche plus « 0 / 0 ».
+  local S = C_StringUtil
+  if connu(m) or B.db.cadreValeurs == "aucun" then chiffres(c.pe, v, m)
+  elseif B.db.cadreValeurs == "actuel" then c.pe:SetText(S.TruncateWhenZero(v))
+  else c.pe:SetText(S.WrapString(S.TruncateWhenZero(m), S.WrapString(" / ", S.RoundToNearestString(v)))) end
 end
 local MANA = { .15, .34, .64 }
 B.MANA = MANA
@@ -196,7 +200,9 @@ local function identite(c)
   local nom = UnitName(u)
   c.nom:SetText(nom)
   -- Un nom long passe en plus petit avant d'être coupé.
-  if connu(nom) then c.nom:SetFont(u == "target" and B.POLICE:gsub("Medium", "SemiBold") or B.POLICE, ((#nom > 24 and 15 or #nom > 18 and 17 or 19) + (u == "target" and 3 or 0)) * B.CORPS, B.CONTOURJEU) end
+  -- Nom caché par le jeu : longueur inconnue, taille intermédiaire.
+  local n_ = connu(nom) and #nom or 20
+  c.nom:SetFont(u == "target" and B.POLICE:gsub("Medium", "SemiBold") or B.POLICE, ((n_ > 24 and 15 or n_ > 16 and 17 or 19) + (u == "target" and n_ <= 16 and 3 or 0)) * B.CORPS, B.CONTOURJEU)
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.rang_ = (n < 0 and "??" or n) .. (t and " " .. t or "")
   statut(c)
@@ -287,7 +293,7 @@ local function cadre(vue, sec, unite, cote)
   c.trait = B.Lamelle(p, 1, 1, 1, 1, "ARTWORK")
   c.nom = B.Texte(c, lui and 19 or 18, dehors, lui and "SemiBold" or nil)
   c.nom:SetPoint(dehors, p, dedans, sens * 8, 0)
-  c.nom:SetSize(math.max(120, L - 88), lui and 27 or 23)
+  c.nom:SetSize(math.max(110, L - 104), lui and 27 or 23)
   c.nom:SetWordWrap(false)
   c.niveau = B.Texte(c, 15, dehors)
   c.niveau:SetPoint(dehors, c.nom, dehors, 0, lui and 23 or 21)

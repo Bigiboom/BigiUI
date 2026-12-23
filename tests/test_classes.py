@@ -60,6 +60,7 @@ if __name__ == "__main__":
         ok("effacée hors combat", x("COMBATTRE(false) AVANCE(3) return VU() < .02 or VU()"))
         if c == "DRUID": ok("en ours : mana sans points", x("RESSOURCE = { 1, 'RAGE' } EV('UNIT_DISPLAYPOWER', 'player') COMBATTRE(true) return VU() < .02 or VU()"))
     else: ok("pas de points de combo", x("return BIGILUACombo == nil"))
+    ok("cible sans mana : pas de « 0 / 0 »", x("local p, m = UnitPower, UnitPowerMax UnitPower = function(u, t) if u == 'target' then return secret(0) end return p(u, t) end UnitPowerMax = function(u, t) if u == 'target' then return secret(0) end return m(u, t) end COMBATTRE(true) local t for _, f in ipairs(CADRES) do if f.unite == 'target' and f.pe then t = f.pe.texte end end UnitPower, UnitPowerMax = p, function(u, t) return secret(m(u, t)) end EV('UNIT_MAXPOWER', 'player') EV('UNIT_POWER_UPDATE', 'player') local v = MOI().pe.texte UnitPowerMax = m return t == '' and v == '70 / 100' or tostring(t) .. ' ' .. tostring(v)"))
     if c == "SHAMAN":
         ok("barre de totems au-dessus des lames", x("local f = MultiCastActionBarFrame if f.parent ~= BIGILUATotems then return 'non placée' end local _, b, _, t = RECT(f) return b >= 128 and t <= 180 or b .. ' ' .. t"))
         ok("remise en place par le jeu en combat : corrigée après", x("local f = MultiCastActionBarFrame f.parent = UIParent EV('EDIT_MODE_LAYOUTS_UPDATED') local a = f.parent == UIParent COMBATTRE(false) return a and f.parent == BIGILUATotems"))

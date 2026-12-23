@@ -263,7 +263,7 @@ AnchorUtil, AuraContainerSortMethod, AuraContainerSortDirection = { FlowLayoutAx
 AuraContainerItemEnchantmentSlot, CustomAuraContainerItemEnchantmentPlacement = { MainHand = 1, OffHand = 2 }, { BeforeAuraGroups = 1 }
 function M:SetFontString(t) self.sortie = t t.lien = self end function M:SetDuration(d) self.t0, self.quoi = T, d if self.sortie then self.sortie.texte = '2.4' end end
 C_DurationUtil = { CreateDurationTextBinding = function() return nouveau("Lien") end } C_AddOns = C_AddOns or {} C_AddOns.GetAddOnMetadata = function() return 'test' end
-C_StringUtil = { TruncateWhenZero = function(v) local x = clair(v) return secret(x == 0 and '' or tostring(math.floor(x))) end, WrapString = function(v, p) local x = clair(v) return secret(x == '' and '' or p .. x) end, CreateSecondsFormatter = function() return nouveau("Format") end }
+C_StringUtil = { TruncateWhenZero = function(v) local x = clair(v) return secret(x == 0 and '' or tostring(math.floor(x))) end, WrapString = function(v, p) local x = clair(v) return secret(x == '' and '' or clair(p) .. x) end, RoundToNearestString = function(v) return secret(tostring(math.floor(clair(v) + .5))) end, CreateSecondsFormatter = function() return nouveau("Format") end }
 PLAQUES = {}
 C_NamePlate = { GetNamePlateForUnit = function(u) return PLAQUES[u] or PLAQUE end } PLAQUE = nouveau("Frame", nil, UIParent)
 nouveau("Frame", "BuffFrame", UIParent) nouveau("Frame", "DebuffFrame", UIParent)
