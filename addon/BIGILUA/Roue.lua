@@ -250,6 +250,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     if down then
       -- Deuxième appui : la famille choisie est déjà affichée.
       if etages and roue:IsShown() then return end
+      self:SetAttribute("neuf", nil)
       self:SetAttribute("etage", etages and (self:GetAttribute("fcompte") == 1 and 1 or 0) or nil)
       roue:ClearAllPoints()
       -- À la manette, la roue s'ouvre au centre de l'écran et se vise au stick droit.
@@ -306,7 +307,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     roue:Hide()
   ]])
   roue.pas_ = {} for k = 1, 5 do local p = B.Image(roue, "rond", 5 + k) p:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .35 + k * .12) p:Hide() roue.pas_[k] = p end
-  roue:SetScript("OnShow", function(s) s.t = GetTime() for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
+  roue:SetScript("OnShow", function(s) s.t, s.vu_, s.occ_ = GetTime(), nil, B.Occupe() for _, l in ipairs({ icones, disques }) do for _, i in ipairs(l) do if i.slot and not i.ecran then i.t:SetTexture(AB.GetActionTexture(i.slot)) end end end for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
   roue:SetScript("OnUpdate", B.Garde("dessin de la roue", function(s, dt)
     local mx, my = B.Souris(s)
     mx, my = mx - COTE / 2, my - COTE / 2
@@ -316,7 +317,7 @@ B.modules[#B.modules + 1] = { "roue", function()
       if l > .35 then mx, my, large = x * s.rayon, y * s.rayon, 1e6 else mx, my, large = 0, 0, 1 end
     end
     local et = B.manette and bouton:GetAttribute("etage") or nil
-    if et ~= s.et_ then s.et_, s.t, s.avant, s.gardeC, s.quand = et, GetTime(), nil, nil, nil end
+    if et ~= s.et_ then s.occ_ = B.Occupe() s.et_, s.t, s.avant, s.gardeC, s.quand = et, GetTime(), nil, nil, nil end
     local liste = et == 0 and disques or icones
     local nombre = et == 0 and #B.familles or compte
     local function la(c) return not et or et == 0 or c.f == et end
@@ -331,7 +332,7 @@ B.modules[#B.modules + 1] = { "roue", function()
         -- Un quart de seconde suffit pour lire ; une roue oubliée ou couverte par une fenêtre se ferme.
         if GetTime() - s.t > .25 and bouton:GetAttribute("neuf") then bouton:SetAttribute("neuf", nil) end
         if vise then s.vu_ = GetTime() end
-        if B.Occupe() or GetTime() - math.max(s.vu_ or 0, s.t) > 8 then s:Hide() return end
+        if B.Occupe() and not s.occ_ or GetTime() - math.max(s.vu_ or 0, s.t) > 8 then s:Hide() return end
       end
       -- Le stick revient souvent au centre un instant avant le bouton : hors combat, le dernier choix tient un quart de seconde.
       if vise then s.quand = GetTime() end
@@ -375,7 +376,9 @@ B.modules[#B.modules + 1] = { "roue", function()
       n = t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(vise.slot) or ""
     end
     s.nom:SetText(n)
-    s.aide:SetText(not B.manette and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
+    -- Combat : l'action placée dans la direction de la famille demande une confirmation.
+    local deux = vise and et and et > 0 and bouton:GetAttribute("neuf") and vise.x * bouton:GetAttribute("vx") + vise.y * bouton:GetAttribute("vy") > .87 * s.rayon * (vise.x ^ 2 + vise.y ^ 2) ^ .5
+    s.aide:SetText(not B.manette and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or deux and "Appuyer deux fois" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
   roue:EnableGamePadStick(true)

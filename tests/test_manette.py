@@ -127,6 +127,9 @@ elif partie == "roue":
     ok("roue oubliée : elle se ferme seule", x("AVANCE(1) APPUIE() VA('f', 1) LACHE() STICK(0, 0) AVANCE(3) local a = BIGILUACadreRoue.shown AVANCE(7) return a and not BIGILUACadreRoue.shown"))
     ok("roue : mort du joueur et véhicule surveillés", x("return ETATS.ferme and ETATS.ferme:find('@player,dead', 1, true) ~= nil and ETATS.ferme:find('vehicleui', 1, true) ~= nil"))
     ok("touche de la roue changée : elle se ferme", x("APPUIE() VA('f', 1) LACHE() STICK(0, 0) local a = BIGILUACadreRoue.shown NS.RoueTouche() return a and not BIGILUACadreRoue.shown"))
+    ok("écran déjà ouvert : la roue passe à un autre", x("NS.Ouvre = nil BIGILUAMenu_user:Click() AVANCE(1) APPUIE() VA('f', 1) LACHE() AVANCE(.5) local v = NS.Occupe() and BIGILUACadreRoue.shown STICK(0, 0) AVANCE(.5) APPUIE() LACHE() TAPE('PAD2') AVANCE(1) return v"))
+    ok("icône d'une macro qui change : relue à l'ouverture", x("local a = C_ActionBar.GetActionTexture C_ActionBar.GetActionTexture = function() return 777 end APPUIE() local n = 0 for _, k in ipairs({ BIGILUACadreRoue:GetChildren() }) do if k.slot and not k.ecran and k.t.texture == 777 then n = n + 1 end end C_ActionBar.GetActionTexture = a LACHE() return n > 5 or n"))
+    ok("combat : la confirmation demandée est écrite", x(COMBAT + "local f = BIGILUARoue.attrs['f' .. BIGILUARoue.attrs.compte] APPUIE() VA('f', f) LACHE() AVANCE(.5) local s = BIGILUACadreRoue.aide:GetText() STICK(0, 0) AVANCE(.2) APPUIE() LACHE() " + CALME + "return s == 'Appuyer deux fois' or s"))
     ok("roue refaite à l'étape 2 : elle se ferme et rien ne part", x("AVANCE(1) LANCE, COUPS = nil, {} APPUIE() VA('f', 1) LACHE() local a = BIGILUACadreRoue.shown BIGILUACadreRoue.signe_ = nil NS.RoueRemplit() AVANCE(.1) local b = BIGILUACadreRoue.shown LACHE() STICK(0, 0) return a and not b and LANCE == nil and BIGILUARoue.attrs.type == nil or tostring(LANCE) .. tostring(BIGILUARoue.attrs.type)"))
     ok("roue refaite pendant le premier appui : rien ne part", x("LANCE = nil APPUIE() VA('f', 1) BIGILUACadreRoue.signe_ = nil NS.RoueRemplit() LACHE() STICK(0, 0) return LANCE == nil and BIGILUARoue.attrs.type == nil and not BIGILUACadreRoue.shown"))
     ok("combat qui commence : le choix retenu est oublié", x("LANCE = nil local a = BIGILUARoue.attrs local i for n = 1, a.compte do if a['s' .. n] then i = n break end end APPUIE() VA('f', a['f' .. i]) LACHE() VA('', i) local tenu = a.garde EV('PLAYER_REGEN_DISABLED') local vide = a.garde " + COMBAT + "STICK(0, 0) AVANCE(5) APPUIE() LACHE() local v = LANCE " + CALME + "return tenu ~= nil and vide == nil and v == nil and not BIGILUACadreRoue.shown or tostring(tenu) .. tostring(vide) .. tostring(v)"))
@@ -159,4 +162,9 @@ else:
     for t in ("givre", "encre", "braise", "brume", "legende")[int(partie[-1]) - 1::2]:
         rt = monte("BIGILUA_DB.theme = '%s'" % t); rt.execute(COMBAT + "PAD('PADLTRIGGER', true) AVANCE(.3) PAD('PADLTRIGGER', false) " + CALME + "OpenAllBags() AVANCE(.6) TAPE('PADDRIGHT') NS.Fenetre('manette') AVANCE(.6)")
         ok("thème " + t, erreurs(rt))
+        # Toutes les images posées, visibles ou non : une image absente donne un carré vert en jeu.
+        noms = set(rt.execute("local v, l = {}, {} local function va(f) if type(f.texture) == 'string' and f.texture:find('BIGILUA') then v[f.texture] = true end for _, e in ipairs(f.enfants or {}) do va(e) end end va(UIParent) for k in pairs(v) do l[#l + 1] = k end return table.concat(l, '|')").split("|"))
+        D = pathlib.Path(__file__).resolve().parents[1] / "addon/BIGILUA"
+        manque = [n for n in noms if not any((D / (n.replace("\\", "/").split("BIGILUA/", 1)[1] + e)).exists() for e in ("", ".tga", ".png", ".blp", ".jpg"))]
+        ok("thème %s : %d images présentes" % (t, len(noms)), len(noms) > 40 and not manque or str(sorted(manque)[:6]))
 sys.exit(1 if ko else 0)

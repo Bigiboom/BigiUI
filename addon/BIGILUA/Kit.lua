@@ -110,7 +110,10 @@ function B.Ombre(p, a)
 end
 -- Fond compact sous un bloc de texte du jeu : uni au milieu, bord doux de largeur constante.
 function B.Fond(p, a)
-  local t = B.Arrondi(p:CreateTexture(nil, "BACKGROUND", nil, -8), 24, "pan")
+  -- Même image pour tous les thèmes : ce fond n'a pas de coins à accorder.
+  local t = p:CreateTexture(nil, "BACKGROUND", nil, -8)
+  t:SetTexture(B.IMG .. "pan24")
+  t:SetTextureSliceMargins(24, 24, 24, 24) t:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
   t:SetPoint("TOPLEFT", -20, 14)
   t:SetPoint("BOTTOMRIGHT", 20, -16)
   t:SetVertexColor(.012, .018, .026, a)
