@@ -13,7 +13,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   local zone = CreateFrame("Frame", nil, r)
   zone:SetPoint("TOPRIGHT", -DROITE, HAUT) zone:SetSize(L, 1)
   -- Fond doux derrière la liste : elle se lit aussi sur la neige ou un ciel clair.
-  zone.nuit = B.Ombre(zone, .68) zone.nuit:Hide()
+  zone.nuit = B.Ombre(zone, .54) zone.nuit:Hide()
   local blocs, ordre, objets, libres = {}, {}, {}, {}
   local debut, sale, opac, reste = 1, true, 0, nil
   local coupe -- instance : pas de quêtes en arène
@@ -75,6 +75,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
       -- Quête visée : la prochaine étape du trajet, quand le jeu la connaît.
       local e = x.suivie and not x.finie and C_QuestLog.GetNextWaypointText and C_QuestLog.GetNextWaypointText(x.id)
       if e and B.Connu(e) and e ~= "" then table.insert(x.lignes, 1, { t = e, or_ = true }) end
+      if x.genre_ then table.insert(x.lignes, 1, { t = x.genre_, fait = true }) end
       l[#l + 1] = x
     end
   end
@@ -181,7 +182,6 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     local info = {}
     if B.db.suiviDistance and q.loin then info[#info + 1] = q.loin >= 1000 and ("%.1f km"):format(q.loin / 1000):gsub("%.", ",") or math.max(5, math.floor(q.loin / 5 + .5) * 5) .. " m" end
     if B.db.suiviNiveau and q.niveau and q.niveau > 0 then local c = GetQuestDifficultyColor(q.niveau) info[#info + 1] = ("|cff%02x%02x%02x%d|r"):format(c.r * 255, c.g * 255, c.b * 255, q.niveau) end
-    if q.genre_ then table.insert(info, 1, q.genre_) end
     b.info:SetText(table.concat(info, "  ")) b.info:SetTextColor(.72, .79, .84)
     b.titre:SetPoint("TOPLEFT", decale, 0) b.titre:SetWidth(L - decale - (#info > 0 and b.info:GetStringWidth() + 12 or 0))
     b.titre:SetText(q.titre)
@@ -249,6 +249,17 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     for i = n + 1, #objets do objets[i]:Hide() end
   end
 
+  -- La liste s'arrête avant le compteur relevé et avant un cadre de cible placé dessous.
+  local function limite()
+    local bas, e = BAS, B.db.tailleSuivi * (B.db.echelles.suivi or 1)
+    if B.db.places.suivi then return bas end
+    local sommet = B.compteurHaut or 0
+    local t, p = B.db.tailleCadres * (B.db.echelles.cible or 1), B.db.places.cible or { 0, 0 }
+    local ecran = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight())
+    if (252 + B.db.cadreLarge) * t + p[1] > ecran / 2 - (DROITE + L + 20) * e then sommet = math.max(sommet, 332 * t + p[2]) end
+    return math.max(120, math.min(bas, (1080 + HAUT * e - sommet) / e - 14))
+  end
+  B.LimiteSuivi = limite
   local plus = B.Texte(zone, 13.5, "RIGHT") plus:SetTextColor(.72, .79, .84)
   local function maj()
     sale = false
@@ -256,14 +267,15 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     quetes(l) autres(l)
     debut = math.max(1, math.min(debut, #l))
     local vus, y, montre = {}, 0, 0
+    local fond_ = limite()
     ordre = {}
     for i, q in ipairs(l) do
       local b = blocs[q.cle]
       if not b then b = cree() b.q = nil b.o, b.x, b.y = 0, 34, nil blocs[q.cle] = b end
       vus[q.cle] = true b.part = nil
       local h = pose(b, q)
-      b.vu = i >= debut and montre < B.db.suiviMax and (y + h <= BAS or montre == 0)
-      if i >= debut and not b.vu then y = BAS end
+      b.vu = i >= debut and montre < B.db.suiviMax and (y + h <= fond_ or montre == 0)
+      if i >= debut and not b.vu then y = fond_ end
       if b.vu then
         b.but = y b.y = b.y or y y = y + h + 9 montre = montre + 1
         b:Show()

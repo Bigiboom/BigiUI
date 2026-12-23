@@ -362,7 +362,7 @@ B.ModuleFenetre("banque", function()
       vus[cle] = id
       if not neuf and avant and id ~= 0 and avant[cle] ~= nil and avant[cle] ~= id then B.Tween(b, "m_n", 1, 0, .5, function(_, v) b.halo:SetAlpha(v) end) end
       if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) b.c.eteint = x[3].isLocked b.c.Eveil(b:IsMouseOver() and 1 or 0) b.l:SetText("") else b.c.Met(nil) b.l:SetText(libres .. "\nlibres") end
-      local v = (filtre == "" or x[3] and (x[3].itemName or ""):lower():find(filtre, 1, true)) and 1 or .13
+      local v = (filtre == "" or x[3] and B.Pli(x[3].itemName):find(filtre, 1, true)) and 1 or .13
       -- Apparition des objets du centre vers les bords.
       if neuf then local d = math.abs((k - 1) % COL - (COL - 1) / 2) b:SetAlpha(0) B.Tween(b, "m_e", 0, 1, .2, function(_, e) b:SetAlpha(e * v) b.c:SetPoint("CENTER", ((COL - 1) / 2 - (k - 1) % COL) * 14 * (1 - e), 0) end,  d * .012) else b:SetAlpha(v) end
     end
@@ -401,7 +401,7 @@ B.ModuleFenetre("banque", function()
   ec.i = ec:CreateTexture(nil, "BACKGROUND", nil, 0) ec.i:SetTexture(B.IMG .. "ecrin") ec.i:SetAllPoints()
   local v = f.Bloc(720, 760, "TOPLEFT", 592, -170, { duree = .3, prof = -5 })
   f.types = B.Segments(v, { "Personnage", "Compte" }, function(i) quoi = i == 2 and Enum.BankType.Account or Enum.BankType.Character f.Coffre() maj(nil, true) f.zone.Haut() end, 19) f.types:SetPoint("TOPLEFT", 4, 0) f.types.Va(1, true)
-  B.Recherche(v, 230, function(t) filtre = t f.Rafraichit() end):SetPoint("TOPLEFT", 460, 0)
+  B.Recherche(v, 230, function(t) filtre = B.Pli(t) f.Rafraichit() end):SetPoint("TOPLEFT", 460, 0)
   f.jauge = B.BarreRonde(v, B.OR, nil, 30) f.jauge:SetSize(200, 8) f.jauge:SetPoint("TOPLEFT", 4, -54)
   f.place = B.Texte(v, 17, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 14, 0) f.place:SetTextColor(.82, .88, .91)
   f.or_ = B.Texte(v, 18, "RIGHT") f.or_:SetPoint("TOPRIGHT", -30, -48)

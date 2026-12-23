@@ -272,7 +272,7 @@ local function cadre(vue, sec, unite, cote)
   c:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", vue, "BOTTOM", cote * ECART, BAS)
   c:SetAlpha(0)
   -- Cadre sans fond : deux barres, un nom et une ombre portée.
-  B.Ombre(c, .6)
+  B.Ombre(c, .46)
   -- Joueur et cible en miroir : valeur de vie vers le centre, nom vers l'extérieur.
   local lui = cote > 0
   local dedans, dehors, sens = lui and "LEFT" or "RIGHT", lui and "RIGHT" or "LEFT", lui and -1 or 1
@@ -422,7 +422,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance.tsort:ClearAllPoints() lance.tsort:SetPoint("LEFT", lance.isort, "RIGHT", 8, 0)
   lance.ttemps:ClearAllPoints() lance.ttemps:SetPoint("BOTTOMRIGHT", lance.sort, "TOPRIGHT", 0, 7)
   -- Fond doux derrière le nom du sort : lisible sur un sol clair.
-  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Ombre(sous, .5)
+  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Ombre(sous, .4)
   B.Poignee("incantation", "Incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
   local m = CreateFrame("Frame")
   if B.db.cadreIncante then for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end end

@@ -334,7 +334,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   local g = CreateFrame("Frame", nil, f) g:SetSize(LP, 1) g:SetPoint("TOP", f.bas, "BOTTOM", 0, -6) g:EnableMouse(true) g:Hide() f.page_ = g
   B.Carte(g, 14, B.FOND[1], B.FOND[2], B.FOND[3], .94)
   g.z = B.Zone(g, LP - 60, 100) g.z:SetPoint("TOPLEFT", 30, -15)
-  g.suite = B.Texte(g, 14, "CENTER") g.suite:SetPoint("BOTTOM", 0, 9) g.suite:SetText("La suite à la molette") g.suite:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  g.suite = B.Texte(g, 14, "CENTER") g.suite:SetPoint("BOTTOM", 0, 9) g.suite:SetText("La suite plus bas") g.suite:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
   g.t = B.Texte(g.z.c, 17, "LEFT") g.t:SetPoint("TOPLEFT") g.t:SetWidth(LP - 66) g.t:SetSpacing(7) g.t:SetTextColor(.88, .92, .95)
   local li = CreateFrame("Button", nil, f) li:SetSize(130, 22) li:SetPoint("TOPRIGHT", -198, -6) f.lire = li
   li.t = B.Texte(li, 14, "RIGHT") li.t:SetPoint("RIGHT") li.t:SetTextColor(.7, .78, .83)

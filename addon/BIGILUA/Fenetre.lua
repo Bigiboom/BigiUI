@@ -398,6 +398,7 @@ function speciales.dispositions(p)
   local t = texte(p, 15, 12, -474, "Une disposition remplace les places choisies à la main. Elle s'applique aussitôt.", true) t:SetWidth(560) t:SetSpacing(4)
   local retour = bouton(p, 236, 34, "Reprendre la précédente", function() B.RetourDisposition() change() end) retour:SetPoint("TOPLEFT", 610, -466)
   local main = bouton(p, 236, 34, "Places choisies à la main", function() B.PlacesMain() change() end) main:SetPoint("TOPLEFT", 610, -506)
+  bouton(p, 262, 34, "Garder les places actuelles", function() B.GardePlaces() change() end):SetPoint("TOPLEFT", 330, -506)
   rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) main:SetShown(next(B.db.placesMain) ~= nil) end
   return 550
 end
@@ -624,7 +625,7 @@ local function construit()
   f.trouve = CreateFrame("Frame", nil, f) f.trouve:SetPoint("TOPLEFT", GAUCHE + 40, -112) f.trouve:SetSize(LARGE + 20, H - 178) f.trouve:Hide()
   local zt = B.Zone(f.trouve, LARGE, H - 178) zt:SetPoint("TOPLEFT")
   local entetes = {}
-  local function plat(s) return (s or ""):lower():gsub("[éèêë]", "e"):gsub("É", "e"):gsub("[àâ]", "a"):gsub("[îï]", "i"):gsub("ô", "o"):gsub("[ûù]", "u"):gsub("ç", "c") end
+  local plat = B.Pli
   function f.Cherche(m)
     m = plat(strtrim(m or ""))
     f.mot = m
@@ -731,5 +732,7 @@ B.modules[#B.modules + 1] = { "fenêtre", function()
   if page then C_Timer.After(1, B.Garde("retour aux réglages", function() if not InCombatLockdown() then B.Fenetre(page) end end)) end
   if B.db.vu then return end
   C_CVar.SetCVar("combinedBags", "1")
-  C_Timer.After(2, B.Garde("première ouverture", function() if not InCombatLockdown() then B.db.vu = true B.Fenetre("decouvrir") end end))
+  local ouvre
+  ouvre = B.Garde("première ouverture", function() if InCombatLockdown() then C_Timer.After(1, ouvre) else B.db.vu = true B.Fenetre("decouvrir") end end)
+  C_Timer.After(2, ouvre)
 end }

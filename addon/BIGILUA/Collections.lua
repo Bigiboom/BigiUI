@@ -61,7 +61,7 @@ B.ModuleFenetre("collections", function()
   local function maj(_, neuf)
     local vue = f.segments.choisi
     local l, t = SOURCES[vue](), {}
-    for _, d in ipairs(l) do if filtre == "" or d.nom:lower():find(filtre, 1, true) then t[#t + 1] = d end end
+    for _, d in ipairs(l) do if filtre == "" or B.Pli(d.nom):find(filtre, 1, true) then t[#t + 1] = d end end
     table.sort(t, function(a, b) if (a.favori or false) ~= (b.favori or false) then return a.favori or false end return a.nom < b.nom end)
     f.detail:SetText(#l == 0 and "" or #l .. ({ #l > 1 and " montures" or " monture", #l > 1 and " mascottes" or " mascotte", #l > 1 and " jouets" or " jouet" })[vue])
     local d
@@ -76,7 +76,7 @@ B.ModuleFenetre("collections", function()
   local bs = f.Bloc(700, 40, "TOPLEFT", 122, -182, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Montures", "Mascottes", "Jouets" }, function() maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
   local bl = f.Bloc(470, 680, "TOPLEFT", 118, -246, { duree = .3, prof = -5 })
-  B.Recherche(bl, 400, function(t) filtre = t maj() end):SetPoint("TOPLEFT", 4, 0)
+  B.Recherche(bl, 400, function(t) filtre = B.Pli(t) maj() end):SetPoint("TOPLEFT", 4, 0)
   f.liste = B.Liste(bl, 470, 620, 54, function(r)
     B.Ligne(r, 54)
     r.o = B.Lumiere(r, "point", 26, 26, B.OR, 1, "OVERLAY") r.o:SetPoint("RIGHT", -10, 0)

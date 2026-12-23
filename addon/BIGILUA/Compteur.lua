@@ -91,26 +91,36 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local NB, HL, LP = math.max(3, math.min(12, math.floor(B.db.compteurLignes))), 26, B.db.compteurLarge
   -- Écran étroit (16:10, 4:3) : le compteur passe au-dessus du cadre de la cible, avec moins de lignes.
   local function largeur() return UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight()) end
+  local VUES = NB -- lignes montrées : moins quand le compteur est relevé
   local function serre()
+    if B.db.places.degats then return false end -- placé à la main : il ne bouge plus
     local e = B.db.tailleCompteur * (B.db.echelles.degats or 1)
     local t = B.db.tailleCadres * (B.db.echelles.cible or 1)
     local p = B.db.places.cible or { 0, 0 }
-    local droite, bas = 582 * t + p[1], 154 * t + p[2]
-    return largeur() / 2 - (28 + LP) * e < droite and bas < (110 + 32 + NB * HL) * e and p[2] < 100
+    local droite, bas = (252 + B.db.cadreLarge) * t + p[1], 154 * t + p[2]
+    local touche = largeur() / 2 - (28 + LP) * e < droite and bas < (150 + 32 + NB * HL) * e
+    return touche and bas < (110 + 32 + NB * HL) * e and p[2] < 100, touche and bas / e or nil
   end
-  if serre() then NB = math.min(NB, 5) end
   local f = CreateFrame("Frame", nil, r)
   K.petit = f
   f:SetSize(LP, 32 + NB * HL)
   -- Beaucoup de lames : le compteur monte d'un cran pour leur laisser la place.
-  function B.CaleCompteur() f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, serre() and 338 or (B.demiLames or 0) > 480 and 150 or 110) end
+  function B.CaleCompteur()
+    local haut_, bas = serre()
+    local y = haut_ and 338 or not B.db.places.degats and (B.demiLames or 0) > 480 and 150 or 110
+    VUES = haut_ and math.min(NB, 5) or bas and math.max(3, math.min(NB, math.floor((bas - y - 32) / HL))) or NB
+    f:SetHeight(32 + VUES * HL)
+    f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, y)
+    -- Sommet du compteur : la liste de quêtes s'arrête avant.
+    B.compteurHaut = not B.db.places.degats and (y + 32 + VUES * HL) * B.db.tailleCompteur * (B.db.echelles.degats or 1) or nil
+  end
   B.echelles[#B.echelles + 1] = function() B.CaleCompteur() end
   B.CaleCompteur()
   f:SetAlpha(0)
   B.Poignee("degats", "Compteur", r, "BOTTOMRIGHT", 0, 0, 0, 0)
   B.poignees[#B.poignees].sur = f
   local titre = CreateFrame("Button", nil, f) titre:SetSize(190, 24) titre:SetPoint("TOPLEFT") titre:RegisterForClicks("LeftButtonUp", "RightButtonUp") titre:EnableMouseWheel(true)
-  B.Ombre(titre, .5)
+  B.Ombre(titre, .34)
   titre.t = B.Texte(titre, 17, "LEFT", "SemiBold") titre.t:SetPoint("LEFT")
   titre.s = B.Texte(titre, 14, "LEFT") titre.s:SetPoint("LEFT", titre.t, "RIGHT", 9, -1) titre.s:SetTextColor(.7, .78, .83)
   local function change(sens) K.Mode(MODES[(K.mode.i - 1 + sens) % #MODES + 1]) end
@@ -170,8 +180,8 @@ B.modules[#B.modules + 1] = { "compteur", function()
     local moi
     for i, x in ipairs(l) do if x.isLocalPlayer then moi = i break end end
     for i, b in ipairs(L) do
-      local k = i == NB and moi and moi > NB and moi or i
-      remplit(b, l[k], m, s, k)
+      local k = i == VUES and moi and moi > VUES and moi or i
+      remplit(b, i <= VUES and l[k] or nil, m, s, k)
     end
     rien:SetText(#l == 0 and (m.menace and not mob and "Aucun ennemi ciblé." or "Aucune donnée.") or "")
     if InCombatLockdown() and #l > 0 then B.Note("compteur en combat", m.nom .. " affiché en direct") end

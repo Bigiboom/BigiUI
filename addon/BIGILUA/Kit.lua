@@ -395,6 +395,9 @@ function B.Liste(p, l, h, haut, cree, pose, colonnes, ecart, penche)
 end
 
 -- Champ de recherche : une ligne, qui s'allume quand on écrit.
+-- Sans majuscule ni accent : « epee » trouve « Épée ».
+local PLI = { ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["à"] = "a", ["â"] = "a", ["À"] = "a", ["Â"] = "a", ["î"] = "i", ["ï"] = "i", ["Î"] = "i", ["ô"] = "o", ["Ô"] = "o", ["û"] = "u", ["ù"] = "u", ["ü"] = "u", ["Û"] = "u", ["ç"] = "c", ["Ç"] = "c", ["œ"] = "oe", ["Œ"] = "oe", ["’"] = "'" }
+function B.Pli(s) return ((s or ""):gsub("[\194-\244][\128-\191]*", PLI):gsub("[A-Z]", string.lower)) end
 function B.Recherche(p, l, action, invite)
   local e = CreateFrame("EditBox", nil, p)
   e:SetSize(l, 30)

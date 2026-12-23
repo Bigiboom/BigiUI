@@ -192,17 +192,18 @@ B.DISPOSITIONS = {
 }
 local function copie(t) local c = {} for k, v in pairs(t or {}) do c[k] = { v[1], v[2] } end return c end
 -- Des places différentes de celles de la disposition active ont été choisies à la main : elles restent dans le profil, tailles comprises.
--- Une simple retouche ne remplace pas un placement complet déjà gardé.
-local function garde(p)
+local function garde(p, force)
   local d for _, x in ipairs(B.DISPOSITIONS) do if x.cle == (p.disposition or "centre") then d = x.places end end
   local a, somme = p.places or {}, 0
   local function ecart(u, v) u, v = u or { 0, 0 }, v or { 0, 0 } return math.abs(u[1] - v[1]) + math.abs(u[2] - v[2]) end
   for k, v in pairs(a) do somme = somme + ecart(v, d and d[k]) end
   for k, v in pairs(d or {}) do if not a[k] then somme = somme + ecart(v) end end
-  if somme == 0 or somme < 80 and next(p.placesMain or {}) then return end
+  -- Un placement déjà gardé ne se remplace que par le bouton « Garder les places actuelles ».
+  if not force and (somme == 0 or next(p.placesMain or {})) then return end
   p.placesMain, p.echellesMain = copie(a), {}
   for k, v in pairs(p.echelles or {}) do p.echellesMain[k] = v end
 end
+function B.GardePlaces() garde(B.profil, true) end
 function B.PlacesMain()
   local p = B.profil
   if InCombatLockdown() or not next(p.placesMain or {}) then return end

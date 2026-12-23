@@ -19,7 +19,7 @@ B.ModuleFenetre("grimoire", function()
     for _, k in ipairs(filtre == "" and { fam[choix] } or fam) do
       for i = k.de, k.a do
         local s = C_SpellBook.GetSpellBookItemInfo(i, k.banque)
-        if s and s.name and (filtre == "" or s.name:lower():find(filtre, 1, true)) then
+        if s and s.name and (filtre == "" or B.Pli(s.name):find(filtre, 1, true)) then
           local futur = s.itemType == Enum.SpellBookItemType.FutureSpell
           l[#l + 1] = { i = i, banque = k.banque, nom = s.name, icone = s.iconID, id = s.spellID, passif = s.isPassive, futur = futur, sous = futur and "Niveau " .. (C_SpellBook.GetSpellBookItemLevelLearned(i, k.banque) or "?") or s.isPassive and "Passif" or s.subName or "" }
         end
@@ -39,7 +39,7 @@ B.ModuleFenetre("grimoire", function()
   end
   f = B.Fen({ cle = "grimoire", titre = "Grimoire", scene = "plein", maj = B.Garde("grimoire", maj), evs = { "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" } })
   local br = f.Bloc(300, 34, "TOPLEFT", 1270, -196, { dx = 60, delai = .15 })
-  B.Recherche(br, 300, function(t) filtre = t maj(nil, true) end):SetPoint("TOPLEFT")
+  B.Recherche(br, 300, function(t) filtre = B.Pli(t) maj(nil, true) end):SetPoint("TOPLEFT")
   -- Les écoles : un sommaire en grandes lettres.
   local bf = f.Bloc(300, 640, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
   f.familles = B.Liste(bf, 300, 640, 64, function(r)

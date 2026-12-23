@@ -33,7 +33,7 @@ B.ModuleFenetre("métiers", function()
       if not vues[id] and TS.IsRecipeInSkillLine(id, p.professionID) then
         local r = TS.GetRecipeInfo(id)
         vues[id] = true
-        if r and r.learned and not r.isDummyRecipe and (filtre == "" or r.name:lower():find(filtre, 1, true)) then
+        if r and r.learned and not r.isDummyRecipe and (filtre == "" or B.Pli(r.name):find(filtre, 1, true)) then
           local c = r.categoryID and TS.GetCategoryInfo(r.categoryID)
           local nom = c and c.name or "Autres"
           if not cats[nom] then cats[nom] = { nom = nom, ordre = c and c.uiOrder or 999, l = {} } l[#l + 1] = cats[nom] end
@@ -207,7 +207,7 @@ B.ModuleFenetre("métiers", function()
   f.barre.j = B.BarreRonde(f.barre, G, nil, 40) f.barre.j:SetSize(420, 7) f.barre.j:SetPoint("LEFT")
   local bl = f.Bloc(480, 700, "TOPLEFT", 118, -214, { duree = .3, prof = -5 })
   f.liste_ = bl
-  B.Recherche(bl, 420, function(t) filtre = t maj(nil, true) end):SetPoint("TOPLEFT", 4, 0)
+  B.Recherche(bl, 420, function(t) filtre = B.Pli(t) maj(nil, true) end):SetPoint("TOPLEFT", 4, 0)
   f.liste = B.Liste(bl, 480, 636, 40, function(r)
     r.fond = r:CreateTexture(nil, "BACKGROUND", nil, 1) r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() B.Masque(r, false, r.fond)
     B.Survol(r, nil, .26)

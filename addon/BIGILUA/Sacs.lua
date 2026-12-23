@@ -71,7 +71,7 @@ local function maj(_, neuf)
   local liste, garde_ = B.db.sacsVue == "liste", FILTRES[rapide][2]
   -- Recherche et filtre rapide : seuls les objets qui correspondent restent, rien ne se cache plus bas.
   local trie = garde_ or filtre ~= ""
-  local function passe(k, s, i, o) return (not garde_ or garde_(k, s, i, o)) and (filtre == "" or ((o.itemName or C_Item.GetItemNameByID(o.itemID) or ""):lower():find(filtre, 1, true) and true or false)) end
+  local function passe(k, s, i, o) return (not garde_ or garde_(k, s, i, o)) and (filtre == "" or (B.Pli(o.itemName or C_Item.GetItemNameByID(o.itemID)):find(filtre, 1, true) and true or false)) end
   local colonnes, pasX, pasY = liste and 2 or COL, liste and LL + 4 or PAS, liste and HL + 2 or RANG
   -- Tant que les sacs sont ouverts, chaque objet garde sa place : vendre vite ne fait jamais glisser le suivant sous la souris.
   local garde = ordre and not neuf and GetTime() > refaire
@@ -175,11 +175,11 @@ B.ModuleFenetre("sacs", function()
   f = B.Fen({ cle = "sacs", titre = "Sacs", l = LARGEUR, h = 400, point = "BOTTOMRIGHT", x = -30, y = 84, maj = B.Garde("sacs", maj),
     evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() local p = B.fenetres.perso if p then p.Rafraichit() end end,
-    ferme = function() f.zone.Haut() connus, ordre = nil, nil rapide = 1 f.filtres.Va(1, true) local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
+    ferme = function() f.chercher:SetText("") f.chercher:ClearFocus() filtre = "" f.zone.Haut() connus, ordre = nil, nil rapide = 1 f.filtres.Va(1, true) local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c
   f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
-  B.Recherche(f, 280, function(t) filtre = t:lower() ordre = nil f.zone.Haut() f.Rafraichit() end):SetPoint("TOPLEFT", 2, -56)
+  f.chercher = B.Recherche(f, 280, function(t) filtre = B.Pli(t) ordre = nil f.zone.Haut() f.Rafraichit() end) f.chercher:SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)
   -- Icônes ou liste avec les noms, au choix.
   local vue_ vue_ = B.Bouton(f, 100, 32, "", function() if InCombatLockdown() then return end B.db.sacsVue = B.db.sacsVue ~= "liste" and "liste" or nil ordre = nil vue_.Nomme() f.zone.Haut() f.Rafraichit() end)
