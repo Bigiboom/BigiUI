@@ -53,29 +53,21 @@ B.modules[#B.modules + 1] = { "flèche", function()
 
   local retour, fait = B.Bouton(f, 76, 26, "Retour", function() end), B.Bouton(f, 76, 26, "Fait", function() end, true)
   retour:SetPoint("TOPLEFT", 6, -26) fait:SetPoint("TOPRIGHT", -6, -26)
-  local texte = CreateFrame("Frame", nil, f)
-  texte:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
-  local fond = B.Fond(texte, .5)
   local e = {}
   local function echelle() return UIParent:GetHeight() / 1080 end
   local function hexa(t) return ("%02x%02x%02x"):format(t[1] * 255, t[2] * 255, t[3] * 255) end
   e = G.Style({
     scale = echelle(), size = TAILLE, gap = 5, paint = peint, trail = B.OR, back = retour, done = fait,
-    col = { titre = hexa(B.OR), fait = hexa(B.GLACE), compte = hexa(B.GLACE), gris = "9fb0bc", alerte = hexa(B.OR) },
-    layout = function(dernier) -- fond doux derrière les textes : lisibles sur la neige comme sur un ciel clair
-      texte:ClearAllPoints() texte:SetPoint("TOP", e.dist, "TOP", 0, 2) texte:SetPoint("BOTTOM", dernier, "BOTTOM", 0, 0)
-      local l = e.dist:GetStringWidth() or 0
-      for _, t in ipairs({ e.next, unpack(e.lines) }) do if t:IsShown() then l = math.max(l, math.min(t:GetStringWidth() or 0, 270)) end end
-      texte:SetWidth(math.max(60, l))
-    end,
+    col = { titre = hexa(B.OR), fait = hexa(B.GLACE), compte = hexa(B.GLACE), gris = "ccdbe6", alerte = hexa(B.OR) },
   })
   c:SetPoint("CENTER", e.anchor, "CENTER")
+  -- Aucun fond derrière les textes : le contour et l'ombre suffisent, sur la neige comme sur un ciel clair.
   local function police(t, taille, graisse, r_, v_, b_)
     t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, B.CONTOURJEU)
     t:SetShadowColor(0, 0, 0, 1) t:SetShadowOffset(1, -1) t:SetTextColor(r_, v_, b_)
   end
   police(e.dist, 21, "SemiBold", 1, 1, 1)
   for i, t in ipairs(e.lines) do police(t, i == 1 and 17 or 15, nil, i == 1 and 1 or .8, i == 1 and 1 or .86, i == 1 and 1 or .9) end
-  police(e.next, 14, nil, .62, .69, .74)
+  police(e.next, 14, nil, .8, .86, .9)
   B.echelles[#B.echelles + 1] = function() f:SetScale(echelle()) e.Place() e.Refresh() end
 end }
