@@ -1,8 +1,8 @@
-# Usage : python -B tests/film.py <plan|tout> <dossier> [échelle=0.6667] [--reel]. Filme l'addon dans le faux client, à 30 images par seconde.
+# Usage : python -B tests/film.py <plan|tout> <dossier> [échelle=0.6667] [--reel]. Filme l'addon dans le faux client, à 30 images par seconde (60 avec BIGILUA_IPS=60).
 # Sort <plan>.mp4 et <plan>-planche.png (8 instants). Décor flouté par défaut (publiable) ; --reel : le décor net.
-import sys, time, pathlib, subprocess, shutil, multiprocessing as mp
+import sys, os, time, pathlib, subprocess, shutil, multiprocessing as mp
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-IPS = 30
+IPS = int(os.environ.get("BIGILUA_IPS", "30")) # 30 ou 60
 def rend(a):
     import dessin
     liste, e, public, souris, clic = a
@@ -15,12 +15,12 @@ def joue(nom):
     """Joue le plan dans le faux client et rend chaque image sous forme de liste."""
     import client, dessin, scenarios
     avant, etapes = scenarios.PLANS[nom]
-    rt = client.monte(); g = rt.globals(); rendu, avance = g.RENDU, g.AVANCE
+    rt = client.monte(avant=scenarios.MOCK if nom.startswith('manette') else ''); g = rt.globals(); rendu, avance = g.RENDU, g.AVANCE
     rt.execute(scenarios.OUTILS + avant); rt.execute((client.P / "tests/infobulle.lua").read_text(encoding="utf-8")); rt.execute("CLICVU = -9 FILM = true for _, f in ipairs(CADRES) do f.survol = nil end")
     images = []
     def capte(s):
         for _ in range(max(1, round(s * IPS))):
-            avance(2 / 60)
+            avance(1 / IPS)
             c = (g.T - g.CLICVU) / .35
             images.append(([dessin.aplatis(o) for o in rendu().values()], (g.SOURIS[1], g.SOURIS[2]), c if 0 <= c < 1 else None))
     g.AVANCEFILM = capte

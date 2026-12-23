@@ -256,7 +256,7 @@ function B.Bouton(p, l, h, s, action, principal)
   function b.Peint()
     if principal and not b.eteint then
       fond:SetVertexColor(G[1], G[2], G[3], .96)
-      b.t:SetTextColor(.02, .06, .08) b.t:SetShadowColor(0, 0, 0, 0)
+      b.t:SetTextColor(.02, .06, .08, 1) b.t:SetShadowColor(0, 0, 0, 0)
     else
       fond:SetVertexColor(.6, .75, .85, b.eteint and .06 or .16)
       b.t:SetTextColor(1, 1, 1, b.eteint and .4 or 1) b.t:SetShadowColor(0, 0, 0, .6)

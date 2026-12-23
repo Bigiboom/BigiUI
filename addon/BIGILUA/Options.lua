@@ -36,6 +36,7 @@ local function opacite(cle, direct) return { t = "curseur", table = "opacites", 
 local function couleur(cle, nom, aide, origine) return { t = "couleur", table = "couleurs", cle = cle, nom = nom, aide = aide, origine = origine } end
 local function titre(s) return { t = "titre", nom = s } end
 local function action(nom, aide, texte, f) return { t = "action", nom = nom, aide = aide, texte = texte, action = f } end
+local function manette() if B.ManetteMaj then B.ManetteMaj() end end
 local deplacer = action("Déplacer les éléments", "Chaque élément se glisse à la souris. Clic droit : position d'origine.", "Déplacer", function() B.Deplacer() end)
 
 function B.Catalogue()
@@ -60,7 +61,7 @@ function B.Catalogue()
     titre("Placer à la main"), deplacer,
     titre("Taille des ensembles"),
     taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"), taille("tailleSuivi", "Liste des objectifs"),
-    taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc") })
+    taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc"), taille("manetteTaille", "Croix de la manette") })
   page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu. Celles des classes et des raretés restent fixes.", {
     titre("Vie et ressources"),
     couleur("vie", "Vie du joueur", "Sans choix : la couleur de la classe.", B.VIE), couleur("mana", "Mana", nil, { .15, .34, .64 }), couleur("manque", "Vie manquante du groupe", "Fond des cadres de groupe et de raid.", { .34, .08, .09 }),
@@ -121,7 +122,20 @@ function B.Catalogue()
     module("compteur", "Utiliser ce compteur", "Désactivé : le compteur du jeu reste en place."),
     presence("degats", nil, "Automatique : pendant le combat, puis quelques secondes après."), opacite("degats"), taille("tailleCompteur", "Taille"),
     case("degatsCombat", "Visible pendant le combat", "Sinon il apparaît seulement à la fin.", true), curseur("compteurApres", "Durée après le combat", nil, 0, 60, 1, " s", true), curseur("compteurLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("compteurLignes", "Nombre de joueurs", nil, 3, 12, 1, "") })
-  page("Combat", "manette", "Manette", "gamepad-2", "Jouer à la manette avec la même interface.", { speciale = "manette" })
+  page("Combat", "manette", "Manette", "gamepad-2", "Jouer à la manette avec la même interface.", { speciale = "manette",
+    module("manette", "Utiliser le mode manette", "Désactivé : l'interface manette du jeu reste telle quelle."),
+    choix("manetteMode", "Passage d'un mode à l'autre", "Automatique : selon l'appareil utilisé, hors combat.", { { "auto", "Automatique" }, { "manette", "Manette" }, { "clavier", "Clavier" } }, true, manette),
+    curseur("manetteRetour", "Délai avant le retour au clavier", "Durée sans toucher la manette.", 1, 15, 1, " s", true, manette),
+    titre("La croix"),
+    taille("manetteTaille", "Taille"),
+    choix("manetteRepos", "Hors combat", "Elle revient au premier bouton, avec une cible ou en combat.", { { "discrete", "Discrète" }, { "pleine", "Visible" }, { "masquee", "Masquée" } }, true, manette),
+    case("manettePetits", "Groupes des gâchettes", "Montre en petit ce que donnent les gâchettes, autour du groupe actif.", true, manette), case("manetteVie", "Vie et ressource sous la croix", nil, true, manette),
+    titre("Boutons"),
+    choix("manetteSymboles", "Symboles", "Automatique : selon la manette branchée.", { { "auto", "Auto" }, { "Letters", "Xbox" }, { "Shapes", "PlayStation" }, { "Reverse", "Nintendo" } }, true, manette), case("manetteCouleurs", "Symboles colorés", nil, true, manette),
+    choix("manetteRoue", "Bouton de la roue", "Automatique : le premier bouton que le jeu n'utilise pas.", { { "auto", "Auto" }, { "PADPADDLE1", "P1" }, { "PADPADDLE2", "P2" }, { "PADPADDLE3", "P3" }, { "PADPADDLE4", "P4" }, { "PADLSTICK", "Stick G" }, { "PADRSTICK", "Stick D" }, { "PADSOCIAL", "Partage" }, { "PADBACK", "Vue" }, { "aucun", "Aucun" } }, true, manette),
+    curseur("manetteVibre", "Vibrations", "Sort disponible, bord d'une fenêtre, choix dans la roue. À zéro : aucune.", 0, 1, .05, "%", true),
+    titre("Dans les fenêtres"),
+    curseur("manetteVitesse", "Vitesse de répétition", "Quand la croix directionnelle reste enfoncée.", 4, 18, 1, " /s", true), case("manetteLegende", "Rappel des boutons", "En bas de l'écran, selon la fenêtre ouverte.", true), case("manetteBulle", "Infobulles", "Description de l'élément visé.", true) })
 
   page("Monde", "carte", "Carte", "mappe", "La carte du monde en deux formats, avec les grottes et les donjons.", {
     module("carte", "Utiliser cette carte", "Désactivé : la carte du jeu revient."),

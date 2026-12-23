@@ -43,6 +43,9 @@ Moments.lua
 Avis.lua
 Menu.lua
 Lanceur.lua
+Manette.lua
+ManetteNav.lua
+ManettePage.lua
 Options.lua
 Fenetre.lua
 Placer.lua

@@ -275,7 +275,7 @@ local function ligne(o)
     elseif r.clic then r.clic() end
   end)
   r:SetScript("OnEnter", function()
-    voileL:SetAlpha(1)
+    voileL:SetAlpha(.1)
     local coupe = r.a and r.a.IsTruncated and r.a:IsTruncated()
     if coupe then GameTooltip:SetOwner(r, "ANCHOR_TOPLEFT") GameTooltip:SetText(o.aide, 1, 1, 1, 1, true) GameTooltip:Show() end
   end)

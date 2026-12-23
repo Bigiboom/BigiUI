@@ -552,6 +552,9 @@ B.ModuleFenetre("carte", function()
     V.be = max(mi, min(ma, V.be * 1.32 ^ s))
     if V.suit and V.mx then V.ancre = nil else V.ancre = { V.Sous() } end
   end
+  -- À la manette : le stick droit déplace la vue, les gâchettes zooment sur son centre.
+  function B.CarteGlisse(x, y, dt) V.suit, V.vol, V.ancre, V.elan = false, nil, nil, nil V.cx, V.cy = V.cx + x * dt * 900 / V.e, V.cy - y * dt * 900 / V.e borne() end
+  function B.CarteZoom(s) V.Roule(s) V.ancre = nil end
   -- Vol vers un point : la vue prend de la hauteur si la distance est grande.
   function V.Va(x, y, e)
     local mi, ma = V.Bornes()
