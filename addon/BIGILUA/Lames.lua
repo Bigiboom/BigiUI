@@ -72,7 +72,7 @@ local function charge(l)
   local a = s and AB.HasAction(s)
   l.vide = not a
   signale(l)
-  l.nombre:SetText(a and (AB.IsConsumableAction(s) or ((AB.GetActionCharges(s) or {}).maxCharges or 0) > 1) and AB.GetActionDisplayCount(s) or "")
+  l.nombre:SetText(a and AB.GetActionDisplayCount(s) or "")
   if not a then l.reste:Hide() l.icone:SetTexture(nil) l.barre:SetMinMaxValues(0, 1) l.barre:SetValue(1) return end
   l.icone:SetTexture(AB.GetActionTexture(s))
   local avant = l.froid

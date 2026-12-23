@@ -212,7 +212,7 @@ nouveau("Button", "QuickJoinToastButton", UIParent) nouveau("Frame", "UIErrorsFr
 for _, n in ipairs({ "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot", "KeyRingButton" }) do _G[n]:SetSize(36, 36) getmetatable(_G[n]).__index = M end
 C_ActionBar.IsConsumableAction = function(s) return ACTIONS[s] and ACTIONS[s][1] == "item" end
 C_ActionBar.GetActionCharges = function(s) return { currentCharges = secret(2), maxCharges = s == 4 and 2 or 1 } end
-C_ActionBar.GetActionDisplayCount = function() return secret("12") end
+C_ActionBar.GetActionDisplayCount = function(s) return secret(C_ActionBar.IsConsumableAction(s) and "12" or "") end
 C_Container = { GetContainerNumFreeSlots = function() return 5 end, GetContainerNumSlots = function() return 16 end }
 CVARS = {}
 C_CVar = { GetCVarDefault = function() return '1.9' end, GetCVar = function(k) return CVARS[k] end, GetCVarBool = function(k) return CVARS[k] == "1" end, SetCVar = function(k, v) CVARS[k] = v end }
@@ -269,7 +269,7 @@ C_NamePlate = { GetNamePlateForUnit = function(u) return PLAQUES[u] or PLAQUE en
 nouveau("Frame", "BuffFrame", UIParent) nouveau("Frame", "DebuffFrame", UIParent)
 function UnitIsPlayer(u) return u == "player" end function UnitClass() return "Mage", "MAGE" end function UnitIsTapDenied() return false end function UnitReaction() return 2 end
 function UnitClassification(u) return u == "target" and "elite" or "normal" end function UnitPowerType() return 0, "MANA" end function UnitIsDeadOrGhost() return false end
-PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
+PowerBarColor = { MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 }, ENERGY = { r = 1, g = 1, b = 0 } }
 C_UnitAuras = C_UnitAuras or {} C_UnitAuras.AddPrivateAuraAnchor = function(a) assert(a.unitToken and a.auraIndex and a.parent and a.iconInfo.iconAnchor.relativeTo) PRIVES = (PRIVES or 0) + 1 return PRIVES end
 JCJ, REPOS, SUIVIE = {}, false, nil
 function UnitIsPVP(u) return JCJ[u] or false end function UnitIsPVPFreeForAll() return false end function IsPVPTimerRunning() return JCJ.player or false end function GetPVPTimer() return JCJ.player and 272000 or 301000 end function IsResting() return REPOS end

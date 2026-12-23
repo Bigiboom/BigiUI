@@ -28,7 +28,7 @@ end
 -- « place » : l'élément se déplace à la souris (Réglages), son décalage est gardé dans BIGILUA_DB.places.
 -- Éléments dessinés directement par-dessus le jeu, sans fenêtre derrière.
 local surDecor = setmetatable({}, { __mode = "k" })
-local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience Jauges Controle Rythme Usure"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
+local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Totems Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience Jauges Controle Rythme Usure"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
 function B.Racine(nom, reglage, place)
@@ -152,7 +152,7 @@ B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chi
 B.DEFAUTS = {
   roue = "T", anims = true, habillage = true, fenetres = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
   -- Lames
-  lameCible = true, lameAttente = 4, lameLarge = 28, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
+  lameCible = true, lameAttente = 4, lameLarge = 28, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true, tailleCombo = 1,
   -- Joueur et cible
   cadreLarge = 270, cadreVieHaut = 30, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadrePortraitTaille = .84, cadreBouclier = true,
   cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", effetsDiscrets = true, cadreTailleBuffs = 30, cadreTailleDebuffs = 38, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
@@ -260,9 +260,9 @@ function B.Prepare()
     d.version = 7
   end
   -- Les dispositions ont été ajustées en 0.27, en 0.28 et en 0.29 : les profils restés dessus suivent.
-  if d.version < 10 then
+  if d.version < 11 then
     for _, x in pairs(d.profils) do if type(x) == "table" and B.MetAJourDisposition then B.MetAJourDisposition(x) end end
-    d.version = 10
+    d.version = 11
   end
   B.profil, B.nomProfil = p, nom
   -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.

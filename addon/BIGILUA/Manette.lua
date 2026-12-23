@@ -227,7 +227,7 @@ local function charge(l)
   elseif b and copie(l, b.SpecialActionIcon) then l.vide, l.special = false, true l.eteintC = b.IsEnabled and sur(b.IsEnabled, b) == false
   else l.vide = true l.icone:SetTexture(nil) end
   signale(l)
-  l.nombre:SetText(s and not l.vide and not l.special and (AB.IsConsumableAction(s) or ((AB.GetActionCharges(s) or {}).maxCharges or 0) > 1) and AB.GetActionDisplayCount(s) or "")
+  l.nombre:SetText(s and not l.vide and not l.special and AB.GetActionDisplayCount(s) or "")
   l.reste:SetShown(l.froid and true or false)
   if l.froid then
     l.lien:SetDuration(AB.GetActionCooldownDuration(s, true))
@@ -286,7 +286,7 @@ local function points()
   local _, jeton = UnitPowerType("player")
   local m = UnitPowerMax("player", Enum.PowerType.ComboPoints)
   M.aCombo = jeton == "ENERGY" and (not B.Connu(m) or m > 0)
-  if M.aCombo then for _, b in ipairs(M.combo) do b:SetValue(UnitPower("player", Enum.PowerType.ComboPoints)) end end
+  if M.aCombo then for _, b in ipairs(M.combo) do b:SetValue(B.PointsCombo()) end end
   mana:SetMinMaxValues(0, UnitPowerMax("player")) mana:SetValue(UnitPower("player"), Enum.StatusBarInterpolation.ExponentialEaseOut)
 end
 
@@ -607,6 +607,7 @@ B.modules[#B.modules + 1] = { "manette", function()
   for _, n in ipairs({ "INPUT_DEVICE_INTERFACE_TRANSITION", "GAME_PAD_ACTIVE_CHANGED", "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED", "GAME_PAD_CONFIGS_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "UPDATE_BINDINGS",
     "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "UPDATE_BONUS_ACTIONBAR", "PET_BAR_UPDATE", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "PLAYER_SOFT_INTERACT_CHANGED",
     "PLAYER_SOFT_ENEMY_CHANGED", "UPDATE_SHAPESHIFT_FORM", "UNIT_DISPLAYPOWER" }) do e:RegisterEvent(n) end
+  pcall(e.RegisterEvent, e, "COMBO_TARGET_CHANGED")
   for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER" }) do e:RegisterUnitEvent(n, "player") end
   e:SetScript("OnEvent", B.Garde("manette", function(_, n, a)
     if n == "INPUT_DEVICE_INTERFACE_TRANSITION" then

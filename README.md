@@ -34,6 +34,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Tirages de butin | Besoin, cupidité ou passer pour quatre objets à la fois, temps restant, résultat ; au-delà, les objets attendent leur tour |
 | Vols | Liste des destinations à côté de la carte du maître de vol, avec prix, escales et recherche |
 | Absence | Bandeau avec le personnage, l'heure et la durée quand le jeu signale une absence |
+| Classes | Points de combo du voleur et du druide, mana du druide en forme animale, barre de totems du chaman, expérience du familier du chasseur |
 | Rappels | Totems, enchantements d'arme temporaires, humeur du familier, sortie de vol ou de véhicule |
 
 ## Thèmes et réglages
@@ -87,7 +88,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.30.1, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.31.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 

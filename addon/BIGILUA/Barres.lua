@@ -1,5 +1,5 @@
 local _, B = ...
--- Postures sous le cadre du joueur, familier à droite, points de combo au-dessus des barres. Leur affichage suit celui des barres.
+-- Postures sous le cadre du joueur, familier à droite. Leur affichage suit celui des barres.
 local T, PAS = 30, 33
 local function rangee(r, n, x, relais, infobulle)
   local l = {}
@@ -85,33 +85,14 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
       if nom then froid(b, GetPetActionCooldown(i)) end
     end
   end
-  -- Points de combo : une barre d'état par point, compatible avec une valeur secrète.
-  local COMBO = Enum.PowerType.ComboPoints
-  local c = B.Racine("BIGILUACombo", "tailleLames", "lames")
-  local traits, combo = {}, false
-  for i = 1, 5 do
-    local b = B.BarreRonde(c, { 1, .72, .3 }, 3)
-    b:SetSize(36, 5)
-    b:SetPoint("BOTTOM", c, "BOTTOM", (i - 3) * 41, 152)
-    b:SetMinMaxValues(i - 1, i)
-    b:SetValue(0)
-    traits[i] = b
-  end
-  local function points()
-    local _, t = UnitPowerType("player")
-    local m = UnitPowerMax("player", COMBO)
-    combo = t == "ENERGY" and (issecretvalue(m) or m > 0)
-    if combo then for _, b in ipairs(traits) do b:SetValue(UnitPower("player", COMBO)) end end
-  end
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_SHAPESHIFT_USABLE", "UPDATE_SHAPESHIFT_COOLDOWN", "PET_BAR_UPDATE", "PET_BAR_UPDATE_COOLDOWN", "UNIT_PET", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED" }) do e:RegisterEvent(n) end
-  for _, n in ipairs({ "UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER", "UNIT_MAXPOWER" }) do e:RegisterUnitEvent(n, "player") end
-  e:SetScript("OnEvent", B.Garde("postures et familier", function(_, n) if not n:find("POWER") then maj() end points() end))
+  e:SetScript("OnEvent", B.Garde("postures et familier", function() maj() end))
   local a, b = 0, 0
   e:SetScript("OnUpdate", B.Garde("affichage des postures", function(_, dt)
     a = B.Vers(a, B.Vise("postures", InCombatLockdown() and 1 or 0, #postures > 0 and postures[1]:IsMouseOver(60, -60, -80, 260)), dt, 8)
     b = B.Vers(b, B.Vise("postures", InCombatLockdown() and 1 or 0, #ordres > 0 and ordres[1]:IsMouseOver(60, -60, -80, 360)), dt, 8)
-    r:SetAlpha(a) q:SetAlpha(b) c:SetAlpha(combo and (B.ouvert or 0) or 0)
+    r:SetAlpha(a) q:SetAlpha(b)
   end))
-  maj() points()
+  maj()
 end }

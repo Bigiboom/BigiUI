@@ -115,3 +115,104 @@ B.modules[#B.modules + 1] = { "annexes", function()
     w:SetScript("OnEvent", B.Garde("humeur du familier", humeur))
   end
 end }
+
+-- Ce qui n'existe que pour une classe : points de combo (voleur, druide), mana du druide en forme animale, barre de totems (chaman), expérience du familier (chasseur).
+-- Les points de combo sont gardés par la cible, comme dans le jeu d'origine : UnitPower ne les donne pas, GetComboPoints oui.
+function B.PointsCombo()
+  if GetComboPoints then return GetComboPoints("player", "target") end
+  return UnitPower("player", Enum.PowerType.ComboPoints)
+end
+
+B.modules[#B.modules + 1] = { "ressources de classe", function()
+  local _, classe = UnitClass("player")
+  local Y = 160
+  if classe == "ROGUE" or classe == "DRUID" then
+    local r = B.Racine("BIGILUACombo", "tailleCombo", "combo")
+    B.Poignee("combo", "Points de combo", r, "BOTTOM", 0, Y - 26, 230, 38)
+    -- Une barre d'état par point : le jeu remplit chacune lui-même, même quand la valeur est secrète.
+    local rang = CreateFrame("Frame", nil, r) rang:SetSize(230, 12) rang:SetPoint("BOTTOM", 0, Y)
+    local points = {}
+    for i = 1, 5 do
+      local b = B.BarreRonde(rang, i == 5 and { 1, .42, .26 } or { 1, .76, .3 }, 3)
+      b:SetSize(42, 11) b:SetPoint("BOTTOM", (i - 3) * 46, 0) b:SetMinMaxValues(i - 1, i) b:SetValue(0)
+      points[i] = b
+    end
+    -- Mana du druide : la ressource affichée devient l'énergie ou la rage, le mana reste utile pour changer de forme.
+    local mana
+    if classe == "DRUID" then
+      mana = B.BarreRonde(r, B.Teinte("mana", B.MANA), 3, 20) mana:SetSize(226, 6) mana:SetPoint("BOTTOM", 0, Y - 11) mana:SetAlpha(0)
+      mana.t = B.Texte(mana, 13, "CENTER", "SemiBold") mana.t:SetPoint("TOP", mana, "BOTTOM", 0, -2)
+    end
+    local energie, forme = false, false
+    local function maj()
+      local _, t = UnitPowerType("player")
+      energie, forme = t == "ENERGY", t ~= "MANA"
+      local n = 0
+      if UnitExists("target") then n = B.PointsCombo() end
+      for _, b in ipairs(points) do b:SetValue(n) end
+      if mana then
+        local v, m = UnitPower("player", Enum.PowerType.Mana), UnitPowerMax("player", Enum.PowerType.Mana)
+        mana:SetMinMaxValues(0, m) mana:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut) mana.t:SetFormattedText("%s", B.Nombre(v))
+      end
+    end
+    local e = CreateFrame("Frame")
+    for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "COMBO_TARGET_CHANGED", "UPDATE_SHAPESHIFT_FORM", "PLAYER_REGEN_DISABLED" }) do pcall(e.RegisterEvent, e, n) end
+    for _, n in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_DISPLAYPOWER", "UNIT_MAXPOWER" }) do e:RegisterUnitEvent(n, "player") end
+    e:SetScript("OnEvent", B.Garde("points de combo", maj))
+    local a, b = 0, 0
+    r:SetScript("OnUpdate", B.Garde("affichage des points de combo", function(_, dt)
+      local survol = rang:IsMouseOver(20, -20, -20, 20)
+      local utile = InCombatLockdown() or UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target")
+      local v = B.Occupe() and 0 or B.manette and 0 or B.Vise("combo", utile and 1 or 0, survol) * B.Opacite("combo")
+      a = B.Vers(a, energie and v or 0, dt, 12) rang:SetAlpha(a)
+      if mana then b = B.Vers(b, forme and v or 0, dt, 12) mana:SetAlpha(b) end
+    end))
+    maj()
+    B.Note("points de combo", "en place")
+  elseif classe == "SHAMAN" and MultiCastActionBarFrame then
+    -- La barre de totems du jeu est gardée telle quelle, ses boutons sont protégés. Elle est seulement placée au-dessus des lames.
+    local f = MultiCastActionBarFrame
+    local r = B.Racine("BIGILUATotems", "tailleCombo", "combo")
+    B.Poignee("combo", "Barre de totems", r, "BOTTOM", 0, Y - 26, 230, 38)
+    local pose = f.SetPointBase or f.SetPoint
+    local vide = f.ClearAllPointsBase or f.ClearAllPoints
+    local function place()
+      if InCombatLockdown() then return end
+      if f:GetParent() ~= r then f:SetParent(r) end
+      vide(f) pose(f, "BOTTOM", r, "BOTTOM", 0, Y - 26)
+    end
+    local e = CreateFrame("Frame")
+    for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED", "UPDATE_MULTI_CAST_ACTIONBAR" }) do pcall(e.RegisterEvent, e, n) end
+    e:SetScript("OnEvent", B.Garde("barre de totems", function() place() C_Timer.After(.5, place) end))
+    local a = 0
+    r:SetScript("OnUpdate", B.Garde("affichage des totems", function(_, dt)
+      local survol = f:IsShown() and f:IsMouseOver(140, -90, -40, 40)
+      a = B.Vers(a, B.Occupe() and 0 or B.Vise("combo", (InCombatLockdown() or (B.ouvert or 0) > .5) and 1 or 0, survol) * B.Opacite("combo"), dt, 10) r:SetAlpha(a)
+    end))
+    place()
+    B.Note("barre de totems", "en place")
+  end
+end }
+
+-- Expérience du familier : un trait sous son cadre, le détail au survol. Seuls les chasseurs en ont une.
+B.modules[#B.modules + 1] = { "expérience du familier", function()
+  local p = BIGILUAUnite_pet
+  local _, classe = UnitClass("player")
+  if not p or classe ~= "HUNTER" or not GetPetExperience then return end
+  local b = B.Barre(p, { .68, .5, .95 }) b:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 8, -2) b:SetSize(152, 3) b:Hide()
+  b.t = B.Texte(b, 12, "LEFT", "SemiBold") b.t:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -3)
+  local function maj()
+    local v, m = GetPetExperience()
+    local montre = UnitExists("pet") and B.Connu(v) and B.Connu(m) and m > 0
+    b:SetShown(montre and true or false)
+    if not montre then return end
+    b:SetMinMaxValues(0, m) b:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
+    b.t:SetFormattedText("Niveau %d   %.0f %%", UnitLevel("pet"), v / m * 100)
+  end
+  b.t:SetAlpha(0)
+  p:HookScript("OnEnter", function() b.t:SetAlpha(1) end) p:HookScript("OnLeave", function() b.t:SetAlpha(0) end)
+  local e = CreateFrame("Frame")
+  for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "UNIT_PET", "UNIT_PET_EXPERIENCE" }) do pcall(e.RegisterEvent, e, n) end
+  e:SetScript("OnEvent", B.Garde("expérience du familier", maj))
+  maj()
+end }
