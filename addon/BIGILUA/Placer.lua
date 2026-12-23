@@ -69,19 +69,41 @@ end
 function B.Accueil()
   if InCombatLockdown() or B.accueil_ then return end
   local f = CreateFrame("Frame", "BIGILUAAccueil", UIParent) B.accueil_ = f
-  f:SetSize(640, 190) f:SetPoint("TOP", 0, -380) f:SetFrameStrata("DIALOG") f:EnableMouse(true)
+  f:SetSize(900, 338) f:SetPoint("TOP", 0, -376) f:SetFrameStrata("DIALOG") f:EnableMouse(true)
   B.Carte(f, 14, .035, .05, .065, .96)
-  local t = B.Texte(f, 22, "LEFT", "Light") t:SetPoint("TOPLEFT", 24, -18) t:SetText("Disposition de départ")
-  local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 24, -50) s:SetWidth(590) s:SetTextColor(.74, .82, .86) s:SetText("Centre : cadres de chaque côté du personnage. Resserré : tout près du personnage, le regard bouge moins. Soigneur : groupe agrandi, près du centre. Modifiable dans Réglages, Disposition.")
+  local t = B.Texte(f, 24, "LEFT", "Light") t:SetPoint("TOPLEFT", 26, -18) t:SetText("Disposition de départ")
+  local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 26, -50) s:SetTextColor(.74, .82, .86) s:SetText("Un clic l'essaie aussitôt derrière cette fenêtre. Modifiable à tout moment dans les réglages.")
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAAccueil"
-  for i, c in ipairs({ "centre", "resserre", "soigneur" }) do
-    for _, d in ipairs(B.DISPOSITIONS) do if d.cle == c then B.Bouton(f, 190, 36, d.nom, function() if InCombatLockdown() then return end B.PoseDisposition(d) f:Hide() end, i == 1):SetPoint("BOTTOMLEFT", 24 + (i - 1) * 201, 18) end end
+  local l = {}
+  local function peint() for _, b in ipairs(l) do local la = (B.db.disposition or "centre") == b.disposition b.fond_:SetVertexColor(la and B.GLACE[1] or .7, la and B.GLACE[2] or .82, la and B.GLACE[3] or .9, la and .26 or .07) end end
+  for i, x in ipairs({ { "centre", "Le milieu de l'écran reste dégagé." }, { "resserre", "Conseillé en combat : tout est proche." }, { "soigneur", "Groupe agrandi, près du centre." } }) do
+    for _, d in ipairs(B.DISPOSITIONS) do if d.cle == x[1] then
+      local b = CreateFrame("Button", nil, f) b:SetSize(274, 206) b:SetPoint("TOPLEFT", 26 + (i - 1) * 287, -78) b.disposition = d.cle
+      b.fond_ = B.Carte(b, 8, .7, .82, .9, .07) B.Schema(b, d):SetPoint("TOP", 0, -4) B.Survol(b, 8, .1)
+      local n = B.Texte(b, 17, "LEFT", "SemiBold") n:SetPoint("TOPLEFT", 12, -159) n:SetText(d.nom)
+      local p = B.Texte(b, 14, "LEFT") p:SetPoint("TOPLEFT", 12, -181) p:SetText(x[2]) p:SetTextColor(.74, .82, .86)
+      b:SetScript("OnClick", function() if InCombatLockdown() then return end B.PoseDisposition(d) peint() end)
+      l[#l + 1] = b
+    end end
   end
-  f:SetScript("OnHide", function() if not f.combat_ then BIGILUA_DB.accueilVu = true end end)
+  peint()
+  B.Bouton(f, 250, 34, "Garder cette disposition", function() f:Hide() end, true):SetPoint("BOTTOMRIGHT", -26, 12)
+  f:SetScript("OnHide", function() if not f.combat_ and not f:IsShown() then BIGILUA_DB.accueilVu, BIGILUA_DB.accueil = true, nil end end)
   -- En combat, la question se retire et revient ensuite.
   f:RegisterEvent("PLAYER_REGEN_DISABLED") f:RegisterEvent("PLAYER_REGEN_ENABLED")
   f:SetScript("OnEvent", function(_, e)
     if e == "PLAYER_REGEN_DISABLED" then if f:IsShown() then f.combat_ = true f:Hide() end elseif f.combat_ then f.combat_ = nil f:Show() end
   end)
 end
-B.modules[#B.modules + 1] = { "accueil", function() if B.neuve then C_Timer.After(4, B.Garde("accueil", B.Accueil)) end end }
+B.modules[#B.modules + 1] = { "accueil", function()
+  if BIGILUA_DB.accueil ~= "attente" then return end
+  -- Après la page « Découvrir », hors combat, et jamais par-dessus la question de la manette.
+  local essaie
+  essaie = B.Garde("accueil", function()
+    if BIGILUA_DB.accueil ~= "attente" or B.accueil_ then return end
+    local m = B.Manette and B.Manette.question
+    if InCombatLockdown() or not B.db.vu or B.fenetre and B.fenetre:IsShown() or m and m:IsShown() then C_Timer.After(1, essaie) return end
+    B.Accueil()
+  end)
+  C_Timer.After(4, essaie)
+end }

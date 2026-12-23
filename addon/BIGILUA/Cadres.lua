@@ -193,7 +193,7 @@ local function identite(c)
   local nom = UnitName(u)
   c.nom:SetText(nom)
   -- Un nom long passe en plus petit avant d'être coupé.
-  if connu(nom) then c.nom:SetFont(u == "target" and B.POLICE:gsub("Medium", "SemiBold") or B.POLICE, ((#nom > 24 and 15 or #nom > 18 and 17 or 19) + (u == "target" and 3 or 0)) * B.CORPS, B.CONTOUR) end
+  if connu(nom) then c.nom:SetFont(u == "target" and B.POLICE:gsub("Medium", "SemiBold") or B.POLICE, ((#nom > 24 and 15 or #nom > 18 and 17 or 19) + (u == "target" and 3 or 0)) * B.CORPS, B.CONTOURJEU) end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.rang_ = (n < 0 and "??" or n) .. (t and " " .. t or "")
   statut(c)
@@ -319,7 +319,7 @@ local function cadre(vue, sec, unite, cote)
   B.Bouclier(c, c.vie, 4, c.vie.masque)
   -- À l'autre bout de la barre : il ne touche jamais la vie, quelle que soit la longueur des nombres.
   c.abs = B.Texte(t, 17, dedans, "SemiBold") c.abs:SetPoint(dedans, c.vie, dedans, -sens * 12, 0) c.abs:SetShown(B.db.cadreBouclier) c.abs:SetTextColor(.72, .94, 1)
-  c.pct = B.Texte(t, 32, dedans, "Light")
+  c.pct = B.Texte(t, 26, dedans)
   c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 22, -3)
   local pc = B.Texte(t, 16, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
   -- Côté cible, le nombre vient quand même avant son signe : 72 %.
@@ -333,7 +333,7 @@ local function cadre(vue, sec, unite, cote)
   c.energie.miroir = lui
   c.energie:SetPoint("TOP" .. dedans, c.vie, "BOTTOM" .. dedans, -sens * 6, -3)
   c.energie:SetSize(L - 104, B.db.cadreManaHaut)
-  c.pe = B.Texte(c.energie, 15, dehors) c.pe:SetPoint(dedans, c.energie, dehors, -sens * 6, -3)
+  c.pe = B.Texte(c.energie, 14, dehors) c.pe:SetTextColor(.76, .83, .88) c.pe:SetPoint(dedans, c.energie, dehors, -sens * 6, -3)
   c.portrait = B.Portrait(c, unite, PL, PH, { sens = sens })
   if B.db.cadrePortraits == "aucun" then c.portrait:SetSize(.1, PH) c.portrait.absent = true end
   c.portrait:SetPoint("BOTTOM" .. dedans, c, "BOTTOM" .. dehors, sens * 5, 0)

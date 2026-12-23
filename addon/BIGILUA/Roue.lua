@@ -2,6 +2,7 @@ local _, B = ...
 local AB = C_ActionBar
 local COTE, TAILLE = 720, 46
 local roue, bouton, tete, icones, textes, compte = nil, nil, nil, {}, {}, 0
+local bornes = {}
 
 -- Une place de la roue : un emplacement de barre, ou un écran ({ clic, image, nom }) en mode manette.
 local function famille(slot)
@@ -117,12 +118,26 @@ function B.RoueRemplit()
       i, c = i + n, c + 1
     end
     local rt = R0 + (c - 2) * DR + 38
-    local t = textes[k] or B.Texte(roue, 16, "CENTER")
+    local t = textes[k] or B.Texte(roue, 18, "CENTER", "SemiBold")
     textes[k] = t
     t:SetText(f)
     t:ClearAllPoints()
     t:SetPoint("CENTER", roue, "CENTER", math.cos(centre) * (rt + 24), math.sin(centre) * rt)
     t:Show()
+  end
+  -- Une ligne de points sépare les familles : chaque direction appartient à une seule.
+  for _, p in ipairs(bornes) do p:Hide() end
+  if #ordre > 1 then
+    local a, n = math.pi / 2 + (angles[1] or 0) / 2 + ecart / 2, 0
+    for k = 1, #ordre do
+      for j = 0, 6 do
+        n = n + 1
+        local p = bornes[n] or B.Image(roue, "rond", 4) bornes[n] = p
+        local d = R0 - 34 + j * ((couronnes - 1) * DR + 56) / 6
+        p:SetVertexColor(.7, .8, .86, .34) p:ClearAllPoints() p:SetPoint("CENTER", roue, "CENTER", math.cos(a) * d, math.sin(a) * d) p:Show()
+      end
+      a = a - angles[k] - ecart
+    end
   end
   bouton:SetAttribute("compte", compte)
   roue.rayon = R0 + (couronnes - 1) * DR + 12

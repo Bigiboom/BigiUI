@@ -2,6 +2,7 @@ local _, B = ...
 -- Quêtes et dialogues : une barre en haut, le visage du personnage à gauche, l'essentiel au milieu, les choix à droite.
 -- Le récit complet reste lisible en passant la souris sur le visage, et dans le journal.
 local L, H, V = 900, 96, 116
+local LP = 640 -- colonne de lecture
 local r, f, mode, recit, main, attente = nil, nil, nil, "", nil, nil
 local cases, rangs, choix, paye = {}, {}, 0, false
 
@@ -86,8 +87,8 @@ local function lecture()
   if not v then return end
   f.page_.t:SetText(t)
   local h = f.page_.t:GetStringHeight() + 6
-  local vue = math.min(h, 210)
-  f.page_:SetHeight(vue + 26) f.page_.z.Fenetre(L - 48, vue) f.page_.z.Haut() f.page_.z.Hauteur(h)
+  local vue = math.min(h, 400)
+  f.page_.suite:SetShown(h > vue) f.page_:SetHeight(vue + (h > vue and 52 or 30)) f.page_.z.Fenetre(LP - 60, vue) f.page_.z.Haut() f.page_.z.Hauteur(h)
 end
 local function visage()
   local u = UnitExists("questnpc") and "questnpc" or UnitExists("npc") and "npc"
@@ -330,10 +331,11 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   f.bas:SetSize(L, 1)
   f.bas:EnableMouse(true)
   f.bas.fond = B.Carte(f.bas, 14, B.FOND[1], B.FOND[2], B.FOND[3], .92)
-  local g = CreateFrame("Frame", nil, f) g:SetSize(L, 1) g:SetPoint("TOPLEFT", f.bas, "BOTTOMLEFT", 0, -6) g:EnableMouse(true) g:Hide() f.page_ = g
+  local g = CreateFrame("Frame", nil, f) g:SetSize(LP, 1) g:SetPoint("TOP", f.bas, "BOTTOM", 0, -6) g:EnableMouse(true) g:Hide() f.page_ = g
   B.Carte(g, 14, B.FOND[1], B.FOND[2], B.FOND[3], .94)
-  g.z = B.Zone(g, L - 48, 100) g.z:SetPoint("TOPLEFT", 20, -13)
-  g.t = B.Texte(g.z.c, 17, "LEFT") g.t:SetPoint("TOPLEFT") g.t:SetWidth(L - 60) g.t:SetSpacing(5) g.t:SetTextColor(.88, .92, .95)
+  g.z = B.Zone(g, LP - 60, 100) g.z:SetPoint("TOPLEFT", 30, -15)
+  g.suite = B.Texte(g, 14, "CENTER") g.suite:SetPoint("BOTTOM", 0, 9) g.suite:SetText("La suite à la molette") g.suite:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  g.t = B.Texte(g.z.c, 17, "LEFT") g.t:SetPoint("TOPLEFT") g.t:SetWidth(LP - 66) g.t:SetSpacing(7) g.t:SetTextColor(.88, .92, .95)
   local li = CreateFrame("Button", nil, f) li:SetSize(130, 22) li:SetPoint("TOPRIGHT", -198, -6) f.lire = li
   li.t = B.Texte(li, 14, "RIGHT") li.t:SetPoint("RIGHT") li.t:SetTextColor(.7, .78, .83)
   li:SetScript("OnEnter", function() li.t:SetTextColor(1, 1, 1) end) li:SetScript("OnLeave", function() li.t:SetTextColor(.7, .78, .83) end)

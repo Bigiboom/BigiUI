@@ -340,6 +340,7 @@ B.ModuleFenetre("talents", function()
       local efface = not trois() and not large and n.currentRank == 0
       if not trois() and not large and not efface then resume[A] = (resume[A] or 0) + 1 x, y = X0 - 20 + (resume[A] - 1) * math.min(98, 1090 / math.max(1, pris[A] - 1)), sommet(A) + haut(A) * .5 end
       b.efface = efface
+      b.t:SetAlpha(not trois() and not large and (pris[A] or 0) > 14 and 0 or 1) -- trop serrés : le rang reste dans l'infobulle
       b.n, b.px, b.py, b.rangee, pose[n.ID] = n, x, y, g[3], b
       local nom = arbres[g[3]] and arbres[g[3]].displayName b.seuil = nom and "Demande " .. (vus[n.posY] - 1) * 5 .. " points en " .. nom .. "."
       b:ClearAllPoints()

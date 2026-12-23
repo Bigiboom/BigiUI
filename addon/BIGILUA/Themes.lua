@@ -74,6 +74,8 @@ function B.PoseTheme()
   B.POLICE = [[Interface\AddOns\BIGILUA\Fonts\]] .. p .. "-Medium.ttf"
   B.CORPS = (p == t.police and t.corps or 1) * (d.tailleTextes or 1)
   B.CONTOUR = d.contraste == "fort" and "OUTLINE" or ""
+  -- Par-dessus le décor du jeu, les lettres sont cernées par défaut. Dans une fenêtre, le fond suffit.
+  B.CONTOURJEU = d.contraste ~= "doux" and "OUTLINE" or ""
   B.LUEUR = t.lueur * (d.lueurs or 1)
   neutre, nuit, bord = t.neutre, t.nuit, t.bord
   change = t.cle ~= "givre" or d.accent ~= "theme" or B.LUEUR ~= 1

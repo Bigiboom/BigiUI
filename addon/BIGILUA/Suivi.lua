@@ -63,13 +63,20 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
         if C_QuestLog.GetDistanceSqToQuest then d2, ici = C_QuestLog.GetDistanceSqToQuest(id) end
         local _, objet, charges, garde = nil, nil, nil, nil
         if GetQuestLogSpecialItemInfo then _, objet, charges, garde = GetQuestLogSpecialItemInfo(n) end
-        q[#q + 1] = { cle = "q" .. id, id = id, index = n, rang = i, titre = info.title, niveau = info.difficultyLevel or info.level, finie = finie, auto = info.isAutoComplete and finie,
+        -- Donjon, raid, groupe, JcJ : le nom vient du jeu.
+        local g = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(id)
+        q[#q + 1] = { genre_ = g and B.Connu(g.tagName) and g.tagName ~= "" and g.tagName or nil, cle = "q" .. id, id = id, index = n, rang = i, titre = info.title, niveau = info.difficultyLevel or info.level, finie = finie, auto = info.isAutoComplete and finie,
           suivie = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() == id,
           loin = ici and B.Connu(d2) and math.sqrt(d2) or nil, objet = objet and (not finie or garde) and { _, objet, charges } or nil, lignes = lignesQuete(id, n, finie, info) }
       end
     end
     if B.db.suiviTri == "proche" then table.sort(q, function(a, b) local x, y = math.floor((a.loin or 1e6) / 40), math.floor((b.loin or 1e6) / 40) if x ~= y then return x < y end return a.rang < b.rang end) end
-    for _, x in ipairs(q) do l[#l + 1] = x end
+    for _, x in ipairs(q) do
+      -- Quête visée : la prochaine étape du trajet, quand le jeu la connaît.
+      local e = x.suivie and not x.finie and C_QuestLog.GetNextWaypointText and C_QuestLog.GetNextWaypointText(x.id)
+      if e and B.Connu(e) and e ~= "" then table.insert(x.lignes, 1, { t = e, or_ = true }) end
+      l[#l + 1] = x
+    end
   end
   local function lu(t) local v = t and t.GetText and t:GetText() if B.Connu(v) and v ~= "" then return v end end
   local function autres(l)
@@ -174,6 +181,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     local info = {}
     if B.db.suiviDistance and q.loin then info[#info + 1] = q.loin >= 1000 and ("%.1f km"):format(q.loin / 1000):gsub("%.", ",") or math.max(5, math.floor(q.loin / 5 + .5) * 5) .. " m" end
     if B.db.suiviNiveau and q.niveau and q.niveau > 0 then local c = GetQuestDifficultyColor(q.niveau) info[#info + 1] = ("|cff%02x%02x%02x%d|r"):format(c.r * 255, c.g * 255, c.b * 255, q.niveau) end
+    if q.genre_ then table.insert(info, 1, q.genre_) end
     b.info:SetText(table.concat(info, "  ")) b.info:SetTextColor(.72, .79, .84)
     b.titre:SetPoint("TOPLEFT", decale, 0) b.titre:SetWidth(L - decale - (#info > 0 and b.info:GetStringWidth() + 12 or 0))
     b.titre:SetText(q.titre)

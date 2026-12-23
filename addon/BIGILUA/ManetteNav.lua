@@ -31,6 +31,7 @@ local function candidates()
   if BIGILUACarte and BIGILUACarte:IsShown() then ajoute("petiteCarte", BIGILUACarte, function() B.CarteFerme() end) end
   if BIGILUAPlacer and BIGILUAPlacer:IsShown() then ajoute("placer", BIGILUAPlacerCommandes, function() BIGILUAPlacer:Hide() end)
   elseif B.fenetre and B.fenetre:IsShown() then ajoute("reglages", B.fenetre, function() B.fenetre:Hide() end, B.fenetre) end
+  if BIGILUAAccueil and BIGILUAAccueil:IsShown() then ajoute("accueil", BIGILUAAccueil, function() BIGILUAAccueil:Hide() end) end
   local q = BIGILUAQuete
   if q and q:IsShown() and (q.but or 1) == 1 then ajoute("quete", q, function() q:Hide() end) end
   for i = 1, 9 do local w = _G["BIGILUAMessage" .. i] if w and w:IsShown() and w.but ~= 0 then ajoute("message" .. i, w, function() if w.Ferme then w.Ferme() else w:Hide() end end, w) end end

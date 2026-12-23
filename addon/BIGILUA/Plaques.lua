@@ -47,6 +47,7 @@ local function cree(p)
   c.corps:SetPoint("CENTER")
   local k = c.corps
   c.m_c, c.m_a = 0, 0
+  B.SurDecor(c)
   B.Ombre(k, .5)
   B.Lamelle(k, .02, .03, .04, .92)
   c.vie = B.BarreRonde(k, B.ROUGE, 3, 30)

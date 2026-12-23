@@ -127,7 +127,9 @@ local function lame(i)
   l.icone = coupe:CreateTexture(nil, "ARTWORK")
   local cote = math.max(PLEIN + 4, HAUT + 14)
   l.icone:SetSize(cote, cote)
-  l.icone:SetPoint("BOTTOM", l, "BOTTOM")
+  l.icone:SetPoint("CENTER", l, "CENTER")
+  -- L'image suit la taille de la lame : presque entière au repos, sans bord rogné.
+  l:HookScript("OnSizeChanged", function(_, w, h) local c = math.max(w or 0, h or 0) + 4 l.icone:SetSize(c, c) end)
   l.icone:SetTexCoord(.07, .93, .07, .93)
   l.lueur = coupe:CreateTexture(nil, "OVERLAY")
   l.lueur:SetAllPoints(l)
@@ -226,6 +228,7 @@ local function construit()
   local large = coeur * (LARGE + ECART)
   B.demiLames = large / 2
   if B.CalePostures then B.CalePostures() end
+  if B.CaleCompteur then B.CaleCompteur() end
   for i = 1, nb do
     lames[i] = lames[i] or lame(i)
     local c = lames[i].clic

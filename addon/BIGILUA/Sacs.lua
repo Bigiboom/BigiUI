@@ -69,6 +69,9 @@ local function brille(b) B.Tween(b.vue, "m_n", .9, 0, .9, function(_, v) b.neuf:
 local function maj(_, neuf)
   local vues, libres, total, vide = {}, 0, 0, nil
   local liste, garde_ = B.db.sacsVue == "liste", FILTRES[rapide][2]
+  -- Recherche et filtre rapide : seuls les objets qui correspondent restent, rien ne se cache plus bas.
+  local trie = garde_ or filtre ~= ""
+  local function passe(k, s, i, o) return (not garde_ or garde_(k, s, i, o)) and (filtre == "" or ((o.itemName or C_Item.GetItemNameByID(o.itemID) or ""):lower():find(filtre, 1, true) and true or false)) end
   local colonnes, pasX, pasY = liste and 2 or COL, liste and LL + 4 or PAS, liste and HL + 2 or RANG
   -- Tant que les sacs sont ouverts, chaque objet garde sa place : vendre vite ne fait jamais glisser le suivant sous la souris.
   local garde = ordre and not neuf and GetTime() > refaire
@@ -84,12 +87,12 @@ local function maj(_, neuf)
       local o = C_Container.GetContainerItemInfo(s, i)
       total = total + 1
       local x = places[s * 1000 + i]
-      if x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if not garde_ or garde_(k, s, i, o) then r[#r + 1] = { s, i, o } end else vide = vide or { s, i } end
+      if x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if passe(k, s, i, o) then r[#r + 1] = { s, i, o } end else vide = vide or { s, i } end
       if not o then libres = libres + 1 end
     end
   end
   local k = Enum.BagIndex.Keyring
-  if C_ActionBar.ShouldShowKeyring() then for i = 1, C_Container.GetContainerNumSlots(k) do local o = C_Container.GetContainerItemInfo(k, i) local x = places[k * 1000 + i] if x then x[3] = o elseif o and not garde_ then rangees[7][#rangees[7] + 1] = { k, i, o } end end end
+  if C_ActionBar.ShouldShowKeyring() then for i = 1, C_Container.GetContainerNumSlots(k) do local o = C_Container.GetContainerItemInfo(k, i) local x = places[k * 1000 + i] if x then x[3] = o elseif o and passe(7, k, i, o) then rangees[7][#rangees[7] + 1] = { k, i, o } end end end
   local y, rang = 0, 0
   local function pose(b, n, haut)
     local l, c = math.floor((n - 1) / colonnes), (n - 1) % colonnes
@@ -105,7 +108,7 @@ local function maj(_, neuf)
     b:Show()
   end
   -- La première place libre reste visible : c'est là qu'on dépose.
-  if vide and not garde_ then local d = 5 for i = 5, 1, -1 do if #rangees[i] > 0 then d = i break end end rangees[d].vide = vide end
+  if vide and not trie then local d = 5 for i = 5, 1, -1 do if #rangees[i] > 0 then d = i break end end rangees[d].vide = vide end
   for i, r in ipairs(rangees) do
     if #r > 0 or r.vide then
       -- Le plus rare d'abord, puis par nom : l'ordre ne bouge pas quand un objet part.
@@ -118,7 +121,7 @@ local function maj(_, neuf)
       y = y + 31
       for n, x in ipairs(r) do
         local b, o = case(x[1], x[2]), x[3]
-        b.op = filtre == "" and 1 or o and o.itemName and o.itemName:lower():find(filtre, 1, true) and 1 or .13
+        b.op = 1
         pose(b, n, y)
         b.libre:SetText("")
         local cle = x[1] * 1000 + x[2]
@@ -138,7 +141,7 @@ local function maj(_, neuf)
       if r.vide then
         n = n + 1
         local b = case(r.vide[1], r.vide[2])
-        b.op = filtre == "" and 1 or .13
+        b.op = 1
         pose(b, n, y)
         b.vue.Met(nil) b.libre:SetText(liste and "" or libres .. "\nlibres") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres)
         if b.Cooldown then b.Cooldown:Hide() end
@@ -176,7 +179,7 @@ B.ModuleFenetre("sacs", function()
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c
   f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
-  B.Recherche(f, 280, function(t) filtre = t f.Rafraichit() end):SetPoint("TOPLEFT", 2, -56)
+  B.Recherche(f, 280, function(t) filtre = t:lower() ordre = nil f.zone.Haut() f.Rafraichit() end):SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)
   -- Icônes ou liste avec les noms, au choix.
   local vue_ vue_ = B.Bouton(f, 100, 32, "", function() if InCombatLockdown() then return end B.db.sacsVue = B.db.sacsVue ~= "liste" and "liste" or nil ordre = nil vue_.Nomme() f.zone.Haut() f.Rafraichit() end)

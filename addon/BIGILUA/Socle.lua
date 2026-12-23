@@ -26,8 +26,14 @@ end
 
 -- Racine à l'échelle de la maquette : 1 unité = 1 pixel d'un écran de 1080 lignes.
 -- « place » : l'élément se déplace à la souris (Réglages), son décalage est gardé dans BIGILUA_DB.places.
+-- Éléments dessinés directement par-dessus le jeu, sans fenêtre derrière.
+local surDecor = setmetatable({}, { __mode = "k" })
+local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation Degats GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs Suivi"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
+function B.SurDecor(p) surDecor[p] = true end
+local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
 function B.Racine(nom, reglage, place)
   local r = CreateFrame("Frame", nom, UIParent)
+  if JEU[nom] then surDecor[r] = true end
   r:SetAllPoints(UIParent)
   local function echelle()
     if InCombatLockdown() then return end
@@ -59,7 +65,7 @@ end
 -- Graisses : Light pour les grands titres, SemiBold pour les chiffres, Medium sinon.
 function B.Texte(parent, taille, align, graisse)
   local t = parent:CreateFontString(nil, "OVERLAY")
-  t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, B.CONTOUR)
+  t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, auDessus(parent) and B.CONTOURJEU or B.CONTOUR)
   t:SetShadowColor(0, 0, 0, 1)
   t:SetShadowOffset(1, -1)
   if align then t:SetJustifyH(align) end
@@ -165,11 +171,11 @@ B.DEFAUTS = {
 }
 -- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
 local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true, queteTexte = true }
-local TABLES = { places = true, placesMain = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
+local TABLES = { places = true, placesMain = true, echellesMain = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
 B.LIBRES, B.TABLES = LIBRES, TABLES
 -- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
 local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
-  places = "table", placesMain = "table", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
+  places = "table", placesMain = "table", echellesMain = "number", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
 local function saine(k, v)
   if TABLES[k] then
     if type(v) ~= "table" then return false end
@@ -189,7 +195,8 @@ function B.Prepare()
   local d = BIGILUA_DB
   d.journal = B.attente or {}
   -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
-  B.neuve = d.version == nil and not d.accueilVu
+  -- La question reste en attente tant qu'elle n'a pas reçu de réponse, même après un rechargement.
+  if d.version == nil and not d.accueilVu then d.accueil = "attente" end
   if type(d.version) ~= "number" then d.version = 0 end
   if d.version < 4 then d.cadreFixe, d.menu, d.tailleCarte, d.version = nil, nil, nil, 4 end
   -- Le groupe et le raid restent affichés : c'est le réglage de départ, y compris pour qui avait déjà l'addon.

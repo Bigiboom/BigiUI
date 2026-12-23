@@ -89,11 +89,22 @@ B.modules[#B.modules + 1] = { "compteur", function()
   -- Petit format ------------------------------------------------------------------
   local r = B.Racine("BIGILUADegats", "tailleCompteur", "degats")
   local NB, HL, LP = math.max(3, math.min(12, math.floor(B.db.compteurLignes))), 26, B.db.compteurLarge
+  -- Écran étroit (16:10, 4:3) : le compteur passe au-dessus du cadre de la cible, avec moins de lignes.
+  local function largeur() return UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight()) end
+  local function serre()
+    local e = B.db.tailleCompteur * (B.db.echelles.degats or 1)
+    local t = B.db.tailleCadres * (B.db.echelles.cible or 1)
+    local p = B.db.places.cible or { 0, 0 }
+    local droite, bas = 582 * t + p[1], 154 * t + p[2]
+    return largeur() / 2 - (28 + LP) * e < droite and bas < (110 + 32 + NB * HL) * e and p[2] < 100
+  end
+  if serre() then NB = math.min(NB, 5) end
   local f = CreateFrame("Frame", nil, r)
   K.petit = f
   f:SetSize(LP, 32 + NB * HL)
   -- Beaucoup de lames : le compteur monte d'un cran pour leur laisser la place.
-  function B.CaleCompteur() f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, (B.demiLames or 0) > 480 and 150 or 110) end
+  function B.CaleCompteur() f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, serre() and 338 or (B.demiLames or 0) > 480 and 150 or 110) end
+  B.echelles[#B.echelles + 1] = function() B.CaleCompteur() end
   B.CaleCompteur()
   f:SetAlpha(0)
   B.Poignee("degats", "Compteur", r, "BOTTOMRIGHT", 0, 0, 0, 0)

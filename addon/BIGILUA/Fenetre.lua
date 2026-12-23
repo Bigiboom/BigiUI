@@ -368,23 +368,27 @@ function speciales.themes(p)
   bouton(p, 220, 34, "Revenir au thème seul", function() for _, k in ipairs({ "accent", "accentCouleur", "forme", "police", "tailleTextes", "lueurs", "decors", "decorForce" }) do B.db[k] = B.DEFAUTS[k] end change() end):SetPoint("TOPLEFT", x + 18, -512)
   return 582
 end
--- Schéma d'une disposition : l'écran en miniature.
-function speciales.dispositions(p)
+-- Schéma d'une disposition : l'écran en miniature. Il sert aussi à l'accueil.
+function B.Schema(b, d)
   local e = 266 / 1920
+  local s = CreateFrame("Frame", nil, b) s:SetSize(266, 150) B.Carte(s, 6, .01, .015, .02, .8)
+  local function bloc(cle, x, y, l, h, accent)
+    local o, k = d.places[cle] or { 0, 0 }, d.echelles[cle] or 1
+    local c = CreateFrame("Frame", nil, s) c:SetSize(l * k * e, math.max(2, h * k * e)) c:SetPoint("BOTTOMLEFT", s, "BOTTOM", (x * k + o[1]) * e, (y * k + o[2]) * e)
+    if accent then B.Lamelle(c, B.GLACE[1], B.GLACE[2], B.GLACE[3], .9) else B.Lamelle(c, .7, .8, .86, .6) end
+  end
+  bloc("lames", -260, 40, 520, 80, true) bloc("joueur", -577, 228, 425, 100) bloc("cible", 152, 228, 425, 100) bloc("incantation", -140, 250, 280, 22, true)
+  local g, k = d.places.groupe or { 0, 0 }, d.echelles.groupe or 1
+  for n = 0, 3 do local c = CreateFrame("Frame", nil, s) c:SetSize(240 * k * e, 40 * k * e) c:SetPoint("TOPLEFT", (40 + g[1]) * e, (-300 * k + g[2] - n * 58 * k + (k - 1) * 1080 * 0) * e) B.Lamelle(c, .45, .75, .55, .7) end
+  local c = CreateFrame("Frame", nil, s) c:SetSize(300 * e, 120 * e) c:SetPoint("BOTTOMRIGHT", -28 * e, 110 * e) B.Lamelle(c, .7, .8, .86, .3)
+  local m = CreateFrame("Frame", nil, s) m:SetSize(26, 26) m:SetPoint("TOPRIGHT", -4, -4) B.Image(m, "rond", 26):SetPoint("CENTER")
+  return s
+end
+function speciales.dispositions(p)
   for i, d in ipairs(B.DISPOSITIONS) do
     local b = CreateFrame("Button", nil, p) b:SetSize(274, 218) b:SetPoint("TOPLEFT", (i - 1) % 3 * 288, -math.floor((i - 1) / 3) * 232)
     local fond = B.Carte(b, 8, .7, .82, .9, .07)
-    local s = CreateFrame("Frame", nil, b) s:SetSize(266, 150) s:SetPoint("TOP", 0, -4) B.Carte(s, 6, .01, .015, .02, .8)
-    local function bloc(cle, x, y, l, h, accent)
-      local o, k = d.places[cle] or { 0, 0 }, d.echelles[cle] or 1
-      local c = CreateFrame("Frame", nil, s) c:SetSize(l * k * e, math.max(2, h * k * e)) c:SetPoint("BOTTOMLEFT", s, "BOTTOM", (x * k + o[1]) * e, (y * k + o[2]) * e)
-      if accent then B.Lamelle(c, B.GLACE[1], B.GLACE[2], B.GLACE[3], .9) else B.Lamelle(c, .7, .8, .86, .6) end
-    end
-    bloc("lames", -260, 40, 520, 80, true) bloc("joueur", -577, 228, 425, 100) bloc("cible", 152, 228, 425, 100) bloc("incantation", -140, 250, 280, 22, true)
-    local g, k = d.places.groupe or { 0, 0 }, d.echelles.groupe or 1
-    for n = 0, 3 do local c = CreateFrame("Frame", nil, s) c:SetSize(240 * k * e, 40 * k * e) c:SetPoint("TOPLEFT", (40 + g[1]) * e, (-300 * k + g[2] - n * 58 * k + (k - 1) * 1080 * 0) * e) B.Lamelle(c, .45, .75, .55, .7) end
-    local c = CreateFrame("Frame", nil, s) c:SetSize(300 * e, 120 * e) c:SetPoint("BOTTOMRIGHT", -28 * e, 110 * e) B.Lamelle(c, .7, .8, .86, .3)
-    local m = CreateFrame("Frame", nil, s) m:SetSize(26, 26) m:SetPoint("TOPRIGHT", -4, -4) B.Image(m, "rond", 26):SetPoint("CENTER")
+    B.Schema(b, d):SetPoint("TOP", 0, -4)
     local n = texte(b, 17, 12, -160, d.nom) local t = texte(b, 14, 12, -181, d.texte, true) t:SetWidth(252)
     B.Survol(b, 8, .1)
     b:SetScript("OnClick", function() if InCombatLockdown() then UIErrorsFrame:AddMessage("BIGILUA : les éléments se déplacent hors combat.", 1, .5, .4) return end B.PoseDisposition(d) change() end)

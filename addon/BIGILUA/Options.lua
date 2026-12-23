@@ -52,7 +52,7 @@ function B.Catalogue()
     choix("forme", "Forme des éléments", "Barres, lames, boutons et panneaux.", B.FORMES),
     choix("police", "Police", "Toutes les polices fournies sont libres.", (function() local l = { { "theme", "Celle du thème" } } for _, p in ipairs(B.POLICES) do l[#l + 1] = p end return l end)()),
     curseur("tailleTextes", "Taille des textes", "Agrandit les textes sans changer les cadres.", .85, 1.3, .05, "%"),
-    choix("contraste", "Lisibilité des textes", "Renforcée : chaque lettre est cernée de noir.", { { "normal", "Normale" }, { "fort", "Renforcée" } }),
+    choix("contraste", "Lisibilité des textes", "Normale : lettres cernées de noir par-dessus le décor. Renforcée : dans les fenêtres aussi.", { { "doux", "Douce" }, { "normal", "Normale" }, { "fort", "Renforcée" } }),
     curseur("lueurs", "Lumières", "Force des halos et des reflets. À zéro, l'interface devient mate.", 0, 1.5, .1, "%"),
     choix("decors", "Fond des grands écrans", "Personnage, grimoire, talents, carte…", { { "theme", "Du thème" }, { "lieux", "Paysages" }, { "uni", "Uni" } }),
     curseur("decorForce", "Luminosité des paysages", "Les textes restent lisibles quand le fond est plus sombre.", .3, 1.2, .1, "%"),
@@ -185,24 +185,30 @@ end
 B.DISPOSITIONS = {
   { cle = "centre", nom = "Centre", texte = "Joueur et cible de chaque côté du personnage.", places = {}, echelles = {} },
   { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 }, raid = { 0, -40 } }, echelles = {} },
-  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -132, 172 }, cible = { 132, 172 }, incantation = { 0, -24 } }, echelles = {} },
+  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -48, 172 }, cible = { 48, 172 }, incantation = { 0, -24 } }, echelles = {} },
   { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, raid = .85, degats = .85, postures = .85 } },
-  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, echelles = {} },
+  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 138 }, groupe = { 380, -130 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
 local function copie(t) local c = {} for k, v in pairs(t or {}) do c[k] = { v[1], v[2] } end return c end
--- Des places différentes de celles de la disposition active ont été choisies à la main : elles restent dans le profil.
+-- Des places différentes de celles de la disposition active ont été choisies à la main : elles restent dans le profil, tailles comprises.
+-- Une simple retouche ne remplace pas un placement complet déjà gardé.
 local function garde(p)
   local d for _, x in ipairs(B.DISPOSITIONS) do if x.cle == (p.disposition or "centre") then d = x.places end end
-  local autre = false
-  for k, v in pairs(p.places or {}) do local o = d and d[k] or { 0, 0 } if o[1] ~= v[1] or o[2] ~= v[2] then autre = true end end
-  if autre then p.placesMain = copie(p.places) end
+  local a, somme = p.places or {}, 0
+  local function ecart(u, v) u, v = u or { 0, 0 }, v or { 0, 0 } return math.abs(u[1] - v[1]) + math.abs(u[2] - v[2]) end
+  for k, v in pairs(a) do somme = somme + ecart(v, d and d[k]) end
+  for k, v in pairs(d or {}) do if not a[k] then somme = somme + ecart(v) end end
+  if somme == 0 or somme < 80 and next(p.placesMain or {}) then return end
+  p.placesMain, p.echellesMain = copie(a), {}
+  for k, v in pairs(p.echelles or {}) do p.echellesMain[k] = v end
 end
 function B.PlacesMain()
   local p = B.profil
   if InCombatLockdown() or not next(p.placesMain or {}) then return end
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
-  p.places = copie(p.placesMain)
+  p.places, p.echelles, p.disposition = copie(p.placesMain), {}, nil
+  for k, v in pairs(p.echellesMain or {}) do p.echelles[k] = v end
   B.Echelles()
 end
 -- La disposition remplacée est gardée, places choisies à la main comprises : un clic la rend.
@@ -232,7 +238,8 @@ local function valeur(v) if type(v) == "table" then local l = {} for i, x in ipa
 function B.ExporteProfil()
   local l = {}
   for k, v in pairs(B.profil) do
-    if B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
+    if k == "placesMain" or k == "echellesMain" then -- sauvegarde personnelle, jamais partagée
+    elseif B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
     elseif k ~= "carteTaille" and k ~= "roue" and k ~= "manetteMode" then l[#l + 1] = k .. "=" .. valeur(v) end
   end
   table.sort(l)
