@@ -83,7 +83,7 @@ end
 local LC, HC, DX, DY = 58, 44, 62, 48
 local GROUPES = { "topBar", "leftBar", "rightBar", "bottomBar" }
 -- Une place : centre, écart entre ses deux grappes, hauteur, échelle.
-local PLACES = { devant = { 0, 108, 133, 1 }, gauche = { -332, 50, 109, .5 }, droite = { 332, 50, 109, .5 }, milieu = { 10, 37, 196, .38 } }
+local PLACES = { devant = { 0, 108, 126, 1 }, gauche = { -350, 66, 100, .66 }, droite = { 350, 66, 100, .66 }, milieu = { 10, 37, 189, .38 } }
 local MAISON = { topBar = "devant", leftBar = "gauche", rightBar = "droite", bottomBar = "milieu" }
 local SENS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }
 local vue, cartes, etiquettes, pions, vie, mana, dock, grappes = nil, {}, {}, {}, nil, nil, nil, {}
@@ -318,6 +318,9 @@ local function dessine(_, dt)
   -- Invisible : une dernière image pour tout éteindre, puis plus aucun dessin.
   if ouvert == 0 and M.nul_ then return end
   M.nul_ = ouvert == 0
+  -- Le quatrième groupe ne sort qu'avec une gâchette tenue, ou si l'un de ses sorts s'allume.
+  local utile = M.pose or actif ~= "topBar"
+  if not utile then for k = 1, 8 do if cartes.bottomBar[k].proc then utile = true end end end
   for _, g in ipairs(GROUPES) do
     -- Le groupe tenu passe devant ; celui de base prend la place qu'il laisse.
     local p = g == actif and "devant" or g == "topBar" and MAISON[actif] or MAISON[g]
@@ -326,7 +329,7 @@ local function dessine(_, dt)
     local v = B.db.anims and 20 or 900
     for i = 1, 4 do e[i] = B.Vers(e[i], q[i], dt, v) end
     local devant = g == actif
-    e[5] = B.Vers(e[5], devant and 1 or not (B.db.manettePetits or M.pose) and 0 or vif and .86 or .5, dt, 14)
+    e[5] = B.Vers(e[5], devant and 1 or (not (B.db.manettePetits or M.pose) or p == "milieu" and not utile) and 0 or vif and .86 or .5, dt, 14)
     for k = 1, 8 do
       local l, d, cote = cartes[g][k], SENS[(k - 1) % 4 + 1], k < 5 and -1 or 1
       l.e = B.Vers(l.e, t - l.eclat < tenue and 1 or 0, dt, t - l.eclat < tenue and 30 or 8)
@@ -345,7 +348,7 @@ local function dessine(_, dt)
       voile_(l.lueur, math.max(l.e * .4, l.proc and .22 + .14 * math.sin(t * 5) or 0))
       voile_(l.jet, math.max(l.e * .6, l.proc and .42 + .12 * math.sin(t * 5) or 0))
       voile_(l.vif, devant and .07 or .04)
-      local lisible = e[4] > .8
+      local lisible = e[4] > .6
       voile_(l.reste, lisible and 1 or 0) voile_(l.nombre, lisible and 1 or 0)
     end
   end
@@ -358,9 +361,15 @@ local function dessine(_, dt)
   end
   M.croix:SetAlpha(ouvert * .55)
   for g, s in pairs(etiquettes) do
-    local ici = g ~= actif
-    s.v = B.Vers(s.v or 1, ici and .8 or 0, dt, 14)
-    s:SetAlpha(ouvert * s.v * (B.db.manettePetits and 1 or 0))
+    -- La gâchette tenue s'affiche en grand au milieu de la croix ; les autres restent près de leur groupe.
+    local tenu = g == actif
+    if s.tenu_ ~= tenu then
+      s.tenu_, s.v = tenu, 0
+      local e = tenu and 1.5 or 1
+      s:SetScale(e) s:SetPoint("CENTER", vue, "BOTTOM", (tenu and 0 or s.x_) / e, (tenu and 82 or s.y_) / e)
+    end
+    s.v = B.Vers(s.v, tenu and 1 or .8, dt, 14)
+    s:SetAlpha(ouvert * s.v * ((tenu or B.db.manettePetits) and 1 or 0))
   end
   for i, p in ipairs(pions) do
     p.v = B.Vers(p.v or 0, i == pageVue and 1 or 0, dt, 14)
@@ -381,8 +390,8 @@ end
 
 local function construit()
   vue = B.Racine("BIGILUAManette", "manetteTaille", "manette")
-  B.Poignee("manette", "La croix (manette)", vue, "BOTTOM", 0, 30, 860, 212)
-  dock = CreateFrame("Frame", nil, vue) dock:SetPoint("BOTTOM", 0, 22) dock:SetSize(860, 216) dock:SetFrameLevel(1)
+  B.Poignee("manette", "La croix (manette)", vue, "BOTTOM", 0, 30, 960, 206)
+  dock = CreateFrame("Frame", nil, vue) dock:SetPoint("BOTTOM", 0, 22) dock:SetSize(960, 210) dock:SetFrameLevel(1)
   local o = dock:CreateTexture(nil, "BACKGROUND", nil, -8) o:SetTexture(B.IMG .. "nuit") o:SetPoint("TOPLEFT", -80, 30) o:SetPoint("BOTTOMRIGHT", 80, -40) o:SetVertexColor(0, 0, 0, .5)
   dock.nuit_ = o
   local q = CreateFrame("Frame", nil, dock) q:SetSize(56, 56) q:SetPoint("BOTTOM", 10, 238) q:SetFrameLevel(40) q:Hide()
@@ -391,7 +400,7 @@ local function construit()
   dock.porte = q
   for _, g in ipairs(GROUPES) do cartes[g] = {} for k = 1, 8 do cartes[g][k] = creeCarte(g, k) end end
   for i = 1, 2 do
-    local l = creeCarte("classe", i) l:SetScale(.62) l:SetPoint("CENTER", vue, "BOTTOM", (i == 1 and -1 or 1) * 470 / .62, 112 / .62) l:Hide()
+    local l = creeCarte("classe", i) l:SetScale(.62) l:SetPoint("CENTER", vue, "BOTTOM", (i == 1 and -1 or 1) * 520 / .62, 112 / .62) l:Hide()
     classe[i] = l
   end
   -- Au creux de chaque grappe : les boutons à presser, qui s'éclairent avec eux.
@@ -414,8 +423,9 @@ local function construit()
   end
   for g, k in pairs({ leftBar = { "PADLTRIGGER" }, rightBar = { "PADRTRIGGER" }, bottomBar = { "PADLTRIGGER", "PADRTRIGGER" } }) do
     local p = PLACES[MAISON[g]]
-    local s = CreateFrame("Frame", nil, vue) s:SetSize(80, 18) s:SetPoint("CENTER", vue, "BOTTOM", g == "bottomBar" and 14 or p[1], g == "bottomBar" and 233 or 62) s:SetFrameLevel(12)
-    for i, t in ipairs(k) do M.Symbole(s, 17, t):SetPoint("CENTER", (i - (#k + 1) / 2) * 30, 0) end
+    local s = CreateFrame("Frame", nil, vue) s:SetSize(80, 18) s:SetPoint("CENTER", vue, "BOTTOM", g == "bottomBar" and 14 or p[1], g == "bottomBar" and 226 or 58) s:SetFrameLevel(12)
+    for i, t in ipairs(k) do M.Symbole(s, 21, t):SetPoint("CENTER", (i - (#k + 1) / 2) * 34, 0) end
+    s.x_, s.y_ = g == "bottomBar" and 14 or p[1], g == "bottomBar" and 226 or 58
     etiquettes[g] = s
   end
   for i = 1, 4 do local p = CreateFrame("Frame", nil, vue) p:SetSize(12, 4) p:SetFrameLevel(12) B.Lamelle(p, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) pions[i] = p end

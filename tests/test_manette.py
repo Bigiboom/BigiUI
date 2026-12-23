@@ -36,6 +36,7 @@ if partie == "croix":
     ok("plein en combat", x("AVANCE(1) return NS.ouvertManette > .98"))
     ok("LT : le groupe passe devant", x("PAD('PADLTRIGGER', true) AVANCE(.4) local l, g = NS.Manette.CarteDevant(1) return g == 'leftBar' and l.slot == 189 and l.echelle > .95"))
     ok("LT + RT", x("PAD('PADRTRIGGER', true) AVANCE(.4) local l, g = NS.Manette.CarteDevant(1) PAD('PADLTRIGGER', false) PAD('PADRTRIGGER', false) AVANCE(.4) local _, h = NS.Manette.CarteDevant(1) return g == 'bottomBar' and l.slot == 205 and h == 'topBar'"))
+    ok("quatrième groupe : seulement avec une gâchette", x("AVANCE(.6) local n, v = 0, nil for _, f in ipairs(CADRES) do if f.groupeC == 'bottomBar' then v = f break end end local a = v:GetAlpha() PAD('PADRTRIGGER', true) AVANCE(.6) local b = v:GetAlpha() PAD('PADRTRIGGER', false) AVANCE(.6) return a < .05 and b > .1 or a .. ' ' .. b"))
     ok("le sort part par le bouton du jeu", x("COUPS = {} TAPE('PADDUP') return COUPS[1] == 'natif:182' and #COUPS == 1 or table.concat(COUPS, ' ')"))
     ok("éclat à l'appui", x("local l = NS.Manette.CarteDevant(3) PAD('PADDRIGHT', true) AVANCE(.1) local a = l.e PAD('PADDRIGHT', false) return a > .5 or a"))
     ok("recharge dessinée par le jeu", x("FROID[181] = true EV('SPELL_UPDATE_COOLDOWN') AVANCE(.1) local l = NS.Manette.CarteDevant(1) local a = l.barre.duree == 'duree181' and l.reste.shown FROID[181] = nil AVANCE(.5) return a and not l.froid"))

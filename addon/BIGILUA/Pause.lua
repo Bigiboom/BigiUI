@@ -33,9 +33,9 @@ B.ModuleFenetre("pause", function()
     b:SetPoint("TOPLEFT", b.bx, b.by)
     b.lame = CreateFrame("Frame", nil, b) b.lame:SetSize(11, 48) b.lame:SetPoint("LEFT") B.Lamelle(b.lame, G[1], G[2], G[3], 1) b.lame:SetAlpha(0)
     b.g = B.Lumiere(b, "fuite", 460, 48, G, .3, "BACKGROUND") b.g:SetPoint("LEFT", 8, 0) b.g:SetAlpha(0)
-    b.t = B.Texte(b, k == 1 and 44 or 32, "LEFT", "Light") b.t:SetPoint("LEFT", 4, 0) b.t:SetText(x[1])
+    b.t = B.Texte(b, k == 1 and 44 or 32, "LEFT", k == 1 and "Light" or nil) b.t:SetPoint("LEFT", 4, 0) b.t:SetText(x[1])
     local passe = B.Reflet(b, 460, 48, B.Masque(b))
-    local function vif(_, v) local c = math.max(0, math.min(1, v)) b.t:SetPoint("LEFT", 4 + 30 * v, 0) b.lame:SetAlpha(c) b.g:SetAlpha(.3 * c) local n = .66 + .34 * c b.t:SetTextColor(n, n + .03 * (1 - c), n + .05 * (1 - c)) end
+    local function vif(_, v) local c = math.max(0, math.min(1, v)) b.t:SetPoint("LEFT", 4 + 30 * v, 0) b.lame:SetAlpha(c) b.g:SetAlpha(.3 * c) local n = .84 + .16 * c b.t:SetTextColor(n, n + .03 * (1 - c), n + .05 * (1 - c)) end
     vif(nil, 0)
     local function sort() B.Ressort(b, "m_s", 0, vif) end
     b:SetScript("OnEnter", function()
