@@ -49,5 +49,5 @@ def corps(marge):
     m = m.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(11)).point(lambda v: max(0, min(255, (v - 128) * 12 + 128)))
     return m
 plein = corps(0); creux = plein.filter(ImageFilter.GaussianBlur(4)).point(lambda v: max(0, min(255, (v - 205) * 14 + 128)))
-def garde(nom, m): im = Image.new("RGBA", m.size, (255, 255, 255, 0)); im.putalpha(m); im.save(D / (nom + ".tga"))
+def garde(nom, m): im = Image.new("RGBA", m.size, (255, 255, 255, 0)); im.putalpha(m); im.resize((512, 256), Image.LANCZOS).save(D / (nom + ".tga"))
 garde("m_corps", plein); garde("m_contour", ImageChops.subtract(plein, creux))
