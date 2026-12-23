@@ -196,7 +196,8 @@ B.ModuleFenetre("social", function()
     end
     f.chercher:ClearFocus()
   end
-  -- Entrée ouvre la fiche du joueur trouvé. L'invitation ou l'ajout d'un nom absent de la liste passe par le même geste, sinon par le bouton.
+  -- Entrée ouvre la fiche du joueur trouvé. Un nom absent de la liste s'ajoute en ami ou en ignoré par le même geste.
+  -- Une invitation ne se reprend pas : guilde et raid passent toujours par le bouton.
   f.chercher:SetScript("OnEnterPressed", function()
     local v, t = f.segments.choisi, B.Pli(strtrim(f.chercher:GetText() or ""))
     if v ~= 3 and v ~= 6 and t ~= "" then
@@ -204,6 +205,7 @@ B.ModuleFenetre("social", function()
       for _, x in ipairs(f.liste.donnees or {}) do if x.cle then if B.Connu(x.nom) and B.Pli(x.nom) == t then d = x break end d = d or x end end
       if d then f.chercher:ClearFocus() if not (choisi and choisi.cle == d.cle) then f.Choisit(d) end return end
     end
+    if v == 2 or v == 4 then f.chercher:ClearFocus() return end
     lance()
   end)
   f.lancer = B.Bouton(bc, 120, 36, "Valider", lance) f.lancer:SetPoint("LEFT", 346, 0)

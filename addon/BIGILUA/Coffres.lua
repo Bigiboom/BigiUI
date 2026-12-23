@@ -253,7 +253,7 @@ B.ModuleFenetre("courrier", function()
   f.gestes = CreateFrame("Frame", nil, p) f.gestes:SetAllPoints(p)
   f.somme = B.Texte(f.gestes, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
   f.prendre = B.Bouton(f.gestes, 200, 42, "Tout prendre", prend, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
-  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() local i = ici() local d = i and lettres()[i] if not d then return end
+  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() if parti_ then return end local i = ici() local d = i and lettres()[i] if not d then return end
     -- Une réponse part d'une feuille vide : ni le texte, ni l'or, ni les objets prévus pour quelqu'un d'autre.
     for k = 1, ENVOI do if HasSendMailItem(k) then ClickSendMailItemButton(k, true) end end
     f.Vide_() f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
@@ -305,7 +305,7 @@ B.ModuleFenetre("courrier", function()
   f.avis = B.Texte(w, 18, "LEFT") f.avis:SetPoint("TOPLEFT", 236, -504) f.avis:SetTextColor(1, .6, .55)
   local function vide() f.a:SetText("") f.suj:SetText("") f.mot:SetText("") for _, e in ipairs(f.pieces_) do e:SetText("") end f.avis:SetText("") f.sorte.Va(1, true) end
   f.Vide_ = vide
-  local arme -- envoi d'or en attente de son second clic : destinataire et montant
+  local arme, arme_a -- envoi d'or en attente de son second clic : destinataire et montant
   local function desarme() if arme then arme = nil f.envoyer.t:SetText("Envoyer") end end
   f.envoyer = B.Bouton(w, 210, 46, "Envoyer", function()
     -- Une lettre est déjà en route : un double clic n'en envoie pas deux.
@@ -317,14 +317,17 @@ B.ModuleFenetre("courrier", function()
     if s == "" and n > 0 then s = "Or" end
     if a == "" then f.avis:SetText("Il manque le destinataire.") f.a:SetFocus() return end
     if s == "" then f.avis:SetText("Il manque l'objet.") f.suj:SetFocus() return end
+    if f.sorte.choisi == 2 and n == 0 then f.avis:SetText("Il manque le montant du contre-remboursement.") return end
     if cr and not joint then f.avis:SetText("Un contre-remboursement demande une pièce jointe.") return end
     if not cr and n + GetSendMailPrice() > GetMoney() then f.avis:SetText("Vous n'avez pas assez d'or.") return end
     if not cr and n > 0 and arme ~= a .. "|" .. n then
       local cle = a .. "|" .. n
-      arme = cle f.envoyer.t:SetText("Confirmer") f.avis:SetText("|cffffd15cEnvoyer " .. B.Argent(n) .. " à " .. a .. " ?|r")
+      arme, arme_a = cle, GetTime() f.envoyer.t:SetText("Confirmer") f.avis:SetText("|cffffd15cEnvoyer " .. B.Argent(n) .. " à " .. a .. " ?|r")
       C_Timer.After(6, function() if arme == cle then desarme() f.avis:SetText("") end end)
       return
     end
+    -- Un double clic ne vaut pas confirmation.
+    if arme and GetTime() - arme_a < .4 then return end
     desarme()
     f.avis:SetText("")
     SetSendMailCOD(0) SetSendMailMoney(0)

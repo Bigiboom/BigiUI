@@ -116,6 +116,7 @@ function B.Paysage(decor)
   function B.Fond(e, sens, c, doux)
     -- Fond uni : la couleur du thème, sans lieu ni particules.
     if uni() then
+      actuel = nil
       if c and decor.Teinte then decor.Teinte(c) end
       local k = couches[la]
       k.d, k.age, k.but, k.v = nil, 9, 1, 1

@@ -386,7 +386,7 @@ B.ModuleFenetre("talents", function()
         -- Il part après le rang et s'arrête en pointe au bord du talent qu'il ouvre.
         local meme = vus[n.posY] == vus[b.n.posY]
         local ax, bx = meme and a.px or a.px + 82, meme and b.px or b.px - 38
-        local ay, by = meme and a.py + (b.py > a.py and (trois() and 26 or 56) or -30) or a.py, meme and b.py + (b.py > a.py and -34 or 34) or b.py
+        local ay, by = meme and a.py + (b.py > a.py and (trois() and 26 or 50 * a.gros) or -30) or a.py, meme and b.py + (b.py > a.py and -34 or 34) or b.py
         local pli = bx - 34
         X[1], Y[1], X[4], Y[4] = ax, ay, bx, by
         X[3], Y[3], X[2], Y[2] = droit and bx or pli, droit and by or b.py, droit and ax or pli, droit and ay or a.py

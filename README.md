@@ -23,7 +23,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Quêtes | Journal, partage, dialogues et récompenses des PNJ |
 | Suivi des objectifs | Liste sous la minicarte : progression, distance, niveau, objets de quête cliquables |
 | Métiers | Recettes, composants en sac et requis, fabrication en série |
-| Sacs et banque | Objets regroupés par usage, recherche, dépôt et retrait par clic droit |
+| Sacs et banque | Objets regroupés par usage, en liste ou à places fixes, recherche, dépôt et retrait par clic droit |
 | Courrier | Lecture, envoi, ramassage de toute la boîte en un clic (hors contre-remboursement) |
 | Marchand et maître | Achat, rachat, réparation, vente des objets gris, apprentissage groupé |
 | Groupes | Recherche par destination et par rôle, création d'annonce |
@@ -80,7 +80,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.24.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.25.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 

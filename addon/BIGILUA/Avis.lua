@@ -23,7 +23,8 @@ B.modules[#B.modules + 1] = { "avis", function()
   end
   local function son(genre)
     if not GetGameMessageInfo then return end
-    local bruit, voix = GetGameMessageInfo(genre)
+    -- Le jeu rend le nom de l'erreur, puis le son, puis la voix.
+    local _, bruit, voix = GetGameMessageInfo(genre)
     if voix and C_Sound and C_Sound.PlayVocalErrorSound then C_Sound.PlayVocalErrorSound(voix) elseif voix and PlayVocalErrorSoundID then PlayVocalErrorSoundID(voix) elseif bruit then PlaySound(bruit) end
   end
   u:UnregisterEvent("UI_ERROR_MESSAGE") u:UnregisterEvent("UI_INFO_MESSAGE")
@@ -34,8 +35,9 @@ B.modules[#B.modules + 1] = { "avis", function()
     if n == "UI_INFO_MESSAGE" then dit(lignes[2], s) return end
     if mode == "aucun" then return end
     -- La voix du personnage ne répète pas la même plainte tant que la ligne est affichée.
-    if s ~= lignes[1].s or GetTime() > lignes[1].fin then son(genre) end
+    local neuf = s ~= lignes[1].s or GetTime() > lignes[1].fin
     dit(lignes[1], s)
+    if neuf then son(genre) end
   end))
   e:SetScript("OnUpdate", function(_, dt)
     for i, f in ipairs(lignes) do if f:IsShown() then

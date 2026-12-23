@@ -124,7 +124,7 @@ B.ModuleFenetre("groupes", function()
     r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
     r.t = B.Texte(r, 23, "LEFT", "Light") r.t:SetPoint("TOPLEFT", 40, -12) r.t:SetSize(r.large - 444, 28) r.t:SetWordWrap(false)
     r.c = B.Texte(r, 18, "LEFT") r.c:SetPoint("TOPLEFT", 34, -44) r.c:SetSize(122, 21) r.c:SetWordWrap(false)
-    r.s = B.Texte(r, 17, "LEFT") r.s:SetPoint("TOPLEFT", 160, -45) r.s:SetSize(210, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.82, .88, .91)
+    r.s = B.Texte(r, 16, "LEFT") r.s:SetPoint("TOPLEFT", 160, -45) r.s:SetSize(222, 40) r.s:SetWordWrap(true) r.s:SetMaxLines(2) r.s:SetJustifyV("TOP") r.s:SetTextColor(.82, .88, .91)
     r:HookScript("OnEnter", function() local d = r.donnee if d and not d.marche then GameTooltip:SetOwner(r, "ANCHOR_CURSOR") GameTooltip:SetText(d.buts, 1, 1, 1, 1, true) if d.texte_ and d.texte_ ~= "" then GameTooltip:AddLine(d.texte_, .8, .85, .88, true) end GameTooltip:Show() end end)
     r:HookScript("OnLeave", function() GameTooltip:Hide() end)
     r.p = {}
