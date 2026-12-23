@@ -3,6 +3,8 @@ local _, B = ...
 local connu = B.Connu
 local tous = {}
 
+local MANQUE, GRIS = { .34, .08, .09 }, { .2, .27, .33 }
+B.MANQUE = MANQUE
 local function vie(c)
   local u = c.u
   local v, m = UnitHealth(u), UnitHealthMax(u)
@@ -14,11 +16,13 @@ local function vie(c)
   B.MajBouclier(c, u, etat)
   c.vie:SetAlpha(etat and 0 or 1)
   c.soin:SetAlpha(etat and 0 or .5)
-  c.fond:SetVertexColor(etat and .08 or .34, etat and .09 or .08, etat and .1 or .09, .88)
+  local q = B.Teinte("manque", MANQUE)
+  c.fond:SetVertexColor(etat and .08 or q[1], etat and .09 or q[2], etat and .1 or q[3], .88)
   if c.energie then c.energie:SetAlpha(etat and 0 or 1) end
   for _, a in ipairs(c.auras) do a:SetAlpha(etat and 0 or 1) end
   c.alerte:SetAlpha(etat and 0 or UnitHealthPercent(u, true, B.CRITIQUE))
-  c.pct:SetAlpha(etat and 1 or UnitHealthPercent(u, true, B.ENTAME))
+  local g = B.db.groupePct
+  c.pct:SetAlpha((etat or g == "toujours") and 1 or g == "jamais" and 0 or UnitHealthPercent(u, true, B.ENTAME))
   if etat then c.pct:SetText(etat) else c.pct:SetFormattedText("%.0f %%", UnitHealthPercent(u, true, CurveConstants.ScaleTo100)) end
 end
 local function energie(c)
@@ -32,6 +36,7 @@ local function identite(c)
   local r, g, b = B.Couleur(u)
   -- Vie en gris, vie manquante en rouge sombre. Couleur de classe sur le liseré et le nom.
   c.classe:SetVertexColor(r, g, b, 1)
+  if B.db.groupeClasse then c.vie:SetStatusBarColor(r * .62, g * .62, b * .62) else c.vie:SetStatusBarColor(B.Ton(GRIS[1], GRIS[2], GRIS[3])) end
   c.nom:SetTextColor(.72 + r * .28, .72 + g * .28, .72 + b * .28)
   c.nom:SetText(UnitName(u))
   if c.energie then
@@ -46,13 +51,14 @@ end
 local function tout(c)
   if not UnitExists(c.u) then return end
   identite(c) vie(c) energie(c)
-  c.portrait.Maj()
+  if not c.portrait.absent then c.portrait.Maj() end
   if c.sort then B.Incante(c) end
 end
 
 local PL = 48 -- largeur du portrait, à gauche de la barre
 local PR = 36 -- en raid : dans la case, à droite de la vie
-local function unite(parent, u, l, h, petit)
+local function unite(parent, u, l, h, petit, sans)
+  local PR = sans and petit and 0 or PR
   local c = CreateFrame("Button", "BIGILUAUnite_" .. u, parent, "SecureUnitButtonTemplate")
   c.u, c.unite, c.auras = u, u, {}
   c:SetSize(l, h)
@@ -70,8 +76,9 @@ local function unite(parent, u, l, h, petit)
     c.portrait:SetPoint("BOTTOMRIGHT", c, "BOTTOMLEFT", 7, 0)
     c:SetHitRectInsets(-PL + 7, 0, 0, 0)
   end
+  if sans then c.portrait:Hide() c.portrait:SetScript("OnShow", function(s) s:Hide() end) c.portrait.absent = true if not petit then c:SetHitRectInsets(0, 0, 0, 0) end end
   local e = petit and 0 or 4
-  local lv = petit and l - PR + 6 or l
+  local lv = petit and not sans and l - PR + 6 or l
   c.vie = B.Barre(c, { .2, .27, .33 })
   c.vie:SetPoint("TOPLEFT")
   c.vie:SetSize(lv, h - e)
@@ -115,7 +122,7 @@ local function unite(parent, u, l, h, petit)
   c.pret:SetPoint("CENTER")
   c.vise = CreateFrame("Frame", nil, t)
   c.vise:SetSize(h * .26, h + 8)
-  c.vise:SetPoint("RIGHT", c, "LEFT", petit and 6 or 9 - PL, 0)
+  c.vise:SetPoint("RIGHT", c, "LEFT", petit and 6 or sans and 0 or 9 - PL, 0)
   B.Lamelle(c.vise, .557, .863, .91, 1)
   B.Lumiere(c.vise, "lueur", h * 1.6, h * 2, B.GLACE, .8, "BACKGROUND"):SetPoint("CENTER")
   c.vise:Hide()
@@ -144,21 +151,31 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   end
   B.Poignee("groupe", "Groupe et raid", r, "TOPLEFT", 40, -300, 540, 220)
   local g = bloc("BIGILUAGroupe", "[group:raid]hide;[group:party]show;hide")
-  g:SetSize(210, 250)
+  local D = B.db
+  local GL, GH, ligne = D.groupeLarge, D.groupeHaut, D.groupeSens == "ligne"
+  local pas = ligne and GL + PL + D.groupeEcart + 12 or GH + D.groupeEcart
+  g:SetSize(ligne and pas * 4 or GL + 10, ligne and GH + 60 or pas * 4)
   for i = 1, 4 do
-    local c = unite(g, "party" .. i, 200, 40)
-    c:SetPoint("TOPLEFT", PL - 4, -(i - 1) * 58)
+    local c = unite(g, "party" .. i, GL, GH, false, not D.groupePortraits)
+    c:SetPoint("TOPLEFT", PL - 4 + (ligne and (i - 1) * pas or 0), ligne and 0 or -(i - 1) * pas)
     g.l[i] = c
     -- À droite : effets négatifs, puis effets lancés par le joueur.
     B.Garde("effets du groupe", function()
-      B.Auras(c, c.u, false, { { filtre = "HARMFUL", taille = 28, max = 5 }, { filtre = "HELPFUL|PLAYER", taille = 18, max = 5 } }, false, { "TOPLEFT", "TOPRIGHT", 6, -4, 260 })
+      local l = {}
+      if D.groupeDebuffs > 0 then l[#l + 1] = { filtre = "HARMFUL", taille = D.groupeTailleDebuffs, max = D.groupeDebuffs } end
+      if D.groupeBuffs > 0 then l[#l + 1] = { filtre = "HELPFUL|PLAYER", taille = D.groupeTailleBuffs, max = D.groupeBuffs } end
+      if #l > 0 then B.Auras(c, c.u, false, l, false, ligne and { "TOPLEFT", "BOTTOMLEFT", 0, -4, GL } or { "TOPLEFT", "TOPRIGHT", 6, -4, 260 }) end
     end)()
   end
   local d = bloc("BIGILUARaid", "[group:raid]show;hide")
-  d:SetSize(8 * 108, 5 * 42)
+  local RL, RH = D.raidLarge, D.raidHaut
+  local pl, ph, lignes = RL + D.raidEcart, RH + D.raidEcart, D.raidSens == "lignes"
+  d:SetSize((lignes and 5 or 8) * pl, (lignes and 8 or 5) * ph)
   for i = 1, 40 do
-    local c = unite(d, "raid" .. i, 104, 38, true)
-    c:SetPoint("TOPLEFT", math.floor((i - 1) / 5) * 108, -((i - 1) % 5) * 42)
+    local c = unite(d, "raid" .. i, RL, RH, true, not D.raidPortraits)
+    local a, b = math.floor((i - 1) / 5), (i - 1) % 5
+    if lignes then a, b = b, a end
+    c:SetPoint("TOPLEFT", a * pl, -b * ph)
     d.l[i] = c
     B.Garde("effets du raid", function()
       B.Auras(c, c.u, true, { { filtre = "HARMFUL|RAID", taille = 18, max = 1 }, { filtre = "HELPFUL|PLAYER", taille = 14, max = 1 } }, false, { "BOTTOMLEFT", "BOTTOMLEFT", 7, 1, 90 })
@@ -198,15 +215,18 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     else for _, c in ipairs(tous) do tout(c) if n == "PLAYER_FOCUS_CHANGED" and c == focus or n == "GROUP_ROSTER_UPDATE" then for _, a in ipairs(c.auras) do a:UpdateAllAuras() end end end end
   end))
   C_Timer.NewTicker(.3, B.Garde("portée", function()
-    for i = 1, 2 do if groupes[i]:IsShown() then for _, c in ipairs(groupes[i].l) do if UnitExists(c.u) then c:SetAlphaFromBoolean((UnitInRange(c.u)), 1, .45) end end end end
+    for i = 1, 2 do if groupes[i]:IsShown() then for _, c in ipairs(groupes[i].l) do if UnitExists(c.u) then c:SetAlphaFromBoolean((UnitInRange(c.u)), 1, D.groupeLoin) end end end end
   end))
   e:SetScript("OnUpdate", B.Garde("affichage du groupe", function(_, dt)
     for i, k in ipairs(groupes) do
       if k:IsShown() then
-        -- « Toujours visible » vaut pour le groupe et le raid ; familier et focus gardent leur effacement.
-        local montre = InCombatLockdown() or B.db.groupeFixe and i <= 2 or k:IsMouseOver(60, -60, -60, 60)
+        -- La présence du groupe et du raid se règle à part de celle du familier.
+        local cle = i <= 2 and "groupe" or "familier"
+        local survol = k:IsMouseOver(60, -60, -60, 60)
+        local montre = InCombatLockdown() or survol
         if not montre then for _, c in ipairs(k.l) do if c.blesse and UnitExists(c.u) then montre = true end end end
-        k.o = B.Vers(k.o, montre and 1 or 0, dt, montre and 12 or 3)
+        local but = B.Vise(cle, montre and 1 or 0, survol) * B.Opacite(cle)
+        k.o = B.Vers(k.o, but, dt, but > k.o and 12 or 3)
         k:SetAlpha(k.o)
       end
     end

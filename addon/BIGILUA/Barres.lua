@@ -24,7 +24,7 @@ local function rangee(r, n, x, relais, infobulle)
       b.cd:SetAllPoints(b.i)
       b.cd:SetDrawEdge(false)
       b.actif = b:CreateTexture(nil, "OVERLAY")
-      b.actif:SetColorTexture(.557, .863, .91, 1)
+      b.actif:SetColorTexture(B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
       b.actif:SetPoint("TOP", b, "BOTTOM", 0, -1)
       b.actif:SetSize(T, 2)
       b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_TOPRIGHT") infobulle(i) end)
@@ -65,7 +65,7 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
       b:SetAlpha(nom and 1 or 0)
       b.i:SetTexture(jeton and _G[image] or image)
       b.actif:SetShown(nom and (actif or auto) and true or false)
-      if auto then b.actif:SetColorTexture(1, .8, .3, 1) else b.actif:SetColorTexture(.557, .863, .91, 1) end
+      if auto then b.actif:SetColorTexture(1, .8, .3, 1) else b.actif:SetColorTexture(B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) end
       if nom then froid(b, GetPetActionCooldown(i)) end
     end
   end
@@ -93,8 +93,8 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
   e:SetScript("OnEvent", B.Garde("postures et familier", function(_, n) if not n:find("POWER") then maj() end points() end))
   local a, b = 0, 0
   e:SetScript("OnUpdate", B.Garde("affichage des postures", function(_, dt)
-    a = B.Vers(a, (InCombatLockdown() or B.db.lamesFixes or #postures > 0 and postures[1]:IsMouseOver(60, -60, -80, 260)) and 1 or 0, dt, 8)
-    b = B.Vers(b, (InCombatLockdown() or B.db.lamesFixes or #ordres > 0 and ordres[1]:IsMouseOver(60, -60, -80, 360)) and 1 or 0, dt, 8)
+    a = B.Vers(a, B.Vise("postures", InCombatLockdown() and 1 or 0, #postures > 0 and postures[1]:IsMouseOver(60, -60, -80, 260)), dt, 8)
+    b = B.Vers(b, B.Vise("postures", InCombatLockdown() and 1 or 0, #ordres > 0 and ordres[1]:IsMouseOver(60, -60, -80, 360)), dt, 8)
     r:SetAlpha(a) q:SetAlpha(b) c:SetAlpha(combo and (B.ouvert or 0) or 0)
   end))
   maj() points()

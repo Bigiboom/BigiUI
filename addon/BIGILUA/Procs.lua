@@ -108,9 +108,9 @@ local function aile(b, place, element, charges)
 end
 
 B.modules[#B.modules + 1] = { "procs", function()
-  if not B.db.procs then return end
   local _, classe = UnitClass("player")
-  local r = B.Racine("BIGILUAProcs", "tailleCadres", "procs")
+  local r = B.Racine("BIGILUAProcs", "tailleProcs", "procs")
+  r:SetAlpha(B.Opacite("procs"))
   local y = 570
   local effets, reactions, exemple = EFFETS[classe] or {}, {}, nil
   -- Mode déplacement : une alerte de chaque place, pour juger de l'effet sans attendre un combat.

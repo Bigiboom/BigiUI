@@ -69,9 +69,11 @@ function B.Ambiance(code)
   s = code == "MAGE" and s[3] or s[1]
   return s[1], s[2] or { 1, 1, 1 }, s[3] or LIEUX[s[1]].c
 end
-function B.Accent(nom) local e = ECRANS[ALIAS[nom] or nom] return e and LIEUX[e[1]].c end
+local function uni() local d = B.db.decors if d == "theme" then d = B.theme.decors or "lieux" end return d == "uni" end
+function B.Accent(nom) if uni() then return end local e = ECRANS[ALIAS[nom] or nom] return e and LIEUX[e[1]].c end
 function B.Lieu(cle)
   local e = ECRANS[cle]
+  if uni() then return e or { "uni" }, B.GLACE end
   if e then return e, LIEUX[e[1]].c end
   local s, c = B.Spe(B.MaSpe())
   -- Décor assombri derrière la grille de talents.
@@ -112,6 +114,15 @@ function B.Paysage(decor)
   local actuel, bas_, haut__ = nil, 260, 980
   -- « doux » : on était déjà là, seule la lumière change.
   function B.Fond(e, sens, c, doux)
+    -- Fond uni : la couleur du thème, sans lieu ni particules.
+    if uni() then
+      if c and decor.Teinte then decor.Teinte(c) end
+      local k = couches[la]
+      k.d, k.age, k.but, k.v = nil, 9, 1, 1
+      k.im:SetTexture(B.BLANC) k.im:SetVertexColor(B.FOND[1] * .9, B.FOND[2] * .9, B.FOND[3] * .9)
+      for _, t in ipairs(k.lum) do t:Hide() end for _, t in ipairs(k.nues) do t:Hide() end k.roue:Hide() k:Show()
+      return
+    end
     if c and decor.Teinte then decor.Teinte(c) end
     if actuel and actuel[1] == e[1] and actuel[3] == e[3] then return end
     actuel = e
@@ -120,7 +131,7 @@ function B.Paysage(decor)
     la = 3 - la
     c = couches[la]
     c.d, c.age, c.but, c.sens = d, B.db.anims and not doux and 0 or 9, 1, sens or 0
-    local k, w = e[2], e[3] or { 1, 1, 1 }
+    local k, w = e[2] * B.db.decorForce, e[3] or { 1, 1, 1 }
     c.im:SetTexture([[Interface\AddOns\BIGILUA\Decors\]] .. e[1]) c.im:SetVertexColor(k * w[1], k * w[2], k * w[3])
     for i, l in ipairs(c.lum) do local q = d.foyers and d.foyers[i] l:SetShown(q ~= nil) if q then l:SetVertexColor(q[4][1], q[4][2], q[4][3]) l:SetSize(q[3], q[3]) end end
     for _, n in ipairs(c.nues) do n:SetShown(d.brume ~= nil) if d.brume then n:SetVertexColor(d.brume[1], d.brume[2], d.brume[3]) end end

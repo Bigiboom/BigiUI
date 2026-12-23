@@ -261,7 +261,6 @@ local function ouvre(e)
 end
 
 B.modules[#B.modules + 1] = { "quêtes", function()
-  if not B.db.quetes then return end
   r = B.Racine("BIGILUAQuetes", "tailleQuetes", "quetes")
   f = CreateFrame("Frame", "BIGILUAQuete", r)
   f:SetSize(L, H)

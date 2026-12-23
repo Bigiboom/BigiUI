@@ -35,10 +35,10 @@ ok("carte : en donjon, elle s'ouvre sur son plan", "NS.CarteFerme() AVANCE(1) DO
 ok("carte : île hors du continent", "JOUEUR = { 2521, .5, .5 } NS.CarteOuvre('petite') AVANCE(1) local n, x = V.nomCentre, V.mx NS.CarteFerme() JOUEUR = { 2482, .717, .487 } return n == 'Île de Zéphras' and x ~= nil or tostring(n)")
 ok("carte : ouverte et refermée en plein combat", "COMBAT = true NS.CarteOuvre('petite') AVANCE(1) ROULE(3) NS.CarteOuvre('grande') AVANCE(1) NS.CarteFerme() AVANCE(1) COMBAT = false return not V.cadre.shown")
 # --- Compteur
-ok("compteur : le petit format affiche sept joueurs en combat", "BIGILUA_DB.compteurMode = nil COMBAT = true CIBLE = true EV('PLAYER_REGEN_DISABLED') AVANCE(1.5) local n = 0 for _, f in ipairs(CADRES) do if f.donnee and f.j and f.v and f.shown and f.parent == NS.Compteur.petit then n = n + 1 end end return n == 7 and NS.Compteur.petit.alpha > .7 or n")
+ok("compteur : le petit format affiche sept joueurs en combat", "NS.db.compteurMode = nil COMBAT = true CIBLE = true EV('PLAYER_REGEN_DISABLED') AVANCE(1.5) local n = 0 for _, f in ipairs(CADRES) do if f.donnee and f.j and f.v and f.shown and f.parent == NS.Compteur.petit then n = n + 1 end end return n == 7 and NS.Compteur.petit.alpha > .7 or n")
 image("d-combat")
 ok("compteur : aucun nombre à rallonge", "for _, f in ipairs(CADRES) do if f.genre == 'Texte' and f.shown and VISIBLE(f) and tostring(f.texte):find('%d[.,]%d%d%d%d') then return f.texte end end return true")
-ok("caméra : recul maximal posé à la connexion, rendu si l'option est coupée", "local k = 'cameraDistanceMaxZoomFactor' local a = CVARS[k] BIGILUA_DB.camera = false NS.Camera() local b = CVARS[k] BIGILUA_DB.camera = true NS.Camera() return a == '4' and b == '1.9' and CVARS[k] == '4' or tostring(a)")
+ok("caméra : recul maximal posé à la connexion, rendu si l'option est coupée", "local k = 'cameraDistanceMaxZoomFactor' local a = CVARS[k] NS.db.camera = false NS.Camera() local b = CVARS[k] NS.db.camera = true NS.Camera() return a == '4' and b == '1.9' and CVARS[k] == '4' or tostring(a)")
 ok("compteur : détail en combat, le sien seulement", "RAPPELS = {} NS.Compteur.Ouvre() AVANCE(1) for _, r in ipairs(RAPPELS) do if not r:find('Player%-player') then return r end end return #RAPPELS > 0")
 rt.execute("COMBAT = false EV('PLAYER_REGEN_ENABLED') NS.Compteur.Grand(true) AVANCE(1)")
 ok("compteur : fenêtre complète après le combat", "local g = NS.fenetres.compteur return #g.joueurs.donnees == 8 and #g.d.liste.donnees == 5 and g.d.f[1].v.texte == '413 k' or g.d.f[1].v.texte")
@@ -64,7 +64,7 @@ ok("historique : une vieille conversation s'ouvre en fenêtre et se remonte", "l
 # --- Bouton de la minicarte
 ok("bouton : il déploie les outils et se replie", "BIGILUALanceur:Hide() for _, x in ipairs(NS.modules) do if x[1] == 'lanceur' then x[2]() end end AVANCE(1.2) for _, f in ipairs(CADRES) do if f.outil == nil and f.i and f.i.texture and tostring(f.i.texture):find('grille') and VISIBLE(f) and not TETE then TETE = f end end TETE.scripts.OnEnter(TETE) TETE.survol = true AVANCE(1) local n = VUS(function(f) return f.outil end) return n == 7 or n")
 image("l-ouvert")
-rt.execute("NS.Fenetre(3) AVANCE(1)"); image("r-reglages"); rt.execute("NS.fenetre:Hide() AVANCE(1)")
+rt.execute("NS.Fenetre('roue') AVANCE(1)"); image("r-reglages"); rt.execute("NS.fenetre:Hide() AVANCE(1)")
 ok("bouton : les autres addons sont là", "NS.AutresAddons() AVANCE(.3) for _, f in ipairs(CADRES) do if f.t and type(f.t) == 'table' and f.t.texte == 'BigiTools' and VISIBLE(f) then f.scripts.OnClick(f, 'LeftButton') end end TETE.survol = false AVANCE(8) return AUTRE and VUS(function(f) return f.outil end) == 0")
 ok("la minicarte n'a pas bougé", "return Minimap.echelle == 1 and #Minimap.points == 1 and Minimap.w == 198")
 ok("aucune erreur dans le journal", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') then return l end end return true")

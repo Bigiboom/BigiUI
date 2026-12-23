@@ -163,7 +163,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     w.fond = B.Carte(w.corps, 14, .03, .045, .062, .95)
     -- Décor lié à la classe du correspondant.
     w.lieu = w.corps:CreateTexture(nil, "BACKGROUND", nil, 2) w.lieu:SetAllPoints()
-    local m = w.corps:CreateMaskTexture() m:SetTexture(B.IMG .. "page", "CLAMP", "CLAMP") m:SetAllPoints() w.lieu:AddMaskTexture(m)
+    local m = w.corps:CreateMaskTexture() m:SetTexture(B.ImagePiece("page"), "CLAMP", "CLAMP") m:SetAllPoints() w.lieu:AddMaskTexture(m)
     w.lum = B.Lumiere(w.corps, "lueur", 460, 260, B.GLACE, .3, "BACKGROUND", 3) w.lum:SetPoint("CENTER", w.corps, "TOPLEFT", 120, -30)
     B.Bord(w.corps, 14, 1, 1, 1, .1)
     -- Signal d'arrivée sur le bord gauche.

@@ -200,7 +200,7 @@ B.ModuleFenetre("talents", function()
     GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f.arbre, "TOPLEFT", 480, 26)
     GameTooltip:SetMinimumWidth(560)
     if d and d.spellID then GameTooltip:SetSpellByID(d.spellID) elseif d then GameTooltip:SetText(d.overrideName or "", 1, 1, 1) end
-    GameTooltip:AddLine("Rang " .. n.currentRank .. " sur " .. n.maxRanks, .557, .863, .91)
+    GameTooltip:AddLine("Rang " .. n.currentRank .. " sur " .. n.maxRanks, B.GLACE[1], B.GLACE[2], B.GLACE[3])
     if not n.meetsEdgeRequirements then GameTooltip:AddLine("Il manque le talent relié.", 1, .5, .45) elseif not n.isAvailable then GameTooltip:AddLine(b.seuil or "Pas assez de points dans cet arbre.", 1, .5, .45) end
     GameTooltip:Show()
   end

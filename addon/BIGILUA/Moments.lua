@@ -1,7 +1,6 @@
 local _, B = ...
 -- Annonces plein écran : zone découverte, niveau gagné, quête terminée.
 B.modules[#B.modules + 1] = { "moments", function()
-  if not B.db.moments then return end
   local r = B.Racine("BIGILUAMoments", nil, "moments")
   local f = CreateFrame("Frame", nil, r)
   f:SetSize(1100, 260)
@@ -77,7 +76,7 @@ B.modules[#B.modules + 1] = { "moments", function()
     if #file < 3 then file[#file + 1] = o end
     if f.libre then suivant() end
   end
-  for _, n in ipairs({ "ZoneTextFrame", "SubZoneTextFrame" }) do B.Cacher(_G[n]) end
+  if B.db.momentLieu then for _, n in ipairs({ "ZoneTextFrame", "SubZoneTextFrame" }) do B.Cacher(_G[n]) end end
   local zone
   local function lieu()
     local z = GetZoneText()
@@ -85,13 +84,14 @@ B.modules[#B.modules + 1] = { "moments", function()
     local premiere = zone == nil
     zone = z
     local s = GetSubZoneText()
-    if not premiere then B.Moment({ grand = z, bas = s ~= z and s or nil, c = B.GLACE }) end
+    if not premiere and B.db.momentLieu then B.Moment({ grand = z, bas = s ~= z and s or nil, c = B.GLACE }) end
   end
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("moments", function(_, n, a, b, c)
-    if n == "PLAYER_LEVEL_UP" then B.Moment({ haut = "Niveau", grand = tostring(a), bas = "Niveau supérieur atteint.", c = B.OR, fete = true, tient = 1.9 })
+    if n == "PLAYER_LEVEL_UP" then if B.db.momentNiveau then B.Moment({ haut = "Niveau", grand = tostring(a), bas = "Niveau supérieur atteint.", c = B.OR, fete = true, tient = 1.9 }) end
     elseif n == "QUEST_TURNED_IN" then
+      if not B.db.momentQuete then return end
       local t = C_QuestLog.GetTitleForQuestID(a)
       B.Moment({ haut = "Quête terminée", grand = t or "", bas = (b or 0) > 0 and "+" .. BreakUpLargeNumbers(b) .. " XP" or nil, c = B.OR, tient = 1.5 })
     else C_Timer.After(.3, B.Garde("lieu", lieu)) end

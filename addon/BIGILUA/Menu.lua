@@ -10,7 +10,7 @@ local ENTREES = {
 local PAS = 34
 
 B.modules[#B.modules + 1] = { "menu et sacs", function()
-  local r = B.Racine("BIGILUAMenu", nil, "menu")
+  local r = B.Racine("BIGILUAMenu", "tailleMenu", "menu")
   local barre = CreateFrame("Frame", nil, r)
   local nom = B.Texte(r, 17, "RIGHT")
   nom:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -26, 60)
@@ -115,7 +115,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
   txp:SetPoint("BOTTOM", r, "BOTTOM", 0, 10)
   local function experience()
     local max = UnitXPMax("player")
-    local montre = max > 0 and UnitLevel("player") < GetMaxLevelForPlayerExpansion()
+    local montre = B.db.experience and max > 0 and UnitLevel("player") < GetMaxLevelForPlayerExpansion()
     xp:SetShown(montre)
     txp:SetShown(montre)
     if not montre then return end
@@ -140,8 +140,9 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     local mx = B.Souris(barre)
     -- Au repos : seulement l'icône des sacs et ses places libres. Le menu se déplie à l'approche.
     local repos = InCombatLockdown() and .25 or .8
+    local toujours = B.db.modes.menu == "toujours"
     for _, b in ipairs(boutons) do
-      b.v = B.Vers(b.v, pres and 1 or (B.db.menu or b.cle == "backpack") and repos or 0, dt, 9)
+      b.v = B.Vers(b.v, pres and 1 or (toujours or b.cle == "backpack" and B.Vise("menu", 1, pres) > 0) and repos or 0, dt, 9)
       b.i:SetAlpha(b.v)
       if b == sac then libre:SetAlpha(b.v) end
       -- Agrandissement selon la distance à la souris.
@@ -150,7 +151,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
       local y = 5 * b.z
       if b == sac then local s = GetTime() - saut if s < .7 then y = y + math.abs(math.sin(s * 9)) * 12 * (1 - s / .7) ^ 2 end end
       b.i:SetPoint("CENTER", 0, y)
-      if vise == b then b.i:SetVertexColor(.557, .863, .91) else b.i:SetVertexColor(1, 1, 1) end
+      if vise == b then b.i:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else b.i:SetVertexColor(1, 1, 1) end
     end
     -- Le plateau reste ouvert le temps d'y monter la souris.
     if vise and vise.cle == "backpack" or plateau:IsShown() and plateau:IsMouseOver(10, -40, -10, 10) and (not vise or vise.cle == "backpack") then reste = .25 else reste = reste - dt end

@@ -87,11 +87,11 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local maj
 
   -- Petit format ------------------------------------------------------------------
-  local r = B.Racine("BIGILUADegats", nil, "degats")
-  local NB, HL = 7, 26
+  local r = B.Racine("BIGILUADegats", "tailleCompteur", "degats")
+  local NB, HL, LP = B.db.compteurLignes, 26, B.db.compteurLarge
   local f = CreateFrame("Frame", nil, r)
   K.petit = f
-  f:SetSize(300, 32 + NB * HL)
+  f:SetSize(LP, 32 + NB * HL)
   f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, 110)
   f:SetAlpha(0)
   B.Poignee("degats", "Compteur", r, "BOTTOMRIGHT", 0, 0, 0, 0)
@@ -114,14 +114,15 @@ B.modules[#B.modules + 1] = { "compteur", function()
   end
   local function efface() C_DamageMeter.ResetAllCombatSessions() K.session = "cours" maj() end
   local bo = icone(outils, "ouvre", 15, "Ouvrir le détail", function() K.Ouvre() end) bo:SetPoint("RIGHT")
-  local bs = icone(outils, "epingle", 15, function() return B.db.compteurFixe and "Toujours affiché" or "S'efface hors combat" end, function() B.db.compteurFixe = not B.db.compteurFixe end) bs:SetPoint("RIGHT", bo, "LEFT")
+  local function fixe() return B.db.modes.degats == "toujours" end
+  local bs = icone(outils, "epingle", 15, function() return fixe() and "Toujours affiché" or "S'efface hors combat" end, function() B.db.modes.degats = not fixe() and "toujours" or nil end) bs:SetPoint("RIGHT", bo, "LEFT")
   local bt = icone(outils, "scroll-text", 15, function() return "Affiché : " .. nomSession() end, function() K.session = K.session == "cours" and "tout" or "cours" maj() end) bt:SetPoint("RIGHT", bs, "LEFT")
   local bg = icone(outils, "gomme", 15, "Remettre à zéro", efface) bg:SetPoint("RIGHT", bt, "LEFT")
   local L = {}
   for i = 1, NB do
     local b = CreateFrame("Button", nil, f)
-    b:SetSize(300, HL - 3) b:SetPoint("TOPLEFT", 0, -30 - (i - 1) * HL)
-    b.j = B.BarreRonde(b, G, nil, 30) b.j:SetSize(300, HL - 3) b.j:SetPoint("TOPLEFT") b.j.fond:SetVertexColor(.02, .03, .04, .55)
+    b:SetSize(LP, HL - 3) b:SetPoint("TOPLEFT", 0, -30 - (i - 1) * HL)
+    b.j = B.BarreRonde(b, G, nil, 30) b.j:SetSize(LP, HL - 3) b.j:SetPoint("TOPLEFT") b.j.fond:SetVertexColor(.02, .03, .04, .55)
     b.x = CreateFrame("Frame", nil, b) b.x:SetAllPoints() b.x:SetFrameLevel(b.j:GetFrameLevel() + 2)
     b.n = B.Texte(b.x, 15, "LEFT") b.n:SetPoint("LEFT", 9, 0) b.n:SetPoint("RIGHT", -112, 0) b.n:SetWordWrap(false)
     b.v = B.Texte(b.x, 15, "RIGHT", "SemiBold") b.v:SetPoint("RIGHT", -10, 0)
@@ -389,11 +390,14 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local o, oo = 0, 0
   e:SetScript("OnUpdate", B.Garde("affichage du compteur", function(_, dt)
     local dessus = f:IsMouseOver(10, -10, -10, 10)
-    local but = (dessus or GetTime() - fin < 8) and 1 or InCombatLockdown() and B.db.degatsCombat and .8 or B.db.compteurFixe and .8 or 0
+    local but = (dessus or GetTime() - fin < B.db.compteurApres) and 1 or InCombatLockdown() and B.db.degatsCombat and .8 or 0
+    but = B.Vise("degats", but, dessus)
+    if but == 1 and not dessus and not (GetTime() - fin < B.db.compteurApres) then but = .8 end
+    but = but * B.Opacite("degats")
     if grande and grande.temoin:IsShown() then but = 0 end
     o = B.Vers(o, but, dt, 6) oo = B.Vers(oo, dessus and 1 or 0, dt, 10)
     f:SetAlpha(o) outils:SetAlpha(oo)
-    bs.i:SetVertexColor(B.db.compteurFixe and G[1] or 1, B.db.compteurFixe and G[2] or 1, B.db.compteurFixe and G[3] or 1)
+    bs.i:SetVertexColor(fixe() and G[1] or 1, fixe() and G[2] or 1, fixe() and G[3] or 1)
   end))
   maj()
 end }
