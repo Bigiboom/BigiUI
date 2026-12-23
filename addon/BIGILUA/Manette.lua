@@ -478,6 +478,7 @@ end
 local function demande(v)
   if InCombatLockdown() or M.refus or mode() == v or C_CVar.GetCVar("InputDeviceInterfaceStyle") == nil then return end
   if v then retient() end
+  M.parNous = v
   local ok, err = pcall(C_CVar.SetCVar, "InputDeviceInterfaceStyle", v and "1" or "0")
   C_Timer.After(1, B.Garde("bascule", function() if mode() ~= v and not InCombatLockdown() and M.veut == v then M.refus = true B.Note("bascule manette", "le jeu garde son mode : " .. tostring(ok and "réglage sans effet" or err)) end end))
 end
@@ -494,7 +495,15 @@ function M.Demande()
   -- Échap ou B : pas de réponse, la question reviendra à la prochaine connexion.
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUADemandeManette"
   f:EnableGamePadButton(true)
-  f:SetScript("OnGamePadButtonDown", function(_, k) if k == "PAD1" then choisit("auto") elseif k == "PAD2" then f:Hide() end end)
+  f:SetScript("OnShow", function() f.ne_ = GetTime() end) f.ne_ = GetTime()
+  -- Les autres boutons vont au jeu. L'appui qui réveille la manette ne vaut pas réponse.
+  f:SetScript("OnGamePadButtonDown", function(_, k)
+    if k ~= "PAD1" and k ~= "PAD2" or GetTime() - f.ne_ < .6 then return true end
+    if k == "PAD1" then choisit("auto") else f:Hide() end
+  end)
+  -- Le combat passe avant : la question se retire et reviendra après.
+  f:RegisterEvent("PLAYER_REGEN_DISABLED")
+  f:SetScript("OnEvent", function() if f:IsShown() then f:Hide() M.question = nil end end)
   B.Bouton(f, 190, 34, "Activer", function() choisit("auto") end, true):SetPoint("BOTTOMRIGHT", -20, 16)
   B.Bouton(f, 190, 34, "Rester au clavier", function() choisit("clavier") end):SetPoint("BOTTOMRIGHT", -220, 16)
 end
@@ -502,7 +511,8 @@ function decide()
   local r = B.db.manetteMode
   -- Première manette détectée : rien ne change sans l'accord du joueur.
   if r == "demande" then
-    if B.manette then M.veut = false demande(false) end
+    -- Un mode manette choisi dans les options du jeu reste en place : seul celui que l'addon a activé est rendu.
+    if B.manette then if M.parNous then M.veut = false demande(false) end return end
     if M.sert == true then M.Demande() end
     return
   end
