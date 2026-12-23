@@ -219,7 +219,9 @@ local function liste(titre, texte, l)
 end
 local function quete(q, prete, fait)
   local n = q.questLevel and q.questLevel > 0 and "   |cff8fa0aaniveau " .. q.questLevel .. "|r" or ""
-  return { texte = q.title .. n, marque = prete == nil and "!" or "?", gris = prete == false or q.isTrivial, fait = fait }
+  -- L'état se lit sans comparer les icônes : à rendre en or, nouvelle en clair, en cours en gris.
+  local e = prete == nil and "" or prete and "   |cffffd98aà rendre|r" or "   |cff8fa0aaen cours|r"
+  return { texte = (prete == false and "|cffb4c0c8" .. q.title .. "|r" or q.title) .. n .. e, marque = prete == nil and "!" or "?", gris = prete == false or q.isTrivial, fait = fait }
 end
 local function dialogue()
   mode = "dialogue"

@@ -106,7 +106,7 @@ function B.Catalogue()
     titre("Informations"),
     choix("groupePct", "Pourcentage de vie", nil, { { "entame", "Si blessé" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }, true), case("groupeClasse", "Vie en couleur de classe", "Sinon la vie est grise et la couleur de classe reste sur le bord.", true), curseur("groupeLoin", "Opacité hors de portée", nil, .1, 1, .05, "%", true),
     titre("Effets sur le groupe"),
-    curseur("groupeDebuffs", "Effets négatifs affichés", nil, 0, 8, 1, ""), curseur("groupeTailleDebuffs", "Taille des effets négatifs", nil, 14, 40, 1, "px"), curseur("groupeBuffs", "Améliorations du joueur affichées", "Seulement celles lancées par le joueur.", 0, 8, 1, ""), curseur("groupeTailleBuffs", "Taille des améliorations", nil, 12, 36, 1, "px") })
+    case("groupeDissipe", "Effets dissipables en avant", "Ceux que le joueur peut retirer passent devant, en plus grand."), curseur("groupeDebuffs", "Effets négatifs affichés", nil, 0, 8, 1, ""), curseur("groupeTailleDebuffs", "Taille des effets négatifs", nil, 14, 40, 1, "px"), curseur("groupeBuffs", "Améliorations du joueur affichées", "Seulement celles lancées par le joueur.", 0, 8, 1, ""), curseur("groupeTailleBuffs", "Taille des améliorations", nil, 12, 36, 1, "px") })
   page("Combat", "plaques", "Barres de nom", "viseur", "Les barres au-dessus des ennemis.", {
     module("plaques de nom", "Utiliser ces barres", "Désactivé : les barres de nom du jeu restent en place."),
     titre("Forme"),

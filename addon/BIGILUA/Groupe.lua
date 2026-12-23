@@ -162,7 +162,13 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     -- À droite : effets négatifs, puis effets lancés par le joueur.
     B.Garde("effets du groupe", function()
       local l = {}
-      if D.groupeDebuffs > 0 then l[#l + 1] = { filtre = "HARMFUL", taille = D.groupeTailleDebuffs, max = D.groupeDebuffs } end
+      if D.groupeDebuffs > 0 then 
+        -- Ce que le joueur peut dissiper passe devant, en plus grand.
+        if D.groupeDissipe then
+          l[#l + 1] = { filtre = "HARMFUL|RAID", taille = math.floor(D.groupeTailleDebuffs * 1.25), max = math.min(3, D.groupeDebuffs) }
+          l[#l + 1] = { filtre = "HARMFUL|!RAID", taille = math.floor(D.groupeTailleDebuffs * .8), max = D.groupeDebuffs }
+        else l[#l + 1] = { filtre = "HARMFUL", taille = D.groupeTailleDebuffs, max = D.groupeDebuffs } end
+      end
       if D.groupeBuffs > 0 then l[#l + 1] = { filtre = "HELPFUL|PLAYER", taille = D.groupeTailleBuffs, max = D.groupeBuffs } end
       if #l > 0 then B.Auras(c, c.u, false, l, false, ligne and { "TOPLEFT", "BOTTOMLEFT", 0, -4, GL } or { "TOPLEFT", "TOPRIGHT", 6, -4, 260 }) end
     end)()
