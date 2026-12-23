@@ -113,9 +113,9 @@ B.ModuleFenetre("social", function()
     if not d.moi and not d.ignore then
       if d.en then a("Chuchoter", function() f.temoin:Hide() if d.bnet then ChatFrameUtil.SendBNetTell(d.vrai) else ChatFrameUtil.SendTell(d.perso) end end) end
       if d.ici then a("Inviter dans le groupe", function() if d.bnet and d.jeu then C_BattleNet.InviteFriend(d.jeu) else C_PartyInfo.InviteUnit(d.perso) end end) end
-      if not d.ami and not d.bnet then a("Ajouter en ami", function() C_FriendList.AddFriend(d.perso) end) end
+      if not d.ami and not d.bnet then a("Ajouter en ami", function() B.AjouteAmi(d.perso) end) end
       if not d.membre and d.ici and IsInGuild() and CanGuildInvite() then a("Inviter dans la guilde", function() C_GuildInfo.Invite(d.perso) end) end
-      if d.ami then a(sur == d.cle and "Confirmer le retrait" or "Retirer de mes amis", function() if sur ~= d.cle then sur = d.cle panneau() return end sur, choisi = nil, nil C_FriendList.RemoveFriend(d.perso) end) end
+      if d.ami then a(sur == d.cle and "Confirmer le retrait" or "Retirer de mes amis", function() if sur ~= d.cle then sur = d.cle B.Arme() panneau() return end if B.Double() then return end sur, choisi = nil, nil C_FriendList.RemoveFriend(d.perso) end) end
       if not d.bnet and not d.membre then a("Ignorer", function() C_FriendList.AddIgnore(d.perso) end) end
     elseif d.ignore then a("Ne plus ignorer", function() choisi = nil C_FriendList.DelIgnore(d.perso) f.Rafraichit() end) end
     if d.membre and not d.moi and d.guid and d.ordre then
@@ -124,7 +124,8 @@ B.ModuleFenetre("social", function()
         if o >= 1 and C_GuildInfo.IsGuildRankAssignmentAllowed(d.guid, o) then
           local cle = d.cle .. x[1]
           a(sur == cle and "Confirmer" or x[1], function()
-            if sur ~= cle then sur = cle panneau() C_Timer.After(4, function() if sur == cle then sur = nil panneau() end end) return end
+            if sur ~= cle then sur = cle B.Arme() panneau() C_Timer.After(4, function() if sur == cle then sur = nil panneau() end end) return end
+            if B.Double() then return end
             sur = nil C_GuildInfo.SetGuildRankOrder(d.guid, o) C_GuildInfo.GuildRoster() panneau()
           end) rangs_[#lib] = true
         end
@@ -191,7 +192,7 @@ B.ModuleFenetre("social", function()
       attente = true C_FriendList.SetWhoToUi(true) C_FriendList.SendWho(t, Enum.SocialWhoOrigin.Social) maj()
     elseif v == 6 and t ~= "" then if B.Messages then B.Messages.Ecris(t) end f.chercher:SetText("")
     elseif t ~= "" then
-      if v == 1 then C_FriendList.AddFriend(t) elseif v == 5 then C_FriendList.AddIgnore(t) elseif v == 2 then C_GuildInfo.Invite(t) elseif v == 4 then C_PartyInfo.InviteUnit(t) end
+      if v == 1 then B.AjouteAmi(t) elseif v == 5 then C_FriendList.AddIgnore(t) elseif v == 2 then C_GuildInfo.Invite(t) elseif v == 4 then C_PartyInfo.InviteUnit(t) end
       f.chercher:SetText("")
     end
     f.chercher:ClearFocus()

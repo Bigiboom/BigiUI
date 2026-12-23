@@ -975,3 +975,15 @@ function B.ModuleFenetre(nom, f)
     if not ok then error(err, 0) end
   end }
 end
+
+-- Second clic de confirmation : B.Arme() au premier, B.Double() au suivant. Vrai : c'est la fin d'un double clic, pas une réponse.
+local arme_a = 0
+function B.Arme() arme_a = GetTime() end
+function B.Double() return GetTime() - arme_a < .4 end
+
+-- Demande d'ami, comme la fenêtre du jeu : BattleTag, puis nom de personnage selon le système actif sur le serveur.
+function B.AjouteAmi(n)
+  if n:find("[#@]") and BNConnected() then BNSendFriendInvite(n, "")
+  elseif C_BattleNet.AreTitleFriendsEnabled() then C_BattleNet.SendTitleFriendInviteByName(n)
+  else C_FriendList.AddFriend(n) end
+end

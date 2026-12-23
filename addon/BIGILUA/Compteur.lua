@@ -27,6 +27,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local K = { mode = PAR[B.db.compteurMode or "degats"] or MODES[1], session = "cours" }
   B.Compteur = K
   local ok, raison = C_DamageMeter.IsDamageMeterAvailable()
+  if ok and C_CVar.GetCVar("damageMeterEnabled") == "0" then pcall(C_CVar.SetCVar, "damageMeterEnabled", "1") end -- le relevé du jeu, coupé dans ses options, alimente ce compteur
   B.Note("compteur de dégâts", ok and "disponible" or "indisponible, " .. tostring(raison))
   if DamageMeter then B.Cacher(DamageMeter, true) end -- la fenêtre de Blizzard ; ses chiffres restent disponibles
   local TS, TM = Enum.DamageMeterSessionType, Enum.DamageMeterType

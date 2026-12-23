@@ -36,7 +36,7 @@ function B.Racine(nom, reglage, place)
   if JEU[nom] then surDecor[r] = true end
   r:SetAllPoints(UIParent)
   local function echelle()
-    if InCombatLockdown() then return end
+    if InCombatLockdown() and r:IsProtected() then return end
     local k = (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1)
     local s = UIParent:GetHeight() / 1080 * k
     r:SetScale(s)
@@ -292,6 +292,7 @@ ev:RegisterEvent("ADDON_ACTION_BLOCKED")
 ev:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("UI_SCALE_CHANGED")
+ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
 ev:SetScript("OnEvent", function(_, e, a, b)
   if e == "ADDON_LOADED" then if a == "BIGILUA" then B.Prepare() end
   elseif e == "PLAYER_LOGIN" then

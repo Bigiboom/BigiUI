@@ -189,7 +189,8 @@ B.ModuleFenetre("courrier", function()
     local i = ici()
     local d = i and lettres()[i]
     if not d then return end
-    if d.cr > 0 and sur ~= "paye" then sur = "paye" montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if d.cr > 0 and sur ~= "paye" then sur = "paye" B.Arme() montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if d.cr > 0 and B.Double() then return end
     sur = nil
     for k = 1, NB do if HasInboxItem(i, k) then local _, _, image = GetInboxItem(i, k) B.Vol(image, f.pieces[k], (k - 1) * .05) end end
     if d.cr > 0 then for k = 1, NB do if HasInboxItem(i, k) then TakeInboxItem(i, k) return end end else AutoLootMailItem(i) end
@@ -261,7 +262,8 @@ B.ModuleFenetre("courrier", function()
     local i = ici() local d = i and lettres()[i]
     if not d then return end
     -- Une lettre qui contient encore quelque chose demande un second clic.
-    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur = "jette" montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur = "jette" B.Arme() montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if sur == "jette" and B.Double() then return end
     choisit()
     if InboxItemCanDelete(i) then DeleteInboxItem(i) else ReturnInboxItem(i) end
   end) f.jeter:SetPoint("TOPLEFT", p, "TOPLEFT", 364, -602)

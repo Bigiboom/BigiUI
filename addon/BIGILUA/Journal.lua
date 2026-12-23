@@ -2,7 +2,7 @@ local _, B = ...
 -- Journal : liste des quêtes à gauche, détail à droite. La carte du monde n'est pas gérée ici.
 B.ModuleFenetre("journal", function()
   local G = B.GLACE
-  local f, choisie, sur, maj = nil, nil, false, nil
+  local f, choisie, sur, perdus, maj = nil, nil, false, false, nil
   local function quetes()
     local l, trouve, titre = {}, false, nil
     for i = 1, (C_QuestLog.GetNumQuestLogEntries()) do
@@ -88,7 +88,7 @@ B.ModuleFenetre("journal", function()
     f.zone.Hauteur(y + (f.recit:GetStringHeight() or 100) + 20)
     f.suivre.t:SetText(q.suivie and "Ne plus suivre" or "Suivre")
     f.partager.eteint = not (C_QuestLog.IsPushableQuest(q.questID) and IsInGroup()) f.partager.Peint()
-    f.lacher.t:SetText(sur and sur == choisie and "Oui, abandonner" or "Abandonner")
+    f.lacher.t:SetText(sur and sur == choisie and (perdus and "Objets détruits : confirmer" or "Oui, abandonner") or "Abandonner")
     f.lacher.eteint = not C_QuestLog.CanAbandonQuest(q.questID) f.lacher.Peint()
   end
   local courante, montree
@@ -156,9 +156,12 @@ B.ModuleFenetre("journal", function()
   f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")
   f.partager = B.Bouton(f.actions, 140, 40, "Partager", function() QuestLogPushQuest(courante.index) end) f.partager:SetPoint("LEFT", 176, 0)
   f.lacher = B.Bouton(f.actions, 180, 40, "Abandonner", function()
-    if not sur or sur ~= choisie then sur = choisie maj() C_Timer.After(4, function() if sur then sur = false f.Rafraichit() end end) return end
+    C_QuestLog.SetSelectedQuest(choisie) C_QuestLog.SetAbandonQuest()
+    if not sur or sur ~= choisie then sur, perdus = choisie, #(C_QuestLog.GetAbandonQuestItems() or {}) > 0 B.Arme() maj() -- les objets donnés par la quête partent avec elle
+      C_Timer.After(4, function() if sur then sur = false f.Rafraichit() end end) return end
+    if B.Double() then return end
     sur = false
-    C_QuestLog.SetSelectedQuest(choisie) C_QuestLog.SetAbandonQuest() C_QuestLog.AbandonQuest()
+    C_QuestLog.AbandonQuest()
   end) f.lacher:SetPoint("LEFT", 322, 0)
   B.Bouton(f.actions, 110, 40, "Carte", function() if B.CarteQuete then B.CarteQuete(choisie) end end):SetPoint("LEFT", 508, 0)
 end)

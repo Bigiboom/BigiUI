@@ -11,6 +11,7 @@ local vue, sec, tete, lames, slots, pages, nb = nil, nil, nil, {}, {}, {}, 0
 local ouvert, page, bonus = 0, "", 1
 local TENUE = .28 -- durée d'éclairage après un appui, supérieure à l'intervalle entre deux appuis rapides
 local ligne = {}
+local grille = false -- un sort ou un objet est au curseur : les emplacements vides se montrent aussi
 local coeur = 0 -- nombre de lames de la page sans modificateur : c'est elle qui est centrée
 
 -- Postures (druide, voleur, guerrier) : la barre 1 change de page.
@@ -26,7 +27,7 @@ local function bouton(slot)
   b:EnableMouse(false)
   b:RegisterForClicks("AnyDown", "AnyUp")
   b:SetAttribute("type", "action")
-  b:SetAttribute("action", slot)
+  b:SetAttribute("action", reel(slot)) -- posture déjà prise : la barre 1 n'est pas forcément sur sa première page
   b:SetAttribute("base", slot)
   if slot <= 12 then b:SetAttribute("_childupdate-page", [[ self:SetAttribute("action", (tonumber(message) - 1) * 12 + self:GetAttribute("base")) ]]) end
   b:SetScript("PostClick", function(_, _, down)
@@ -170,11 +171,16 @@ local function lame(i)
     GameTooltip:SetAction(reel(l.slot))
   end)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- Sort, objet ou macro déposé sur la lame ; retrait en glissant, avec la touche de déplacement du jeu si les barres sont verrouillées.
+  c:RegisterForDrag("LeftButton")
+  c:SetScript("OnReceiveDrag", function() if l.slot and not InCombatLockdown() then PlaceAction(reel(l.slot)) end end)
+  c:SetScript("OnDragStart", function() if l.slot and not l.vide and not InCombatLockdown() and (not C_CVar.GetCVarBool("lockActionBars") or IsModifiedClick("PICKUPACTION")) then PickupAction(reel(l.slot)) end end)
   l.clic = c
   return l
 end
 
 local function rempli(slot)
+  if grille then return true end
   if AB.HasAction(slot) then return true end
   if slot <= 12 then for p = 7, 10 do if AB.HasAction((p - 1) * 12 + slot) then return true end end end
 end
@@ -310,13 +316,13 @@ local function dessine(_, dt)
     l:SetSize(l.l, math.max(.1, (HAUT + math.max(14 * l.z, 5 * l.e)) * o))
     l:ClearAllPoints()
     l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
-    l:SetAlpha(l.vide and 0 or o * op)
+    l:SetAlpha(l.vide and not grille and 0 or o * op)
     l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
     l.lueur:SetAlpha(math.max(B.db.lameEclat and l.e * .38 or 0, l.proc and .24 + .14 * math.sin(t * 5) or 0))
     l.jet:SetAlpha(math.max(B.db.lameEclat and l.e or 0, l.proc and .8 or 0) * .7) l.jet:SetSize(80, 150)
     l.touche:ClearAllPoints()
     l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
-    l.touche:SetAlpha((l.vide or not B.db.lameTouches) and 0 or o * .9 * op)
+    l.touche:SetAlpha((l.vide and not grille or not B.db.lameTouches) and 0 or o * .9 * op)
     x = x + l.l + ECART
   end
   local w = 190 + (math.max(total, 300) - 190) * ouvert
@@ -362,15 +368,24 @@ B.modules[#B.modules + 1] = { "lames", function()
 
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "UPDATE_BINDINGS", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "MODIFIER_STATE_CHANGED", "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_UPDATE_COOLDOWN",
-    "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "PLAYER_ENTERING_WORLD" }) do e:RegisterEvent(n) end
+    "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "PLAYER_ENTERING_WORLD", "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID" }) do e:RegisterEvent(n) end
   for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER" }) do e:RegisterUnitEvent(n, "player") end
   -- Nos propres redirections déclenchent aussi UPDATE_BINDINGS : une seule reconstruction à la fois.
-  local function refais()
+  local encore = false
+  local refais
+  local function libere() C_Timer.After(.2, function() B.enCours = false if encore then encore = false refais() end end) end
+  function refais()
     if B.enCours then return end
     B.enCours, B.aRefaire = true, false
-    C_Timer.After(.3, B.Garde("raccourcis", function() construit() C_Timer.After(.2, function() B.enCours = false end) end))
+    C_Timer.After(.3, B.Garde("raccourcis", function() if InCombatLockdown() then B.aRefaire, B.enCours = true, false return end construit() libere() end))
   end
   e:SetScript("OnEvent", B.Garde("lames", function(_, n)
+    if n == "ACTIONBAR_SHOWGRID" or n == "ACTIONBAR_HIDEGRID" then
+      grille = n == "ACTIONBAR_SHOWGRID"
+      if InCombatLockdown() then B.aRefaire = true else B.enCours = true construit() libere() end
+      return
+    end
+    if n == "PLAYER_REGEN_ENABLED" and not GetCursorInfo() then grille = false end
     if n == "UPDATE_BINDINGS" or (n == "PLAYER_REGEN_ENABLED" and B.aRefaire) then
       refais()
       if n == "PLAYER_REGEN_ENABLED" then tout() vie() end
@@ -382,7 +397,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       if n == "SPELL_UPDATE_COOLDOWN" then releve() end
       tout()
       vie()
-      if n == "ACTIONBAR_SLOT_CHANGED" then if InCombatLockdown() then B.aRefaire = true else refais() end end
+      if n == "ACTIONBAR_SLOT_CHANGED" then if InCombatLockdown() then B.aRefaire = true elseif B.enCours then encore = true else refais() end end
       if n == "PLAYER_REGEN_DISABLED" then B.Note("vie en combat", issecretvalue(UnitHealth("player")) and "secrète, affichée quand même" or "lisible") end
     end
   end))

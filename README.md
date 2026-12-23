@@ -92,7 +92,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.0, première version publique. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
+Version 1.0.1. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 

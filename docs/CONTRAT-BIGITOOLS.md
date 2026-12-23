@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 1.0.0 et BigiTools 1.0.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 1.0.1 et BigiTools 1.0.1. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -137,7 +137,7 @@ L'installateur est celui de BigiTools, auquel s'ajoute le dossier `BIGILUA`.
 3. Copier `WTF` avant tout changement.
 4. Renommer `Interface\AddOns` en `Interface\AddOns.old-AAAA-MM-JJ`. Ne rien supprimer.
 5. Créer un dossier `AddOns` neuf avec BigiTools, ses cartes `BigiTools_Nav_*` et BigiUI. Reprendre depuis l'ancien dossier les fichiers que l'app écrit dans l'addon BigiTools : `Needs.lua`, `Reminder.lua`, `ItemTips.lua`, `Plan.lua`. Ne jamais les remplacer par les fichiers vides du paquet.
-6. Ne remettre aucun autre addon. Seule exception : `TradeSkillMaster_AppHelper`, dossier de prix écrit par l'application TSM. Sans l'addon `TradeSkillMaster`, dont il dépend, le jeu ne le charge pas.
+6. Ne remettre aucun autre addon. Seule exception : `TradeSkillMaster` et `TradeSkillMaster_AppHelper`, nécessaires à l'application TSM pour écrire les prix. L'addon est désactivé : rien ne s'affiche en jeu.
 7. Ensuite, à la demande, remettre un addon depuis l'ancien dossier, avec ceux dont il dépend (page Addons de l'app, « Anciens addons »).
 8. Proposer « Revenir à l'ancienne interface », qui remet l'ancien dossier `AddOns` en place. La copie de `WTF` ne revient que sur demande : elle effacerait les réglages faits depuis.
 
@@ -145,7 +145,7 @@ Tous les addons sont mis de côté :
 
 | Addon | Ce que l'app y lit | Remarque |
 |---|---|---|
-| `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Dossier gardé pour les prix. `TradeSkillMaster` est désactivé s'il est réinstallé par l'application TSM, sauf s'il a été remis depuis l'ancien dossier |
+| `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Gardé avec `TradeSkillMaster`, désactivé en jeu (`AddOns.txt` et `DefaultState`), sauf s'il a été remis depuis la page Addons |
 | `Auctionator` | Prix relevés à l'hôtel des ventes, s'il est présent | Facultatif |
 | `ForeverDungeonJournal`, `Questie`, `QuestieDB` | Plus rien depuis BigiTools 0.19.0 : l'app télécharge leurs données | Inutiles |
 | `OpenMap`, `TomTom` | Utilisés seulement s'ils sont présents | Facultatifs |

@@ -15,12 +15,12 @@ B.modules[#B.modules + 1] = { "messages", function()
   if not B.db.messagerie then return end
   -- Un autre messager déjà installé garde la main : deux fenêtres par message seraient pires que rien.
   local retrait = C_AddOns.IsAddOnLoaded("WIM")
-  local base = B.db.messages or {} B.db.messages = base
+  local base = type(B.db.messages) == "table" and B.db.messages or {} B.db.messages = base
   for k, c in pairs(base) do
     local l, limite = {}, time() - JOURS * 86400
-    for i = math.max(1, #c.l - MAX + 1), #c.l do if c.l[i].t >= limite then l[#l + 1] = c.l[i] end end
-    c.l = l
-    if #l == 0 then base[k] = nil end
+    local lu = type(c) == "table" and type(c.l) == "table" and c.l or {} -- sauvegarde abîmée : cette conversation seule est perdue
+    for i = math.max(1, #lu - MAX + 1), #lu do local m = lu[i] if type(m) == "table" and type(m.t) == "number" and m.t >= limite then l[#l + 1] = m end end
+    if #l == 0 then base[k] = nil else c.l = l end
   end
   -- « p » : personnage qui a eu l'échange. « k » : sa clé complète, construite comme celle de BigiTools, qui range les messages par personnage.
   local perso = UnitName("player")
@@ -354,7 +354,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       local g = {}
       if not d.bnet then
         g[1] = { "Inviter", function() C_PartyInfo.InviteUnit(d.nom) end }
-        if not ami then g[#g + 1] = { "Ajouter en ami", function() C_FriendList.AddFriend(d.nom) end } end
+        if not ami then g[#g + 1] = { "Ajouter en ami", function() B.AjouteAmi(d.nom) end } end
       end
       g[#g + 1] = { "Copier", function() local l = {} for i = math.max(1, #d.l - 30), #d.l do local x = d.l[i] l[#l + 1] = "[" .. heure(x.t) .. "] " .. (x.m == 1 and "Moi" or titre(d)) .. " : " .. net(x.s) end w.Copie(table.concat(l, "  ")) end }
       if M.Historique then g[#g + 1] = { "Historique", function() M.Historique(cle) end } end

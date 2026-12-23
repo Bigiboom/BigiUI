@@ -72,7 +72,8 @@ B.ModuleFenetre("marchand", function()
     local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
     local total = (o.price or 0) * (n and math.ceil(n / math.max(1, o.stackCount or 1)) or 1)
     local cle = o.name .. (n or 0)
-    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle B.Arme() maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if sur == cle and B.Double() then return end
     sur = nil
     B.Vol(o.texture, f.liste.vise and f.liste.vise.c, 0, 1.3)
     if n then BuyMerchantItem(o.i, n) else BuyMerchantItem(o.i) end
@@ -183,7 +184,10 @@ B.ModuleFenetre("butin", function()
     ligne(r, HB)
     r.nuit = B.Lamelle(r, .04, .06, .08, .8)
     r.jet = B.Lumiere(r, "cone", 90, 60, B.OR, 1, "OVERLAY", 4) r.jet:SetPoint("BOTTOM", r.c, "BOTTOM", 0, 2) r.jet:SetAlpha(0)
-    r:SetScript("OnClick", function() local d = r.donnee if d and not HandleModifiedItemClick(GetLootSlotLink(d.i)) then dernier = GetTime() B.Vol(d.texture, r.c) LootSlot(d.i) end end)
+    r:SetScript("OnClick", function() local d = r.donnee if d and not HandleModifiedItemClick(GetLootSlotLink(d.i)) then dernier = GetTime() B.Vol(d.texture, r.c)
+      -- Maître du butin : le menu du jeu lit l'objet choisi sur sa propre fenêtre.
+      if LootFrame then LootFrame.selectedLootFrame, LootFrame.selectedSlot, LootFrame.selectedItemLink, LootFrame.selectedQuality, LootFrame.selectedItemName, LootFrame.selectedTexture = r, d.i, GetLootSlotLink(d.i), d.q, d.nom, d.texture end
+      LootSlot(d.i) end end)
     r:HookScript("OnEnter", function() if r.donnee and GetLootSlotLink(r.donnee.i) then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetLootItem(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, d)
     r.c.Met(d.texture, d.q, d.nb) nomme(r, d.nom, d.q)
@@ -246,7 +250,8 @@ B.ModuleFenetre("maître", function()
     r:SetScript("OnClick", function()
       local o = r.donnee
       if not o or not o.ok or o.cout > GetMoney() then return end
-      if o.metier and sur ~= o.nom then sur = o.nom maj() return end
+      if o.metier and sur ~= o.nom then sur = o.nom B.Arme() maj() return end
+      if o.metier and B.Double() then return end
       sur = nil BuyTrainerService(o.i)
     end)
     r:HookScript("OnEnter", function() if r.donnee then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetTrainerService(r.donnee.i) GameTooltip:Show() end end)

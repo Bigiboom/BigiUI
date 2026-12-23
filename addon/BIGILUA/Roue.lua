@@ -9,7 +9,7 @@ local function famille(slot)
   local t, id = GetActionInfo(slot)
   if t == "item" then return "Objets" elseif t == "macro" then return "Macros" elseif t == "summonmount" or t == "companion" then return "Montures" end
   local n = t == "spell" and C_Spell.GetSpellName(id) or ""
-  if n:find("^Portail") or n:find("^Téléportation") then return "Portails" end
+  if n:find("^Portail") or n:find("^Portal") or n:find("^Téléportation") or n:find("^Teleport") then return "Portails" end
   return "Sorts"
 end
 

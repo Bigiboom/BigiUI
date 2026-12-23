@@ -201,6 +201,22 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     end)()
   end
 
+  -- Une colonne par groupe du raid : le numéro d'un joueur (raid7) ne dit pas dans quel groupe il est. Déplacement interdit en combat.
+  local aRanger = false
+  local function range()
+    aRanger = InCombatLockdown()
+    if aRanger or not IsInRaid() then return end
+    local n = {}
+    for i = 1, 40 do
+      local _, _, a = GetRaidRosterInfo(i)
+      if a then
+        local b = n[a] or 0
+        n[a], a = b + 1, a - 1
+        if lignes then a, b = b, a end
+        d.l[i]:ClearAllPoints() d.l[i]:SetPoint("TOPLEFT", a * pl, -b * ph)
+      end
+    end
+  end
   for _, c in ipairs(d.l) do B.Garde("effets privés du raid", function() B.EffetsPrives(c, c.u, 1, 22, "CENTER", "CENTER", 0, 0, 1) end)() end
 
   local x = B.Racine("BIGILUAFocus", "tailleCadres", "focus")
@@ -222,7 +238,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   local outils, oo = CompactRaidFrameManager, 0
 
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_FOCUS_CHANGED", "UNIT_PET", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "PARTY_LEADER_CHANGED" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_FOCUS_CHANGED", "UNIT_PET", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "PARTY_LEADER_CHANGED", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end
   local PRET = { ready = { "Prêt", .5, 1, .6 }, notready = { "Pas prêt", 1, .4, .35 }, waiting = { "?", 1, .85, .4 } }
   local function pret() for _, c in ipairs(tous) do
     local t = UnitExists(c.u) and PRET[GetReadyCheckStatus(c.u) or ""]
@@ -230,6 +246,8 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     if t then c.pret:SetTextColor(t[2], t[3], t[4]) end
   end end
   e:SetScript("OnEvent", B.Garde("groupe", function(_, n)
+    if n == "PLAYER_REGEN_ENABLED" then if aRanger then range() end return end
+    if n == "GROUP_ROSTER_UPDATE" or n == "PLAYER_ENTERING_WORLD" then range() end
     if n == "PLAYER_TARGET_CHANGED" then
       for _, c in ipairs(tous) do local m = UnitExists("target") and UnitExists(c.u) and UnitIsUnit(c.u, "target") if connu(m) then c.vise:SetShown(m) else c.vise:Hide() end end
     elseif n:find("^READY") then pret() if n == "READY_CHECK_FINISHED" then C_Timer.After(6, function() for _, c in ipairs(tous) do c.pret:SetText("") end end) end
