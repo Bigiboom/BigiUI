@@ -5,10 +5,11 @@ B.ModuleFenetre("historique", function()
   if not M then return end
   local G, PAGE = B.GLACE, 80
   local f, choisie, mot, montre = nil, nil, "", PAGE
+  local brut = "" -- mot tel qu'il est écrit : sa position sert à le surligner
   local fil
   local function surligne(s)
     if mot == "" then return s end
-    local a, b = s:lower():find(mot, 1, true)
+    local a, b = s:lower():find(brut, 1, true)
     return a and s:sub(1, a - 1) .. "|cffffd15c" .. s:sub(a, b) .. "|r" .. s:sub(b + 1) or s
   end
   local rangs = {}
@@ -31,7 +32,7 @@ B.ModuleFenetre("historique", function()
     if not c then for _, r in ipairs(rangs) do r:Hide() end return end
     f.nom:SetText(M.Titre(c)) f.nom:SetTextColor(B.Classe(c.code))
     local l = {}
-    for _, x in ipairs(c.l) do if not x.i and (mot == "" or M.Net(x.s):lower():find(mot, 1, true)) then l[#l + 1] = x end end
+    for _, x in ipairs(c.l) do if not x.i and (mot == "" or B.Pli(M.Net(x.s)):find(mot, 1, true)) then l[#l + 1] = x end end
     if #l == 0 then for _, x in ipairs(c.l) do if not x.i then l[#l + 1] = x end end end
     f.note:SetText(#l .. (#l > 1 and " messages" or " message") .. (l[1] and "   depuis le " .. date("%d/%m/%Y", l[1].t) or ""))
     local debut, y, n, avant = math.max(1, #l - montre + 1), 0, 0, nil
@@ -65,7 +66,7 @@ B.ModuleFenetre("historique", function()
   end
   local function liste(neuf)
     local l = {}
-    for _, d in ipairs(M.Liste()) do if mot == "" or d.nom:lower():find(mot, 1, true) or d.cherche:find(mot, 1, true) then l[#l + 1] = d end end
+    for _, d in ipairs(M.Liste()) do if mot == "" or B.Pli(d.nom):find(mot, 1, true) or B.Pli(d.cherche):find(mot, 1, true) then l[#l + 1] = d end end
     local la = false
     for _, d in ipairs(l) do if d.conv == choisie then la = true end end
     if not la then choisie = l[1] and l[1].conv montre = PAGE end
@@ -77,7 +78,7 @@ B.ModuleFenetre("historique", function()
   local om = dos:CreateTexture(nil, "BACKGROUND", nil, -8) om:SetTexture(B.IMG .. "nuit") om:SetPoint("TOPLEFT", -60, 46) om:SetPoint("BOTTOMRIGHT", 60, -70) om:SetVertexColor(0, 0, 0, .8)
   B.Carte(dos, 14, .03, .045, .062, .96) B.Bord(dos, 14, 1, 1, 1, .1)
   local lum = B.Lumiere(dos, "lueur", 700, 420, G, .16, "BACKGROUND", 3) lum:SetPoint("CENTER", dos, "TOPLEFT", 200, -20)
-  local cherche = B.Recherche(f, 290, function(t) mot = t if f.temoin:IsShown() then montre = PAGE liste(true) fil() end end, "Nom ou mot d'un message") cherche:SetPoint("TOPLEFT", 0, -62)
+  local cherche = B.Recherche(f, 290, function(t) mot, brut = B.Pli(t), t if f.temoin:IsShown() then montre = PAGE liste(true) fil() end end, "Nom ou mot d'un message") cherche:SetPoint("TOPLEFT", 0, -62)
   f.liste = B.Liste(f, 300, 500, 58, function(r)
     r.g = B.Lumiere(r, "fuite", 280, 54, G, .26, "BACKGROUND") r.g:SetPoint("LEFT") r.g:SetAlpha(0)
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT") r.lame:SetSize(4, 34) r.lx = B.Aplat(r.lame, 1, 1, 1, 1)

@@ -28,7 +28,7 @@ end
 -- « place » : l'élément se déplace à la souris (Réglages), son décalage est gardé dans BIGILUA_DB.places.
 -- Éléments dessinés directement par-dessus le jeu, sans fenêtre derrière.
 local surDecor = setmetatable({}, { __mode = "k" })
-local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation Degats GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs Suivi RacineRoue Menu Lanceur Experience"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
+local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
 function B.Racine(nom, reglage, place)

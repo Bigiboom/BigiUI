@@ -398,7 +398,7 @@ function speciales.dispositions(p)
   local t = texte(p, 15, 12, -474, "Une disposition remplace les places choisies à la main. Elle s'applique aussitôt.", true) t:SetWidth(560) t:SetSpacing(4)
   local retour = bouton(p, 236, 34, "Reprendre la précédente", function() B.RetourDisposition() change() end) retour:SetPoint("TOPLEFT", 610, -466)
   local main = bouton(p, 236, 34, "Places choisies à la main", function() B.PlacesMain() change() end) main:SetPoint("TOPLEFT", 610, -506)
-  bouton(p, 262, 34, "Garder les places actuelles", function() B.GardePlaces() change() end):SetPoint("TOPLEFT", 330, -506)
+  bouton(p, 262, 34, "Garder les places actuelles", function() UIErrorsFrame:AddMessage(B.GardePlaces() and "BIGILUA : places gardées." or "BIGILUA : rien n'a été déplacé, rien à garder.", .6, .9, 1) change() end):SetPoint("TOPLEFT", 330, -506)
   rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) main:SetShown(next(B.db.placesMain) ~= nil) end
   return 550
 end

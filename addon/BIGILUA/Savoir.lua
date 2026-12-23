@@ -188,7 +188,7 @@ B.ModuleFenetre("talents", function()
   local function lieu(i) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.Fond(e, 0, c, true) end
   local f, noeuds, traits, courants, groupe = nil, {}, {}, {}, 1
   -- Un arbre en grand, avec le nom de chaque talent ; les deux autres en résumé. La vue des trois arbres reste au choix.
-  local ouvertA, GRAND, PETIT = 1, 538, 118
+  local ouvertA, GRAND, PETIT = 1, 582, 96
   local function trois() return B.db.talentsVue == "trois" end
   local function haut(i) return trois() and HAUT or i == ouvertA and GRAND or PETIT end
   local function sommet(i) local y = 0 for k = 1, i - 1 do y = y + haut(k) end return y end
@@ -293,7 +293,7 @@ B.ModuleFenetre("talents", function()
       for _, x in ipairs({ terre, t.ouvert, t.bord }) do x:SetHeight(h - 18) end
       for _, x in ipairs(t.filets) do x:SetHeight(h - 18) end
       t.petit = petit nomme:SetSize(petit and 1560 or 180, petit and h - 18 or 130)
-      t.n:SetPoint("LEFT", 118, petit and 16 or 44) t.t:SetPoint("LEFT", 122, petit and -30 or -10)
+      t.n:SetPoint("LEFT", 118, petit and 16 or 44) t.t:SetPoint("LEFT", 122, petit and -24 or -10)
       t.aide:SetShown(petit) t.manque:SetAlpha(petit and 0 or 1) t.ouvert:SetAlpha(petit and .35 or 1) t.bord:SetAlpha(petit and 0 or 1)
     end
     t.aide = B.Texte(t, 15, "RIGHT") t.aide:SetPoint("RIGHT", t, "LEFT", X0 + LARGE + 60, 0) t.aide:SetText("Ouvrir cet arbre") t.aide:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)

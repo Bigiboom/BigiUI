@@ -40,7 +40,7 @@ local function construit()
     z:SetScript("OnDragStart", function()
       local e = UIParent:GetEffectiveScale() * UIParent:GetHeight() / 1080
       local x, y = GetCursorPosition()
-      local a = B.db.places[p.place] or { 0, 0 }
+      local a = B.db.places[p.place] or p.depart and p.depart() or { 0, 0 }
       local ax, ay = a[1], a[2]
       z:SetScript("OnUpdate", function()
         local u, v = GetCursorPosition()

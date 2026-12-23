@@ -139,7 +139,7 @@ B.ModuleFenetre("social", function()
     f.titre:SetText(vue == 2 and (g or "Guilde") or ({ "Amis", "", "Recherche", "Raid", "Ignorés", "Messages" })[vue])
     f.detail:SetText(vue == 6 and #l .. (#l > 1 and " conversations" or " conversation") or vue == 5 and #l or vue == 3 and (#l > 0 and #l .. " trouvés" or "") or #l > 0 and en .. " en ligne sur " .. #l or "")
     local t = {}
-    for _, d in ipairs(l) do if filtre == "" or vue == 3 or (d.nom .. " " .. (d.cherche or d.sous or "")):lower():find(filtre, 1, true) then t[#t + 1] = d end end
+    for _, d in ipairs(l) do if filtre == "" or vue == 3 or B.Pli(d.nom .. " " .. (d.cherche or d.sous or "")):find(B.Pli(filtre), 1, true) then t[#t + 1] = d end end
     if enligne and vue <= 2 then local v = {} for _, d in ipairs(t) do if d.en then v[#v + 1] = d end end t = v end
     if vue ~= 3 and vue ~= 6 then table.sort(t, function(a, b) if a.en ~= b.en then return a.en or false end if (a.groupe or 0) ~= (b.groupe or 0) then return a.groupe < b.groupe end if tri then
       local p, q = a[tri], b[tri]

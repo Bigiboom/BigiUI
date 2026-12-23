@@ -288,6 +288,7 @@ function M.Pose(v) M.pose = v if vue then vue:SetFrameStrata(v and "FULLSCREEN_D
 function M.CarteDevant(k) return cartes[actif] and cartes[actif][k], actif end
 
 local etats = {}
+local function voile_(o, v) if o.va_ ~= v then o.va_ = v o:SetAlpha(v) end end
 local function dessine(_, dt)
   local n = natif()
   if not n then return end
@@ -314,6 +315,9 @@ local function dessine(_, dt)
   ouvert = B.Vers(ouvert, but, dt, but > ouvert and 14 or 5)
   if ouvert < .004 then ouvert = 0 end
   B.ouvertManette = ouvert
+  -- Invisible : une dernière image pour tout éteindre, puis plus aucun dessin.
+  if ouvert == 0 and M.nul_ then return end
+  M.nul_ = ouvert == 0
   for _, g in ipairs(GROUPES) do
     -- Le groupe tenu passe devant ; celui de base prend la place qu'il laisse.
     local p = g == actif and "devant" or g == "topBar" and MAISON[actif] or MAISON[g]
@@ -329,21 +333,24 @@ local function dessine(_, dt)
       if l.e < .004 then l.e = 0 end
       local s = e[4] * (1 + .07 * l.e)
       local x, y = e[1] + cote * e[2] + (d[1] * DX + d[2] * DY * B.PENTE) * e[4], e[3] + d[2] * DY * e[4]
-      l:SetScale(s)
-      l:ClearAllPoints()
-      l:SetPoint("CENTER", vue, "BOTTOM", x / s, y / s)
-      l:SetFrameLevel((devant and 20 or 6) + (l.e > .2 and 6 or 0))
+      if l.x_ ~= x or l.y_ ~= y or l.s_ ~= s then
+        l.x_, l.y_, l.s_ = x, y, s
+        l:SetScale(s)
+        l:SetPoint("CENTER", vue, "BOTTOM", x / s, y / s)
+      end
+      local niv = (devant and 20 or 6) + (l.e > .2 and 6 or 0)
+      if l.niv_ ~= niv then l.niv_ = niv l:SetFrameLevel(niv) end
       -- Un emplacement vide reste en creux, plus discret.
-      l:SetAlpha(ouvert * e[5] * (l.vide and (devant and .5 or .32) or 1))
-      l.lueur:SetAlpha(math.max(l.e * .4, l.proc and .22 + .14 * math.sin(t * 5) or 0))
-      l.jet:SetAlpha(math.max(l.e * .6, l.proc and .42 + .12 * math.sin(t * 5) or 0))
-      l.vif:SetAlpha(devant and .07 or .04)
+      voile_(l, ouvert * e[5] * (l.vide and (devant and .5 or .32) or 1))
+      voile_(l.lueur, math.max(l.e * .4, l.proc and .22 + .14 * math.sin(t * 5) or 0))
+      voile_(l.jet, math.max(l.e * .6, l.proc and .42 + .12 * math.sin(t * 5) or 0))
+      voile_(l.vif, devant and .07 or .04)
       local lisible = e[4] > .8
-      l.reste:SetAlpha(lisible and 1 or 0) l.nombre:SetAlpha(lisible and 1 or 0)
+      voile_(l.reste, lisible and 1 or 0) voile_(l.nombre, lisible and 1 or 0)
     end
   end
   local n8 = cartes.topBar[5]
-  if n8.gele and n.isMeleeAttacking then n8.jet:SetAlpha(.35 + .2 * math.sin(t * 6)) end
+  if n8.gele and n.isMeleeAttacking then voile_(n8.jet, .35 + .2 * math.sin(t * 6)) end
   for k, s in ipairs(grappes) do
     local c = s.cS
     s:SetAlpha(ouvert)

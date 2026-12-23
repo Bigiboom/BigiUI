@@ -127,6 +127,11 @@ end
 
 local function objets(liste)
   local x, y = 0, 0
+  -- Récompense au choix et récompenses garanties : deux groupes nommés.
+  local deux = #liste > 1 and liste[1][1] == "choice" and liste[#liste][1] == "reward"
+  for _, t in ipairs(f.groupes_) do t:Hide() end
+  local function nomme(k, texte) local t = f.groupes_[k] t:SetText(texte) t:SetPoint("TOPLEFT", 12, -34 - y) t:Show() y = y + 22 end
+  if deux then nomme(1, "À choisir") end
   for i, o in ipairs(liste) do
     local c = case(i)
     local nom, image, nb, qualite, utilisable = GetQuestItemInfo(o[1], o[2])
@@ -141,7 +146,7 @@ local function objets(liste)
     local pris = o[1] == "choice" and choix == o[2]
     if pris then c.fond:SetVertexColor(.557, .863, .91, .4) else c.fond:SetVertexColor(1, 1, 1, .06) end
     -- Récompenses garanties séparées des récompenses au choix.
-    if i > 1 and o[1] ~= liste[i - 1][1] then x = x + 22 end
+    if i > 1 and o[1] ~= liste[i - 1][1] then if deux then x, y = 0, y + 46 nomme(2, "Reçu dans tous les cas") else x = x + 22 end end
     if x + 200 > L - 24 then x, y = 0, y + 42 end
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", f.bas, "TOPLEFT", 12 + x, -34 - y)
@@ -340,6 +345,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   li.t = B.Texte(li, 14, "RIGHT") li.t:SetPoint("RIGHT") li.t:SetTextColor(.7, .78, .83)
   li:SetScript("OnEnter", function() li.t:SetTextColor(1, 1, 1) end) li:SetScript("OnLeave", function() li.t:SetTextColor(.7, .78, .83) end)
   li:SetScript("OnClick", function() B.db.queteTexte = not B.db.queteTexte or nil lecture() end)
+  f.groupes_ = {} for k = 1, 2 do local t = B.Texte(f.bas, 14, "LEFT", "SemiBold") t:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) t:Hide() f.groupes_[k] = t end
   f.gain = B.Texte(f.bas, 15, "LEFT") f.gain:SetPoint("TOPLEFT", 12, -8)
 
   f.maj = B.Garde("choix de récompense", function() if mode == "rendre" then rendre() lecture() end end)

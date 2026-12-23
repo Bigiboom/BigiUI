@@ -272,7 +272,7 @@ local function cadre(vue, sec, unite, cote)
   c:SetPoint(cote < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", vue, "BOTTOM", cote * ECART, BAS)
   c:SetAlpha(0)
   -- Cadre sans fond : deux barres, un nom et une ombre portée.
-  B.Ombre(c, .46)
+  B.Ombre(c, .66)
   -- Joueur et cible en miroir : valeur de vie vers le centre, nom vers l'extérieur.
   local lui = cote > 0
   local dedans, dehors, sens = lui and "LEFT" or "RIGHT", lui and "RIGHT" or "LEFT", lui and -1 or 1

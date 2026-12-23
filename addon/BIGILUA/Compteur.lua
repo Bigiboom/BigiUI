@@ -98,29 +98,33 @@ B.modules[#B.modules + 1] = { "compteur", function()
     local t = B.db.tailleCadres * (B.db.echelles.cible or 1)
     local p = B.db.places.cible or { 0, 0 }
     local droite, bas = (252 + B.db.cadreLarge) * t + p[1], 154 * t + p[2]
+    local sommet = (332 * t + p[2]) / e
     local touche = largeur() / 2 - (28 + LP) * e < droite and bas < (150 + 32 + NB * HL) * e
-    return touche and bas < (110 + 32 + NB * HL) * e and p[2] < 100, touche and bas / e or nil
+    return touche and bas < (110 + 32 + NB * HL) * e and p[2] < 100, touche and bas / e or nil, sommet
   end
   local f = CreateFrame("Frame", nil, r)
   K.petit = f
   f:SetSize(LP, 32 + NB * HL)
   -- Beaucoup de lames : le compteur monte d'un cran pour leur laisser la place.
   function B.CaleCompteur()
-    local haut_, bas = serre()
-    local y = haut_ and 338 or not B.db.places.degats and (B.demiLames or 0) > 480 and 150 or 110
+    local haut_, bas, sommet = serre()
+    local y = haut_ and math.max(338, math.floor(sommet) + 6) or not B.db.places.degats and (B.demiLames or 0) > 480 and 150 or 110
     VUES = haut_ and math.min(NB, 5) or bas and math.max(3, math.min(NB, math.floor((bas - y - 32) / HL))) or NB
     f:SetHeight(32 + VUES * HL)
     f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, y)
     -- Sommet du compteur : la liste de quêtes s'arrête avant.
-    B.compteurHaut = not B.db.places.degats and (y + 32 + VUES * HL) * B.db.tailleCompteur * (B.db.echelles.degats or 1) or nil
+    B.compteurY = y
+    B.compteurHaut = not B.db.places.degats and B.db.modes.degats ~= "jamais" and (y + 32 + VUES * HL) * B.db.tailleCompteur * (B.db.echelles.degats or 1) or nil
   end
   B.echelles[#B.echelles + 1] = function() B.CaleCompteur() end
   B.CaleCompteur()
   f:SetAlpha(0)
   B.Poignee("degats", "Compteur", r, "BOTTOMRIGHT", 0, 0, 0, 0)
   B.poignees[#B.poignees].sur = f
+  -- Le premier déplacement part de la place affichée, relevée ou non.
+  B.poignees[#B.poignees].depart = function() return { 0, (B.compteurY - 110) * B.db.tailleCompteur * (B.db.echelles.degats or 1) } end
   local titre = CreateFrame("Button", nil, f) titre:SetSize(190, 24) titre:SetPoint("TOPLEFT") titre:RegisterForClicks("LeftButtonUp", "RightButtonUp") titre:EnableMouseWheel(true)
-  B.Ombre(titre, .34)
+  B.Ombre(titre, .6)
   titre.t = B.Texte(titre, 17, "LEFT", "SemiBold") titre.t:SetPoint("LEFT")
   titre.s = B.Texte(titre, 14, "LEFT") titre.s:SetPoint("LEFT", titre.t, "RIGHT", 9, -1) titre.s:SetTextColor(.7, .78, .83)
   local function change(sens) K.Mode(MODES[(K.mode.i - 1 + sens) % #MODES + 1]) end
@@ -146,7 +150,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   for i = 1, NB do
     local b = CreateFrame("Button", nil, f)
     b:SetSize(LP, HL - 3) b:SetPoint("TOPLEFT", 0, -30 - (i - 1) * HL)
-    b.j = B.BarreRonde(b, G, nil, 30) b.j:SetSize(LP, HL - 3) b.j:SetPoint("TOPLEFT") b.j.fond:SetVertexColor(.02, .03, .04, .55)
+    b.j = B.BarreRonde(b, G, nil, 30) b.j:SetSize(LP, HL - 3) b.j:SetPoint("TOPLEFT") b.j.fond:SetVertexColor(.02, .03, .04, .74)
     b.x = CreateFrame("Frame", nil, b) b.x:SetAllPoints() b.x:SetFrameLevel(b.j:GetFrameLevel() + 2)
     b.n = B.Texte(b.x, 15, "LEFT") b.n:SetPoint("LEFT", 9, 0) b.n:SetPoint("RIGHT", -112, 0) b.n:SetWordWrap(false)
     b.v = B.Texte(b.x, 15, "RIGHT", "SemiBold") b.v:SetPoint("RIGHT", -10, 0)

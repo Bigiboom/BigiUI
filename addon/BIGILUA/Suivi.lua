@@ -13,7 +13,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   local zone = CreateFrame("Frame", nil, r)
   zone:SetPoint("TOPRIGHT", -DROITE, HAUT) zone:SetSize(L, 1)
   -- Fond doux derrière la liste : elle se lit aussi sur la neige ou un ciel clair.
-  zone.nuit = B.Ombre(zone, .54) zone.nuit:Hide()
+  zone.nuit = B.Ombre(zone, .9) zone.nuit:Hide()
   local blocs, ordre, objets, libres = {}, {}, {}, {}
   local debut, sale, opac, reste = 1, true, 0, nil
   local coupe -- instance : pas de quêtes en arène
@@ -256,7 +256,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     local sommet = B.compteurHaut or 0
     local t, p = B.db.tailleCadres * (B.db.echelles.cible or 1), B.db.places.cible or { 0, 0 }
     local ecran = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight())
-    if (252 + B.db.cadreLarge) * t + p[1] > ecran / 2 - (DROITE + L + 20) * e then sommet = math.max(sommet, 332 * t + p[2]) end
+    if (252 + B.db.cadreLarge) * t + p[1] > ecran / 2 - (DROITE + L + 12) * e then sommet = math.max(sommet, 332 * t + p[2]) end
     return math.max(120, math.min(bas, (1080 + HAUT * e - sommet) / e - 14))
   end
   B.LimiteSuivi = limite
