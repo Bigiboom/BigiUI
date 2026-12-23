@@ -88,7 +88,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
 
   -- Petit format ------------------------------------------------------------------
   local r = B.Racine("BIGILUADegats", "tailleCompteur", "degats")
-  local NB, HL, LP = B.db.compteurLignes, 26, B.db.compteurLarge
+  local NB, HL, LP = math.max(3, math.min(12, math.floor(B.db.compteurLignes))), 26, B.db.compteurLarge
   local f = CreateFrame("Frame", nil, r)
   K.petit = f
   f:SetSize(LP, 32 + NB * HL)

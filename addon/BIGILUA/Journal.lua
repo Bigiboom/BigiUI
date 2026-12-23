@@ -51,7 +51,7 @@ B.ModuleFenetre("journal", function()
         if neuf then B.Tween(b, "m_e", 0, 1, .28, b.Entre, i * .03) b.Entre(nil, 0) else b.Entre(nil, 1) end
         local a, m = o[i].numFulfilled or 0, math.max(1, o[i].numRequired or 1)
         -- Le compte est déjà en grand à gauche : on l'enlève du texte.
-        b.t:SetText(((o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
+        b.t:SetText((B.Espaces(o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
         b.n:SetText(m > 1 and a .. "|cff6b5a50/" .. m .. "|r" or o[i].finished and "1" or "0")
         local k = o[i].finished and { .15, .42, .22 } or { .14, .36, .34 }
         B.Encre(b.n, 1, k) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetAlpha(0)
@@ -105,6 +105,7 @@ B.ModuleFenetre("journal", function()
     local _, nb = C_QuestLog.GetNumQuestLogEntries()
     f.detail:SetText(nb .. " en cours")
   end
+  function B.JournalQuete(id) choisie = id if f.temoin:IsShown() then maj() else f.temoin:Show() end end
   f = B.Fen({ cle = "journal", titre = "Quêtes", scene = "plein", maj = B.Garde("journal", maj), evs = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "GROUP_ROSTER_UPDATE" } })
   local bl = f.Bloc(500, 720, "TOPLEFT", 112, -210, { duree = .3 })
   f.liste = B.Liste(bl, 500, 720, 40, function(r)

@@ -46,6 +46,8 @@ end
 -- Zone à saisir en mode déplacement : coin d'accroche, décalage et taille dans le repère de la racine.
 B.poignees = {}
 function B.Poignee(place, titre, racine, point, x, y, l, h) B.poignees[#B.poignees + 1] = { place = place, titre = titre, racine = racine, point = point, x = x, y = y, l = l, h = h } end
+-- Le client français écrit une espace insécable avant les deux-points : sans ce passage, un découpage la coupe en deux et laisse un caractère illisible.
+function B.Espaces(t) return (t:gsub("\194\160", " "):gsub("\226\128\175", " ")) end
 function B.Connu(v) return v ~= nil and not issecretvalue(v) end
 function B.Aplat(p, r, g, b, a, couche, sous)
   local t = p:CreateTexture(nil, couche or "BACKGROUND", nil, sous)
@@ -151,7 +153,7 @@ B.DEFAUTS = {
   -- Barres de nom des ennemis
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 6, plaqueBuffs = 4, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
   -- Compteur, discussion, suivi, annonces
-  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .3, erreurs = "unique",
+  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .3, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette

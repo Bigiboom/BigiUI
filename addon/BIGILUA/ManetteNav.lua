@@ -560,7 +560,8 @@ local function image(_, dt)
       M.defileur = h and chercheDefileur(h) ~= nil and not surCarte()
       if h and h.neuve then
         local n = premier(h)
-        if n then h.neuve = nil vise(n) end
+        -- La fenêtre apparaît en fondu : ses liens du bas ne sont visés que si rien d'autre n'arrive.
+        if n and (n.y >= HE * .07 or t - h.quand > .9) then h.neuve = nil vise(n) end
       end
     end
   end
@@ -604,7 +605,7 @@ local function image(_, dt)
         if n then vise(n) if attend and cible.d == c.d then cible.voulu = attend end else quitte() end
         relie()
       end
-    elseif #noeuds > 0 then local h = haute() vise(h and premier(h) or noeuds[1]) end
+    elseif #noeuds > 0 and not (haute() and haute().neuve) then local h = haute() vise(h and premier(h) or noeuds[1]) end
     relie()
   end
   -- L'anneau glisse et s'étire vers l'élément visé.

@@ -24,6 +24,7 @@ CarteDonnees.lua
 Carte.lua
 Pont.lua
 Quetes.lua
+Suivi.lua
 Habillage.lua
 Sacs.lua
 Perso.lua
