@@ -105,6 +105,7 @@ def source(nom):
     else:
         f = ADDON / next((d for d in ("Decors", "Procs", "Zones") if (ADDON / d / (nom + ".tga")).exists()), "Images") / nom
         if not f.suffix: f = f.with_name(f.name + ".tga") if f.with_name(f.name + ".tga").exists() else f.with_name(f.name + ".png")
+        if not f.exists(): f = pathlib.Path(os.environ.get("BIGITOOLS_ADDON", P.parent / "BigiTools/addon/BigiTools")) / (nom if nom.endswith(".tga") else nom + ".tga")
         if not f.exists(): raise FileNotFoundError("image absente de l'addon : %s" % f)
         im = Image.open(f)
     a = np.asarray(im.convert("RGBA"), np.float32) / 255
@@ -248,7 +249,7 @@ def element(im, o, k, VISAGE):
     if g == "aplat" or "WHITE8X8" in s: cc, a = None, np.ones((h, w), np.float32)
     elif s == "VISAGE": cc, a = visage(min(VISAGE, len(visages()) - 1), w, h)
     elif s.startswith("MODELE:"): cc, a = modele(s, w, h, round(o.get("angle") or 0, 2))
-    elif "BIGILUA" in s:
+    elif "BIGILUA" in s or "AddOns\\BigiTools\\" in s:
         n = s.split("\\")[-1]
         if o.get("plein"):  # barre à image : l'image garde sa taille, seule la part remplie se voit
             q = o["plein"]; X0, Y0, X1, Y1 = round(q[0] * k), round((H - q[3]) * k), round(q[2] * k), round((H - q[1]) * k); boite = (max(boite[0], x0), max(boite[1], y0), min(boite[2], x1), min(boite[3], y1)); x0, y0, w, h = X0, Y0, max(1, X1 - X0), max(1, Y1 - Y0)

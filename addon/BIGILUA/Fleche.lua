@@ -1,0 +1,81 @@
+local _, B = ...
+-- Flèche du guide de BigiTools, à l'apparence de BigiUI. BigiTools garde la direction, les textes et les boutons (BigiToolsGuide.Style) ;
+-- ce module dessine la boussole : une aiguille au centre et un cercle de points, comme l'anneau de la minicarte.
+-- Les points s'allument du côté à suivre. Bien orienté : couleur du thème. De travers : or. À l'opposé : rouge.
+B.modules[#B.modules + 1] = { "flèche", function()
+  local G = BigiToolsGuide
+  if not G or not G.Style then return end
+  local TAILLE, N, RAYON = 82, 36, 35
+  local cos, sin, pi, abs, exp = math.cos, math.sin, math.pi, math.abs, math.exp
+  local f = BigiToolsGuideFrame
+  local c = CreateFrame("Frame", nil, f) c:SetSize(TAILLE, TAILLE) c:Hide()
+  local disque = B.Image(c, "rond", TAILLE - 6, "BACKGROUND") disque:SetPoint("CENTER") disque:SetVertexColor(.03, .045, .062, .78)
+  local halo = B.Lumiere(c, "lueur", TAILLE * 1.5, TAILLE * 1.5, B.GLACE, 1, "BACKGROUND") halo:SetPoint("CENTER")
+  local orbite = B.Image(c, "orbite", TAILLE - 30, "BORDER") orbite:SetPoint("CENTER") orbite:SetAlpha(.22)
+  local points = {}
+  for i = 1, N do
+    local a, p = (i - 1) * 2 * pi / N, B.Image(c, "rond", 4, "ARTWORK")
+    p:SetPoint("CENTER", c, "CENTER", sin(a) * RAYON, cos(a) * RAYON) p:SetAlpha(.16)
+    points[i] = { t = p, a = a, v = .16 }
+  end
+  local aiguille = B.Image(c, "aiguille", 34, "OVERLAY") aiguille:SetPoint("CENTER")
+  local arrivee = B.Image(c, "rond", 12, "OVERLAY") arrivee:SetPoint("CENTER") arrivee:SetAlpha(0)
+
+  local r, v, b, arrive, temps, vu = 1, 1, 1, 0, 0, 0
+  local function melange(x, y, k) return x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k, x[3] + (y[3] - x[3]) * k end
+  -- angle : sens inverse des aiguilles, 0 = droit devant.
+  local function peint(angle, _, sur)
+    if not angle then c:Hide() return end
+    if not c:IsShown() then vu = 0 c:Show() end
+    local maintenant = GetTime()
+    local dt = math.min(.1, maintenant - temps) temps = maintenant
+    vu = B.Vers(vu, 1, dt, 7) c:SetAlpha(vu)
+    arrive = B.Vers(arrive, sur and 1 or 0, dt, 8)
+    local ecart = abs(angle) / pi
+    local r1, v1, b1
+    if ecart < .08 or sur then r1, v1, b1 = unpack(B.GLACE)
+    elseif ecart < .5 then r1, v1, b1 = melange(B.GLACE, B.OR, (ecart - .08) / .42)
+    else r1, v1, b1 = melange(B.OR, B.ROUGE, (ecart - .5) / .5) end
+    r, v, b = B.Vers(r, r1, dt, 12), B.Vers(v, v1, dt, 12), B.Vers(b, b1, dt, 12)
+    local droit = math.max(0, 1 - ecart / .1) -- bien orienté : le halo se lève
+    for _, p in ipairs(points) do
+      local d = abs((p.a + angle + pi) % (2 * pi) - pi)
+      local vise = .16 + .84 * exp(-(d / .42) ^ 2)
+      -- Arrivé : tout le cercle s'allume, une onde en fait le tour.
+      if arrive > .01 then vise = vise + (.62 + .38 * sin(p.a * 2 - maintenant * 4) - vise) * arrive end
+      if abs(vise - p.v) > .015 or p.r ~= r then p.v, p.r = vise, r p.t:SetVertexColor(r, v, b) p.t:SetAlpha(vise) local d_ = 3.2 + 1.8 * vise p.t:SetSize(d_, d_) end
+    end
+    aiguille:SetRotation(angle) aiguille:SetVertexColor(r, v, b) aiguille:SetAlpha(1 - arrive)
+    arrivee:SetVertexColor(r, v, b) arrivee:SetAlpha(arrive) local d = 12 + 2 * sin(maintenant * 4) arrivee:SetSize(d, d)
+    orbite:SetVertexColor(r, v, b)
+    halo:SetVertexColor(r, v, b, (.05 + .2 * math.max(droit, arrive)) * (B.LUEUR or 1))
+  end
+
+  local retour, fait = B.Bouton(f, 76, 26, "Retour", function() end), B.Bouton(f, 76, 26, "Fait", function() end, true)
+  retour:SetPoint("TOPLEFT", 6, -26) fait:SetPoint("TOPRIGHT", -6, -26)
+  local texte = CreateFrame("Frame", nil, f)
+  texte:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
+  local fond = B.Fond(texte, .5)
+  local e = {}
+  local function echelle() return UIParent:GetHeight() / 1080 end
+  local function hexa(t) return ("%02x%02x%02x"):format(t[1] * 255, t[2] * 255, t[3] * 255) end
+  e = G.Style({
+    scale = echelle(), size = TAILLE, gap = 5, paint = peint, trail = B.OR, back = retour, done = fait,
+    col = { titre = hexa(B.OR), fait = hexa(B.GLACE), compte = hexa(B.GLACE), gris = "9fb0bc", alerte = hexa(B.OR) },
+    layout = function(dernier) -- fond doux derrière les textes : lisibles sur la neige comme sur un ciel clair
+      texte:ClearAllPoints() texte:SetPoint("TOP", e.dist, "TOP", 0, 2) texte:SetPoint("BOTTOM", dernier, "BOTTOM", 0, 0)
+      local l = e.dist:GetStringWidth() or 0
+      for _, t in ipairs({ e.next, unpack(e.lines) }) do if t:IsShown() then l = math.max(l, math.min(t:GetStringWidth() or 0, 270)) end end
+      texte:SetWidth(math.max(60, l))
+    end,
+  })
+  c:SetPoint("CENTER", e.anchor, "CENTER")
+  local function police(t, taille, graisse, r_, v_, b_)
+    t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, B.CONTOURJEU)
+    t:SetShadowColor(0, 0, 0, 1) t:SetShadowOffset(1, -1) t:SetTextColor(r_, v_, b_)
+  end
+  police(e.dist, 21, "SemiBold", 1, 1, 1)
+  for i, t in ipairs(e.lines) do police(t, i == 1 and 17 or 15, nil, i == 1 and 1 or .8, i == 1 and 1 or .86, i == 1 and 1 or .9) end
+  police(e.next, 14, nil, .62, .69, .74)
+  B.echelles[#B.echelles + 1] = function() f:SetScale(echelle()) e.Place() e.Refresh() end
+end }

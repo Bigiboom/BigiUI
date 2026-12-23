@@ -7,7 +7,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
   local G = B.GLACE
   local r = B.Racine("BIGILUALanceur", nil, "lanceur")
   local centre = CreateFrame("Frame", nil, r) centre:SetSize(1, 1)
-  local TAILLE, PAS, ANGLE = 40, 46, math.rad(222)
+  local TAILLE, PAS, ANGLE = 40, 46, math.rad(230)
   local sens = -1
   local OUTILS = {
     { "mappe", "Carte", function() B.CarteBascule() end, function() return B.CarteBascule end },
@@ -62,12 +62,16 @@ B.modules[#B.modules + 1] = { "lanceur", function()
       b:SetAlpha(v) b:SetShown(v > .02)
     end
   end
+  local anneau = 0
   local function situe()
     local e, m = r:GetEffectiveScale(), ancre:GetEffectiveScale()
     local x, y = ancre:GetCenter()
     if not x or not e or e == 0 then return end
     centre:ClearAllPoints() centre:SetPoint("CENTER", r, "BOTTOMLEFT", x * m / e, y * m / e)
+    -- L'anneau de points de BigiTools entoure la minicarte : le bouton se place à l'extérieur.
+    anneau = BigiToolsRing and BigiToolsRing.Radius() or 0
     local rayon = (ancre:GetWidth() or 200) / 2 * m / e + 34
+    if anneau > 0 then local _, h = GetPhysicalScreenSize() rayon = math.max(rayon, anneau / (e * h / 768) + 25) end
     tete:SetPoint("CENTER", centre, "CENTER", math.cos(ANGLE) * rayon, math.sin(ANGLE) * rayon)
     -- La colonne descend, ou monte si la minicarte est en bas de l'écran.
     sens = (y * m / e + math.sin(ANGLE) * rayon) > #OUTILS * PAS + 40 and -1 or 1
@@ -130,6 +134,6 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     if ouvert ~= avant then pose() end
     tete.i:SetRotation(ouvert * math.pi / 2) clair = B.Vers(clair, couvert and ouvert < .1 and 0 or 1, dt, 9) tete:SetAlpha((InCombatLockdown() and ouvert < .1 and .35 or .8 + .2 * ouvert) * clair) tete.g:SetAlpha(.45 * ouvert)
     if tic % .2 < dt then couvert = B.Couvert(tete) end
-    tic = tic + dt if tic > 1 then tic = 0 range() end
+    tic = tic + dt if tic > 1 then tic = 0 range() if BigiToolsRing and BigiToolsRing.Radius() ~= anneau then situe() end end
   end))
 end }

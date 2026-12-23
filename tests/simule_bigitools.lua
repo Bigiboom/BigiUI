@@ -1,7 +1,8 @@
 -- Ce que BigiTools demande au jeu et que le simulateur n'a pas encore. Chargé avant BigiTools.
 for n in ("SetBackdrop SetBackdropColor SetBackdropBorderColor SetClampedToScreen StartMoving StopMovingOrSizing SetHighlightTexture SetMaxLines SetTextInsets SetMaxLetters SetFontObject SetAutoFocus SetFocus ClearFocus"):gmatch("%S+") do METHODES[n] = true end
 StaticPopupDialogs, tinsert = StaticPopupDialogs or {}, table.insert
-function GetPhysicalScreenSize() return 1920, 1080 end
+-- Ici une unité vaut un pixel (échelle effective 1) : hauteur physique 768, la hauteur de référence du jeu.
+function GetPhysicalScreenSize() return 1920, 768 end
 function UnitFullName() return "Elyan Brume", nil end
 POS = { 5177, -3412, 1 }
 function UnitPosition() return POS[1], POS[2], 0, POS[3] end

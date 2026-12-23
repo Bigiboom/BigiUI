@@ -4,7 +4,7 @@ local _, B = ...
 B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   local s = ObjectiveTrackerFrame
   if not s then return end
-  local HAUT, BAS, DROITE = -324, 430, 22
+  local HAUT, BAS, DROITE = -338, 430, 22
   local L = B.db.suiviLarge
   local OR, GLACE = B.OR, B.GLACE
   local r = B.Racine("BIGILUASuivi", "tailleSuivi", "suivi")

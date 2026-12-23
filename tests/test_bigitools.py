@@ -23,7 +23,7 @@ TRACES = function() local n = 0 for _, f in ipairs(CADRES) do if f.genre == 'Lig
 POINTS = function() local n = 0 for _, f in ipairs(CADRES) do if f.genre == 'Texture' and f.shown and f.parent == V.couches.trace and tostring(f.texture):find('rond') then n = n + 1 end end return n end
 CHEMIN = {} for i = 0, 60 do CHEMIN[i + 1] = { 5177 - i * 7 + math.sin(i / 5) * 60, -3412 + i * 14 } end
 GIBIER = {} for i = 0, 11 do GIBIER[#GIBIER + 1] = 4757 + math.cos(i) * (30 + i * 5) GIBIER[#GIBIER + 1] = -2572 + math.sin(i) * (30 + i * 5) end""")
-ok("les seize fichiers de BigiTools se chargent", "return BigiToolsGuide and BigiToolsOptions and BigiToolsRadar and BigiToolsTips and BigiToolsLive and BigiTools_Screen and BigiToolsScreenButton and true")
+ok("les fichiers de BigiTools se chargent", "return BigiToolsRing and BigiToolsGuide and BigiToolsOptions and BigiToolsRadar and BigiToolsTips and BigiToolsLive and BigiTools_Screen and BigiToolsScreenButton and true")
 ok("collecte : aucune erreur à la connexion", "local e = BigiToolsDB.errors or {} for k, v in pairs(e) do return k .. ' ' .. tostring(v.err) end return not BigiToolsDB.guideError or BigiToolsDB.guideError.err")
 ok("collecte : ses évènements arrivent encore quand les écrans BIGILUA sont ouverts", """BigiToolsDB.seen = {}
 for _, e in ipairs({ 'MAIL_SHOW', 'MAIL_CLOSED', 'BANKFRAME_OPENED', 'BANKFRAME_CLOSED', 'TRADE_SKILL_SHOW', 'TRADE_SKILL_CLOSE', 'QUEST_ACCEPTED', 'QUEST_TURNED_IN', 'TAXIMAP_OPENED' }) do EV(e, 1) AVANCE(.2) if not BigiToolsDB.seen[e] then return e end end
@@ -57,10 +57,36 @@ ok("bouton Cibler : entrée en combat sans erreur", "COMBAT = true EV('PLAYER_RE
 rt.execute("BigiToolsRadarAlert:Hide()")
 ok("infobulles : BigiTools s'accroche au traitement du jeu", "local t, n = CreateFrame('Frame'), 0 t.AddDoubleLine = function() n = n + 1 end t.AddLine = function() n = n + 1 end BigiToolsItems = { t = 1, m = { x = { [42] = { 1200, 1 } } }, c = {}, held = {} } for _, f in ipairs(INFOBULLES) do f(t, { id = 42 }) end return n == 1 or n")
 ok("messages : le personnage est noté pour l'app", "EV('CHAT_MSG_WHISPER', 'salut', 'Rokhan Vent', '', '', '', '', 0, 0, '', 0, 1, 'g1') AVANCE(.5) local x for _, c in pairs(BIGILUA_DB.messages or {}) do local d = c.l[#c.l] if d and d.s == 'salut' then x = d end end return x and x.p == UnitName('player') and x.k == BigiToolsKey or x and tostring(x.k) .. ' / ' .. tostring(BigiToolsKey) or 'pas rangé'")
+# --- Anneau de la minicarte : ce que l'app lit à l'écran. Rien de BIGILUA ne doit le couvrir ni le toucher.
+rt.execute("""BigiToolsNeeds.chars = {} EV('PLAYER_ENTERING_WORLD') AVANCE(3)
+ZONE_ANNEAU = function() local x, y = Minimap:GetCenter() return x, y, BigiToolsRing.Radius() end
+for _, f in ipairs(CADRES) do if type(f.t) == 'table' and f.t.texte == 'Garder cette disposition' and f.scripts.OnClick then f.scripts.OnClick(f, 'LeftButton') end end
+for _, w in pairs(NS.Messages.fenetres or {}) do if w.Ferme then w.Ferme() end end
+SUIVI_ORDRE = SUIVI_ORDRE or { 1, 2 } EV('QUEST_LOG_UPDATE') EV('QUEST_WATCH_LIST_CHANGED', 1, true) AVANCE(4)""")
+ok("anneau : affiché autour de la minicarte, sans carré de pixels", "local x, y, r = ZONE_ANNEAU() return BigiToolsLiveRing.shown and not BigiToolsLiveStrip.shown and r > 105 and r < 120 and x + r < 1920 or tostring(r)")
+ok("anneau : la minicarte n'a ni bougé ni changé de taille", "return Minimap.w == 198 and #Minimap.points == 1 and Minimap.echelle == 1")
+ok("anneau : le bouton BIGILUA est à l'extérieur", "local x, y, r = ZONE_ANNEAU() local a, b = TETE_:GetCenter() local e = TETE_:GetEffectiveScale() return ((a * e - x) ^ 2 + (b * e - y) ^ 2) ^ .5 >= r + 18 or 'à ' .. ((a * e - x) ^ 2 + (b * e - y) ^ 2) ^ .5")
+ok("anneau : aucun élément de BIGILUA dessus", """local x, y, r = ZONE_ANNEAU() local l = {}
+for _, o in ipairs(RENDU()) do
+  if (o.genre == 'texte' or o.a > .2) and o.r - o.l < 700 and o.t - o.b < 500 and not tostring(o.image):find('Ring') and not tostring(o.image):find('lueur') and not tostring(o.image):find('pan24') and not tostring(o.image):find('TrackingBorder') and o.genre ~= 'ligne' then
+    local px, py = math.max(o.l, math.min(x, o.r)), math.max(o.b, math.min(y, o.t))
+    local fx, fy = math.max(math.abs(o.l - x), math.abs(o.r - x)), math.max(math.abs(o.b - y), math.abs(o.t - y))
+    if ((px - x) ^ 2 + (py - y) ^ 2) ^ .5 < r and (fx ^ 2 + fy ^ 2) ^ .5 > r * .8 then l[#l + 1] = tostring(o.genre) .. ' ' .. tostring(o.image or o.texte) .. (' %d,%d,%d,%d'):format(o.l, o.b, o.r, o.t) end
+  end
+end return #l == 0 or table.concat(l, ' | '):sub(1, 400)""")
+image("b-anneau")
 # De bout en bout : c'est la flèche de BigiTools qui envoie, pas le test. Seule la quête du guide est fournie.
 rt.execute("""ENVOIS = {} local vrai = BigiUI.Trace BigiUI.Trace = function(s, t) ENVOIS[#ENVOIS + 1] = t or false return vrai(s, t) end
 OBJECTIF = { i = 1, guide = 'Guide', lines = { { text = 'Rapporter le fruit' } }, target = { c = POS[3], X = POS[1] - 300, Y = POS[2] + 200 }, mz = { { p = { POS[1] - 290, POS[2] + 190, POS[1] - 310, POS[2] + 215 } } } }
 OBJECTIF.also = {} TICK, PLAN = BigiToolsSteps.Tick, BigiToolsSteps.Plan BigiToolsSteps.Tick = function() return OBJECTIF end BigiToolsSteps.Plan = function() return { title = 'Guide' } end BigiToolsGuide.Refresh() AVANCE(3)""")
+image("b-fleche")
+ok("flèche : boussole de BIGILUA à la place de l'ancienne", "local n = 0 for _, o in ipairs(RENDU()) do local i = tostring(o.image) if i:find('aiguille') then n = n + 1 end if i:find('Arrow') and o.a > 0 then return i end end return n == 1 or n")
+ok("flèche : textes à la police de BIGILUA", "for _, o in ipairs(RENDU()) do if o.genre == 'texte' and o.texte:find('Rapporter le fruit') then return tostring(o.police):find('BIGILUA') and true or tostring(o.police) end end return 'texte absent'")
+ok("flèche : « Fait » et « Retour » répondent encore", """local n, vrai, vrai2 = 0, BigiToolsSteps.Done, BigiToolsSteps.Back BigiToolsSteps.Done = function() n = n + 1 end BigiToolsSteps.Back = function() n = n + 10 return true end
+for _, f in ipairs(CADRES) do if f.genre ~= 'Texture' and f.parent == BigiToolsGuideFrame and type(f.t) == 'table' and (f.t.texte == 'Fait' or f.t.texte == 'Retour') then f.scripts.OnClick(f, 'LeftButton') end end
+BigiToolsSteps.Done, BigiToolsSteps.Back = vrai, vrai2 return n == 11 or n""")
+rt.execute("OBJECTIF.target = { c = POS[3], X = POS[1] + 5, Y = POS[2] + 2 } BigiToolsGuide.Refresh() AVANCE(2)"); image("b-fleche-arrivee")
+rt.execute("OBJECTIF.target = { c = POS[3], X = POS[1] - 300, Y = POS[2] + 200 } BigiToolsGuide.Refresh() AVANCE(2)")
 ok("flèche : rien n'est envoyé carte fermée", "return #ENVOIS == 0 or #ENVOIS")
 ok("flèche : à l'ouverture de la carte, son chemin s'y dessine", "NS.CarteOuvre('petite') AVANCE(2.5) local t = ENVOIS[#ENVOIS] return t and t.c == POS[3] and t.but[3] == 'Rapporter le fruit' and #t.pts >= 2 and #t.points == 4 and TRACES() > 0 or #ENVOIS .. ' envois, ' .. TRACES() .. ' traits ' .. tostring(BigiToolsDB.guideError and BigiToolsDB.guideError.err)")
 ok("flèche : sans changement, pas de nouvel envoi", "local n = #ENVOIS AVANCE(3) return #ENVOIS - n <= 1 or #ENVOIS - n")

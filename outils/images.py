@@ -92,3 +92,8 @@ for v in D.glob("masque[0-9]*.tga"): v.unlink()
 # Fond compact des textes du jeu : bord doux de 24 pixels, étiré en neuf morceaux.
 x, y = grille(72, 72); bord = lambda v: (lambda u: u * u * (3 - 2 * u))(np.clip(np.minimum(v, 1 - v) * 3, 0, 1))
 champ("pan24", bord(x) * bord(y))
+# Aiguille du guide : une lame fendue, claire à gauche, plus sombre à droite. Elle pointe vers le haut.
+def aiguille(d, l, h):
+    d.polygon([(l * .5, h * .06), (l * .5, h * .72), (l * .2, h * .92)], fill=(255, 255, 255, 255))
+    d.polygon([(l * .5, h * .06), (l * .5, h * .72), (l * .8, h * .92)], fill=(178, 178, 178, 255))
+dessine("aiguille", 128, 128, aiguille)

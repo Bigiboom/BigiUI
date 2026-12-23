@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 0.29.0 et BigiTools 0.19.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 0.30.0 et BigiTools 0.20.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -45,7 +45,7 @@ BigiUI.Trace("bigitools", {
 
 `liste` est un tableau de lignes `{ text = "…", func = fonction, coche = fonction ou nil }`. `coche` renvoie l'état de la ligne ; elle sert aux réglages qui s'allument et s'éteignent.
 
-Sans appel, BigiUI construit sa propre liste à partir des fonctions publiques de BigiTools 0.19.0. L'appel n'est utile que pour ajouter une fonction.
+Sans appel, BigiUI construit sa propre liste à partir des fonctions publiques de BigiTools 0.20.0. L'appel n'est utile que pour ajouter une fonction.
 
 ## 3. Fonctions de BigiTools utilisées par BigiUI
 
@@ -55,11 +55,28 @@ Sans appel, BigiUI construit sa propre liste à partir des fonctions publiques d
 
 Cadres dont BigiUI reprend seulement l'apparence : `BigiToolsOptionsFrame`, `BigiToolsAskFrame`, `BigiToolsRadarAlert`, `BigiToolsReminderFrame`, `BigiToolsMarkButton`. Le cadre lu pour décaler les grands titres : `BigiToolsGuideFrame`.
 
+### Apparence de la flèche
+
+`BigiToolsGuide.Style(s)` confie le dessin à BigiUI. La direction, les textes et les actions restent dans BigiTools.
+
+| Champ de `s` | Rôle |
+|---|---|
+| `scale`, `size`, `gap` | Échelle du cadre, taille de la boussole, interligne |
+| `col` | Couleurs des textes, en hexadécimal : `titre`, `gris`, `fait`, `alerte`, `compte` |
+| `trail` | Couleur du tracé sur la minicarte |
+| `paint(angle, distance, arrive)` | Appelé à chaque image. Angle en radians, sens inverse des aiguilles, 0 droit devant. Sans argument : boussole cachée |
+| `layout(dernierTexte, boussole)` | Appelé quand les textes changent |
+| `back`, `done` | Boutons « Retour » et « Fait » |
+
+Sans BigiUI, BigiTools garde son propre dessin.
+
 ## 4. Place à l'écran
 
 | Zone | Occupant |
 |---|---|
-| Bord haut droit | `BigiToolsLiveStrip`, déplaçable et de forme réglable. BigiUI ne pose rien au-dessus, où qu'elle soit. |
+| Autour de la minicarte | `BigiToolsLiveRing`, l'anneau de points lu par l'app. Il recouvre le cadre décoratif de la minicarte, pas son image. Rayon extérieur : `BigiToolsRing.Radius()`, en pixels de l'écran, 0 s'il est absent. Rien de BigiUI ne se pose dessus. |
+| Sous l'anneau | Coordonnées du jeu, repoussées par BigiTools. Bouton de BigiUI en bas à gauche, à l'extérieur. Liste des objectifs à partir de 304 pixels du haut. |
+| Bloc de pixels | `BigiToolsLiveStrip`, seulement si l'anneau est coupé dans le menu de BigiTools ou si la minicarte n'est pas ronde. |
 | Haut centre, de 0 à 110 | Navigation et barre de quêtes de BigiUI. |
 | Haut centre, sous 110 | BigiTools : bouton « Cibler » à 112, flèche et consignes à 150, question et rappel. Le radar passe à gauche (x = -360) quand la place est prise. |
 | Sous la flèche | Grands titres de BigiUI, décalés quand la flèche est à sa place d'origine. |
@@ -80,7 +97,7 @@ La barre de dialogue des quêtes descend plus bas que 110 le temps d'une convers
 | Bouton « Cibler », sa touche, son illumination | Inchangé : les vraies barres de nom du jeu restent actives, leurs évènements aussi | À vérifier en jeu |
 | Repère posé par `/bt va` | TomTom s'il est présent, sinon le repère du jeu, affiché aussi sur la carte de BigiUI | Aucun |
 | Question avec ou sans capture | Longue-vue inchangée, entrées dans le menu BigiTools | Aucun |
-| Liaison en direct (bande de pixels) : perso connecté, guide chargé, questions `/bt` | Inchangée | À vérifier en jeu |
+| Liaison en direct (anneau de la minicarte, ou bloc de pixels) : perso connecté, guide chargé, questions `/bt` | Inchangée | À vérifier en jeu |
 | Position en donjon, lue sur l'image de la minicarte | Inchangée tant que rien ne couvre la minicarte | À vérifier en jeu |
 | Avancement partagé avec le groupe (messages d'addon, préfixe `BigiTools`) | Inchangé | À vérifier en jeu |
 | Vitesse de monture mesurée, journal de la flèche | Inchangés | Aucun |

@@ -68,7 +68,7 @@ for _, demi in ipairs({ 'actuel', 672 }) do for _, W in ipairs({ 1920, 1728 }) d
   bas('lames', -D, D, 40, 128) bas('joueur', -E - L - 84, -E, B0 - 40, B0 + H + 18) bas('cible', E, E + L + 84, B0 - 74, B0 + H + 18) bas('incantation', -140, 140, B0 + 22, B0 + 62)
   local s, a, b = k('groupe'), o('groupe') R[#R + 1] = { 'groupe', -W / 2 + 40 * s + a, -W / 2 + 400 * s + a, 1080 - 520 * s + b, 1080 - 300 * s + b }
   local s = k('degats') local y, h = f.points[1][5], f:GetHeight() R[#R + 1] = { 'degats', W / 2 - (28 + NS.db.compteurLarge) * s, W / 2 - 28 * s, y * s, (y + h) * s }
-  local ts = NS.db.tailleSuivi R[#R + 1] = { 'suivi', W / 2 - 330 * ts, W / 2, 1080 - (324 + NS.LimiteSuivi()) * ts, 1080 - 322 * ts }
+  local ts = NS.db.tailleSuivi R[#R + 1] = { 'suivi', W / 2 - 330 * ts, W / 2, 1080 - (338 + NS.LimiteSuivi()) * ts, 1080 - 336 * ts }
   -- Discussion du jeu, taille d'origine relevée en jeu : 550 sur 280 en bas à gauche.
   if W == 1920 and demi == 'actuel' then R[#R + 1] = { 'discussion', -W / 2, -W / 2 + 550, 30, 310 } end
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 4 and dy > 4 then out[#out + 1] = d.cle .. ' ' .. W .. ' lames=' .. math.floor(D) .. ' : ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
@@ -103,7 +103,7 @@ for _, d in ipairs(NS.DISPOSITIONS) do
   end end end
   pose('totems', 'annexes', a.x - a.l, a.x, a.y - 14, a.y + a.h) pose('focus', 'focus', f.x, f.x + f.l, f.y, f.y + f.h) pose('familier', 'familier', m.x - m.l, m.x, m.y, m.y + m.h) pose('incantation', 'incantation', -140, 140, i.y - 10, i.y + 40)
   local X = math.min(390, W / 2 - 380 - 170) pose('tirages', 'tirages', X - 170, X + 170, 672, 672 + 4 * 80 - 6) pose('contrôle', 'controle', -145, 145, 514, 578) pose('jauges', 'jauges', -118, 118, 1080 - 304, 1080 - 190)
-  pose('usure', 'usure', W / 2 - 234, W / 2 - 24, 62, 88) local ts = NS.db.tailleSuivi R[#R + 1] = { 'objectifs', W / 2 - 330 * ts, W / 2, 1080 - (324 + NS.LimiteSuivi()) * ts, 1080 - 322 * ts }
+  pose('usure', 'usure', W / 2 - 234, W / 2 - 24, 62, 88) local ts = NS.db.tailleSuivi R[#R + 1] = { 'objectifs', W / 2 - 330 * ts, W / 2, 1080 - (338 + NS.LimiteSuivi()) * ts, 1080 - 336 * ts }
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 2 and dy > 2 and not (u[1]:find('^croix') and v[1]:find('^croix')) then out[#out + 1] = d.cle .. ' ' .. W .. ' ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
 end
 end end
