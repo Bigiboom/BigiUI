@@ -38,6 +38,7 @@ return p.compteurLignes == 12 and p.cadreLarge == nil and p.tailleLames == .6 an
     ok("message répété : une seule ligne", rt.execute("local n = 0 for i = 1, 5 do EV('UI_ERROR_MESSAGE', 1, 'Pas encore prêt.') AVANCE(.1) end for _, f in ipairs(CADRES) do if f.texte == 'Pas encore prêt.' then n = n + 1 end end return n == 1 or n"))
     ok("dispositions sans erreur", rt.execute("for _, d in ipairs(NS.DISPOSITIONS) do NS.PoseDisposition(d) AVANCE(.1) end NS.PoseDisposition(NS.DISPOSITIONS[1]) return next(NS.db.places) == nil"))
     ok("aucune erreur", erreurs(rt))
+    ok("réglages : annuler revient en arrière", rt.execute("local a, b for _, p in ipairs(NS.Catalogue()) do for _, o in ipairs(p) do if o.cle == 'lameHaut' then a = o elseif o.cle == 'plaqueHaut' then b = o end end end local x, y = NS.LitOption(a), NS.LitOption(b) NS.EcritOption(a, 60) NS.EcritOption(a, 70) AVANCE(2) NS.EcritOption(b, 20) NS.AnnuleOption() local un = NS.LitOption(b) == y and NS.LitOption(a) == 70 NS.AnnuleOption() return un and NS.LitOption(a) == x"))
     # Liste des objectifs
     rt.execute("""AVANCE(2) BLOC = function(t) for _, f in ipairs(CADRES) do if f.q and f.q.titre == t and f.shown then return f end end end
 LIGNE = function(b, i) return b.lignes[i] end""")

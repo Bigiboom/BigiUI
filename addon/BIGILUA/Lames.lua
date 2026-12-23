@@ -267,12 +267,20 @@ local function dessine(_, dt)
   local tenu = TENU[GetCursorInfo() or ""] or false
   local demi = coeur * (LARGE + ECART) / 2
   local pres = mx > -demi - 50 and mx < (page == "" and coeur or nb) * (LARGE + ECART) - demi + 50 and my < BAS + 90
-  local veut = B.Vise("lames", (combat or pres or tenu or page ~= "") and 1 or 0, pres or tenu or page ~= "")
+  -- Cible attaquable, combat tout juste fini ou touche pressée : les lames restent là, elles servent encore.
+  if combat then ligne.fin = GetTime() end
+  local utile = combat or B.db.lameCible and UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target")
+  if not utile and B.db.lameAttente > 0 then
+    local d = ligne.fin or -99
+    for i = 1, nb do d = math.max(d, lames[i].eclat) end
+    utile = GetTime() - d < B.db.lameAttente
+  end
+  local veut = B.Vise("lames", (utile or pres or tenu or page ~= "") and 1 or 0, pres or tenu or page ~= "")
   local op = B.Opacite("lames")
   ouvert = B.Vers(ouvert, veut, dt, veut > ouvert and 11 or 4)
   if ouvert < .004 then ouvert = 0 end
   -- Trace : si les lames restent ouvertes au repos, le journal dit pourquoi.
-  if veut == 1 and not combat then
+  if veut == 1 and not utile then
     ligne.depuis = (ligne.depuis or 0) + dt
     if ligne.depuis > 10 then B.Note("lames ouvertes au repos", "souris " .. tostring(pres) .. ", objet tenu " .. tostring(tenu) .. ", page « " .. page .. " », présence " .. (B.db.modes.lames or "auto")) end
   else ligne.depuis = 0 end

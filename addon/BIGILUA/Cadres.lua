@@ -168,7 +168,7 @@ local function identite(c)
   local nom = UnitName(u)
   c.nom:SetText(nom)
   -- Un nom long passe en plus petit avant d'être coupé.
-  if connu(nom) then c.nom:SetFont(B.POLICE, (#nom > 24 and 15 or #nom > 18 and 17 or 19) * B.CORPS, "") end
+  if connu(nom) then c.nom:SetFont(B.POLICE, (#nom > 24 and 15 or #nom > 18 and 17 or 19) * B.CORPS, B.CONTOUR) end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.niveau:SetText((n < 0 and "??" or n) .. (t and " " .. t or ""))
   local _, type = UnitPowerType(u)
@@ -341,7 +341,7 @@ end
 local function suit()
   local p = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")
   marque:ClearAllPoints()
-  if p then marque:SetPoint("BOTTOM", p, "CENTER", 0, 46) end
+  if p then marque:SetPoint("BOTTOM", p, "CENTER", 0, B.db.plaqueDebuffs > 0 and not B.Eteint("plaques de nom") and 50 + B.db.plaqueTaille or 46) end
   marque:SetShown(p and B.db.cadreChevron or false)
 end
 

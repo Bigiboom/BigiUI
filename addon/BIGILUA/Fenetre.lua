@@ -636,6 +636,7 @@ local function construit()
   -- Bas de fenêtre : ce qui attend un rechargement.
   f.pied = CreateFrame("Frame", nil, f) f.pied:SetPoint("BOTTOMLEFT", GAUCHE + 40, 16) f.pied:SetSize(LARGE, 40)
   f.pied.t = B.Texte(f.pied, 16, "LEFT") f.pied.t:SetPoint("LEFT", 14, 0)
+  f.pied.a = bouton(f.pied, 130, 34, "Annuler", function() B.AnnuleOption() B.FenetreMaj() end) f.pied.a:SetPoint("RIGHT", -230, 0)
   f.pied.b = bouton(f.pied, 210, 34, "Recharger maintenant", recharge, true) f.pied.b:SetPoint("RIGHT", -10, 0)
 
   voile = CreateFrame("Frame", nil, r)
@@ -667,6 +668,8 @@ function B.FenetreMaj()
   f.pied.t:SetText(n == 0 and "Clic droit sur un réglage : valeur d'origine." or n == 1 and "Un changement attend un rechargement de l'interface." or n .. " changements attendent un rechargement de l'interface.")
   if n == 0 then f.pied.t:SetTextColor(.6, .68, .73) else f.pied.t:SetTextColor(1, 1, 1) end
   f.pied.b:SetShown(n > 0)
+  local dernier = B.PeutAnnuler()
+  f.pied.a:SetShown(dernier and true or false) f.pied.a:SetPoint("RIGHT", n > 0 and -230 or -10, 0)
 end
 
 -- Sans nom : ouvre ou ferme. Avec : ouvre cette page.
