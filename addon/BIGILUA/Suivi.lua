@@ -108,6 +108,10 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
       m:CreateButton("Voir sur la carte", function() if B.CarteQuete then B.CarteQuete(q.id) end end)
       m:CreateButton("Lire dans le journal", function() if B.JournalQuete then B.JournalQuete(q.id) end end)
       if C_QuestLog.IsPushableQuest(q.id) and IsInGroup() then m:CreateButton("Partager avec le groupe", function() C_QuestLog.SetSelectedQuest(q.id) QuestLogPushQuest() end) end
+      if not C_QuestLog.CanAbandonQuest or C_QuestLog.CanAbandonQuest(q.id) then
+        local a = m:CreateButton("Abandonner…")
+        if a and a.CreateButton then a:CreateButton("Confirmer l'abandon", function() C_QuestLog.SetSelectedQuest(q.id) C_QuestLog.SetAbandonQuest() C_QuestLog.AbandonQuest() end) end
+      end
       m:CreateButton("Retirer de la liste", function() C_QuestLog.RemoveQuestWatch(q.id) end)
     end)
   end
@@ -295,6 +299,8 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     if cachee then v = 0 end
     opac = B.Vers(opac, v, dt, 7)
     zone:SetAlpha(opac * B.Opacite("suivi"))
+    -- Un objet caché ne prend pas les clics destinés à la fenêtre du dessus.
+    if not InCombatLockdown() and cachee ~= e.sourd then e.sourd = cachee for _, o in ipairs(objets) do o:EnableMouse(not cachee) end end
     for _, o in ipairs(objets) do o:SetAlpha(cachee and 0 or math.max(opac, InCombatLockdown() and .85 or 0)) end
     for k, b in pairs(blocs) do
       if b.part then

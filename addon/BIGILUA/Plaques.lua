@@ -21,9 +21,7 @@ local function identite(c)
   local d = n > 0 and GetQuestDifficultyColor(n) or { r = 1, g = .3, b = .25 }
   c.niv:SetText((n < 0 and "??" or n) .. (e ~= "normal" and e ~= "minus" and e ~= "trivial" and "+" or ""))
   c.niv:SetTextColor(d.r, d.g, d.b)
-  local i = GetRaidTargetIndex(u)
-  c.marque:SetShown(i ~= nil)
-  if i ~= nil then c.marque:SetSpriteSheetCell(i, 4, 4) end
+  B.Marque(c.marque, u)
 end
 local function presence(c, v) c.corps:SetAlpha(v) end
 local function anneau(c, v)
@@ -132,6 +130,11 @@ end
 B.modules[#B.modules + 1] = { "plaques de nom", function()
   L, H = B.db.plaqueLarge, B.db.plaqueHaut
   VOULU.nameplateMaxDistance = tostring(B.db.plaqueDistance)
+  -- Posés une seule fois par personnage, puis à chaque changement de portée : le choix du joueur dans les options du jeu est ensuite gardé.
+  if type(BIGILUA_DB.plaquesPosees) ~= "table" then BIGILUA_DB.plaquesPosees = {} end
+  local deja, cle = BIGILUA_DB.plaquesPosees, B.CleProfil()
+  local pose = regle
+  regle = function() if deja[cle] == B.db.plaqueDistance then return true end local ok = pose() if ok then deja[cle] = B.db.plaqueDistance end return ok end
   local regles = regle()
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end

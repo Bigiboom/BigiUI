@@ -594,13 +594,19 @@ local function construit()
   -- En-tête de page.
   f.titre = B.Texte(f, 32, "LEFT", "Light") f.titre:SetPoint("TOPLEFT", GAUCHE + 40, -22)
   f.resume = B.Texte(f, 16, "LEFT") f.resume:SetPoint("TOPLEFT", GAUCHE + 41, -64) f.resume:SetSize(650, 22) f.resume:SetWordWrap(false) f.resume:SetTextColor(.72, .8, .85)
+  -- Maintenu : la fenêtre s'efface et chaque élément se montre, pour juger un réglage sur le vrai écran.
+  f.voir = bouton(f, 110, 30, "Aperçu", function() end)
+  f.voir:SetScript("OnMouseDown", function() B.apercu = true f:SetAlpha(.04) end)
+  local function fin() if B.apercu then B.apercu = nil f:SetAlpha(1) end end
+  f.voir:SetScript("OnMouseUp", fin) f.voir:HookScript("OnHide", fin)
+  f.voir:HookScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_BOTTOM") GameTooltip:SetText("Maintenir pour voir l'interface", 1, 1, 1) GameTooltip:Show() end) f.voir:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.origine = bouton(f, 170, 30, "Valeurs d'origine", function()
     if not f.origine.sur then f.origine.sur = true f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
     f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine")
     for _, o in ipairs(pages[courante].def) do if o.cle and o.t ~= "titre" and o.t ~= "action" and o.t ~= "touche" then B.EcritOption(o, B.DepartOption(o)) end end
     if courante == "themes" then B.db.theme = B.DEFAUTS.theme end
     change()
-  end) f.origine:SetPoint("TOPRIGHT", -54, -58)
+  end) f.origine:SetPoint("TOPRIGHT", -54, -58) f.voir:SetPoint("RIGHT", f.origine, "LEFT", -8, 0)
   -- Résultats de recherche.
   f.trouve = CreateFrame("Frame", nil, f) f.trouve:SetPoint("TOPLEFT", GAUCHE + 40, -112) f.trouve:SetSize(LARGE + 20, H - 178) f.trouve:Hide()
   local zt = B.Zone(f.trouve, LARGE, H - 178) zt:SetPoint("TOPLEFT")

@@ -103,7 +103,7 @@ function B.Catalogue()
     titre("Groupe"),
     curseur("groupeLarge", "Largeur", nil, 120, 320, 5, "px"), curseur("groupeHaut", "Hauteur", nil, 26, 64, 1, "px"), curseur("groupeEcart", "Écart", nil, 6, 60, 1, "px"), choix("groupeSens", "Alignement", nil, { { "colonne", "En colonne" }, { "ligne", "En ligne" } }), case("groupePortraits", "Portraits"),
     titre("Raid"),
-    curseur("raidLarge", "Largeur d'une case", nil, 60, 180, 2, "px"), curseur("raidHaut", "Hauteur d'une case", nil, 24, 60, 1, "px"), curseur("raidEcart", "Écart", nil, 0, 20, 1, "px"), choix("raidSens", "Groupes de raid", nil, { { "colonnes", "En colonnes" }, { "lignes", "En lignes" } }), case("raidPortraits", "Portraits"),
+    curseur("raidLarge", "Largeur d'une case", nil, 60, 180, 2, "px"), curseur("raidHaut", "Hauteur d'une case", nil, 24, 60, 1, "px"), curseur("raidEcart", "Écart", nil, 0, 20, 1, "px"), choix("raidSens", "Groupes de raid", nil, { { "colonnes", "En colonnes" }, { "lignes", "En lignes" } }), case("raidPortraits", "Portraits"), curseur("raidDebuffs", "Effets négatifs par case", nil, 0, 4, 1, ""), choix("raidFiltre", "Effets négatifs montrés", nil, { { "dissipables", "Importants" }, { "tous", "Tous" } }),
     titre("Informations"),
     choix("groupePct", "Pourcentage de vie", nil, { { "entame", "Si blessé" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }, true), case("groupeClasse", "Vie en couleur de classe", "Sinon la vie est grise et la couleur de classe reste sur le bord.", true), curseur("groupeLoin", "Opacité hors de portée", nil, .1, 1, .05, "%", true),
     titre("Effets sur le groupe"),
@@ -117,14 +117,14 @@ function B.Catalogue()
     titre("Effets"),
     curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
   page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort devient gratuit ou instantané.", {
-    module("procs", "Utiliser ces alertes", "Désactivé : les alertes du jeu restent en place."), opacite("procs", false), taille("tailleProcs", "Taille"), deplacer })
+    module("procs", "Utiliser ces alertes", "Désactivé : les alertes du jeu restent en place."), opacite("procs"), taille("tailleProcs", "Taille"), deplacer })
   page("Combat", "compteur", "Compteur", "gauge", "Dégâts, soins, menace et détail de chaque combat.", {
     module("compteur", "Utiliser ce compteur", "Désactivé : le compteur du jeu reste en place."),
     presence("degats", nil, "Automatique : pendant le combat, puis quelques secondes après."), opacite("degats"), taille("tailleCompteur", "Taille"),
     case("degatsCombat", "Visible pendant le combat", "Sinon il apparaît seulement à la fin.", true), curseur("compteurApres", "Durée après le combat", nil, 0, 60, 1, " s", true), curseur("compteurLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("compteurLignes", "Nombre de joueurs", nil, 3, 12, 1, "") })
   page("Combat", "manette", "Manette", "gamepad-2", "Jouer à la manette avec la même interface.", { speciale = "manette",
     module("manette", "Utiliser le mode manette", "Désactivé : l'interface manette du jeu reste telle quelle."),
-    choix("manetteMode", "Passage d'un mode à l'autre", "Automatique : selon l'appareil utilisé, hors combat.", { { "auto", "Automatique" }, { "manette", "Manette" }, { "clavier", "Clavier" } }, true, manette),
+    choix("manetteMode", "Passage d'un mode à l'autre", "Automatique : selon l'appareil utilisé, hors combat.", { { "demande", "Demander" }, { "auto", "Automatique" }, { "manette", "Manette" }, { "clavier", "Clavier" } }, true, manette),
     curseur("manetteRetour", "Délai avant le retour au clavier", "Durée sans toucher la manette.", 1, 15, 1, " s", true, manette),
     titre("La croix"),
     taille("manetteTaille", "Taille"),
@@ -154,7 +154,7 @@ function B.Catalogue()
     titre("Messages d'erreur"),
     choix("erreurs", "« Le sort n'est pas encore prêt »…", "Une ligne : le même message ne s'empile plus.", { { "unique", "Une ligne" }, { "jeu", "Ceux du jeu" }, { "aucun", "Masqués" } }),
     titre("Expérience"),
-    case("experience", "Trait d'expérience en bas de l'écran", "Le détail s'affiche au survol.", true) })
+    case("experience", "Expérience et réputation suivie", "Un trait en bas de l'écran, détaillé au survol.", true) })
   page("Monde", "camera", "Caméra", "camera", "Le recul de la vue.", { case("camera", "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", true, function() B.Camera() end) })
 
   page("Échanges", "discussion", "Discussion", "bulle", "La fenêtre de discussion et les bulles.", {
@@ -207,7 +207,7 @@ function B.ExporteProfil()
   local l = {}
   for k, v in pairs(B.profil) do
     if B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
-    elseif k ~= "carteTaille" and k ~= "roue" then l[#l + 1] = k .. "=" .. valeur(v) end
+    elseif k ~= "carteTaille" and k ~= "roue" and k ~= "manetteMode" then l[#l + 1] = k .. "=" .. valeur(v) end
   end
   table.sort(l)
   return "BigiUI1;" .. table.concat(l, ";")
@@ -266,7 +266,7 @@ function B.ImporteProfil(texte)
       n = n + 1
     end
   end
-  p.roue = B.db.roue
+  p.roue, p.manetteMode = B.db.roue, B.db.manetteMode ~= B.DEFAUTS.manetteMode and B.db.manetteMode or nil
   return p, n
 end
 local function copie(t) if type(t) ~= "table" then return t end local c = {} for k, v in pairs(t) do c[k] = copie(v) end return c end

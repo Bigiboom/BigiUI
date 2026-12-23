@@ -445,9 +445,9 @@ local function mode() return C_InputInterfaceStyle and C_InputInterfaceStyle.Get
 local function disposition() local ok, l = pcall(function() return C_EditMode.GetLayouts() end) return ok and l and l.activeLayout end
 -- Le jeu choisit la disposition « Moderne » en quittant son mode manette : celle du joueur est reprise, minicarte comprise.
 -- Retenue seulement au clavier, et jamais dans les secondes qui suivent un changement : le jeu vient alors d'écrire la sienne.
-local function retient() if not mode() and not B.manette and GetTime() - (M.quitte or -9) > 3 then B.db.manetteDisposition = disposition() or B.db.manetteDisposition end end
+local function retient() if not mode() and not B.manette and GetTime() - (M.quitte or -9) > 3 then local t = BIGILUA_DB.manetteDispositions if type(t) ~= "table" then t = {} BIGILUA_DB.manetteDispositions = t end t[B.CleProfil()] = disposition() or t[B.CleProfil()] end end
 local function rend()
-  local d = B.db.manetteDisposition
+  local d = type(BIGILUA_DB.manetteDispositions) == "table" and BIGILUA_DB.manetteDispositions[B.CleProfil()]
   if d and not InCombatLockdown() and disposition() ~= d then C_EditMode.SetActiveLayout(d) B.Note("disposition", "reprise en quittant le mode manette") end
 end
 local function change()
@@ -481,9 +481,22 @@ local function demande(v)
   local ok, err = pcall(C_CVar.SetCVar, "InputDeviceInterfaceStyle", v and "1" or "0")
   C_Timer.After(1, B.Garde("bascule", function() if mode() ~= v and not InCombatLockdown() and M.veut == v then M.refus = true B.Note("bascule manette", "le jeu garde son mode : " .. tostring(ok and "réglage sans effet" or err)) end end))
 end
-local depuis
-local function decide()
+local depuis, decide
+function M.Demande()
+  if M.question or InCombatLockdown() then return end
+  local f = CreateFrame("Frame", "BIGILUADemandeManette", UIParent) M.question = f
+  f:SetSize(470, 156) f:SetPoint("TOP", 0, -210) f:SetFrameStrata("DIALOG") f:EnableMouse(true)
+  B.Carte(f, 14, .035, .05, .065, .96)
+  local t = B.Texte(f, 22, "LEFT", "Light") t:SetPoint("TOPLEFT", 24, -18) t:SetText("Manette détectée")
+  local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 24, -48) s:SetWidth(420) s:SetTextColor(.74, .82, .86) s:SetText("Passer à l'interface manette dès qu'elle sert ? Réglage modifiable à tout moment.")
+  local function choisit(v) B.db.manetteMode = v f:Hide() decide() end
+  B.Bouton(f, 190, 34, "Activer", function() choisit("auto") end, true):SetPoint("BOTTOMRIGHT", -20, 16)
+  B.Bouton(f, 190, 34, "Rester au clavier", function() choisit("clavier") end):SetPoint("BOTTOMRIGHT", -220, 16)
+end
+function decide()
   local r = B.db.manetteMode
+  -- Première manette détectée : rien ne change sans l'accord du joueur.
+  if r == "demande" then if M.sert == true then M.Demande() end return end
   if r == "manette" then M.veut = true elseif r == "clavier" then M.veut = false
   elseif M.sert == true then M.veut = true
   elseif M.sert == false and GetTime() - (depuis or 0) >= (B.db.manetteRetour or 4) then M.veut = false end

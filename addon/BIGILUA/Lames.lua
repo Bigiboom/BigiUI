@@ -258,6 +258,8 @@ local function vie()
   ligne.mana:SetValue(UnitPower("player"), Enum.StatusBarInterpolation.ExponentialEaseOut)
 end
 local function dessine(_, dt)
+  -- Au complet derrière la croix de la manette : rien à dessiner.
+  if B.manette and vue:GetAlpha() < .01 then return end
   local mx, my = B.Souris(vue)
   mx = mx - vue:GetWidth() / 2
   local combat = InCombatLockdown()

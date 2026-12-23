@@ -125,7 +125,7 @@ function PAD(k, bas)
   elseif RANG[k] and bas then NATIF = u.activeBar.actionButtons[RANG[k]].action COUPS[#COUPS + 1] = "natif:" .. NATIF end
 end
 function TAPE(k, s) PAD(k, true) AVANCE(s or .06) PAD(k, false) AVANCE(.05) end
-function BRANCHE() EV("GAME_PAD_CONNECTED") EV("GAME_PAD_ACTIVE_CHANGED", true) AVANCE(1) end
+function BRANCHE() if NS.db.manetteMode == "demande" then NS.db.manetteMode = "auto" end EV("GAME_PAD_CONNECTED") EV("GAME_PAD_ACTIVE_CHANGED", true) AVANCE(1) end
 do local prend, laisse = M.SetFocus, M.ClearFocus local ici function M:SetFocus() ici = self prend(self) end function M:ClearFocus() if ici == self then ici = nil end laisse(self) end function GetCurrentKeyBoardFocus() return ici end end
 do local pose = M.SetPoint function M:SetPoint(p, a, ...) if a == "$screen" then a = UIParent end return pose(self, p, a, ...) end end
 do local suit = RegisterStateDriver function RegisterStateDriver(f, n, c) suit(f, n, c) if n == "visibility" and MODE == "Gamepad" then f.shown = c ~= "hide" end end end

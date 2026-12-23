@@ -72,6 +72,15 @@ local function habille(taille, annule)
 end
 -- Buffs : une rangée visible, les suivantes se déplient quand la souris passe dessus.
 local replis = {}
+function B.EffetsPrives(c, unite, nb, taille, de, vers, x, y, sens)
+  if not C_UnitAuras or not C_UnitAuras.AddPrivateAuraAnchor then return end
+  for i = 1, nb do
+    local p = CreateFrame("Frame", nil, c)
+    p:SetSize(taille, taille) p:SetPoint(de, c, vers, x + sens * (i - 1) * (taille + 4), y) p:SetFrameLevel(c:GetFrameLevel() + 12)
+    C_UnitAuras.AddPrivateAuraAnchor({ unitToken = unite, auraIndex = i, parent = p, showCooldownFrame = true, showCooldownEdge = false, showCountdownNumbers = true, showDispelIcon = false, isContainer = false,
+      iconInfo = { iconAnchor = { point = "CENTER", relativeTo = p, relativePoint = "CENTER", offsetX = 0, offsetY = 0 }, iconWidth = taille, iconHeight = taille } })
+  end
+end
 local function repli(c, y)
   local b = CreateFrame("Frame", nil, c)
   b:SetClipsChildren(true)
@@ -159,6 +168,22 @@ local function energie(c)
 end
 local MANA = { .15, .34, .64 }
 B.MANA = MANA
+-- À côté du niveau : jeu contre joueurs, repos, chef de groupe.
+local function statut(c)
+  local u, s = c.unite, c.rang_ or ""
+  local moi = u == "player"
+  local function vrai(f, ...) if not f then return false end local v = f(...) return connu(v) and v and true or false end
+  if vrai(UnitIsPVPFreeForAll, u) or vrai(UnitIsPVP, u) then
+    s = s .. "   |cffff8a7aJcJ|r"
+    if moi and vrai(IsPVPTimerRunning) then
+      local r = GetPVPTimer() / 1000
+      if r > 0 and r < 301 then s = s .. (" |cffff8a7a%d:%02d|r"):format(math.floor(r / 60), math.floor(r % 60)) end
+    end
+  end
+  if vrai(UnitIsGroupLeader, u) then s = s .. "   |cffffd98aChef|r" end
+  if moi and vrai(IsResting) then s = s .. "   |cff8fd8c0Repos|r" end
+  if c.statut_ ~= s then c.statut_ = s c.niveau:SetText(s) end
+end
 local function identite(c)
   local u = c.unite
   local r, g, b = couleur(u)
@@ -170,7 +195,8 @@ local function identite(c)
   -- Un nom long passe en plus petit avant d'être coupé.
   if connu(nom) then c.nom:SetFont(B.POLICE, (#nom > 24 and 15 or #nom > 18 and 17 or 19) * B.CORPS, B.CONTOUR) end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
-  c.niveau:SetText((n < 0 and "??" or n) .. (t and " " .. t or ""))
+  c.rang_ = (n < 0 and "??" or n) .. (t and " " .. t or "")
+  statut(c)
   local _, type = UnitPowerType(u)
   local p = connu(type) and PowerBarColor[type]
   if type == "MANA" or not p then local x = B.Teinte("mana", MANA) c.energie:SetStatusBarColor(x[1], x[2], x[3]) else c.energie:SetStatusBarColor(p.r * .85, p.g * .85, p.b * .85) end
@@ -305,6 +331,15 @@ local function cadre(vue, sec, unite, cote)
     c.vise = B.Texte(c, 13, "LEFT")
     c.vise:SetPoint("TOPLEFT", c.portrait, "BOTTOMLEFT", 14, -6)
     c.vise:SetTextColor(.8, .85, .88) c.vise:SetShown(B.db.cadreVise)
+    -- La cible de la cible se prend d'un clic, combat compris.
+    if B.db.cadreVise then
+      local v = CreateFrame("Button", "BIGILUACadre_targettarget", sec, "SecureUnitButtonTemplate")
+      v:SetSize(120, 38) v:SetPoint("TOPLEFT", sec, "BOTTOM", ECART + L + 5, BAS - 3)
+      v:RegisterForClicks("AnyUp") v:SetAttribute("unit", "targettarget") v:SetAttribute("type1", "target") v:SetAttribute("type2", "togglemenu")
+      v:SetScript("OnEnter", function(s) c.vise:SetTextColor(1, 1, 1) GameTooltip_SetDefaultAnchor(GameTooltip, s) GameTooltip:SetUnit("targettarget") end)
+      v:SetScript("OnLeave", function() c.vise:SetTextColor(.8, .85, .88) GameTooltip:Hide() end)
+      RegisterUnitWatch(v)
+    end
   end
   -- Clic gauche : cibler. Clic droit : menu. En dessous, un vrai bouton sécurisé que le jeu montre ou cache lui-même.
   local b = CreateFrame("Button", "BIGILUACadre_" .. unite, sec, "SecureUnitButtonTemplate")
@@ -374,7 +409,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   m:SetScript("OnEvent", B.Garde("incantation du joueur", function() B.Incante(lance) end))
   local TB, TD = B.db.cadreTailleBuffs, B.db.cadreTailleDebuffs
   B.Garde("buffs du joueur", function()
-    if B.db.cadreDebuffs then auras(moi, "player", true, { { filtre = "HARMFUL", taille = TD, max = 7 } }) B.Cacher(DebuffFrame) end
+    if B.db.cadreDebuffs then auras(moi, "player", true, { { filtre = "HARMFUL", taille = TD, max = 16 } }) B.Cacher(DebuffFrame) end
     if B.db.cadreBuffs then auras(repli(moi, -9), "player", false, { { filtre = "HELPFUL", taille = TB, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L }) B.Cacher(BuffFrame) end
     B.Note("buffs du joueur", "en place")
   end)()
@@ -385,6 +420,8 @@ B.modules[#B.modules + 1] = { "cadres", function()
     B.Note("buffs de la cible", "en place")
   end)()
   B.Garde("chevron", chevron)()
+  -- Effets de boss que le jeu dessine lui-même : ils n'existent que si une place leur est réservée.
+  B.Garde("effets privés", function() B.EffetsPrives(moi, "player", 3, 38, "BOTTOMRIGHT", "TOPRIGHT", -96, 8, -1) end)()
 
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do e:RegisterEvent(n) end
@@ -409,6 +446,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
       if n == "UNIT_HEALTH" or n == "UNIT_MAXHEALTH" or n == "UNIT_ABSORB_AMOUNT_CHANGED" then vie(c) elseif n:find("POWER_UPDATE") or n == "UNIT_MAXPOWER" then energie(c) else tout(c) end
     end
   end))
+  C_Timer.NewTicker(1, B.Garde("statut", function() for _, c in pairs(cadres) do if UnitExists(c.unite) then statut(c) end end end))
   C_Timer.NewTicker(.2, B.Garde("cible de la cible", function()
     if UnitExists("targettarget") then lui.vise:SetFormattedText("vise %s\n%.0f %%", UnitName("targettarget"), UnitHealthPercent("targettarget", true, CurveConstants.ScaleTo100)) else lui.vise:SetText("") end
   end))

@@ -169,7 +169,7 @@ B.modules[#B.modules + 1] = { "procs", function()
     return not (i and i.isActive and i.isOnGCD == false)
   end
   C_Timer.NewTicker(.1, B.Garde("réactions", function()
-    r:SetAlpha(B.Occupe() and 0 or 1)
+    r:SetAlpha(B.Occupe() and 0 or B.Opacite("procs"))
     for _, b in ipairs(reactions) do
       local v = pret(b.sort_)
       if v ~= b:IsShown() then

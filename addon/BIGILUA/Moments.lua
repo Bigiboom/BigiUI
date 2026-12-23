@@ -70,26 +70,40 @@ B.modules[#B.modules + 1] = { "moments", function()
     end, 0, function(x) return math.min(1, x) end, suivant)
   end
   f.libre = true
+  local retard
   function B.Moment(o)
-    -- Jamais en combat, sauf un niveau gagné.
-    if InCombatLockdown() and not o.fete then return end
+    -- Jamais en combat, sauf un niveau gagné. La dernière annonce attend la fin du combat.
+    if InCombatLockdown() and not o.fete then retard = o return end
     if #file < 3 then file[#file + 1] = o end
     if f.libre then suivant() end
   end
   if B.db.momentLieu then for _, n in ipairs({ "ZoneTextFrame", "SubZoneTextFrame" }) do B.Cacher(_G[n]) end end
-  local zone
+  local zone, sous
+  local vus = {}
+  local TERRITOIRE = { sanctuary = "Sanctuaire", arena = "Arène", contested = "Territoire contesté", combat = "Zone de combat", hostile = "Territoire ennemi", friendly = "Territoire allié" }
+  local function territoire(partiel)
+    if not C_PvP or not C_PvP.GetZonePVPInfo then return end
+    local t, seul = C_PvP.GetZonePVPInfo()
+    if partiel and not seul then return end
+    return TERRITOIRE[t or ""]
+  end
   local function lieu()
     local z = GetZoneText()
-    if not z or z == "" or z == zone then return end
-    local premiere = zone == nil
-    zone = z
-    local s = GetSubZoneText()
-    if not premiere and B.db.momentLieu then B.Moment({ grand = z, bas = s ~= z and s or nil, c = B.GLACE }) end
+    local s = GetSubZoneText() or ""
+    if not z or z == "" or z == zone and s == sous then return end
+    local premiere, neuve = zone == nil, z ~= zone
+    zone, sous = z, s
+    if premiere or not B.db.momentLieu then return end
+    if neuve then B.Moment({ grand = z, haut = s ~= "" and s ~= z and s or nil, bas = territoire(), c = B.GLACE })
+    -- Un quartier déjà annoncé il y a peu ne revient pas : passer une porte ne doit pas remplir l'écran.
+    elseif s ~= "" and s ~= z and GetTime() - (vus[s] or -999) > 300 then B.Moment({ haut = z, grand = s, bas = territoire(true), c = B.GLACE, tient = 1.1 }) end
+    if s ~= "" then vus[s] = GetTime() end
   end
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("moments", function(_, n, a, b, c)
     if n == "PLAYER_LEVEL_UP" then if B.db.momentNiveau then B.Moment({ haut = "Niveau", grand = tostring(a), bas = "Niveau supérieur atteint.", c = B.OR, fete = true, tient = 1.9 }) end
+    elseif n == "PLAYER_REGEN_ENABLED" then local o = retard retard = nil if o then C_Timer.After(1, function() B.Moment(o) end) end
     elseif n == "QUEST_TURNED_IN" then
       if not B.db.momentQuete then return end
       local t = C_QuestLog.GetTitleForQuestID(a)

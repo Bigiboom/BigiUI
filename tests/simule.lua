@@ -269,6 +269,11 @@ nouveau("Frame", "BuffFrame", UIParent) nouveau("Frame", "DebuffFrame", UIParent
 function UnitIsPlayer(u) return u == "player" end function UnitClass() return "Mage", "MAGE" end function UnitIsTapDenied() return false end function UnitReaction() return 2 end
 function UnitClassification(u) return u == "target" and "elite" or "normal" end function UnitPowerType() return 0, "MANA" end function UnitIsDeadOrGhost() return false end
 PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
+C_UnitAuras = C_UnitAuras or {} C_UnitAuras.AddPrivateAuraAnchor = function(a) assert(a.unitToken and a.auraIndex and a.parent and a.iconInfo.iconAnchor.relativeTo) PRIVES = (PRIVES or 0) + 1 return PRIVES end
+JCJ, REPOS, SUIVIE = {}, false, nil
+function UnitIsPVP(u) return JCJ[u] or false end function UnitIsPVPFreeForAll() return false end function IsPVPTimerRunning() return JCJ.player or false end function GetPVPTimer() return JCJ.player and 272000 or 301000 end function IsResting() return REPOS end
+function UnitIsGroupLeader(u) return u == "party1" end
+C_PvP = C_PvP or {} C_PvP.GetZonePVPInfo = function() return "contested", false end
 function RegisterUnitWatch(b) b.veille = true ACTIFS = nil end function GameTooltip_SetDefaultAnchor() end
 function UnitChannelDuration() return "canal" end
 CVARS_ = nil
@@ -292,7 +297,7 @@ PoliceTest = nouveau("Texte", nil, UIParent) PoliceTest.shown = false PoliceTest
 function hooksecurefunc(a, b, c) if type(a) == "table" then return end local o = _G[a] or function() end _G[a] = function(...) o(...) b(...) end end
 CHAT_FRAMES, CHAT_FRAME_TEXTURES, UIPanelWindows = { "ChatFrame1" }, { "Background" }, { CharacterFrame = {}, WorldMapFrame = {} }
 C_ChatBubbles = { GetAllChatBubbles = function() return BULLES or {} end }
-C_UnitAuras, SOUNDKIT = {}, {} function PlaySound() end
+C_UnitAuras, SOUNDKIT = C_UnitAuras or {}, {} function PlaySound() end
 ITEM_QUALITY_COLORS = { [1] = { r = 1, g = 1, b = 1 }, [2] = { r = .12, g = 1, b = 0 }, [3] = { r = 0, g = .44, b = .87 } }
 function IsModifierKeyDown() return MAJ end function IsModifiedClick() return false end function GetQuestDifficultyColor() return { r = 1, g = .82, b = .2 } end
 BOUCLIER = {}

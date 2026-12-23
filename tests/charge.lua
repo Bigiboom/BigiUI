@@ -1,3 +1,4 @@
+C_Reputation = C_Reputation or {} C_Reputation.GetWatchedFactionData = function() return SUIVIE end
 -- Les cas durs : tout est plein, tout est long. PLEIN() charge le faux jeu, VIDE() le vide.
 local LONG = { "Grande formule de l'élixir de puissance supérieure des arcanes", "Heaume de plaques du seigneur de guerre des Profondeurs de Rochenoire", "Bâton", "Œuf d'écailleux", "Robe cérémonielle d'archimage du Kirin Tor brodée de fil d'argent" }
 function PLEIN()

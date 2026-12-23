@@ -280,7 +280,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     e:SetScript("OnEnterPressed", B.Garde("envoyer un message", function()
       local s, cl = strtrim(e:GetText() or ""), w.convs[w.actif]
       if s == "" then e:ClearFocus() return end
-      if muet() then M.Systeme(cl, "Le jeu bloque les messages pendant ce combat. Réessaie juste après.") return end
+      if muet() then M.Systeme(cl, "Le jeu bloque les messages pendant ce combat. Réessayez juste après.") return end
       if not envoie(cl, s) then M.Systeme(cl, "Cet ami n'est plus connecté.") return end
       dernierEcrit = cl
       local h = w.saisies[cl] or {} w.saisies[cl] = h h[#h + 1] = s w.rappel = nil

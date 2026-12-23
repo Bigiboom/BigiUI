@@ -852,6 +852,13 @@ function B.Couvert(c)
   end
   return false
 end
+-- Marque de raid. L'indice peut être secret : une valeur secrète existe forcément, et le jeu sait la dessiner.
+function B.Marque(t, u)
+  local i = GetRaidTargetIndex(u)
+  local vu = not B.Connu(i) or i ~= nil
+  if vu then vu = pcall(t.SetSpriteSheetCell, t, i, 4, 4) end
+  t:SetShown(vu)
+end
 function B.Bascule(cle, vue)
   local f = B.fenetres[cle]
   if not f then return end

@@ -550,7 +550,7 @@ local function image(_, dt)
   local t = GetTime()
   horloge = horloge + dt
   -- Un écran de combat ne se navigue pas : le jeu interdit de changer les touches, et la croix sert à se battre.
-  if horloge > .08 then
+  if horloge > .12 then
     horloge = 0
     releve()
     if #ouvertes > 0 and not InCombatLockdown() then if not lie or rendre then lieNormal() end elseif lie then rend() end

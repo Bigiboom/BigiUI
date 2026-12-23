@@ -44,9 +44,12 @@ local function identite(c)
     local p = connu(t) and PowerBarColor[t]
     if t == "MANA" or not p then c.energie:SetStatusBarColor(.2, .42, .74) else c.energie:SetStatusBarColor(p.r * .9, p.g * .9, p.b * .9) end
   end
-  local i = GetRaidTargetIndex(u)
-  c.marque:SetShown(i ~= nil)
-  if i ~= nil then c.marque:SetSpriteSheetCell(i, 4, 4) end
+  B.Marque(c.marque, u)
+  local s = ""
+  local chef, jcj = UnitIsGroupLeader(u), UnitIsPVP(u)
+  if connu(chef) and chef then s = "|cffffd98aChef|r" end
+  if connu(jcj) and jcj then s = s .. (s ~= "" and "  " or "") .. "|cffff8a7aJcJ|r" end
+  c.chef:SetText(s)
 end
 local function tout(c)
   if not UnitExists(c.u) then return end
@@ -118,6 +121,9 @@ local function unite(parent, u, l, h, petit, sans)
   c.marque:SetTexture([[Interface\TargetingFrame\UI-RaidTargetingIcons]])
   c.marque:SetSize(16, 16)
   c.marque:SetPoint("CENTER", c, "TOP")
+  -- Chef de groupe et jeu contre joueurs, au bord haut du cadre.
+  c.chef = B.Texte(t, petit and 10 or 11, "RIGHT", "SemiBold")
+  c.chef:SetPoint("RIGHT", c, "TOPRIGHT", -8, 0)
   c.pret = B.Texte(t, 14, "CENTER")
   c.pret:SetPoint("CENTER")
   c.vise = CreateFrame("Frame", nil, t)
@@ -184,7 +190,10 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     c:SetPoint("TOPLEFT", a * pl, -b * ph)
     d.l[i] = c
     B.Garde("effets du raid", function()
-      B.Auras(c, c.u, true, { { filtre = "HARMFUL|RAID", taille = 18, max = 1 }, { filtre = "HELPFUL|PLAYER", taille = 14, max = 1 } }, false, { "BOTTOMLEFT", "BOTTOMLEFT", 7, 1, 90 })
+      local l = { { filtre = "HELPFUL|PLAYER", taille = 14, max = 1 } }
+      if D.raidDebuffs > 0 then table.insert(l, 1, { filtre = D.raidFiltre == "tous" and "HARMFUL" or "HARMFUL|RAID", taille = 18, max = D.raidDebuffs }) end
+      B.EffetsPrives(c, c.u, 1, 22, "CENTER", "CENTER", 0, 0, 1)
+      B.Auras(c, c.u, true, l, false, { "BOTTOMLEFT", "BOTTOMLEFT", 7, 1, 90 })
     end)()
   end
 
@@ -207,7 +216,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   local outils, oo = CompactRaidFrameManager, 0
 
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_FOCUS_CHANGED", "UNIT_PET", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_FOCUS_CHANGED", "UNIT_PET", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "PARTY_LEADER_CHANGED" }) do e:RegisterEvent(n) end
   local PRET = { ready = { "Prêt", .5, 1, .6 }, notready = { "Pas prêt", 1, .4, .35 }, waiting = { "?", 1, .85, .4 } }
   local function pret() for _, c in ipairs(tous) do
     local t = UnitExists(c.u) and PRET[GetReadyCheckStatus(c.u) or ""]

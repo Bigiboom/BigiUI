@@ -318,16 +318,17 @@ B.ModuleFenetre("talents", function()
       local pris, plein = n.currentRank > 0, n.currentRank >= n.maxRanks
       local ouvert = pris or n.canPurchaseRank
       b.pris, b.pret = pris, not pris and n.canPurchaseRank
-      b.i:SetDesaturated(not ouvert) b.i:SetAlpha(pris and 1 or ouvert and .92 or .55)
+      b.i:SetDesaturated(not ouvert) b.i:SetAlpha(pris and 1 or ouvert and 1 or .34)
       -- Un étage est ouvert dès qu'un de ses talents l'est ; le cadenas ne reste que là où il manque le talent relié.
       if n.isAvailable or pris then ouverts[g[3]] = math.max(ouverts[g[3]] or 0, vus[n.posY]) end
       b.verrou:SetShown(n.isAvailable and not n.meetsEdgeRequirements and not pris)
       b.halo:SetVertexColor(c[1], c[2], c[3], pris and (plein and .62 or .42) or 0)
       b.tour:SetVertexColor(c[1], c[2], c[3]) b.onde:SetVertexColor(c[1], c[2], c[3])
-      if pris then b.o:SetVertexColor(c[1], c[2], c[3]) elseif ouvert then b.o:SetVertexColor(.8, .87, .92) else b.o:SetVertexColor(.6, .75, .85) end
-      b.oa = pris and 1 or ouvert and .7 or .3 b.o:SetAlpha(b.oa)
+      if pris then b.o:SetVertexColor(c[1], c[2], c[3]) elseif ouvert then b.o:SetVertexColor(1, 1, 1) else b.o:SetVertexColor(.6, .75, .85) end
+      b.oa = pris and 1 or ouvert and 1 or .16 b.o:SetAlpha(b.oa)
       b.t:SetText(n.currentRank .. "/" .. n.maxRanks)
       if plein then b.t:SetTextColor(c[1], c[2], c[3]) elseif ouvert then b.t:SetTextColor(.92, .95, .97) else b.t:SetTextColor(.7, .77, .81) end
+      b.t:SetAlpha(ouvert and 1 or .4)
       b.neuf:SetShown(attend[n.ID] or false)
       b.gros = n.maxRanks == 1 and 1.24 or 1.08 b.c:SetScale(b.gros)
       b:Show()
@@ -392,6 +393,8 @@ B.ModuleFenetre("talents", function()
     f.detail:SetText(reste == 0 and "Aucun point à placer" or reste == 1 and "1 point à placer" or reste .. " points à placer")
     if reste > 0 then f.detail:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else f.detail:SetTextColor(.82, .88, .91) end
     local attente = C_Traits.ConfigHasStagedChanges(config)
+    local poses = 0 for _ in pairs(attend) do poses = poses + 1 end
+    f.valider.t:SetText(poses > 0 and "Valider (" .. poses .. ")" or "Valider")
     f.valider:SetShown(attente) f.annuler:SetShown(attente)
     f.activer:SetShown(groupe ~= C_SpecializationInfo.GetActiveSpecGroup())
     f.segments:SetShown((GetNumSpecGroups() or 1) > 1)

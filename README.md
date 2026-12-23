@@ -40,13 +40,13 @@ Cinq thèmes : Givre, Encre, Braise, Brume et Légende. La couleur, la forme, la
 
 ![Les cinq thèmes en combat](docs/themes.jpg)
 
-Plus de 180 réglages sont répartis en 24 pages, avec recherche, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
+Plus de 180 réglages sont répartis en 24 pages, avec recherche, aperçu, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
 
 ## Manette
 
 ![Croix d'actions à la manette](docs/manette.jpg)
 
-La croix d'actions remplace les barres dès que la manette sert. Les gâchettes changent de groupe de sorts, les sticks pilotent la roue, et les fenêtres se parcourent sans souris. Le retour au clavier est automatique. Ce mode a été testé dans le simulateur, pas encore dans le jeu.
+À la première manette détectée, une question propose ce mode. La croix d'actions remplace alors les barres dès que la manette sert. Les gâchettes changent de groupe de sorts, les sticks pilotent la roue, et les fenêtres se parcourent sans souris. Le retour au clavier est automatique. Ce mode a été testé dans le simulateur, pas encore dans le jeu.
 
 ## Affichage
 
@@ -94,6 +94,7 @@ python tests/test_carte.py <pylua> <doc API> # tests de la carte, du compteur et
 python tests/test_reglages.py                # tests des réglages, thèmes et profils
 python tests/test_manette.py                 # tests du mode manette
 python tests/test_bigitools.py               # tests du raccord avec BigiTools
+python tests/test_abime.py                   # reprise de réglages anciens ou abîmés
 ```
 
 Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. La documentation de l'API (`BIGILUA_DOC`) et les icônes du jeu (`maquettes/icones`) appartiennent à Blizzard et ne sont pas distribuées avec le projet.

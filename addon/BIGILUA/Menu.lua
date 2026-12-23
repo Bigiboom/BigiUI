@@ -113,20 +113,37 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
   xp:SetHeight(3)
   local txp = B.Texte(r, 15, "CENTER")
   txp:SetPoint("BOTTOM", r, "BOTTOM", 0, 10)
+  -- Réputation suivie : même trait, au-dessus de l'expérience ou à sa place au niveau maximum.
+  local rep = B.Barre(r, { .45, .85, .55 })
+  rep:SetHeight(3) rep:Hide()
+  local detail = ""
+  local function reputation(y)
+    local d = B.db.experience and C_Reputation and C_Reputation.GetWatchedFactionData and C_Reputation.GetWatchedFactionData()
+    local a, b, v = d and d.currentReactionThreshold, d and d.nextReactionThreshold, d and d.currentStanding
+    if not d or not d.name or d.name == "" or not a or not v then rep:Hide() return nil end
+    if not b or b <= a then a, b, v = 0, 1, 1 end
+    rep:ClearAllPoints() rep:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, y) rep:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, y)
+    rep:SetMinMaxValues(0, b - a) rep:SetValue(v - a, Enum.StatusBarInterpolation.ExponentialEaseOut) rep:Show()
+    if xp.rep and v ~= xp.rep then xp.gain = GetTime() end
+    xp.rep = v
+    local rang = GetText and GetText("FACTION_STANDING_LABEL" .. (d.reaction or 4), UnitSex("player")) or ""
+    return b - a > 1 and ("%s   %s   %s / %s"):format(d.name, rang, BreakUpLargeNumbers(v - a), BreakUpLargeNumbers(b - a)) or d.name .. "   " .. rang
+  end
   local function experience()
     local max = UnitXPMax("player")
     local montre = B.db.experience and max > 0 and UnitLevel("player") < GetMaxLevelForPlayerExpansion()
     xp:SetShown(montre)
-    txp:SetShown(montre)
-    if not montre then return end
+    detail = reputation(montre and 4 or 0)
+    txp:SetShown(montre or detail ~= nil)
+    if not montre then txp:SetText(detail or "") return end
     xp:SetMinMaxValues(0, max)
     xp:SetValue(UnitXP("player"), Enum.StatusBarInterpolation.ExponentialEaseOut)
     if xp.avant and UnitXP("player") ~= xp.avant then xp.gain = GetTime() end
     xp.avant = UnitXP("player")
-    txp:SetFormattedText("Niveau %d   %.0f %%   reste %s", UnitLevel("player"), UnitXP("player") / max * 100, BreakUpLargeNumbers(max - UnitXP("player")))
+    txp:SetFormattedText("Niveau %d   %.0f %%   reste %s", UnitLevel("player"), UnitXP("player") / max * 100, BreakUpLargeNumbers(max - UnitXP("player")) .. (detail and "        " .. detail or ""))
   end
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "UPDATE_FACTION" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("sacs et expérience", function() places() experience() end))
   B.Garde("places", places)()
   B.Garde("touches des fenêtres", function() if not InCombatLockdown() then B.Raccourcis(BIGILUATete) end end)()
@@ -161,6 +178,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     ox = B.Vers(ox, y < 12 and 1 or 0, dt, 9)
     -- Surbrillance à chaque gain d'expérience.
     xp:SetAlpha(math.max(.35 + .65 * ox, 1 - (GetTime() - (xp.gain or -99)) / 2.5 * .65))
+    rep:SetAlpha(xp:GetAlpha())
     txp:SetAlpha(ox)
   end))
 end }

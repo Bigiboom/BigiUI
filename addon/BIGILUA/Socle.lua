@@ -115,6 +115,8 @@ end
 
 -- Présence d'un élément : « auto » suit la règle de l'élément, les autres modes la remplacent. L'opacité se règle à part.
 function B.Vise(cle, auto, survol)
+  -- Aperçu depuis les réglages : tout se montre le temps du clic.
+  if B.apercu then return 1 end
   local m = B.db.modes[cle] or B.MODES[cle]
   if survol then auto = 1 end
   if m == "toujours" then auto = 1 elseif m == "combat" then auto = (InCombatLockdown() or survol) and 1 or 0 elseif m == "survol" then auto = survol and 1 or 0 end
@@ -143,21 +145,21 @@ B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chi
 B.DEFAUTS = {
   roue = "T", anims = true, habillage = true, fenetres = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
   -- Lames
-  lameCible = true, lameAttente = 4, lameLarge = 34, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
+  lameCible = true, lameAttente = 4, lameLarge = 42, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
   -- Joueur et cible
   cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
   cadreBuffs = true, cadreDebuffs = true, cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
   -- Groupe et raid
   groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 5, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
-  raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true,
+  raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 6, plaqueBuffs = 4, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
   -- Compteur, discussion, suivi, annonces
-  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .3, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
+  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .5, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette
-  manetteMode = "auto", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto",
+  manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto",
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,
   contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }
@@ -170,21 +172,28 @@ function B.CleProfil() return (UnitName("player") or "?") .. "-" .. (GetRealmNam
 -- B.db : un seul accès pour tout. Les réglages vont dans le profil actif, le reste (messages, journal) reste commun.
 function B.Prepare()
   if B.db then return end
-  BIGILUA_DB = BIGILUA_DB or {}
+  if type(BIGILUA_DB) ~= "table" then BIGILUA_DB = {} end
   local d = BIGILUA_DB
   d.journal = B.attente or {}
   -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
-  if (d.version or 0) < 4 then d.cadreFixe, d.menu, d.tailleCarte, d.version = nil, nil, nil, 4 end
+  if type(d.version) ~= "number" then d.version = 0 end
+  if d.version < 4 then d.cadreFixe, d.menu, d.tailleCarte, d.version = nil, nil, nil, 4 end
   -- Le groupe et le raid restent affichés : c'est le réglage de départ, y compris pour qui avait déjà l'addon.
   if d.version < 5 then d.groupeFixe, d.version = nil, 5 end
-  d.profils, d.attribue = d.profils or {}, d.attribue or {}
+  -- Un fichier abîmé ne doit pas empêcher l'interface de se charger : ce qui n'a plus la bonne forme repart à zéro.
+  local function table_(v) return type(v) == "table" and v or {} end
+  d.profils, d.attribue = table_(d.profils), table_(d.attribue)
+  for k, p in pairs(d.profils) do
+    if type(p) ~= "table" then d.profils[k] = nil
+    else for c, v in pairs(p) do if TABLES[c] and type(v) ~= "table" or B.DEFAUTS[c] ~= nil and type(v) ~= type(B.DEFAUTS[c]) then p[c] = nil end end end
+  end
   local cle = B.CleProfil()
   local nom = d.attribue[cle]
   if not nom or not d.profils[nom] then nom = "Général" end
   d.profils[nom] = d.profils[nom] or {}
   local p = d.profils[nom]
   -- Avant la 0.12, un seul jeu de réglages, à la racine : il devient le profil « Général ».
-  for k, v in pairs(d) do if reglage(k) then if p[k] == nil and v ~= B.DEFAUTS[k] then p[k] = v end d[k] = nil end end
+  for k, v in pairs(d) do if reglage(k) then if p[k] == nil and v ~= B.DEFAUTS[k] and (B.DEFAUTS[k] == nil or type(v) == type(B.DEFAUTS[k])) and (not TABLES[k] or type(v) == "table") then p[k] = v end d[k] = nil end end
   -- Avant la 0.12, la présence se réglait par des cases séparées.
   local m = p.modes or {}
   for ancien, x in pairs({ lamesFixes = "lames", cadreFixe = "joueur", menu = "menu", compteurFixe = "degats" }) do
