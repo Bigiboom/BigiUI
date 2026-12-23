@@ -93,9 +93,11 @@ B.ModuleFenetre("courrier", function()
   -- Rang actuel de la lettre ouverte. Rien si elle est partie, ou si une lettre identique est partie : le doute ferme la page.
   local function ici()
     if not ouverte then return end
-    local i, n = retrouve(ouverte, lettres())
+    local l = lettres()
+    local i, n = retrouve(ouverte, l)
     if not i or n < ouverte.n then choisit() return end
-    ouverte.n, choisi, f.page.i = n, i, i
+    -- Le temps restant baisse pour toutes les lettres : il est suivi, sinon une jumelle plus récente finirait par sembler la plus proche.
+    ouverte.n, ouverte.reste, choisi, f.page.i = n, l[i].reste, i, i
     return i
   end
   local function montre(i, neuf)

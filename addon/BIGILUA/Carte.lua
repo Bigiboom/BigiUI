@@ -321,6 +321,7 @@ B.ModuleFenetre("carte", function()
   local function choisit(q, va)
     choisie = q.id
     sur(C_SuperTrack.SetSuperTrackedQuestID, q.id)
+    if va and q.p and V.plan then V.Plan() end
     if va and q.p then V.Va(q.p[1], q.p[2], max(V.e, 14)) end
     rebatit()
   end

@@ -68,9 +68,9 @@ B.ModuleFenetre("marchand", function()
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
     if o.rachat then BuybackItem(o.i) return end
-    -- Un objet contre des jetons, ou plus de cinq pièces d'or au total : un second clic confirme. Le prix affiché vaut pour un lot.
+    -- Un objet contre des jetons, ou plus de cinq pièces d'or au total : un second clic confirme. Le prix affiché vaut pour un lot, un lot entamé compte entier.
     local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
-    local total = (o.price or 0) * (n and n / math.max(1, o.stackCount or 1) or 1)
+    local total = (o.price or 0) * (n and math.ceil(n / math.max(1, o.stackCount or 1)) or 1)
     local cle = o.name .. (n or 0)
     if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
     sur = nil

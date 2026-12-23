@@ -281,6 +281,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       local s, cl = strtrim(e:GetText() or ""), w.convs[w.actif]
       if s == "" then e:ClearFocus() return end
       if muet() then M.Systeme(cl, "Le jeu bloque les messages pendant ce combat. Réessayez juste après.") return end
+      if #s > 255 and s:find("|H", 1, true) then M.Systeme(cl, "Message trop long avec un lien : à raccourcir ou à envoyer en deux fois.") return end
       if not envoie(cl, s) then M.Systeme(cl, "Cet ami n'est plus connecté.") return end
       dernierEcrit = cl
       local h = w.saisies[cl] or {} w.saisies[cl] = h h[#h + 1] = s w.rappel = nil
@@ -359,7 +360,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       if M.Historique then g[#g + 1] = { "Historique", function() M.Historique(cle) end } end
       -- Ignorer se tient à l'écart des gestes courants.
       if not d.bnet then
-        g[#g + 1] = { d.sur and "Confirmer" or "Ignorer", function() if not d.sur then d.sur = true w.Va(w.actif) C_Timer.After(3, function() d.sur = nil if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) else d.sur = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
+        g[#g + 1] = { w.sur_ == cle and "Confirmer" or "Ignorer", function() if w.sur_ ~= cle then w.sur_ = cle w.Va(w.actif) C_Timer.After(3, function() if w.sur_ == cle then w.sur_ = nil end if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) else w.sur_ = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
         g[#g].loin = true
       end
       local px = 24
@@ -368,8 +369,11 @@ B.modules[#B.modules + 1] = { "messages", function()
       w.Onglets() w.Compose() M.Signale()
     end
     function w.Retire(i)
-      table.remove(w.convs, i)
-      if #w.convs == 0 then w.actif, w.cle = nil, nil w.Ferme() else w.Va(math.min(w.actif, #w.convs)) end
+      local cle = table.remove(w.convs, i)
+      -- L'onglet actif reste le même quand un autre se ferme : ce qui est écrit ne change jamais de destinataire.
+      if w.actif and i < w.actif then w.actif = w.actif - 1 end
+      if #w.convs == 0 then w.actif, w.cle = nil, nil e:SetText("") w.Ferme() else w.Va(math.min(w.actif or 1, #w.convs)) end
+      if w.brouillons then w.brouillons[cle] = nil end
     end
     -- Animation du signal : déplacement court sans rebond, puis fondu.
     function w.Alerte()
@@ -422,6 +426,7 @@ B.modules[#B.modules + 1] = { "messages", function()
   end
   function M.Detache(w, i)
     local cle = w.convs[i]
+    local ecrit = i == w.actif and w.e:GetText() or w.brouillons and w.brouillons[cle] or ""
     w.Retire(i)
     local libre_
     for k, x in ipairs(M.fenetres) do if k > 1 and #x.convs == 0 then libre_ = x end end
@@ -429,7 +434,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     n.convs = { cle }
     local x, y = B.Souris(r)
     n:ClearAllPoints() n:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x - 60, y - n:GetHeight() + 20)
-    n.Va(1) n.Montre()
+    n.Va(1) n.e:SetText(ecrit) n.Montre()
   end
   function M.Ecris(nom, texteDeja) local cle, n = duJoueur(nom) conv(cle, n) M.Ouvre(cle, true, texteDeja) end
   function M.EcrisCompte(id, texteDeja) local cle, n = duCompte(id) if not cle then return false end conv(cle, n, true) M.Ouvre(cle, true, texteDeja) return true end

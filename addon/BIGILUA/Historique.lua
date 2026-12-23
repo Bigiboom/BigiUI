@@ -14,9 +14,9 @@ B.ModuleFenetre("historique", function()
     repeat
       a, b = bas:find(brut, de, true)
       local code
-      if a then for _, m in ipairs({ "|h.-|h", "|c%x%x%x%x%x%x%x%x", "|cn.-:", "|t.-|t", "|a.-|a", "|r" }) do
-        local x, y = bas:find(m)
-        while x do if a <= y and b >= x then code = y end x, y = bas:find(m, y + 1) end
+      if a then for _, m in ipairs({ "|H.-|h", "|c%x%x%x%x%x%x%x%x", "|cn.-:", "|T.-|t", "|A.-|a", "|r" }) do
+        local x, y = s:find(m)
+        while x do if a <= y and b >= x then code = y end x, y = s:find(m, y + 1) end
       end end
       de = code and code + 1
     until not code

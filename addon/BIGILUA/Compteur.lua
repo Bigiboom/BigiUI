@@ -137,15 +137,21 @@ B.modules[#B.modules + 1] = { "compteur", function()
     local b = CreateFrame("Button", nil, p) b:SetSize(taille + 10, taille + 10) b.i = B.Image(b, nom, taille) b.i:SetPoint("CENTER") b.i:SetAlpha(.7)
     b:SetScript("OnEnter", function() b.i:SetAlpha(1) GameTooltip:SetOwner(b, "ANCHOR_TOP") GameTooltip:AddLine(type(texte) == "function" and texte() or texte, 1, 1, 1) GameTooltip:Show() end)
     b:SetScript("OnLeave", function() b.i:SetAlpha(.7) GameTooltip:Hide() end)
-    b:SetScript("OnClick", action)
+    b:SetScript("OnClick", function(...) action(...) if b:IsMouseOver() and b:IsVisible() then b:GetScript("OnEnter")(b) end end)
     return b
   end
-  local function efface() C_DamageMeter.ResetAllCombatSessions() K.session = "cours" maj() end
+  -- Tous les combats sont effacés : un second clic confirme.
+  local arme
+  local function efface()
+    if not arme then arme = true if grande and grande.zero then grande.zero.t:SetText("Confirmer") end C_Timer.After(4, function() arme = nil if grande and grande.zero then grande.zero.t:SetText("Remettre à zéro") end end) return end
+    arme = nil if grande and grande.zero then grande.zero.t:SetText("Remettre à zéro") end
+    C_DamageMeter.ResetAllCombatSessions() K.session = "cours" maj()
+  end
   local bo = icone(outils, "ouvre", 15, "Ouvrir le détail", function() K.Ouvre() end) bo:SetPoint("RIGHT")
   local function fixe() return B.db.modes.degats == "toujours" end
   local bs = icone(outils, "epingle", 15, function() return fixe() and "Toujours affiché" or "S'efface hors combat" end, function() B.db.modes.degats = not fixe() and "toujours" or nil end) bs:SetPoint("RIGHT", bo, "LEFT")
   local bt = icone(outils, "scroll-text", 15, function() return "Affiché : " .. nomSession() end, function() K.session = K.session == "cours" and "tout" or "cours" maj() end) bt:SetPoint("RIGHT", bs, "LEFT")
-  local bg = icone(outils, "gomme", 15, "Remettre à zéro", efface) bg:SetPoint("RIGHT", bt, "LEFT")
+  local bg = icone(outils, "gomme", 15, function() return arme and "Cliquer encore pour tout effacer" or "Remettre à zéro" end, efface) bg:SetPoint("RIGHT", bt, "LEFT")
   local L = {}
   for i = 1, NB do
     local b = CreateFrame("Button", nil, f)
@@ -195,8 +201,11 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local vueD, choix = "sorts", nil
   local function memeJoueur(x)
     if not choix then return false end
+    if choix.menace or x.menace then return choix.menace and x.menace and B.Connu(x.name) and x.name == choix.nom or false end
     if x.isLocalPlayer ~= nil and choix.moi then return x.isLocalPlayer end
     if B.Connu(x.sourceGUID) and choix.guid then return x.sourceGUID == choix.guid and x.sourceCreatureID == choix.creature end
+    -- Un ennemi peut ne porter que le numéro de son espèce.
+    if not choix.guid and choix.creature then return B.Connu(x.sourceCreatureID) and x.sourceCreatureID == choix.creature end
     return false
   end
   local function choisit(x)
