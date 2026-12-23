@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 0.18.0 et BigiTools 0.19.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 0.19.0 et BigiTools 0.19.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -45,7 +45,7 @@ BigiUI.Trace("bigitools", {
 
 `liste` est un tableau de lignes `{ text = "…", func = fonction, coche = fonction ou nil }`. `coche` renvoie l'état de la ligne ; elle sert aux réglages qui s'allument et s'éteignent.
 
-Sans appel, BigiUI construit sa propre liste à partir des fonctions publiques de BigiTools 0.18.0. L'appel n'est utile que pour ajouter une fonction.
+Sans appel, BigiUI construit sa propre liste à partir des fonctions publiques de BigiTools 0.19.0. L'appel n'est utile que pour ajouter une fonction.
 
 ## 3. Fonctions de BigiTools utilisées par BigiUI
 
@@ -129,7 +129,7 @@ Addons dont l'app tire des données. Les écarter sans prévenir ferait perdre u
 |---|---|---|
 | `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Gardé, avec `TradeSkillMaster` |
 | `Auctionator` | Prix relevés à l'hôtel des ventes, s'il est présent | Écarté, à cocher pour le garder |
-| `ForeverDungeonJournal`, `Questie`, `QuestieDB` | Plus rien depuis BigiTools 0.18.0 : l'app télécharge leurs données | Écartés |
+| `ForeverDungeonJournal`, `Questie`, `QuestieDB` | Plus rien depuis BigiTools 0.19.0 : l'app télécharge leurs données | Écartés |
 | `OpenMap`, `TomTom` | Utilisés seulement s'ils sont présents | Écartés |
 | `WIM` | Messages privés | Écarté : BigiUI reprend l'historique au premier lancement si les deux ont été chargés ensemble une fois |
 | `DBM-*` | Rien | Gardé : BigiUI ne remplace pas les alertes de combat de groupe |

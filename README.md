@@ -19,7 +19,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Groupe et raid | Vie, ressource, portée, effets et appel de raid |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
 | Grimoire | Sorts classés par école, recherche, glisser vers les barres |
-| Talents | Trois arbres sur un écran, prérequis mis en évidence, validation ou annulation avant application |
+| Talents | Un arbre en grand ou les trois à la fois, talents à prendre signalés, condition du prochain palier, validation ou annulation avant application |
 | Quêtes | Journal, partage, dialogues et récompenses des PNJ |
 | Suivi des objectifs | Liste sous la minicarte : progression, distance, niveau, objets de quête cliquables |
 | Métiers | Recettes, composants en sac et requis, fabrication en série |
@@ -46,7 +46,7 @@ Plus de 180 réglages sont répartis en 24 pages, avec recherche, aperçu, annul
 
 ![Croix d'actions à la manette](docs/manette.jpg)
 
-À la première manette détectée, une question propose ce mode. La croix d'actions remplace alors les barres dès que la manette sert. Les gâchettes changent de groupe de sorts, les sticks pilotent la roue, et les fenêtres se parcourent sans souris. Le retour au clavier est automatique. Ce mode a été testé dans le simulateur, pas encore dans le jeu.
+À la première manette détectée, une question propose ce mode. La croix d'actions remplace alors les barres dès que la manette sert. Les gâchettes changent de groupe de sorts, la roue se choisit au stick en deux étapes, famille puis action, et les fenêtres se parcourent sans souris. Le retour au clavier est automatique. Ce mode a été testé dans le simulateur, pas encore dans le jeu.
 
 ## Affichage
 
@@ -80,7 +80,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.18.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.19.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 

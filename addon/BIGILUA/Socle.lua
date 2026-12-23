@@ -31,7 +31,6 @@ local surDecor = setmetatable({}, { __mode = "k" })
 local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
-B.reglageDe = {}
 function B.Racine(nom, reglage, place)
   local r = CreateFrame("Frame", nom, UIParent)
   if JEU[nom] then surDecor[r] = true end
@@ -47,7 +46,6 @@ function B.Racine(nom, reglage, place)
     r:SetSize(UIParent:GetWidth() / s, UIParent:GetHeight() / s)
   end
   echelle()
-  if reglage and place then B.reglageDe[place] = reglage end
   B.echelles = B.echelles or {}
   B.echelles[#B.echelles + 1] = echelle
   return r
@@ -159,7 +157,7 @@ B.DEFAUTS = {
   cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
   cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", effetsDiscrets = true, cadreTailleBuffs = 27, cadreTailleDebuffs = 34, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
   -- Groupe et raid
-  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 3, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
+  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
   raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
@@ -243,14 +241,21 @@ function B.Prepare()
   end
   -- Avant la 0.18, une place choisie à la main était multipliée par la taille de l'élément.
   if d.version < 7 then
-    local de = { joueur = "tailleCadres", cible = "tailleCadres", incantation = "tailleCadres", annexes = "tailleCadres", focus = "tailleCadres", familier = "tailleCadres", groupe = "tailleGroupe", raid = "tailleGroupe", lames = "tailleLames", postures = "tailleLames", barreFamilier = "tailleLames", descendre = "tailleLames", degats = "tailleCompteur", suivi = "tailleSuivi", menu = "tailleMenu", procs = "tailleProcs", quetes = "tailleQuetes", manette = "manetteTaille" }
+    local de = { joueur = "tailleCadres", cible = "tailleCadres", incantation = "tailleCadres", annexes = "tailleCadres", focus = "tailleCadres", familier = "tailleCadres", groupe = "tailleGroupe", raid = "tailleGroupe", lames = "tailleLames", postures = "tailleLames", barreFamilier = "tailleLames", descendre = "tailleLames", degats = "tailleCompteur", suivi = "tailleSuivi", menu = "tailleMenu", procs = "tailleProcs", quetes = "tailleQuetes", messages = "tailleMessages", manette = "manetteTaille" }
+    local function convertit(x, places, echelles, garde)
+      if type(places) ~= "table" then return end
+      for n, v in pairs(places) do
+        local a, b, g = x[de[n] or n:find("^fen_") and "tailleFenetres" or ""], type(echelles) == "table" and echelles[n], garde and garde[n]
+        local k = (type(a) == "number" and a or 1) * (type(b) == "number" and b or 1)
+        if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" and not (g and g[1] == v[1] and g[2] == v[2]) then places[n] = { v[1] * k, v[2] * k } end
+      end
+    end
     for _, x in pairs(d.profils) do
-      if type(x) == "table" and type(x.places) == "table" and not x.disposition then
-        for n, v in pairs(x.places) do
-          local a, b = x[de[n] or n:find("^fen_") and "tailleFenetres" or ""], type(x.echelles) == "table" and x.echelles[n]
-          local k = (type(a) == "number" and a or 1) * (type(b) == "number" and b or 1)
-          if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" then x.places[n] = { v[1] * k, v[2] * k } end
-        end
+      if type(x) == "table" then
+        -- Les places d'une disposition restent celles de la disposition.
+        local pose for _, y in ipairs(B.DISPOSITIONS or {}) do if y.cle == x.disposition then pose = y.places end end
+        convertit(x, x.places, x.echelles, pose)
+        convertit(x, x.placesMain, x.echellesMain)
       end
     end
     d.version = 7

@@ -200,7 +200,7 @@ local function garde(p, force)
   -- Les fenêtres déplacées ne font pas partie d'une disposition.
   for k, v in pairs(a) do if not k:find("^fen_") then somme = somme + ecart(v, d and d[k]) end end
   for k, v in pairs(d or {}) do if not a[k] then somme = somme + ecart(v) end end
-  -- Un placement déjà gardé ne se remplace que par le bouton « Garder les places actuelles ».
+  -- Un placement déjà gardé ne se remplace que par le bouton « Enregistrer ces places ».
   if force and not next(a) and not next(p.echelles or {}) then return false end -- places d'origine : rien à garder
   if not force and (somme == 0 or B.AMain()) then return end
   p.placesMain, p.echellesMain = copie(a), {}
@@ -213,7 +213,10 @@ function B.PlacesMain()
   local p = B.profil
   if InCombatLockdown() or not B.AMain() then return end
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
+  local fen = copie(p.places, true)
   p.places, p.echelles, p.disposition = copie(p.placesMain), {}, nil
+  for k in pairs(p.places) do if k:find("^fen_") then p.places[k] = nil end end
+  for k, v in pairs(fen) do p.places[k] = v end
   for k, v in pairs(p.echellesMain or {}) do p.echelles[k] = v end
   B.Echelles()
 end
@@ -222,7 +225,10 @@ function B.RetourDisposition()
   local a, p = B.dispoAvant, B.profil
   if not a or InCombatLockdown() then return end
   B.dispoAvant = { places = p.places, echelles = p.echelles, disposition = p.disposition }
-  p.places, p.echelles, p.disposition = a.places, a.echelles, a.disposition
+  local fen = copie(p.places, true)
+  p.places, p.echelles, p.disposition = {}, a.echelles, a.disposition
+  for k, v in pairs(a.places) do if not k:find("^fen_") then p.places[k] = v end end
+  for k, v in pairs(fen) do p.places[k] = v end
   B.Echelles()
 end
 function B.PoseDisposition(d)

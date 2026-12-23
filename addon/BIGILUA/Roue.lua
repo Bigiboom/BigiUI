@@ -133,6 +133,8 @@ function B.RoueRemplit()
     ordre = garde
   end
   for _, l in ipairs({ icones, disques, textes }) do for _, i in ipairs(l) do i:Hide() end end
+  -- Refaite pendant qu'elle est ouverte, la roue se ferme : ce qui était visé n'existe plus.
+  roue:Hide()
   bouton:SetAttribute("etage", nil) bouton:SetAttribute("garde", nil)
   if B.manette and B.db.manetteRoueVue ~= "dense" and #ordre > 0 then return parEtages(ordre, fam) end
   bouton:SetAttribute("etages", nil)
@@ -253,6 +255,7 @@ B.modules[#B.modules + 1] = { "roue", function()
       if mx then mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[ end
     end
     local etage = self:GetAttribute("etage")
+    if etages and not etage then roue:Hide() return end
     local cx, cy = "x", "y"
     if etage == 0 then cx, cy = "fx", "fy" end
     if garde then mx, my = self:GetAttribute(cx .. garde), self:GetAttribute(cy .. garde) end
@@ -346,7 +349,7 @@ B.modules[#B.modules + 1] = { "roue", function()
       n = t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(vise.slot) or ""
     end
     s.nom:SetText(n)
-    s.aide:SetText(not B.manette and "" or not vise and "Incliner le stick pour viser" or et == 0 and "Relâcher pour ouvrir" or et and "Appuyer pour choisir" or "Relâcher pour choisir")
+    s.aide:SetText(not B.manette and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
   roue:EnableGamePadStick(true)
@@ -354,8 +357,12 @@ B.modules[#B.modules + 1] = { "roue", function()
   roue:HookScript("OnHide", function(s) s.gardeC, s.avant, s.quand = nil, nil, nil if not InCombatLockdown() then bouton:SetAttribute("garde", nil) end end)
   local e = CreateFrame("Frame")
   e:RegisterEvent("PLAYER_REGEN_ENABLED")
+  e:RegisterEvent("PLAYER_REGEN_DISABLED")
   e:RegisterEvent("PLAYER_ENTERING_WORLD")
-  e:SetScript("OnEvent", B.Garde("roue", function(_, n) if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false B.RoueRemplit() end end))
+  e:SetScript("OnEvent", B.Garde("roue", function(_, n)
+    -- Juste avant le verrou du combat : le dernier choix retenu ne doit pas survivre, il ne pourrait plus être effacé.
+    if n == "PLAYER_REGEN_DISABLED" then if not InCombatLockdown() then roue.gardeC = nil bouton:SetAttribute("garde", nil) end return end
+    if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false B.RoueRemplit() end end))
   B.RoueRemplit()
   B.RoueTouche()
 end }

@@ -407,6 +407,7 @@ B.ModuleFenetre("talents", function()
     for _, b in ipairs(noeuds) do if b.vise and b:IsShown() then chemin(b) bulle(b) end end
     local depense = {}
     for _, g in ipairs(#ids > 0 and C_Traits.GetGroupCurrencyInfo(config, ids) or {}) do depense[g.traitNodeGroupID] = g.currencyInfos[1] and g.currencyInfos[1].spent or 0 end
+    local suivant_, du_ -- premier étage fermé de l'arbre ouvert, et ce qu'il lui manque
     for i, a in ipairs(arbres) do
       local t, n = courant(i), depense[a.groupID] or 0
       t.Cale()
@@ -420,11 +421,13 @@ B.ModuleFenetre("talents", function()
       for k, x in ipairs(t.filets) do x:SetShown(k < #etages and k ~= e) x:SetPoint("LEFT", 134 + (k - .5) * pas, 0) end
       local reste_ = e * 5 - n
       t.manque:SetText(reste_ > 0 and "encore " .. reste_ .. (reste_ > 1 and " points" or " point") .. "\npour l'étage suivant" or "") t.manque:SetShown(not fini_)
+      if i == ouvertA and not trois() and not fini_ and reste_ > 0 then suivant_, du_ = e + 1, reste_ end
     end
     for k = 1, math.max(#etages, #f.paliers) do
       local t = f.paliers[k]
       if not t then t = B.Texte(f.arbre, 15, "CENTER") t:SetTextColor(.78, .85, .89) f.paliers[k] = t end
-      t:SetText(k == 1 and "départ" or (k - 1) * 5 .. " pts") t:SetShown(k <= #etages)
+      t:SetText(k == 1 and "départ" or (k - 1) * 5 .. " pts" .. (k == suivant_ and " : encore " .. du_ or "")) t:SetShown(k <= #etages)
+      if k == suivant_ then t:SetTextColor(B.OR[1], B.OR[2], B.OR[3]) else t:SetTextColor(.78, .85, .89) end
       t:SetPoint("CENTER", f.arbre, "TOPLEFT", X0 + 30 + (k - 1) * (LARGE - 60) / math.max(1, #etages - 1), -1)
     end
     local m = C_Traits.GetTreeCurrencyInfo(config, arbre, false)[1]

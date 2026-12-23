@@ -145,7 +145,8 @@ local function maj(_, neuf)
         if b.Cooldown then local d, t2, a = C_Container.GetContainerItemCooldown(x[1], x[2]) CooldownFrame_Set(b.Cooldown, d, t2, a) end
       end
       local n = plie and 0 or #r
-      if r.vide and not plie then
+      -- La place libre reste visible même quand toutes les familles sont repliées : c'est là qu'on dépose.
+      if r.vide then
         n = n + 1
         local b = case(r.vide[1], r.vide[2])
         b.op = 1

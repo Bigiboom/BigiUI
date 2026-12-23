@@ -85,6 +85,8 @@ local function lecture()
   f.lire:SetShown(t ~= "") f.lire.t:SetText(B.db.queteTexte and "Fermer le texte" or "Lire le texte")
   local v = t ~= "" and B.db.queteTexte or false
   f.page_:SetShown(v)
+  -- Texte ouvert : résumé, récit, puis récompenses, dans l'ordre où cela se lit.
+  f.bas:ClearAllPoints() f.bas:SetPoint("TOPLEFT", v and f.page_ or f, "BOTTOMLEFT", 0, -6)
   if not v then return end
   f.page_.t:SetText(t)
   local h = f.page_.t:GetStringHeight() + 6
@@ -337,9 +339,9 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   f.bas:SetSize(L, 1)
   f.bas:EnableMouse(true)
   f.bas.fond = B.Carte(f.bas, 14, B.FOND[1], B.FOND[2], B.FOND[3], .92)
-  local g = CreateFrame("Frame", nil, f) g:SetSize(LP, 1) g:SetPoint("TOP", f.bas, "BOTTOM", 0, -6) g:EnableMouse(true) g:Hide() f.page_ = g
+  local g = CreateFrame("Frame", nil, f) g:SetSize(L, 1) g:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -6) g:EnableMouse(true) g:Hide() f.page_ = g
   B.Carte(g, 14, B.FOND[1], B.FOND[2], B.FOND[3], .94)
-  g.z = B.Zone(g, LP - 60, 100) g.z:SetPoint("TOPLEFT", 30, -15)
+  g.z = B.Zone(g, LP - 60, 100) g.z:SetPoint("TOPLEFT", V + 18, -15)
   g.suite = B.Texte(g, 14, "CENTER") g.suite:SetPoint("BOTTOM", 0, 9) g.suite:SetText("La suite plus bas") g.suite:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
   g.t = B.Texte(g.z.c, 17, "LEFT") g.t:SetPoint("TOPLEFT") g.t:SetWidth(LP - 66) g.t:SetSpacing(7) g.t:SetTextColor(.88, .92, .95)
   local li = CreateFrame("Button", nil, f) li:SetSize(130, 22) li:SetPoint("TOPRIGHT", -198, -6) f.lire = li
