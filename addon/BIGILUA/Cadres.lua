@@ -227,9 +227,10 @@ local function incante(c)
   c.tsort:SetText(titre)
   c.isort:SetTexture(icone)
   -- Gris : sort non interruptible. Valeur secrète, appliquée par le jeu sans être lue.
-  if bloque == nil then c.gris:SetAlpha(0) else c.gris:SetAlphaFromBoolean(bloque, 1, 0) end
+  local inconnu = not issecretvalue(bloque) and bloque == nil
+  if inconnu then c.gris:SetAlpha(0) else c.gris:SetAlphaFromBoolean(bloque, 1, 0) end
   local allie = not UnitCanAttack("player", u) -- rien à interrompre chez un allié
-  for _, t in ipairs(c.filets_ or {}) do if allie then t:SetAlpha(0) elseif bloque == nil then t:SetAlpha(1) else t:SetAlphaFromBoolean(bloque, 0, 1) end end
+  for _, t in ipairs(c.filets_ or {}) do if allie then t:SetAlpha(0) elseif inconnu then t:SetAlpha(1) else t:SetAlphaFromBoolean(bloque, 0, 1) end end
 end
 B.Incante = incante
 B.SORT, B.SORTMOI = { .86, .56, .1 }, { .36, .74, .86 }

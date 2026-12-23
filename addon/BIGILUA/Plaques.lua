@@ -111,8 +111,8 @@ local function ajoute(u)
   end
   c.m_a = 0
   presence(c, 0)
-  identite(c) vie(c) cible(c) B.Incante(c)
   c:Show()
+  identite(c) vie(c) cible(c) B.Incante(c)
   B.Note("vie des ennemis", "affichée")
 end
 

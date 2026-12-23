@@ -67,4 +67,6 @@ table.remove(L, 1) fait = nil clic(2) f.jeter.scripts.OnClick(f.jeter) return fa
 ok("courrier : sacs pleins, l'or se ramasse quand même", COURRIER + """
 local pris, objet = 0, false TakeInboxMoney = function(i) pris = pris + L[i].or_ L[i].or_ = 0 end TakeInboxItem = function() objet = true end C_Mail.IsCommandPending = function() return false end C_Container.CalculateTotalNumberOfFreeBagSlots = function() return 0 end
 L = { lettre('a', 0, 2), lettre('b', 500), lettre('c', 70) } EV('MAIL_SHOW') f.temoin:Show() AVANCE(1) EV('MAIL_INBOX_UPDATE') AVANCE(1) f.tout.scripts.OnClick(f.tout) AVANCE(2) return pris == 570 and not objet or pris .. tostring(objet)""")
+ok("pause : ouverte avant le combat, un panneau du jeu attend la fin", """local n = 0 ShowMacroFrame = function() n = n + 1 end GameMenuFrame:Show() AVANCE(1.5) local f, b = NS.fenetres.pause for _, x in ipairs(CADRES) do local t = rawget(x, 't') if type(t) == 'table' and t.texte == 'Macros' and x.scripts.OnClick then b = x end end
+if not f.shown or not b then return 'menu absent' end COMBAT = true b.scripts.OnClick(b) COMBAT = false if n ~= 0 or not f.temoin.shown then return 'ouvert en combat' end b.scripts.OnClick(b) return n == 1 or n""")
 sys.exit(1 if ko else 0)

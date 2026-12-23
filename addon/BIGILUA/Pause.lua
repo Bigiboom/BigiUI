@@ -6,12 +6,12 @@ B.ModuleFenetre("pause", function()
   -- Quitter et se déconnecter sont réservés au jeu : une macro sécurisée se pose sous la souris.
   local ENTREES = {
     { "Reprendre", function() end },
-    { "Options", function() Settings.OpenToCategory(Settings.INTERFACE_CATEGORY_ID) end },
-    { "Raccourcis", function() Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID) end },
-    { "Macros", function() ShowMacroFrame() end },
-    { "Add-ons", function() ShowUIPanel(AddonList) end },
+    { "Options", function() Settings.OpenToCategory(Settings.INTERFACE_CATEGORY_ID) end, jeu = true },
+    { "Raccourcis", function() Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID) end, jeu = true },
+    { "Macros", function() ShowMacroFrame() end, jeu = true },
+    { "Add-ons", function() ShowUIPanel(AddonList) end, jeu = true },
     { "BIGILUA", function() B.Fenetre() end },
-    { "Aide", function() ToggleHelpFrame() end },
+    { "Aide", function() ToggleHelpFrame() end, jeu = true },
     { "Menu d'origine", nil, origine = true },
     { "Changer de personnage", nil, macro = function() return SLASH_LOGOUT1 or "/logout" end },
     { "Quitter le jeu", nil, macro = function() return SLASH_QUIT1 or "/quit" end },
@@ -46,6 +46,8 @@ B.ModuleFenetre("pause", function()
     b:SetScript("OnClick", function()
       if x.origine then laisse = true f.avis:SetText("Fermez cet écran avec Échap, puis appuyez à nouveau pour ouvrir le menu du jeu.") C_Timer.After(20, function() laisse = false end) return end
       if not x[2] then return end
+      -- Le jeu refuse à un addon d'ouvrir ses panneaux en combat.
+      if x.jeu and InCombatLockdown() then f.avis:SetText("Disponible après le combat.") return end
       f.temoin:Hide() x[2]()
     end)
   end

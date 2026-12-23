@@ -395,7 +395,7 @@ B.modules[#B.modules + 1] = { "lames", function()
   construit()
   -- Aux commandes d'un véhicule ou d'une créature contrôlée, les lames montrent ses sorts.
   local function etat(cond, f) local n = f and f() return B.Connu(n) and n > 0 and cond .. n .. ";" or "" end
-  local autres = C_ActionBar and etat("[vehicleui][possessbar]", C_ActionBar.GetVehicleBarIndex) .. etat("[overridebar]", C_ActionBar.GetOverrideBarIndex) or ""
+  local autres = C_ActionBar and etat("[vehicleui][possessbar]", C_ActionBar.GetVehicleBarIndex) .. etat("[overridebar]", C_ActionBar.GetOverrideBarIndex) .. etat("[shapeshift]", C_ActionBar.GetTempShapeshiftBarIndex) or ""
   RegisterStateDriver(tete, "page", autres .. "[bonusbar:5]11;[bonusbar:1]7;[bonusbar:2]8;[bonusbar:3]9;[bonusbar:4]10;1")
 
   local e = CreateFrame("Frame")
