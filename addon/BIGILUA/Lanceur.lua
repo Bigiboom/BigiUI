@@ -14,9 +14,10 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     { "barres", "Compteur", function() B.Compteur.Bascule() end, function() return B.Compteur end },
     { "bulle", "Messages", function() B.Messages.HistoriqueBascule() end, function() return B.Messages and B.Messages.HistoriqueBascule end, "messages" },
     { "scroll-text", "Quêtes", function() B.Bascule("journal") end, function() return B.fenetres.journal end },
+    { "cap", "BigiTools", function(b) B.MontreMenu(B.MenuBigiTools(), b) end, function() return B.MenuBigiTools() end },
     { "ouvre", "Déplacer les éléments", function() B.Deplacer() end, function() return B.Deplacer end },
     { "settings", "Réglages", function() B.Fenetre() end, function() return B.Fenetre end },
-    { "grille", "Autres addons", function() B.AutresAddons() end, function() return AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons and #AddonCompartmentFrame.registeredAddons > 0 end },
+    { "grille", "Autres addons", function(b) B.AutresAddons(b) end, function() return AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons and #AddonCompartmentFrame.registeredAddons > 0 end },
   }
   local function rond(p, image, taille)
     local b = CreateFrame("Button", nil, p) b:SetSize(taille, taille)
@@ -42,7 +43,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     if o[5] then compteur(b) end
     local function loupe(_, v) b.c:SetScale(1 + .14 * v) b.g:SetAlpha(.5 * math.max(0, math.min(1, v))) b.o:SetAlpha(.5 + .5 * math.max(0, math.min(1, v))) end
     b:SetScript("OnEnter", function() B.Ressort(b, "m_z", 1, loupe, 420, 20) end) b:SetScript("OnLeave", function() B.Ressort(b, "m_z", 0, loupe, 300, 24) end)
-    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) o[3]() end)
+    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) o[3](b) end)
     b:Hide()
     boutons[#boutons + 1] = b
   end
@@ -76,29 +77,38 @@ B.modules[#B.modules + 1] = { "lanceur", function()
   tete:SetScript("OnEnter", function() garde = .5 if ouvert == 0 then range() end end)
   tete:SetScript("OnClick", function() garde = 6 end)
   -- Les boutons que les autres addons déclarent au jeu.
-  function B.AutresAddons()
-    local l = AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons or {}
+  function B.AutresAddons(source) B.MontreMenu(AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons or {}, source) end
+  function B.MontreMenu(l, source, garder)
+    if not l then return end
     if not liste then
-      liste = CreateFrame("Frame", nil, centre) liste:SetSize(250, 10) liste:EnableMouse(true) liste:SetFrameLevel(60)
+      liste = CreateFrame("Frame", nil, centre) liste:SetSize(250, 10) liste:EnableMouse(true) liste:SetFrameLevel(60) liste:SetClampedToScreen(true)
       B.Carte(liste, 8, .03, .045, .062, .96) B.Bord(liste, 8, 1, 1, 1, .12) liste.b = {}
-    elseif liste:IsShown() then liste:Hide() return end
+    elseif liste:IsShown() and liste.source == source and not garder then liste:Hide() return end
+    liste.source = source
     for i, x in ipairs(l) do
       local b = liste.b[i]
       if not b then
         b = CreateFrame("Button", nil, liste) b:SetSize(234, 32) b:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 32) b:RegisterForClicks("AnyUp")
         b.i = b:CreateTexture(nil, "ARTWORK") b.i:SetSize(20, 20) b.i:SetPoint("LEFT", 6, 0) b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("LEFT", 36, 0) b.t:SetSize(190, 22) b.t:SetWordWrap(false)
+        b.p = B.Image(b, "rond", 9) b.p:SetPoint("RIGHT", -10, 0)
         b.l = B.Aplat(b, 1, 1, 1, .08) b.l:SetAlpha(0)
         b:SetScript("OnEnter", function() b.l:SetAlpha(1) end) b:SetScript("OnLeave", function() b.l:SetAlpha(0) end)
         liste.b[i] = b
       end
       b.t:SetText(x.text or "?")
       if x.icon and C_Texture and C_Texture.GetAtlasInfo and type(x.icon) == "string" and C_Texture.GetAtlasInfo(x.icon) then b.i:SetAtlas(x.icon) else b.i:SetTexture(x.icon) end b.i:SetShown(x.icon ~= nil)
-      b:SetScript("OnClick", B.Garde("ouvrir un autre addon", function(_, bouton) liste:Hide() x.func(x, { buttonName = bouton }, b) end))
+      b.t:SetPoint("LEFT", x.icon and 36 or 10, 0)
+      b.p:SetShown(x.coche ~= nil)
+      if x.coche then local v = x.coche() b.p:SetVertexColor(v and G[1] or .4, v and G[2] or .46, v and G[3] or .5) b.t:SetTextColor(v and 1 or .62, v and 1 or .69, v and 1 or .74) else b.t:SetTextColor(1, 1, 1) end
+      b:SetScript("OnClick", B.Garde("ouvrir un autre addon", function(_, bouton)
+        if x.coche then x.func() B.MontreMenu(l, source, true) return end
+        liste:Hide() x.func(x, { buttonName = bouton }, b)
+      end))
       b:Show()
     end
     for i = #l + 1, #liste.b do liste.b[i]:Hide() end
     liste:SetHeight(16 + #l * 32)
-    liste:ClearAllPoints() liste:SetPoint(sens < 0 and "BOTTOMRIGHT" or "TOPRIGHT", vus[#vus], "LEFT", -130, sens * 20)
+    liste:ClearAllPoints() liste:SetPoint("RIGHT", source or vus[#vus], "LEFT", -130, 0)
     liste:Show() garde = 6
   end
   C_Timer.After(1, B.Garde("place du lanceur", function() situe() range() end))

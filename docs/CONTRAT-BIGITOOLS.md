@@ -1,0 +1,151 @@
+# Contrat entre BigiUI et BigiTools
+
+Version 1, BigiUI 0.11.0 et BigiTools 0.18.0. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+
+But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
+
+## 1. Règles
+
+1. Chaque projet garde son dépôt. BigiUI ne modifie pas les fichiers de BigiTools, et inversement.
+2. Chaque addon vérifie la présence de l'autre avant de l'appeler. Aucun des deux n'exige l'autre.
+3. BigiUI ne touche ni à la minicarte ni à ce que BigiTools y pose (longue-vue, tracé, points de chasse).
+4. BigiUI n'écrit pas dans `BigiToolsDB`. Il appelle les fonctions et les commandes publiques de BigiTools.
+5. Un changement incompatible augmente `BigiUI.api`. Un ajout ne l'augmente pas.
+
+## 2. Fonctions fournies par BigiUI
+
+La table globale `BigiUI` existe dès le chargement de l'addon. BigiTools se charge avant (`OptionalDeps`) : la tester à `PLAYER_LOGIN` ou au moment de l'appel, jamais au chargement du fichier.
+
+| Appel | Effet |
+|---|---|
+| `BigiUI.api` | Numéro du contrat : `1`. |
+| `BigiUI.CarteVisible()` | `"petite"`, `"grande"`, ou `nil` si la carte de BigiUI est fermée. |
+| `BigiUI.Trace(cle, trace)` | Dessine un itinéraire sur la carte de BigiUI. `BigiUI.Trace(cle)` l'enlève. Renvoie `false` si les données sont mal formées. |
+| `BigiUI.MenuBigiTools(liste)` | Remplace la liste ouverte par le bouton « BigiTools » de la minicarte. |
+
+### Itinéraire
+
+```lua
+BigiUI.Trace("bigitools", {
+  c = 1,                                   -- continent, comme UnitPosition
+  pts = { { nord, ouest }, ... },          -- sortie de BigiToolsSteps.Trail, telle quelle
+  points = { nord, ouest, nord, ouest },   -- facultatif : lieux d'apparition (state.mz[].p mis bout à bout)
+  but = { nord, ouest, "Nom de l'étape" }, -- facultatif : épingle d'arrivée
+  couleur = { 1, .82, .2 },                -- facultatif
+})
+```
+
+- Unités : mètres du monde, comme `UnitPosition`. BigiUI convertit et suit seul le zoom et le déplacement.
+- L'appel est accepté carte fermée. Pour économiser du calcul, n'envoyer que si `BigiUI.CarteVisible()` répond, deux à quatre fois par seconde.
+- Envoyer une nouvelle table à chaque appel : BigiUI garde ses conversions par table.
+- Appeler `BigiUI.Trace("bigitools")` quand le guide est coupé, terminé, ou que `guideNoMapPath` est posé.
+- Limites de dessin : 500 segments et 300 points visibles. Rien n'est dessiné sur les plans de donjon.
+
+### Menu
+
+`liste` est un tableau de lignes `{ text = "…", func = fonction, coche = fonction ou nil }`. `coche` renvoie l'état de la ligne ; elle sert aux réglages qui s'allument et s'éteignent.
+
+Sans appel, BigiUI construit sa propre liste à partir des fonctions publiques de BigiTools 0.18.0. L'appel n'est utile que pour ajouter une fonction.
+
+## 3. Fonctions de BigiTools utilisées par BigiUI
+
+À garder, ou à remplacer par un appel à `BigiUI.MenuBigiTools` :
+
+`BigiTools_Screen()`, `BigiTools_ScreenDirect()`, `BigiToolsGuide.Toggle`, `.ArrowOnly`, `.ResetPosition`, `BigiToolsTips.Toggle`, `BigiToolsOptions.Toggle`, `SlashCmdList.BIGITOOLS` avec `carte`, `minicarte`, `vol`, `radar on`, `radar off`, `bouton`, `etat`, `SlashCmdList.BIGITOOLSGO` avec `stop`.
+
+Cadres dont BigiUI reprend seulement l'apparence : `BigiToolsOptionsFrame`, `BigiToolsAskFrame`, `BigiToolsRadarAlert`, `BigiToolsReminderFrame`, `BigiToolsMarkButton`. Le cadre lu pour décaler les grands titres : `BigiToolsGuideFrame`.
+
+## 4. Place à l'écran
+
+| Zone | Occupant |
+|---|---|
+| Bord haut droit | `BigiToolsLiveStrip`. BigiUI n'y pose rien au-dessus. |
+| Haut centre, de 0 à 110 | Navigation et barre de quêtes de BigiUI. |
+| Haut centre, sous 110 | Flèche, consignes, bouton « Cibler », radar, question et rappel de BigiTools. |
+| Sous la flèche | Grands titres de BigiUI, décalés quand la flèche est à sa place d'origine. |
+| Bas gauche | `BigiToolsScreenStrip` pendant une capture, au-dessus de tout. |
+| Minicarte | Jeu et BigiTools. BigiUI pose un seul bouton, à côté. |
+
+La barre de dialogue des quêtes descend plus bas que 110 le temps d'une conversation.
+
+## 5. Inventaire : aucune fonction perdue
+
+| Fonction de BigiTools | Avec BigiUI | Travail restant |
+|---|---|---|
+| Flèche, distance, consignes, boutons « Fait » et « Retour » | Inchangé | Aucun |
+| Tracé et chasse sur la minicarte | Inchangé | Aucun |
+| Tracé et chasse sur la grande carte | La touche M ouvre la carte de BigiUI : l'ancien tracé n'y est pas visible | **BigiTools : appeler `BigiUI.Trace`** |
+| Tracé sur la carte du jeu et sur OpenMap | Inchangé quand cette carte est ouverte | Aucun |
+| Destination sur la carte des vols | La fenêtre de vol reste celle du jeu | À vérifier en jeu |
+| Bouton « Cibler » et sa touche | Inchangé | Aucun |
+| Repère posé par `/bt va` | Affiché aussi sur la carte de BigiUI | Aucun |
+| Question avec ou sans capture | Longue-vue inchangée, entrées dans le menu BigiTools | Aucun |
+| Liaison en direct (bande de pixels) | Inchangée | À vérifier en jeu |
+| Radar de groupes, bouton « Chuchoter » | Ouvre la messagerie de BigiUI | À vérifier en jeu |
+| Prix et conseils dans les infobulles | Infobulles du jeu conservées dans toutes les fenêtres | À vérifier en jeu |
+| Relevés : sacs, banque, courrier, métiers, quêtes, talents, réputations, maîtres | Le jeu envoie toujours ses évènements : les fenêtres de BigiUI passent par lui | À vérifier en jeu |
+| Journaux de combat et de chat | Inchangés | Aucun |
+| Rappel des mises à jour, réglages | Même contenu, apparence de BigiUI | Aucun |
+| Messages privés lus dans `WIM.lua` par l'app | WIM est remplacé par la messagerie de BigiUI | **App : lire `BIGILUA.lua`** |
+
+## 6. Messages privés
+
+Fichier `WTF\Account\<compte>\SavedVariables\BIGILUA.lua`, variable `BIGILUA_DB`.
+
+```lua
+BIGILUA_DB.royaume = "…"                    -- GetRealmName()
+BIGILUA_DB.messages[cle] = {
+  nom = "Prénom Nom",                       -- correspondant
+  bnet = true,                              -- facultatif : contact Battle.net, cle = "bn:Nom#1234"
+  l = { { t = 1766450000, m = 1, s = "texte", p = "Perso" }, ... },
+}
+```
+
+- `t` : heure Unix. `m = 1` : message envoyé, absent : message reçu. `s` : texte. `p` : personnage du joueur.
+- Une ligne avec `i = 1` est une information de l'interface : l'ignorer.
+- `p` manque sur les messages rangés avant la 0.11.0. Ceux repris de WIM sont déjà connus de l'app par `WIM.lua`.
+- Durée de garde : 730 jours et 3 000 messages par conversation.
+- Côté app : ajouter `BIGILUA.lua` à `HANDLERS` dans `engine/src/ingest.js` et à `WATCHED` dans `engine/src/service.js`.
+
+## 7. Installateur unique
+
+L'installateur est celui de BigiTools, auquel s'ajoute le dossier `BIGILUA`.
+
+1. Refuser de continuer tant que le jeu est ouvert.
+2. Montrer la liste de ce qui va être déplacé, puis demander l'accord.
+3. Copier `WTF` avant tout changement.
+4. Renommer `Interface\AddOns` en `Interface\AddOns.old-AAAA-MM-JJ`. Ne rien supprimer.
+5. Créer un dossier `AddOns` neuf avec BigiTools, ses cartes `BigiTools_Nav_*` et BigiUI.
+6. Remettre les addons cochés par l'utilisateur.
+7. Proposer « Revenir à l'ancienne interface », qui remet l'ancien dossier `AddOns` en place. La copie de `WTF` ne revient que sur demande : elle effacerait les réglages faits depuis.
+
+Addons dont l'app tire des données. Les écarter sans prévenir ferait perdre une fonction :
+
+| Addon | Ce que l'app y lit | Choix par défaut |
+|---|---|---|
+| `TradeSkillMaster_AppHelper` | Prix du serveur, mis à jour par l'application TSM | Gardé, avec `TradeSkillMaster` |
+| `Auctionator` | Prix relevés à l'hôtel des ventes | Gardé |
+| `ForeverDungeonJournal` | Copie des quêtes de donjon par l'addon BigiTools | Gardé |
+| `WIM` | Messages privés | Écarté : BigiUI reprend l'historique au premier lancement si les deux ont été chargés ensemble une fois |
+| `DBM-*` | Rien | Gardé : BigiUI ne remplace pas les alertes de combat de groupe |
+
+L'historique de WIM n'est lisible en jeu que si WIM est chargé. L'installateur peut éviter cette étape en laissant l'app convertir `WIM.lua`.
+
+Réglages de départ : ceux de BigiUI sont dans l'addon, distance de caméra maximale comprise. Aucun fichier `WTF` n'est à fournir. Touches, macros et barres d'action viennent du compte et ne changent pas.
+
+## 8. Vérification
+
+Essais hors du jeu, avec le vrai code des deux addons : `tests/test_bigitools.py`.
+
+À faire en jeu, avec BigiUI et BigiTools seuls :
+
+- [ ] Ouvrir la carte avec M pendant un guide : tracé, points de chasse et arrivée visibles, petit et grand format.
+- [ ] Ouvrir un maître de vol : la destination est entourée.
+- [ ] Approcher le PNJ de l'étape : le bouton « Cibler » apparaît et cible.
+- [ ] Bouton de la minicarte, « BigiTools » : chaque ligne répond.
+- [ ] Longue-vue : la capture part et l'app la reçoit.
+- [ ] Bande de pixels : l'app reste reliée, y compris carte et sacs ouverts, et en combat.
+- [ ] Survoler un objet dans les sacs, chez un marchand, à la banque et au courrier : prix et conseil présents.
+- [ ] Ouvrir banque, courrier, métier et maître, puis « État de la collecte » : relevés à l'instant.
+- [ ] Recevoir et envoyer un message privé, recharger l'interface : l'app l'affiche.
+- [ ] Radar : « Chuchoter » ouvre la conversation.

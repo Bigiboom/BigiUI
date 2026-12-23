@@ -229,6 +229,7 @@ module("fenêtres", function()
     w:HookScript("OnShow", montre)
     if w:IsShown() then montre() end
   end
+  B.HabilleFenetre = prend
   local function cherche()
     if B.db.fenetres then for _, n in ipairs({ "MerchantFrame", "LootFrame", "ClassTrainerFrame", "ContainerFrameCombinedBags" }) do EXCLUES[n] = true end end
     for nom in pairs(UIPanelWindows) do prend(nom) end

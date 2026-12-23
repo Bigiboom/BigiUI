@@ -22,6 +22,9 @@ B.modules[#B.modules + 1] = { "messages", function()
     c.l = l
     if #l == 0 then base[k] = nil end
   end
+  -- « p » : personnage qui a eu l'échange ; l'app BigiTools range les messages par personnage.
+  local perso = UnitName("player")
+  B.db.royaume = GetRealmName and GetRealmName() or ""
   local M = { fenetres = {} }
   local comptes, dernierRecu, dernierEcrit, poses = {}, nil, nil, {}
   local pastilles
@@ -54,7 +57,7 @@ B.modules[#B.modules + 1] = { "messages", function()
   -- Historique de WIM : repris une fois, puis seulement ce qui est plus récent. Ses archives sont des tables Lua en texte, lues sans accès au jeu.
   local function reprendWIM()
     local depuis, dernier, nb = B.db.wimRepris or 0, B.db.wimRepris or 0, 0
-    local function prend(qui, l)
+    local function prend(qui, l, p)
       if type(l) ~= "table" or type(qui) ~= "string" or qui == "" or qui == "?" then return end
       local tag = qui:find("#", 1, true)
       local cle, nom = "bn:" .. qui, qui:gsub("#.*", "")
@@ -65,7 +68,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       for _, x in ipairs(l) do
         if type(x) == "table" and x.type == 1 and type(x.msg) == "string" and type(x.time) == "number" and x.time > depuis and not deja[x.time .. x.msg] then
           c = c or conv(cle, nom, tag and true or nil)
-          c.l[#c.l + 1] = { t = x.time, m = not x.inbound and 1 or nil, s = x.msg }
+          c.l[#c.l + 1] = { t = x.time, m = not x.inbound and 1 or nil, s = x.msg, p = p }
           ajout, dernier = ajout + 1, math.max(dernier, x.time)
         end
       end
@@ -75,12 +78,12 @@ B.modules[#B.modules + 1] = { "messages", function()
         table.sort(c.l, function(a, b) return a.t < b.t end)
       end
     end
-    for _, persos in pairs(type(WIM3_History) == "table" and WIM3_History or {}) do for _, convs in pairs(persos) do for qui, l in pairs(convs) do prend(qui, l) end end end
+    for _, persos in pairs(type(WIM3_History) == "table" and WIM3_History or {}) do for p, convs in pairs(persos) do for qui, l in pairs(convs) do prend(qui, l, p) end end end
     for _, persos in pairs(type(WIM3_HistoryArchive) == "table" and WIM3_HistoryArchive or {}) do
-      for _, a in pairs(persos) do
+      for p, a in pairs(persos) do
         for qui, texte in pairs(type(a) == "table" and type(a.convos) == "table" and a.convos or {}) do
           local f = type(texte) == "string" and loadstring(texte)
-          if f then setfenv(f, {}) local ok, l = pcall(f) if ok then prend(qui, l) end end
+          if f then setfenv(f, {}) local ok, l = pcall(f) if ok then prend(qui, l, p) end end
         end
       end
     end
@@ -489,7 +492,7 @@ B.modules[#B.modules + 1] = { "messages", function()
   local function recoit(cle, texte, code, race, nomClasse, moi)
     local c = base[cle]
     c.code, c.race, c.classe = code or c.code, race or c.race, nomClasse or c.classe
-    local w, i = ajoute(cle, { t = time(), m = moi and 1 or nil, s = texte })
+    local w, i = ajoute(cle, { t = time(), m = moi and 1 or nil, s = texte, p = perso })
     if moi then dernierEcrit = cle if not w and not InCombatLockdown() then M.Ouvre(cle) end return end
     dernierRecu = cle
     if GetTime() - dernierSon > 2 then dernierSon = GetTime() PlaySound(SOUNDKIT.TELL_MESSAGE) end

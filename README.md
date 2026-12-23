@@ -46,6 +46,7 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 ## Compatibilité
 
 - La minicarte n'est pas modifiée.
+- BigiTools : son itinéraire peut s'afficher sur la carte, et le bouton de la minicarte donne accès à ses fonctions. Le raccord est décrit dans [docs/CONTRAT-BIGITOOLS.md](docs/CONTRAT-BIGITOOLS.md).
 - DBM fonctionne en parallèle.
 - La carte n'a besoin d'aucun autre addon. OpenMap peut rester installé, la touche de la carte ouvre celle de BIGILUA.
 - TSM garde la priorité sur les métiers, le courrier et le marchand quand sa fenêtre est active. Son bouton « WoW UI » affiche BIGILUA.

@@ -27,6 +27,13 @@ B.modules[#B.modules + 1] = { "moments", function()
     local o = table.remove(file, 1)
     if not o then f.libre = true f:Hide() return end
     f.libre = false
+    -- Sous la flèche de BigiTools si elle est à sa place d'origine : les deux se lisent.
+    local g, bas_ = BigiToolsGuideFrame, -190
+    if g and g:IsShown() and not B.db.places.moments then
+      local x, y, e, m = g:GetCenter(), g:GetBottom(), g:GetEffectiveScale(), r:GetEffectiveScale()
+      if x and math.abs(x * e / m - r:GetWidth() / 2) < 420 then bas_ = math.max(-420, math.min(-190, y * e / m - r:GetHeight() - 6)) end
+    end
+    f:SetPoint("TOP", 0, bas_)
     local c = o.c
     for _, t in ipairs({ halo, trait, rayon }) do t:SetVertexColor(c[1], c[2], c[3]) end
     haut:SetText(o.haut or "") haut:SetTextColor(c[1], c[2], c[3]) grand:SetText(o.grand) bas:SetText(o.bas or "")

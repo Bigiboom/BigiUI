@@ -1,0 +1,65 @@
+# BIGILUA et le vrai BigiTools dans le même simulateur. Même usage que test_addon.py, avec en plus le dossier de l'addon BigiTools
+# dans BIGITOOLS_ADDON (par défaut : le dépôt voisin). Rien n'y est écrit.
+import os, pathlib
+ici = pathlib.Path(__file__).resolve().parent
+BT = pathlib.Path(os.environ.get("BIGITOOLS_ADDON", ici.parents[1] / "BigiTools/addon/BigiTools"))
+amorce = (ici / "test_addon.py").read_text(encoding="utf-8").split("# --- fin de l'amorce")[0]
+avant, apres = amorce.split('rt.execute("NS = {}")')
+exec(avant)
+rt.execute((ici / "simule_bigitools.lua").read_text(encoding="utf-8"))
+charges = [l.strip() for l in (BT / "BigiTools.toc").read_text(encoding="utf-8").splitlines() if l.strip().endswith(".lua")]
+for f in charges:
+    try: rt.eval("function(s, n) assert(loadstring(s, n))('BigiTools', {}) end")((BT / f).read_text(encoding="utf-8"), "@BigiTools/" + f)
+    except Exception as e: print("CHARGE", f, str(e)[:300])
+rt.execute("EV('ADDON_LOADED', 'BigiTools')")
+exec('rt.execute("NS = {}")' + apres)
+tirage = image
+def image(nom): # les textes nés d'une police du jeu n'ont pas de taille dans le simulateur
+    rt.execute("POLICES()"); tirage(nom)
+rt.execute("V = NS.VueCarte NS.fenetre = NS.fenetre if NS.fenetre then NS.fenetre:Hide() end")
+rt.execute("""POLICES = function() for _, f in ipairs(CADRES) do if f.genre == "Texte" and not f.taille then f.taille = 13 end end end
+MENU = function(t) for _, x in ipairs(NS.MenuBigiTools() or {}) do if x.text == t then return x end end error('absent du menu : ' .. t) end
+TRACES = function() local n = 0 for _, f in ipairs(CADRES) do if f.genre == 'Ligne' and f.shown and f.parent == V.couches.trace then n = n + 1 end end return n end
+POINTS = function() local n = 0 for _, f in ipairs(CADRES) do if f.genre == 'Texture' and f.shown and f.parent == V.couches.trace and tostring(f.texture):find('rond') then n = n + 1 end end return n end
+CHEMIN = {} for i = 0, 60 do CHEMIN[i + 1] = { 5177 - i * 7 + math.sin(i / 5) * 60, -3412 + i * 14 } end
+GIBIER = {} for i = 0, 11 do GIBIER[#GIBIER + 1] = 4757 + math.cos(i) * (30 + i * 5) GIBIER[#GIBIER + 1] = -2572 + math.sin(i) * (30 + i * 5) end""")
+ok("les seize fichiers de BigiTools se chargent", "return BigiToolsGuide and BigiToolsOptions and BigiToolsRadar and BigiToolsTips and BigiToolsLive and BigiTools_Screen and BigiToolsScreenButton and true")
+ok("collecte : aucune erreur à la connexion", "local e = BigiToolsDB.errors or {} for k, v in pairs(e) do return k .. ' ' .. tostring(v.err) end return not BigiToolsDB.guideError or BigiToolsDB.guideError.err")
+ok("collecte : ses évènements arrivent encore quand les écrans BIGILUA sont ouverts", """BigiToolsDB.seen = {}
+for _, e in ipairs({ 'MAIL_SHOW', 'MAIL_CLOSED', 'BANKFRAME_OPENED', 'BANKFRAME_CLOSED', 'TRADE_SKILL_SHOW', 'TRADE_SKILL_CLOSE', 'QUEST_ACCEPTED', 'QUEST_TURNED_IN', 'TAXIMAP_OPENED' }) do EV(e, 1) AVANCE(.2) if not BigiToolsDB.seen[e] then return e end end
+for k, v in pairs(BigiToolsDB.errors or {}) do return k .. ' ' .. tostring(v.err) end return true""")
+ok("menu : toutes les fonctions sont là, sans commande", "local l = {} for _, x in ipairs(NS.MenuBigiTools()) do l[#l + 1] = x.text end return #l == 15 or table.concat(l, ', ')")
+ok("menu : chaque réglage s'allume et s'éteint", "for _, x in ipairs(NS.MenuBigiTools()) do if x.coche then local a = not not x.coche() x.func() local b = not not x.coche() x.func() if a == b or a ~= (not not x.coche()) then return x.text end end end return true")
+ok("menu : question, réglages, longue-vue", "MENU('Question avec capture').func() local a = BigiToolsAskFrame.shown BigiToolsAskFrame:Hide() MENU('Question sans capture').func() MENU('Réglages de BigiTools').func() local b = BigiToolsOptionsFrame.shown return a and b and CHAT_OUVERT[1] == '/bt ' and BigiToolsScreenButton.parent == Minimap")
+rt.execute("for _, k in ipairs({ 'sacs' }) do if NS.fenetres[k] then NS.fenetres[k]:Hide() end end AVANCE(6)"); image("b-reglages")
+ok("fenêtres de BigiTools à l'apparence de BIGILUA", "local n = 0 for _, t in ipairs(BigiToolsOptionsFrame.enfants) do if t.genre == 'Texture' and t.shown then n = n + 1 end end return n >= 3 or n")
+rt.execute("BigiToolsOptionsFrame:Hide() for _, f in ipairs(CADRES) do if f.outil and f.outil[2] == 'BigiTools' then BOUTON_BT = f end if f.outil == nil and type(f.i) == 'table' and f.i.texture and f.scripts.OnUpdate and tostring(f.i.texture):find('grille') then TETE_ = f end end TETE_.survol = true TETE_.scripts.OnEnter(TETE_) AVANCE(1) BOUTON_BT.scripts.OnClick(BOUTON_BT) AVANCE(.5)"); image("b-menu")
+ok("menu : une ligne à cocher garde la liste ouverte, une action la ferme", """local function vue(t) for _, f in ipairs(CADRES) do if type(f.t) == 'table' and f.t.texte == t and f.p and f.shown and f.parent.shown then return f end end end
+local a = vue('Radar de groupes') if not a then return 'fermée' end a.scripts.OnClick(a) local b = vue('Radar de groupes') local r = BigiToolsDB.noRadar b.scripts.OnClick(b) local c = vue('Capture sans question') c.scripts.OnClick(c) TETE_.survol = false AVANCE(1) if CAPTURES ~= 1 then return 'capture ' .. CAPTURES end return r == true and not BigiToolsDB.noRadar and not vue('Capture sans question')""")
+ok("bande de pixels : rien au-dessus d'elle", """local n = 'BigiToolsLiveStrip' local s = _G[n] if not s then for k in pairs(_G) do if type(k) == 'string' and k:find('Live') then return k end end end
+for _, f in ipairs(CADRES) do if f ~= s and f.strate == 'TOOLTIP' and (f._niv or 0) >= 9999 then local p = f while p do if p == s then break end p = p.parent end if not p and f.nom ~= 'BigiToolsLiveHandle' then return tostring(f.nom) end end end return true""")
+ok("carte : tracé refusé s'il est mal formé, accepté carte fermée", "return BigiUI.api == 1 and BigiUI.CarteVisible() == nil and not BigiUI.Trace('x', { c = 1 }) and BigiUI.Trace('bigitools', { c = 1, pts = CHEMIN, points = GIBIER, but = { 4757, -2572, 'Repaire des harpies' } }) and TRACES() == 0")
+ok("carte : le tracé apparaît à l'ouverture, avec la chasse et la destination", "NS.CarteOuvre('petite') AVANCE(1.5) local a = TRACES() V.suit = false V.be = 9 AVANCE(1.5) local d = 0 for _, p in ipairs(V.pions) do if p.nom == 'Repaire des harpies' then d = d + 1 end end return BigiUI.CarteVisible() == 'petite' and a > 4 and d == 1 or a .. ' ' .. d")
+image("b-carte-petite")
+ok("carte : il suit le déplacement et le zoom", """local function bout() for _, f in ipairs(CADRES) do if f.genre == 'Ligne' and f.shown and f.parent == V.couches.trace and f.a then return f.a[2] end end end
+V.suit = false V.be = 12 AVANCE(1.5) local a = bout() V.cx = V.cx + 1 AVANCE(.2) local b = bout() return a and b and math.abs((a - b) - 12) < 1.5 or tostring(a) .. ' ' .. tostring(b)""")
+ok("carte : très près, les lignes restent dans la vue", "V.suit = true V.be = 180 AVANCE(3) for _, f in ipairs(CADRES) do if f.genre == 'Ligne' and f.shown and f.parent == V.couches.trace then for _, q in ipairs({ f.a, f.z }) do if math.abs(q[2]) > V.cadre:GetWidth() / 2 + 11 or math.abs(q[3]) > V.cadre:GetHeight() / 2 + 11 then return q[2] .. ' ' .. q[3] end end end end return true")
+rt.execute("NS.CarteOuvre('grande') V.suit = false local x, y = V.Metres(1, 4950, -3000) V.Va(x, y, 22) AVANCE(2.5)"); image("b-carte-grande")
+ok("carte : le filtre Itinéraire l'enlève", "local a = TRACES() BIGILUA_DB.carteChemin = false V.Traces() local b = TRACES() BIGILUA_DB.carteChemin = nil V.Traces() return a > 0 and b == 0 and POINTS() > 0")
+ok("carte : mille sommets restent sous la limite", "local l = {} for i = 1, 3000 do l[i] = { 5200 - i / 4, -3400 + (i % 40) * 8 } end BigiUI.Trace('bigitools', { c = 1, pts = l }) local n = TRACES() return n > 0 and n <= 1000 or n")
+ok("carte : autre continent, rien d'inventé ; effacement complet", "BigiUI.Trace('bigitools', { c = 999, pts = CHEMIN }) local a = TRACES() BigiUI.Trace('bigitools', nil) AVANCE(.5) for _, p in ipairs(V.pions) do if p.nom == 'Repaire des harpies' then return 'reste' end end return a == 0 and TRACES() == 0")
+rt.execute("NS.CarteFerme() AVANCE(1)")
+rt.execute("BigiToolsNeeds.chars['Elyan Brume-?'] = { { name = 'Mortemines', key = 'dm', tags = { 'dm' }, why = 'quête' } }")
+ok("radar : l'alerte s'affiche, Chuchoter ouvre la messagerie", "BigiToolsNeeds.chars[(UnitFullName('player')) .. '-' .. (GetRealmName and GetRealmName() ~= '' and GetRealmName() or '?')] = BigiToolsNeeds.chars['Elyan Brume-?'] BigiToolsRadar.Test() AVANCE(1) return BigiToolsRadarAlert.shown")
+ok("bouton Cibler : posé hors combat, macro intacte", "BigiToolsTarget.Set('Grull') AVANCE(.3) return BigiToolsMarkButton.shown and BigiToolsMarkButton.attrs.macrotext1:find('/targetexact Grull') and true")
+image("b-ecran")
+ok("bouton Cibler : entrée en combat sans erreur", "COMBAT = true EV('PLAYER_REGEN_DISABLED') BigiToolsTarget.Clear() AVANCE(.5) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(.3) return not BigiToolsMarkButton.shown")
+rt.execute("BigiToolsRadarAlert:Hide()")
+ok("infobulles : BigiTools s'accroche au traitement du jeu", "local t, n = CreateFrame('Frame'), 0 t.AddDoubleLine = function() n = n + 1 end t.AddLine = function() n = n + 1 end BigiToolsItems = { t = 1, m = { x = { [42] = { 1200, 1 } } }, c = {}, held = {} } for _, f in ipairs(INFOBULLES) do f(t, { id = 42 }) end return n == 1 or n")
+ok("messages : le personnage est noté pour l'app", "return BIGILUA_DB.royaume ~= nil")
+ok("aucune erreur dans les journaux", "for _, l in ipairs(BIGILUA_DB.journal or {}) do if l:find('ERREUR') then return l end end return not BigiToolsDB.guideError or BigiToolsDB.guideError.err")
+with tempfile.TemporaryDirectory() as t:
+    ps = []
+    for k in range(4): f = pathlib.Path(t) / str(k); f.write_bytes(pickle.dumps(TIRAGES[k::4])); ps.append(subprocess.Popen([sys.executable, "-B", str(P / "tests/dessin.py"), str(f)]))
+    ko += sum(p.wait() for p in ps)
+sys.exit(1 if ko else 0)

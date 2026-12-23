@@ -53,6 +53,7 @@ B.ModuleFenetre("carte", function()
     local r = m[5]
     return r[1] + (m[2] - ouest) / (m[2] - m[4]) * (r[3] - r[1]), r[2] + (m[1] - nord) / (m[1] - m[3]) * (r[4] - r[2])
   end
+  V.Metres = placeMetres
   local function placeCarte(id, x, y) local r = id == MONDE and { 0, 0, W, H } or R[id] if r then return r[1] + x * (r[3] - r[1]), r[2] + y * (r[4] - r[2]) end end
   local function dansCarte(id, x, y) local r = R[id] if r then return (x - r[1]) / (r[3] - r[1]), (y - r[2]) / (r[4] - r[2]) end end
   local function zoneSous(x, y)
@@ -90,7 +91,7 @@ B.ModuleFenetre("carte", function()
   vue:Hide() vue:SetClipsChildren(true) vue:EnableMouse(true) vue:EnableMouseWheel(true)
   local function plan(n) local c = CreateFrame("Frame", nil, vue) c:SetAllPoints() c:EnableMouse(false) c.rang = n return c end
   -- Chaque couche de dessins occupe deux niveaux : le sien et celui de ses feuilles. À niveau égal, le jeu choisit l'ordre lui-même.
-  local C = { fond = plan(0), monde = plan(1), nuit = plan(3), base = plan(4), pieces = plan(6), sol = plan(8), villes = plan(9), grottes = plan(11), plan = plan(13), voile = plan(15), noms = plan(16), pions = plan(18), moi = plan(24) }
+  local C = { fond = plan(0), monde = plan(1), nuit = plan(3), base = plan(4), pieces = plan(6), sol = plan(8), villes = plan(9), grottes = plan(11), plan = plan(13), trace = plan(15), voile = plan(17), noms = plan(18), pions = plan(20), moi = plan(26) }
   local function niveaux() local n = vue:GetFrameLevel() for _, c in pairs(C) do c:SetFrameLevel(n + 1 + c.rang) end if V.feuilles then for _, f in ipairs(V.feuilles) do f:SetFrameLevel(f:GetParent():GetFrameLevel() + 1) end end end
   B.Aplat(C.fond, .055, .085, .105, 1)
   local nuit = B.Aplat(C.nuit, .03, .055, .075, 1) nuit:SetAlpha(0)
@@ -397,6 +398,7 @@ B.ModuleFenetre("carte", function()
       local a, b = w.position:GetXY() local x, y = placeCarte(w.uiMapID, a, b)
       if x then pose({ x = x, y = y, nom = "Repère", icone = "epingle", c = { .4, .9, 1 }, plein = true, vif = true, rang = 4, aide = "Clic : l'enlever", clic = function() C_Map.ClearUserWaypoint() end, droit = function() C_Map.ClearUserWaypoint() end }) end
     end
+    for _, d in ipairs(V.Destinations and V.Destinations() or {}) do pose(d) end
     for _, z in ipairs(UnitIsDeadOrGhost("player") and zones or {}) do
       local p = not z.ville and sur(C_DeathInfo.GetCorpseMapPosition, z.id)
       if p then local a, b = p:GetXY() if a > 0 and a < 1 and b > 0 and b < 1 then local x, y = placeCarte(z.id, a, b) pose({ x = x, y = y, nom = "Votre corps", icone = "crane", c = { 1, .5, .45 }, vif = true, rang = 4 }) break end end
@@ -526,6 +528,7 @@ B.ModuleFenetre("carte", function()
     end
     for i = n + 1, #noms do noms[i]:Hide() end
     gens()
+    if V.Traces then V.Traces() end
     V.centre, V.nomCentre = nil, nil
     if V.plan then V.nomCentre = V.plan.nom else V.centre, V.nomCentre = zoneSous(V.cx, V.cy) end
     if V.maj then V.maj() end
@@ -854,7 +857,7 @@ B.ModuleFenetre("carte", function()
   -- Ce que la carte montre.
   local bf = f.Bloc(1000, 40, "BOTTOMRIGHT", -40, 30, { dy = -20 })
   local x = 0
-  for _, o in ipairs({ { "Inconnu", "Zones inexplorées" }, { "Noms", "Noms" }, { "Relief", "Vue du ciel" }, { "Grottes", "Grottes" }, { "Vols", "Transports" }, { "Donjons", "Donjons" }, { "Quetes", "Quêtes" } }) do
+  for _, o in ipairs({ { "Inconnu", "Zones inexplorées" }, { "Noms", "Noms" }, { "Relief", "Vue du ciel" }, { "Grottes", "Grottes" }, { "Vols", "Transports" }, { "Donjons", "Donjons" }, { "Quetes", "Quêtes" }, { "Chemin", "Itinéraire" } }) do
     local b = CreateFrame("Button", nil, bf) b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("RIGHT") b.t:SetText(o[2])
     b.p = B.Image(b, "rond", 9) b.p:SetPoint("RIGHT", b.t, "LEFT", -7, 0)
     local l = (b.t:GetStringWidth() or 60) + 18
