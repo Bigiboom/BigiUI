@@ -153,9 +153,9 @@ local function maj(_, neuf)
       if r.vide then
         n = n + 1
         local b = case(r.vide[1], r.vide[2])
-        b.op = 1
+        b.op = liste and 1 or .6
         pose(b, n, y)
-        b.vue.Met(nil) b.libre:SetText(liste and "" or libres .. "\nlibres") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres)
+        b.vue.Met(nil) b.libre:SetText(liste and "" or "+") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres)
         if b.Cooldown then b.Cooldown:Hide() end
       end
       y = y + math.ceil(n / colonnes) * pasY + 9

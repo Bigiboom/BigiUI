@@ -111,6 +111,8 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
   xp:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT")
   xp:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT")
   xp:SetHeight(3)
+  -- Expérience de repos : la part qui comptera double, en clair devant le trait.
+  local repos_ = B.Barre(r, { B.GLACE[1] * .5, B.GLACE[2] * .5, B.GLACE[3] * .62 }) repos_:SetAllPoints(xp) repos_:SetFrameLevel(math.max(0, xp:GetFrameLevel() - 1)) repos_:Hide()
   local txp = B.Texte(r, 15, "CENTER")
   txp:SetPoint("BOTTOM", r, "BOTTOM", 0, 10)
   -- Réputation suivie : même trait, au-dessus de l'expérience ou à sa place au niveau maximum.
@@ -135,15 +137,19 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     xp:SetShown(montre)
     detail = reputation(montre and 4 or 0)
     txp:SetShown(montre or detail ~= nil)
+    local bonus = montre and GetXPExhaustion and GetXPExhaustion() or 0
+    if not B.Connu(bonus) then bonus = 0 end
+    repos_:SetShown(bonus > 0)
     if not montre then txp:SetText(detail or "") return end
+    if bonus > 0 then repos_:SetMinMaxValues(0, max) repos_:SetValue(math.min(max, UnitXP("player") + bonus)) end
     xp:SetMinMaxValues(0, max)
     xp:SetValue(UnitXP("player"), Enum.StatusBarInterpolation.ExponentialEaseOut)
     if xp.avant and UnitXP("player") ~= xp.avant then xp.gain = GetTime() end
     xp.avant = UnitXP("player")
-    txp:SetFormattedText("Niveau %d   %.0f %%   reste %s", UnitLevel("player"), UnitXP("player") / max * 100, BreakUpLargeNumbers(max - UnitXP("player")) .. (detail and "        " .. detail or ""))
+    txp:SetFormattedText("Niveau %d   %.0f %%   reste %s", UnitLevel("player"), UnitXP("player") / max * 100, BreakUpLargeNumbers(max - UnitXP("player")) .. (bonus > 0 and "   repos " .. BreakUpLargeNumbers(bonus) or "") .. (detail and "        " .. detail or ""))
   end
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "UPDATE_FACTION" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "UPDATE_FACTION", "UPDATE_EXHAUSTION" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("sacs et expérience", function() places() experience() end))
   B.Garde("places", places)()
   B.Garde("touches des fenêtres", function() if not InCombatLockdown() then B.Raccourcis(BIGILUATete) end end)()

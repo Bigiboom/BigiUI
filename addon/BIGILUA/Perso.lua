@@ -83,7 +83,7 @@ local function equipement()
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
-    b.etat:SetText(use and ("usure %d %%"):format(math.floor(100 - 100 * d / m)) or "") b.t:SetWidth(use and 170 or 250) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
+    b.etat:SetText(use and ("durabilité %d %%"):format(math.floor(100 * d / m)) or "") b.t:SetWidth(use and 170 or 250) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
     if use then b.usure:SetMinMaxValues(0, m) b.usure:SetValue(d) end
   end
 end

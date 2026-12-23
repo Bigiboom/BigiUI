@@ -81,7 +81,7 @@ C_ChatInfo = C_ChatInfo or {} C_ChatInfo.InChatMessagingLockdown = function() re
 -- Groupes
 local ACT = { [2] = { { "Gouffre de Ragefeu", 13, 18 }, { "Cavernes des Lamentations", 17, 24 }, { "Mortemines", 17, 26 }, { "Donjon d'Ombrecroc", 22, 30 }, { "Gnomeregan", 29, 38 }, { "Uldaman", 41, 51 }, { "Zul'Farrak", 44, 54 }, { "Maraudon", 46, 55 }, { "Temple englouti", 50, 56 }, { "Profondeurs de Rochenoire", 52, 60 }, { "Hache-Tripes", 55, 60 }, { "Stratholme", 58, 60 }, { "Scholomance", 58, 60 } }, [114] = { { "Cœur du Magma", 60, 60 }, { "Repaire d'Onyxia", 60, 60 } }, [116] = { { "Les Tarides", 10, 25 } }, [118] = { { "Goulet des Chanteguerres", 10, 60 }, { "Bassin d'Arathi", 20, 60 } }, [120] = { { "Autre", 1, 60 } } }
 local PLAT = {} for c, l in pairs(ACT) do for i, a in ipairs(l) do PLAT[c * 100 + i] = { shortName = a[1], fullName = a[1], categoryID = c, minLevel = a[2], minLevelSuggestion = a[2], maxLevelSuggestion = a[3], maxNumPlayers = c == 114 and 40 or 5, orderIndex = i } end end
-GR = { { "Marchevent", 3, { 210 }, "Clé trouvée, manque un tank", 1, 1, 1, 2, amis = 1 }, { "Silène", 4, { 212 }, "Porte de service, rapide", 1, 0, 3, 4 }, { "Taniel", 1, { 210, 211 }, "", 0, 0, 1, 3 }, { "Brisefer", 2, { 211 }, "Première fois, ambiance calme", 1, 0, 1, 1 }, { "Corail", 4, { 213 }, "Quête de la couronne", 0, 1, 3, 6 }, { "Hallebarde", 2, { 209 }, "", 0, 1, 1, 5 } }
+GR = { { "Marchevent", 3, { 210 }, "Clé trouvée, départ rapide", 1, 1, 1, 2, amis = 1 }, { "Silène", 4, { 212 }, "Porte de service, rapide", 1, 0, 3, 4 }, { "Taniel", 1, { 210, 211 }, "", 0, 0, 1, 3 }, { "Brisefer", 2, { 211 }, "Première fois, ambiance calme", 1, 0, 1, 1 }, { "Corail", 4, { 213 }, "Quête de la couronne", 0, 1, 3, 6 }, { "Hallebarde", 2, { 209 }, "", 0, 1, 1, 5 } }
 C_LFGList = { GetAvailableCategories = function() return { 2, 114, 116, 118, 120 } end, GetLfgCategoryInfo = function(c) return { name = ({ [2] = "Donjons", [114] = "Raids", [116] = "Quêtes", [118] = "Champs de bataille", [120] = "Autre" })[c] } end, GetAvailableActivities = function(c) local l = {} for i in ipairs(ACT[c]) do l[i] = c * 100 + i end return l end, GetActivityInfoTable = function(a) return PLAT[a] end, RequestAvailableActivities = function() end, HasActiveEntryInfo = function() return ANNONCE or false end,
   GetFilteredSearchResults = function() return TROUVES and #GR or 0, TROUVES and (function() local l = {} for i in ipairs(GR) do l[i] = i end return l end)() or {} end, GetSearchResultInfo = function(i) local g = GR[i] return { searchResultID = i, leaderName = g[1], numMembers = g[2], activityIDs = g[3], comment = g[4], name = "", age = i * 30, isDelisted = false, numBNetFriends = 0, numCharFriends = g.amis or 0, numGuildMates = 0 } end, GetSearchResultLeaderInfo = function(i) return { classFilename = CL[GR[i][8]], level = 56 } end, GetSearchResultMemberCounts = function(i) local g = GR[i] return { TANK = g[5], HEALER = g[6], DAMAGER = g[7], NOROLE = 0 } end,
   Search = function(c, _, _, _, _, _, l) note("cherche " .. c .. " " .. (l and table.concat(l, ",") or "tout")) end, CreateListing = function(t) note("propose " .. table.concat(t.activityIDs, ",")) ANNONCE = true EV("LFG_LIST_ACTIVE_ENTRY_UPDATE") end, RemoveListing = function() ANNONCE = false EV("LFG_LIST_ACTIVE_ENTRY_UPDATE") end }
@@ -115,3 +115,29 @@ function HasPetUI() return true, true end
 C_PetInfo = C_PetInfo or {} C_PetInfo.GetPetHappiness = function() return HUMEUR, 125, 1 end C_PetInfo.GetPetFoodTypes = function() return { "Viande", "Poisson" } end
 C_ActionBar = C_ActionBar or {} C_ActionBar.GetVehicleBarIndex = function() return 16 end C_ActionBar.GetOverrideBarIndex = function() return 18 end
 function GetTotemTimeLeft(i) local t = TOTEMS[i] local v = t and t[1] + t[2] - GetTime() or 0 if COMBAT then return secret(v) end return v end
+
+-- États : souffle, contrôle, rythme, tirages, vols.
+for _, n in ipairs({ "MirrorTimerContainer", "LossOfControlFrame", "GroupLootContainer", "DurabilityFrame", "SwingTimerManagerFrame", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame" }) do _G[n] = _G[n] or CreateFrame("Frame", n, UIParent) end
+SOUFFLES = {}
+function GetMirrorTimerInfo(i) local s = SOUFFLES[i] if not s then return "UNKNOWN", 0, 0, -1, 0, "" end return s[1], GetMirrorTimerProgress(s[1]), s[3], -1, 0, s[4] end
+function GetMirrorTimerProgress(t) for _, s in ipairs(SOUFFLES) do if s[1] == t then return s[2] - (GetTime() - s[5]) * 1000 * (s[6] or 1) end end return 0 end
+SOUFFLE = function(t, v, m, nom, sens) SOUFFLES[1] = { t, v, m, nom, GetTime(), sens } EV("MIRROR_TIMER_START", t, v, m, -1, 0, nom) end
+CONTROLES = {}
+C_LossOfControl = { GetActiveLossOfControlData = function(i) local c = CONTROLES[i] if not c then return end
+    return { locType = secret(c.type_ or "STUN"), spellID = secret(853), displayText = secret(c[1]), iconTexture = secret(c[2]), startTime = secret(1), timeRemaining = secret(4), duration = secret(6), lockoutSchool = secret(c.ecole or 0), priority = c.rang or 5, displayType = c.genre_ or 2 } end,
+  GetActiveLossOfControlDuration = function(_, i) return CONTROLES[i] and "incantation" or nil end }
+Enum.PlayerSwingType = { MainHand = 0, OffHand = 1, Ranged = 2 } C_SwingTimer = {}
+TIRAGES_ = {}
+function GetLootRollItemInfo(id) local t = TIRAGES_[id] if not t or t.inconnu then return end return t[1], t[2], t[3] or 1, t[4] or 2, true, t.besoin ~= false, t.cupide ~= false, false, t.besoin == false and 1 or 0, 0, 0, 0, t.modele_ or false end
+function GetLootRollTimeLeft(id) local t = TIRAGES_[id] return t and math.max(0, t.fin - GetTime()) * 1000 or 0 end
+function GetActiveLootRollIDs() local l = {} for id in pairs(TIRAGES_) do l[#l + 1] = id end table.sort(l) return l end
+function RollOnLoot(id, q) APPELS[#APPELS + 1] = "tirage " .. id .. ":" .. q end
+C_Loot = C_Loot or {} C_Loot.GetLootRollDuration = function() return 60000 end
+LOOT_ROLL_INELIGIBLE_REASON1 = "Votre classe ne peut pas utiliser cet objet."
+TIRE = function(id, t) t.fin = GetTime() + 60 TIRAGES_[id] = t EV("START_LOOT_ROLL", id, 60000) end
+VOLS_ = { { "Orgrimmar, Durotar", "CURRENT", 0 }, { "Gadgetzan, Tanaris", "REACHABLE", 630, false }, { "Les Pitons-du-Tonnerre, Mulgore", "REACHABLE", 210, true }, { "La Croisée, Les Tarides", "REACHABLE", 110, true }, { "Reflet-de-Lune", "REACHABLE", 0, false }, { "Theramore, Âprefange", "UNREACHABLE", 0 }, { "Cabestan, Les Tarides", "REACHABLE", 180, true }, { "Long-guet, Berceau-de-l'Hiver", "REACHABLE", 99990000, false } }
+function NumTaxiNodes() return #VOLS_ end function TaxiNodeName(i) return VOLS_[i][1] end function TaxiNodeGetType(i) return VOLS_[i][2] end function TaxiNodeCost(i) return VOLS_[i][3] end
+function TaxiIsDirectFlight(i) return VOLS_[i][4] end function TakeTaxiNode(i) APPELS[#APPELS + 1] = "vol " .. VOLS_[i][1] end
+TaxiFrame = CreateFrame("Frame", "TaxiFrame", UIParent) TaxiFrame:SetSize(605, 580) TaxiFrame:SetPoint("TOPLEFT", 60, -140) TaxiFrame:Hide()
+REPOSXP = 21000 function GetXPExhaustion() return REPOSXP end
+function UnitIsAFK() return ABSENT or false end function MoveViewLeftStart() TOURNE = true end function MoveViewLeftStop() TOURNE = false end

@@ -2,7 +2,7 @@
 ## Title: BIGILUA
 ## Notes: Interface de remplacement pour World of Warcraft: Forever.
 ## Author: BigiTools
-## Version: 0.27.1
+## Version: 0.28.0
 ## OptionalDeps: BigiTools, WIM, BIGILUA_WIM
 ## SavedVariables: BIGILUA_DB
 
@@ -18,6 +18,8 @@ Barres.lua
 Procs.lua
 Groupe.lua
 Annexes.lua
+Etats.lua
+Tirages.lua
 Plaques.lua
 Compteur.lua
 CarteDonnees.lua
@@ -40,6 +42,7 @@ Pause.lua
 Messages.lua
 Historique.lua
 Moments.lua
+Veille.lua
 Avis.lua
 Menu.lua
 Lanceur.lua

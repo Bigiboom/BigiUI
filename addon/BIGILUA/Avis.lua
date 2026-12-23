@@ -21,6 +21,7 @@ B.modules[#B.modules + 1] = { "avis", function()
     f.fin = GetTime() + 1.7
     f:Show()
   end
+  B.Avis = function(s) dit(lignes[2], s) end
   local function son(genre)
     if not GetGameMessageInfo then return end
     -- Le jeu rend le nom de l'erreur, puis le son, puis la voix.

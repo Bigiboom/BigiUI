@@ -92,7 +92,9 @@ for _, d in ipairs(NS.DISPOSITIONS) do
     local x, yy = q[1] + (n < 5 and -1 or 1) * q[2] + S[1] * 62 * e, q[3] + S[2] * 48 * e
     pose('croix ' .. g, 'manette', x - 29 * e, x + 29 * e, yy - 22 * e, yy + 22 * e)
   end end end
-  pose('totems', 'annexes', a.x - a.l, a.x, a.y - 14, a.y + a.h) pose('focus', 'focus', f.x, f.x + f.l, f.y, f.y + f.h) pose('familier', 'familier', m.x - m.l, m.x, m.y, m.y + m.h) pose('incantation', 'incantation', -140, 140, i.y, i.y + 40)
+  pose('totems', 'annexes', a.x - a.l, a.x, a.y - 14, a.y + a.h) pose('focus', 'focus', f.x, f.x + f.l, f.y, f.y + f.h) pose('familier', 'familier', m.x - m.l, m.x, m.y, m.y + m.h) pose('incantation', 'incantation', -140, 140, i.y - 10, i.y + 40)
+  local X = math.min(390, W / 2 - 380 - 170) pose('tirages', 'tirages', X - 170, X + 170, 660, 660 + 4 * 84 - 10) pose('contrôle', 'controle', -145, 145, 678, 742) pose('jauges', 'jauges', -118, 118, 1080 - 304, 1080 - 190)
+  pose('usure', 'usure', W / 2 - 234, W / 2 - 24, 62, 88) R[#R + 1] = { 'objectifs', W / 2 - 330, W / 2, 788 - NS.LimiteSuivi(), 790 }
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 2 and dy > 2 and not (u[1]:find('^croix') and v[1]:find('^croix')) then out[#out + 1] = d.cle .. ' ' .. W .. ' ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
 end
 end end
@@ -158,7 +160,7 @@ elif partie == "themes":
     rt.execute(VIE)
     ok("options extrêmes ensemble", erreurs(rt))
 else:
-    M = ["lames", "roue", "cadres", "groupe et raid", "plaques de nom", "procs", "compteur", "postures et familier", "quêtes", "moments", "menu et sacs", "lanceur", "carte", "sacs", "personnage", "pause", "journal", "messages"]
+    M = ["lames", "roue", "cadres", "groupe et raid", "plaques de nom", "procs", "compteur", "postures et familier", "quêtes", "moments", "menu et sacs", "lanceur", "carte", "sacs", "personnage", "pause", "journal", "messages", "contrôle", "rythme", "jauges", "usure", "tirages", "vols", "veille"]
     k = int(partie[-1]) - 1
     for m in M[k::3]:
         rt = monte("BIGILUA_DB.eteints = { ['%s'] = true }" % m); rt.execute(VIE)

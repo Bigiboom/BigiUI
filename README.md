@@ -25,11 +25,15 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Métiers | Recettes, composants en sac et requis, fabrication en série |
 | Sacs et banque | Objets regroupés par usage, en liste ou à places fixes, recherche, dépôt et retrait par clic droit |
 | Courrier | Lecture, envoi, ramassage de toute la boîte en un clic (hors contre-remboursement) |
-| Marchand et maître | Achat, rachat, réparation, vente des objets gris, apprentissage groupé |
+| Marchand et maître | Achat, rachat, réparation, vente des objets gris, apprentissage groupé ; réparation et vente automatiques au choix |
 | Groupes | Recherche par destination et par rôle, création d'annonce |
 | Social | Amis, guilde, raid, recherche de joueurs, joueurs ignorés |
 | Messages privés | Fenêtres à onglets, historique complet avec recherche, reprise de l'historique de WIM, copie des liens |
 | Collections | Montures, mascottes et jouets |
+| États | Souffle et fatigue, perte de contrôle avec temps restant, rythme des coups, usure de l'équipement |
+| Tirages de butin | Besoin, cupidité ou passer pour quatre objets à la fois, temps restant, résultat ; au-delà, les objets attendent leur tour |
+| Vols | Liste des destinations à côté de la carte du maître de vol, avec prix, escales et recherche |
+| Absence | Bandeau avec le personnage, l'heure et la durée quand le jeu signale une absence |
 | Rappels | Totems, enchantements d'arme temporaires, humeur du familier, sortie de vol ou de véhicule |
 
 ## Thèmes et réglages
@@ -40,7 +44,7 @@ Cinq thèmes : Givre, Encre, Braise, Brume et Légende. La couleur, la forme, la
 
 ![Les cinq thèmes en combat](docs/themes.jpg)
 
-Plus de 180 réglages sont répartis en 24 pages, avec recherche, aperçu, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
+Plus de 210 réglages sont répartis en 26 pages, avec recherche, aperçu, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
 
 ## Manette
 
@@ -74,13 +78,16 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 Fenêtres du jeu conservées, avec un habillage :
 
 - Hôtel des ventes, utilisé par TSM et Auctionator.
+- Inspection d'un autre joueur.
+- Carte du maître de vol, complétée par la liste des destinations.
+- Tirages de butin à la manette, avec la liste du jeu prévue pour elle.
 - Échange entre joueurs, dont la saisie d'or et la validation sont réservées au jeu.
 - Garde-robe et héritage, accessibles par « Version du jeu » dans Collections.
 - Menu du jeu en combat, que les addons ne peuvent pas fermer.
 
 ## État du projet
 
-Version 0.27.1, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.28.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 

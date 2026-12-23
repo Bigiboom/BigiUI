@@ -28,7 +28,7 @@ end
 -- « place » : l'élément se déplace à la souris (Réglages), son décalage est gardé dans BIGILUA_DB.places.
 -- Éléments dessinés directement par-dessus le jeu, sans fenêtre derrière.
 local surDecor = setmetatable({}, { __mode = "k" })
-local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
+local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience Jauges Controle Rythme Usure"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
 function B.Racine(nom, reglage, place)
@@ -163,7 +163,7 @@ B.DEFAUTS = {
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
   -- Compteur, discussion, suivi, annonces
   degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .6, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = 1, erreurs = "unique",
-  momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
+  momentLieu = true, momentNiveau = true, momentQuete = true, usureSeuil = 25, veilleCamera = true, repareAuto = false, venteAuto = false, decors = "theme", decorForce = 1, experience = true,
   tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
   -- Manette
   manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages", manetteRoueNoms = true,

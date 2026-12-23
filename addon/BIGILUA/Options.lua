@@ -118,6 +118,17 @@ function B.Catalogue()
     curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
   page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort devient gratuit ou instantané.", {
     module("procs", "Utiliser ces alertes", "Désactivé : les alertes du jeu restent en place."), opacite("procs"), taille("tailleProcs", "Taille"), deplacer })
+  page("Combat", "etats", "États", "heart-pulse", "Ce que le jeu signale à part : souffle, contrôle, usure, rythme des coups.", {
+    module("contrôle", "Perte de contrôle", "Étourdissement, peur, silence : l'effet et le temps restant au-dessus du personnage."),
+    module("rythme", "Rythme des coups", "Un trait par arme sous l'incantation, visible seulement quand le personnage frappe."),
+    module("jauges", "Souffle et fatigue", "Sous l'eau, en eaux profondes ou pendant une feinte."),
+    titre("Usure de l'équipement"),
+    module("usure", "Alerte d'usure", "Une ligne au-dessus du menu. Au survol, les pièces à réparer."),
+    curseur("usureSeuil", "Alerte sous", "Durabilité de la pièce la plus abîmée.", 5, 90, 5, " %", true, function() if B.UsureMaj then B.UsureMaj() end end),
+    titre("En groupe et en voyage"),
+    module("tirages", "Tirages de butin", "Besoin, cupidité ou passer, avec le temps restant."),
+    module("vols", "Liste des destinations de vol", "À côté de la carte du maître de vol, avec prix et recherche."),
+    deplacer })
   page("Combat", "compteur", "Compteur", "gauge", "Dégâts, soins, menace et détail de chaque combat.", {
     module("compteur", "Utiliser ce compteur", "Désactivé : le compteur du jeu reste en place."),
     presence("degats", nil, "Automatique : pendant le combat, puis quelques secondes après."), opacite("degats"), taille("tailleCompteur", "Taille"),
@@ -152,6 +163,8 @@ function B.Catalogue()
     choix("suiviTri", "Ordre", nil, { { "ordre", "Celui du jeu" }, { "proche", "La plus proche" } }, true), case("suiviMasque", "Objectifs remplis masqués", nil, true), case("suiviDistance", "Distance", nil, true), case("suiviNiveau", "Niveau", nil, true) })
   page("Monde", "moments", "Annonces", "megaphone", "Les grands titres et les messages du jeu.", {
     module("moments", "Grands titres"), case("momentLieu", "Nouvelle zone"), case("momentNiveau", "Niveau gagné", nil, true), case("momentQuete", "Quête terminée", nil, true),
+    titre("Absence"),
+    module("veille", "Écran d'absence", "Personnage, heure et durée quand le jeu signale une absence (AFK)."), case("veilleCamera", "Caméra qui tourne lentement", nil, true),
     titre("Messages d'erreur"),
     choix("erreurs", "« Le sort n'est pas encore prêt »…", "Une ligne : le même message ne s'empile plus.", { { "unique", "Une ligne" }, { "jeu", "Ceux du jeu" }, { "aucun", "Masqués" } }),
     titre("Expérience"),
@@ -170,6 +183,9 @@ function B.Catalogue()
   fen[#fen + 1] = case("habillage", "Habillage", "Police, infobulles et fenêtres du jeu aux couleurs du thème.")
   fen[#fen + 1] = module("infobulles", "Infobulles")
   page("Échanges", "fenetres", "Fenêtres", "backpack", "Sacs, personnage, marchands… Chacune peut revenir à celle du jeu.", fen)
+  page("Échanges", "marchands", "Chez le marchand", "backpack", "Ce qui se fait tout seul à l'ouverture.", {
+    case("repareAuto", "Tout réparer", "Avec l'or du personnage, si le marchand répare. Le prix payé s'affiche.", true),
+    case("venteAuto", "Vendre les objets gris", "Ils restent rachetables chez le marchand.", true) })
   page("Échanges", "menu", "Menu et bouton", "menu", "Les icônes en bas à droite et le bouton qui regroupe les addons.", {
     module("menu et sacs", "Menu et sacs"), presence("menu", nil, "Automatique : seuls les sacs restent affichés au repos."), taille("tailleMenu", "Taille"), module("lanceur", "Bouton BIGILUA") })
 

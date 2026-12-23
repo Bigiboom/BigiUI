@@ -31,7 +31,7 @@ local LIEUX = {
   marche = { grains = "poussiere", c = { 1, .74, .42 }, foyers = { { .4, .3, 420, BOUGIE, .28 }, { .7, .25, 480, BOUGIE, .28 }, { .65, .8, 800, FEU, .2 } } },
 }
 -- force : clarté du lieu. À réduire pour les écrans chargés en texte.
-local ECRANS = { grimoire = { "biblio", .55 }, journal = { "carte", .42 }, carte = { "carte", .42 }, metiers = { "forge", .62 }, groupes = { "portail", .7 }, social = { "ciel", .85 }, collections = { "prairie", .8 }, pause = { "camp", .95 },
+local ECRANS = { grimoire = { "biblio", .55 }, journal = { "carte", .42 }, carte = { "carte", .42 }, metiers = { "forge", .62 }, groupes = { "portail", .42 }, social = { "ciel", .85 }, collections = { "prairie", .8 }, pause = { "camp", .95 },
   marchand = { "marche", .66 }, maitre = { "biblio", .6 }, courrier = { "poste", .66 }, banque = { "coffre", .5 } }
 local ALIAS = { ["métiers"] = "metiers", ["maître"] = "maitre" }
 -- Trois arbres par classe, dans l'ordre du jeu : lieu, teinte du lieu, couleur de l'arbre.

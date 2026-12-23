@@ -27,3 +27,7 @@ local function objet() vide() ligne("Robe du crépuscule", .12, 1, 0) ligne("Tor
 local function sort_() vide() ligne("Concentration améliorée", 1, 1, 1) ligne("Vos sorts ont 6 % de chances de plus de rendre le suivant gratuit.", 1, .82, 0) end
 for _, n in ipairs({ "SetItemByID", "SetBagItem", "SetInventoryItem", "SetMerchantItem", "SetBuybackItem", "SetInboxItem", "SetSendMailItem", "SetQuestLogItem", "SetQuestItem", "SetLootItem" }) do t[n] = function() objet() return true end end
 for _, n in ipairs({ "SetSpellByID", "SetSpellBookItem", "SetTrainerService", "SetAction", "SetPetAction", "SetShapeshift" }) do t[n] = function() sort_() return true end end
+-- Marchand, équipement et sorts : l'infobulle parle de ce qui est sous la souris.
+function t:SetMerchantItem(i) vide() ligne(VENTE and VENTE[i] or "Article", 1, 1, 1) ligne("Se vend en boutique", .8, .86, .9) ligne("Clic : acheter la quantité choisie", 1, .82, 0) t:Show() return true end
+local PIECES = { "Tête", "Cou", "Épaules", "Dos", "Torse", "Chemise", "Tabard", "Poignets", "Mains", "Taille", "Jambes", "Pieds", "Doigt", "Doigt", "Bijou", "Bijou", "Main droite", "Main gauche", "À distance" }
+function t:SetInventoryItem(_, i) vide() local r, g, b = B.Qualite(i % 3 + 1) ligne(C_Item.GetItemNameByID(i * 5) or "Équipement", r, g, b) ligne(PIECES[i] or "", 1, 1, 1) ligne("58 Armure", 1, 1, 1) ligne("+14 Endurance", 1, 1, 1) ligne("+17 Intelligence", 1, 1, 1) ligne("Niveau 54 requis", 1, 1, 1) t:Show() return true end

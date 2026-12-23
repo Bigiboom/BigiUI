@@ -110,7 +110,7 @@ function M:SetFormattedText(f, ...) local l = { ... } self.cache = false for i =
 function M:SetValue(v, i) self.duree = nil if FILM and i and i ~= "Immediate" and type(self.valeur) == "number" then self.vise_ = clair(v) else self.valeur, self.vise_ = clair(v), nil end if self.genre == "Slider" and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v) end end
 function M:GetValue() return self.valeur or self.mini or 0 end
 function M:SetTimerDuration(d, _, sens) assert(d, "durée absente") if self.duree ~= d then self.t0 = T end self.duree, self.sensDuree = d, sens end
-function M:SetTexture(t) self.texture, self.aplat = t, nil end
+function M:SetTexture(t) t = clair(t) self.texture, self.aplat = t, nil end
 function M:SetAtlas(a) self.atlas = a end
 function M:SetAttribute(k, v) protege(self) self.attrs[k] = v end
 function M:GetAttribute(k) return self.attrs[k] end
