@@ -152,7 +152,7 @@ B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chi
 B.DEFAUTS = {
   roue = "T", anims = true, habillage = true, fenetres = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
   -- Lames
-  lameCible = true, lameAttente = 4, lameLarge = 52, lamePleine = 66, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
+  lameCible = true, lameAttente = 4, lameLarge = 28, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
   -- Joueur et cible
   cadreLarge = 330, cadreVieHaut = 30, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadrePortraitTaille = .84, cadreBouclier = true,
   cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", effetsDiscrets = true, cadreTailleBuffs = 30, cadreTailleDebuffs = 38, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,

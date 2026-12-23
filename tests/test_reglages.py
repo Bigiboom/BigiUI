@@ -52,6 +52,8 @@ return p.compteurLignes == 12 and p.cadreLarge == nil and p.tailleLames == .6 an
     ok("accueil : la disposition se choisit d'un clic, une seule fois", rt.execute("NS.Accueil() local f = BIGILUAAccueil local a = f.shown EV('PLAYER_REGEN_DISABLED') local b = f.shown EV('PLAYER_REGEN_ENABLED') local c = f.shown f:Hide() local d = BIGILUA_DB.accueilVu BIGILUA_DB.accueilVu = nil return a and not b and c and d"))
     ok("places à la main : une retouche n'écrase rien, les tailles reviennent, l'export les ignore", rt.execute("local p = NS.profil p.echellesMain = nil p.places, p.echelles, p.disposition, p.placesMain = { lames = { 120, 34 } }, { lames = 1.2 }, nil, nil NS.PoseDisposition(NS.DISPOSITIONS[5]) p.places.joueur[1] = p.places.joueur[1] + 100 NS.PoseDisposition(NS.DISPOSITIONS[4]) local x = NS.ExporteProfil():find('Main') NS.PlacesMain() local a = NS.db.places.lames[1] == 120 and NS.db.echelles.lames == 1.2 and NS.db.places.joueur == nil p.places, p.echelles, p.placesMain, p.echellesMain = {}, {}, nil, nil NS.Echelles() return a and not x"))
     # Compteur, joueur et liste de quêtes au plus long : lus dans l'addon. Lames, incantation, groupe : emprises recopiées. Chaque disposition, 16 et 24 lames, écrans 16:9 et 16:10.
+    # La discussion du jeu occupe les 470 premiers pixels : 24 lames, le maximum, restent à côté.
+    ok("barre de sorts : 24 lames ne touchent pas la discussion", rt.execute("return 960 - 24 * (NS.db.lameLarge + NS.db.lameEcart) / 2 > 480"))
     ok("aucun élément n'en couvre un autre", rt.execute(r"""
 local P = {} for _, p in ipairs(NS.poignees) do P[p.place] = p end
 local out = {} local w0, d0 = UIParent.GetWidth, NS.demiLames local f for _, p in ipairs(NS.poignees) do if p.place == 'degats' then f = p.sur end end

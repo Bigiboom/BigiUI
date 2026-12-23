@@ -75,7 +75,7 @@ function B.Catalogue()
     presence("lames", nil, "Automatique : combat, souris proche, Maj, Ctrl ou Alt."), opacite("lames"), taille("tailleLames", "Taille"),
     case("lameCible", "Visibles avec une cible attaquable", "Pour préparer une attaque avant le combat.", true), curseur("lameAttente", "Délai avant de s'effacer", "Après le combat ou la dernière touche.", 0, 30, 1, "s", true),
     titre("Forme"),
-    curseur("lameLarge", "Largeur au repos", "À 52, les icônes sont presque entières. Plus bas, des lames fines.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
+    curseur("lameLarge", "Largeur au repos", "À 28, des lames fines. À 52, les icônes sont presque entières, mais la barre peut atteindre la discussion.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
     curseur("lameFond", "Fond sous les lames", nil, 0, .5, .05, "x2", true),
     titre("Informations"),
     case("lameTouches", "Raccourcis sous les lames", nil, true), case("lameDecompte", "Temps de recharge en chiffres", "La recharge globale n'est jamais comptée.", true), case("lamePortee", "Raccourci rouge hors de portée", nil, true), case("lameEclat", "Éclairage à l'appui", nil, true), case("lameVie", "Traits de vie et de mana sous les lames", nil, true),
