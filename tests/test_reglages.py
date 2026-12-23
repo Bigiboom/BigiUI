@@ -28,12 +28,12 @@ COMBAT, CIBLE, INCANTE = false, false, nil EV('PLAYER_REGEN_ENABLED') EV('PLAYER
 if partie == "base":
     rt = monte("BIGILUA_DB.version = 5 BIGILUA_DB.lamesFixes = true BIGILUA_DB.groupeFixe = false BIGILUA_DB.visages = false BIGILUA_DB.procs = false BIGILUA_DB.tailleLames = 1.2 BIGILUA_DB.roue = 'Y' BIGILUA_DB.places = { lames = { 4, 8 } } BIGILUA_DB.persos = { a = 1 }")
     ok("migration des anciens réglages", rt.execute("local p = BIGILUA_DB.profils['Général'] return p.modes.lames == 'toujours' and p.modes.groupe == 'auto' and p.cadrePortraits == 'image' and p.eteints.procs == true and p.tailleLames == 1.2 and p.roue == 'Y' and math.abs(p.places.lames[2] - 9.6) < .001 and BIGILUA_DB.tailleLames == nil and BIGILUA_DB.persos.a == 1 and NS.db.tailleLames == 1.2"))
-    ok("valeur de départ : rien n'est enregistré", rt.execute("NS.db.tailleLames = 1 return NS.profil.tailleLames == nil and NS.db.tailleLames == 1"))
+    ok("valeur de départ : rien n'est enregistré", rt.execute("NS.db.tailleLames = .9 return NS.profil.tailleLames == nil and NS.db.tailleLames == .9"))
     ok("migration des places : disposition active et places enregistrées comprises", monte("BIGILUA_DB.version = 6 BIGILUA_DB.profils = { ['Général'] = { disposition = 'soigneur', tailleLames = 1.2, tailleGroupe = 1.1, places = { lames = { 100, 0 }, groupe = { 330, -96 } }, placesMain = { lames = { 50, 10 } }, echellesMain = {} } }").execute("local p = NS.profil return math.abs(p.places.lames[1] - 120) < .01 and p.places.groupe[1] == 330 and p.places.groupe[2] == 18 and p.disposition == 'soigneur' and math.abs(p.placesMain.lames[1] - 60) < .01 or p.places.lames[1] .. ' ' .. p.places.groupe[1] .. ' ' .. p.placesMain.lames[1]"))
-    ok("migration : une disposition d'une version passée suit, un placement à la main reste", monte("BIGILUA_DB.version = 7 BIGILUA_DB.profils = { ['Général'] = { disposition = 'large', places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, fen_sacs = { 5, 6 } } }, B = { disposition = 'compact', places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85 } }, C = { disposition = 'resserre', places = { joueur = { 101, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } } } }").execute("local q = BIGILUA_DB.profils local a, b, c = q['Général'], q.B, q.C return a.places.focus and a.places.focus[2] == 172 and a.places.fen_sacs[1] == 5 and b.echelles.manette == .85 and c.places.joueur[1] == 101 and c.places.focus == nil and not NS.AMain() and BIGILUA_DB.version == 9"))
+    ok("migration : une disposition d'une version passée suit, un placement à la main reste", monte("BIGILUA_DB.version = 7 BIGILUA_DB.profils = { ['Général'] = { disposition = 'large', places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, fen_sacs = { 5, 6 } } }, B = { disposition = 'compact', places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85 } }, C = { disposition = 'resserre', places = { joueur = { 101, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } } } }").execute("local q = BIGILUA_DB.profils local a, b, c = q['Général'], q.B, q.C return a.places.focus and a.places.focus[2] == 200 and a.places.fen_sacs[1] == 5 and b.echelles.manette == .9 and b.echelles.lames == .9 and c.places.joueur[1] == 101 and c.places.focus == nil and not NS.AMain() and BIGILUA_DB.version == 10"))
     ok("migration : la disposition resserrée de la 0.27 reçoit la place de l'alerte de contrôle", monte("BIGILUA_DB.version = 8 BIGILUA_DB.profils = { ['Général'] = { disposition = 'resserre', places = { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } } } }").execute("local a = NS.profil.places return a.controle and a.controle[2] == 46 and not NS.AMain()"))
-    ok("migration : un élément déplacé garde sa place, le reste suit", monte("BIGILUA_DB.version = 7 BIGILUA_DB.profils = { ['Général'] = { disposition = 'large', places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, degats = { 10, 0 }, annexes = { 7, 7 } } } }").execute("local a = NS.profil.places return a.focus and a.focus[2] == 172 and a.degats[1] == 10 and a.annexes[1] == 7"))
-    ok("clé abîmée dans les places : l'addon se charge", monte("BIGILUA_DB.version = 7 BIGILUA_DB.profils = { ['Général'] = { disposition = 'large', places = { [1] = { 1, 2 } } }, B = { disposition = 'soigneur', places = { [2] = { 1, 2 } } } }").execute("return BIGILUA_DB.version == 9 and NS.profil.places[1] == nil"))
+    ok("migration : un élément déplacé garde sa place, le reste suit", monte("BIGILUA_DB.version = 7 BIGILUA_DB.profils = { ['Général'] = { disposition = 'large', places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, degats = { 10, 0 }, annexes = { 7, 7 } } } }").execute("local a = NS.profil.places return a.focus and a.focus[2] == 200 and a.degats[1] == 10 and a.annexes[1] == 7"))
+    ok("clé abîmée dans les places : l'addon se charge", monte("BIGILUA_DB.version = 7 BIGILUA_DB.profils = { ['Général'] = { disposition = 'large', places = { [1] = { 1, 2 } } }, B = { disposition = 'soigneur', places = { [2] = { 1, 2 } } } }").execute("return BIGILUA_DB.version == 10 and NS.profil.places[1] == nil"))
     ok("import d'un profil d'une version passée : places actuelles", rt.execute("local p = NS.ImporteProfil('BigiUI1;disposition=soigneur;places.groupe=330,-96') return p.places.groupe[2] == 18 or p.places.groupe[2]"))
     ok("export puis import : même profil", rt.execute("NS.db.theme = 'encre' NS.db.couleurs.mana = { .1, .2, .3 } NS.db.eteints['plaques de nom'] = true local t = NS.ExporteProfil() local p, n = NS.ImporteProfil(t) return p and p.theme == 'encre' and p.couleurs.mana[3] == .3 and math.abs(p.places.lames[1] - 4.8) < .001 and p.eteints['plaques de nom'] == true and p.modes.lames == 'toujours' and p.roue == NS.db.roue and not t:find('roue') and n > 6 or t"))
     ok("profil partagé : vente et réparation automatiques jamais transmises", rt.execute("NS.db.venteAuto, NS.db.repareAuto = true, true local s = NS.ExporteProfil() NS.db.venteAuto, NS.db.repareAuto = false, false local p = NS.ImporteProfil('BigiUI1;venteAuto=true;repareAuto=true;tailleLames=1.1') return not s:find('Auto=') and not p.venteAuto and not p.repareAuto and p.tailleLames == 1.1"))
@@ -58,16 +58,19 @@ return p.compteurLignes == 12 and p.cadreLarge == nil and p.tailleLames == .6 an
 local P = {} for _, p in ipairs(NS.poignees) do P[p.place] = p end
 local out = {} local w0, d0 = UIParent.GetWidth, NS.demiLames local f for _, p in ipairs(NS.poignees) do if p.place == 'degats' then f = p.sur end end
 for _, demi in ipairs({ 'actuel', 672 }) do for _, W in ipairs({ 1920, 1728 }) do for _, d in ipairs(NS.DISPOSITIONS) do
-  local function k(n) return d.echelles[n] or 1 end
+  local TAILLE = { lames = 'tailleLames', joueur = 'tailleCadres', cible = 'tailleCadres', incantation = 'tailleCadres', groupe = 'tailleGroupe', degats = 'tailleCompteur' }
+  local function k(n) return (d.echelles[n] or 1) * (TAILLE[n] and NS.db[TAILLE[n]] or 1) end
   local function o(n) local v = d.places[n] or { 0, 0 } return v[1], v[2] end
   local D = demi == 'actuel' and d0 or demi
   local R = {} NS.demiLames = D UIParent.GetWidth = function() return W end NS.PoseDisposition(d)
   local function bas(n, x1, x2, y1, y2) local s, a, b = k(n), o(n) R[#R + 1] = { n, x1 * s + a, x2 * s + a, y1 * s + b, y2 * s + b } end
   local j = P.joueur local E, B0, L, H = -j.x, j.y, j.l, j.h
-  bas('lames', -D, D, 40, 128) bas('joueur', -E - L - 100, -E, B0 - 40, B0 + H + 18) bas('cible', E, E + L + 100, B0 - 74, B0 + H + 18) bas('incantation', -140, 140, B0 + 22, B0 + 62)
+  bas('lames', -D, D, 40, 128) bas('joueur', -E - L - 84, -E, B0 - 40, B0 + H + 18) bas('cible', E, E + L + 84, B0 - 74, B0 + H + 18) bas('incantation', -140, 140, B0 + 22, B0 + 62)
   local s, a, b = k('groupe'), o('groupe') R[#R + 1] = { 'groupe', -W / 2 + 40 * s + a, -W / 2 + 400 * s + a, 1080 - 520 * s + b, 1080 - 300 * s + b }
   local s = k('degats') local y, h = f.points[1][5], f:GetHeight() R[#R + 1] = { 'degats', W / 2 - (28 + NS.db.compteurLarge) * s, W / 2 - 28 * s, y * s, (y + h) * s }
-  R[#R + 1] = { 'suivi', W / 2 - 330, W / 2, 788 - NS.LimiteSuivi(), 790 }
+  local ts = NS.db.tailleSuivi R[#R + 1] = { 'suivi', W / 2 - 330 * ts, W / 2, 1080 - (324 + NS.LimiteSuivi()) * ts, 1080 - 322 * ts }
+  -- Discussion du jeu, taille d'origine relevée en jeu : 550 sur 280 en bas à gauche.
+  if W == 1920 and demi == 'actuel' then R[#R + 1] = { 'discussion', -W / 2, -W / 2 + 550, 30, 310 } end
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 4 and dy > 4 then out[#out + 1] = d.cle .. ' ' .. W .. ' lames=' .. math.floor(D) .. ' : ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
 end end end
 UIParent.GetWidth, NS.demiLames = w0, d0 NS.PoseDisposition(NS.DISPOSITIONS[1]) return #out == 0 or table.concat(out, ' | ')"""))
@@ -75,11 +78,12 @@ UIParent.GetWidth, NS.demiLames = w0, d0 NS.PoseDisposition(NS.DISPOSITIONS[1]) 
     ok("effets, totems, focus et familier ne se couvrent pas", rt.execute(r"""
 local P = {} for _, p in ipairs(NS.poignees) do P[p.place] = p end
 local TD, out, w8 = NS.db.cadreTailleDebuffs, {}, 0
+local TAILLE = { joueur = 'tailleCadres', cible = 'tailleCadres', annexes = 'tailleCadres', focus = 'tailleCadres', familier = 'tailleCadres', incantation = 'tailleCadres', controle = 'tailleCadres', manette = 'manetteTaille' }
 for _, W in ipairs({ 1920, 1728 }) do for _, croix in ipairs({ false, true }) do
 for _, f in ipairs(CADRES) do if f.large_ then w8 = math.max(w8, f.large_) end end
 for _, d in ipairs(NS.DISPOSITIONS) do
   local R = {}
-  local function pose(n, de, x1, x2, y1, y2) local s, v = d.echelles[de] or 1, d.places[de] or { 0, 0 } R[#R + 1] = { n, x1 * s + v[1], x2 * s + v[1], y1 * s + v[2], y2 * s + v[2], de } end
+  local function pose(n, de, x1, x2, y1, y2) local s, v = (d.echelles[de] or 1) * (TAILLE[de] and NS.db[TAILLE[de]] or 1), d.places[de] or { 0, 0 } R[#R + 1] = { n, x1 * s + v[1], x2 * s + v[1], y1 * s + v[2], y2 * s + v[2], de } end
   local j, c, a, f, m, i = P.joueur, P.cible, P.annexes, P.focus, P.familier, P.incantation
   local L, H, Y = j.l, j.h, j.y + j.h
   pose('joueur', 'joueur', j.x - L, j.x, j.y, Y) pose('cible', 'cible', c.x, c.x + L, c.y, Y)
@@ -89,7 +93,8 @@ for _, d in ipairs(NS.DISPOSITIONS) do
   pose('à soi', 'cible', c.x, c.x + parC * (TD + 4), Y + 8, Y + 8 + rangs * (TD + 8) - 8)
   local t8 = math.floor(TD * .8) pose('aux autres', 'cible', c.x, c.x + L, Y + 16 + TD, Y + 16 + TD + 2 * t8 + 8)
   local TB = NS.db.cadreTailleBuffs pose('améliorations', 'joueur', j.x - L, j.x, j.y - 14 - TB, j.y - 14) pose('améliorations de la cible', 'cible', c.x, c.x + L, c.y - 46 - TB, c.y - 46)
-  local sg, vg = d.echelles.groupe or 1, d.places.groupe or { 0, 0 } for n = 0, 3 do local pas = NS.db.groupeHaut + NS.db.groupeEcart R[#R + 1] = { 'allié ' .. n + 1, -W / 2 + 40 * sg + vg[1], -W / 2 + (50 + NS.db.groupeLarge + 46) * sg + vg[1], 1080 - (300 + n * pas + NS.db.groupeHaut) * sg + vg[2], 1080 - (300 + n * pas) * sg + vg[2] } end
+  if W == 1920 then R[#R + 1] = { 'discussion', -W / 2, -W / 2 + 550, 30, 310 } end
+  local sg, vg = (d.echelles.groupe or 1) * NS.db.tailleGroupe, d.places.groupe or { 0, 0 } for n = 0, 3 do local pas = NS.db.groupeHaut + NS.db.groupeEcart R[#R + 1] = { 'allié ' .. n + 1, -W / 2 + 40 * sg + vg[1], -W / 2 + (50 + NS.db.groupeLarge + 46) * sg + vg[1], 1080 - (300 + n * pas + NS.db.groupeHaut) * sg + vg[2], 1080 - (300 + n * pas) * sg + vg[2] } end
   -- La croix, carte par carte, chaque groupe à sa place.
   if croix then for g, q in pairs(NS.Manette.PLACES) do for n = 1, 8 do
     local S = ({ { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } })[(n - 1) % 4 + 1] local e = q[4]
@@ -98,7 +103,7 @@ for _, d in ipairs(NS.DISPOSITIONS) do
   end end end
   pose('totems', 'annexes', a.x - a.l, a.x, a.y - 14, a.y + a.h) pose('focus', 'focus', f.x, f.x + f.l, f.y, f.y + f.h) pose('familier', 'familier', m.x - m.l, m.x, m.y, m.y + m.h) pose('incantation', 'incantation', -140, 140, i.y - 10, i.y + 40)
   local X = math.min(390, W / 2 - 380 - 170) pose('tirages', 'tirages', X - 170, X + 170, 672, 672 + 4 * 80 - 6) pose('contrôle', 'controle', -145, 145, 514, 578) pose('jauges', 'jauges', -118, 118, 1080 - 304, 1080 - 190)
-  pose('usure', 'usure', W / 2 - 234, W / 2 - 24, 62, 88) R[#R + 1] = { 'objectifs', W / 2 - 330, W / 2, 788 - NS.LimiteSuivi(), 790 }
+  pose('usure', 'usure', W / 2 - 234, W / 2 - 24, 62, 88) local ts = NS.db.tailleSuivi R[#R + 1] = { 'objectifs', W / 2 - 330 * ts, W / 2, 1080 - (324 + NS.LimiteSuivi()) * ts, 1080 - 322 * ts }
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 2 and dy > 2 and not (u[1]:find('^croix') and v[1]:find('^croix')) then out[#out + 1] = d.cle .. ' ' .. W .. ' ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
 end
 end end
@@ -151,7 +156,7 @@ elif partie == "options":
     print("     ", rt.eval("NOMBRE"), "réglages dans", rt.eval("#NS.Catalogue()"), "pages")
     ok("remis à l'origine : profil vide", rt.execute("local r = {} for k, v in pairs(NS.profil) do if type(v) ~= 'table' and k ~= 'accent' then r[#r + 1] = k elseif type(v) == 'table' and next(v) then r[#r + 1] = k end end NS.db.accent = 'theme' return #r == 0 or table.concat(r, ' ')"))
     ok("recherche", rt.execute("NS.Fenetre('themes') NS.fenetre.cherche:SetText('portrait') AVANCE(.2) local n = 0 for _, f in ipairs(CADRES) do if f.texte == 'Portraits' and f:IsVisible() then n = n + 1 end end NS.fenetre.cherche:SetText('') return n >= 2 or n"))
-    ok("changement en attente annoncé", rt.execute("NS.Fenetre('cadres') NS.db.cadreLarge = 400 NS.FenetreMaj() local a = NS.fenetre.pied.b.shown NS.db.cadreLarge = 330 NS.FenetreMaj() return a and not NS.fenetre.pied.b.shown"))
+    ok("changement en attente annoncé", rt.execute("NS.Fenetre('cadres') NS.db.cadreLarge = 400 NS.FenetreMaj() local a = NS.fenetre.pied.b.shown NS.db.cadreLarge = 270 NS.FenetreMaj() return a and not NS.fenetre.pied.b.shown"))
     ok("clic sur une case", rt.execute("NS.Fenetre('lames') for _, o in ipairs(NS.Catalogue()[5]) do if o.cle == 'lameTouches' then o.ligne.scripts.OnClick(o.ligne, 'LeftButton') local a = NS.db.lameTouches o.ligne.scripts.OnClick(o.ligne, 'RightButton') return a == false and NS.db.lameTouches == true end end return 'absent'"))
     ok("aucune erreur", erreurs(rt))
 elif partie == "themes":

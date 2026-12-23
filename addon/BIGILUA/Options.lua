@@ -81,7 +81,7 @@ function B.Catalogue()
     case("lameTouches", "Raccourcis sous les lames", nil, true), case("lameDecompte", "Temps de recharge en chiffres", "La recharge globale n'est jamais comptée.", true), case("lamePortee", "Raccourci rouge hors de portée", nil, true), case("lameEclat", "Éclairage à l'appui", nil, true), case("lameVie", "Traits de vie et de mana sous les lames", nil, true),
     titre("Autour des lames"),
     module("postures et familier", "Postures, ordres du familier et points de combo"), presence("postures", "Présence des postures et du familier") })
-  page("Combat", "roue", "Roue", "circle-dot-dashed", "Une touche maintenue ouvre toutes les actions restantes sous la souris.", {
+  page("Combat", "roue", "Roue", "circle-dot-dashed", "Les actions sans touche, réunies sous la souris.", { speciale = "roue",
     module("roue", "Utiliser la roue"), { t = "touche", nom = "Touche de la roue", aide = "À maintenir pour ouvrir la roue." }, taille("tailleRoue", "Taille") })
   page("Combat", "cadres", "Joueur et cible", "heart-pulse", "Vie, ressources, incantations et effets.", {
     module("cadres", "Utiliser ces cadres", "Désactivé : les cadres du joueur et de la cible du jeu restent en place."),
@@ -189,7 +189,7 @@ function B.Catalogue()
   page("Échanges", "menu", "Menu et bouton", "menu", "Les icônes en bas à droite et le bouton qui regroupe les addons.", {
     module("menu et sacs", "Menu et sacs"), presence("menu", nil, "Automatique : seuls les sacs restent affichés au repos."), taille("tailleMenu", "Taille"), module("lanceur", "Bouton BIGILUA") })
 
-  page("Système", "touches", "Touches", "keyboard", "Clic : choisir une touche. Clic droit : l'enlever. Les sorts se glissent.", { speciale = "touches" })
+  page("Système", "touches", "Touches", "keyboard", "Ce qui va sur la barre de sorts, et ce qui va dans la roue.", { speciale = "touches" })
   page("Système", "bigitools", "BigiTools", "navigation", "L'application qui guide les quêtes et l'hôtel des ventes.", { speciale = "bigitools",
     module("itinéraires", "Itinéraire sur la carte", "La route calculée par BigiTools se dessine sur la carte."), module("apparence de BigiTools", "Apparence accordée", "Police et cadres de BigiTools aux couleurs du thème.") })
   page("Système", "profils", "Profils", "users", "Un profil contient tous les réglages. Chaque personnage choisit le sien.", { speciale = "profils" })
@@ -201,23 +201,25 @@ end
 -- Dispositions : des places et des tailles prêtes à l'emploi. Elles remplacent les places choisies à la main.
 B.DISPOSITIONS = {
   { cle = "centre", nom = "Centre", texte = "Joueur et cible de chaque côté du personnage.", places = {}, echelles = {} },
-  { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 }, raid = { 0, -40 } }, echelles = {} },
-  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 190, 172 } }, echelles = {} },
-  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 }, manette = { 0, -12 } }, echelles = { manette = .85, lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, raid = .85, degats = .85, postures = .85 } },
-  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 }, controle = { 0, 46 } }, echelles = {} },
+  { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -510, 775 }, cible = { -720, 775 }, groupe = { 0, -40 }, raid = { 0, -40 } }, echelles = {} },
+  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -150, 200 }, cible = { 150, 200 }, incantation = { 0, 0 }, focus = { 110, 200 }, annexes = { 60, 200 } }, echelles = {} },
+  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -6 }, cible = { 0, -6 }, incantation = { 0, -6 }, manette = { 0, -12 } }, echelles = { manette = .9, lames = .9, joueur = .9, cible = .9, incantation = .9, groupe = .9, raid = .9, degats = .9, postures = .9 } },
+  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 64, 46 }, cible = { -64, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 208 }, groupe = { 380, -14 }, controle = { 0, 46 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, 18 } }, echelles = { groupe = 1.15 } },
 }
 -- Places des versions précédentes. Un profil dont tous les éléments de la disposition sont restés sur l'une d'elles reçoit les places actuelles ; ce que le joueur a déplacé n'est jamais touché.
 local AVANT = {
-  classique = { { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } } },
+  classique = { { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } }, { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 }, raid = { 0, -40 } } },
   large = {
     { joueur = { -132, 172 }, cible = { 132, 172 }, incantation = { 0, -24 } }, { joueur = { -48, 172 }, cible = { 48, 172 }, incantation = { 0, -24 } },
-    { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 } }, { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 0, 172 } } },
-  compact = { { joueur = { 0, -40 }, cible = { 0, -40 }, incantation = { 0, -40 } }, { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } } },
+    { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 } }, { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 0, 172 } },
+    { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 190, 172 } } },
+  compact = { { joueur = { 0, -40 }, cible = { 0, -40 }, incantation = { 0, -40 } }, { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 }, manette = { 0, -12 } } },
   resserre = {
     { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 100 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 138 }, groupe = { 380, -130 } },
     { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } },
-    { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } } },
+    { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 } },
+    { joueur = { 94, 46 }, cible = { -94, 46 }, focus = { 0, 46 }, annexes = { 0, 46 }, familier = { 0, 46 }, incantation = { 0, 252 }, groupe = { 380, -14 }, controle = { 0, 46 } } },
   soigneur = { { groupe = { 336, -196 } }, { groupe = { 330, -96 } } },
 }
 local function memes(a, b)
@@ -239,7 +241,7 @@ function B.MetAJourDisposition(p)
   for i = #anciennes, 1, -1 do local l = anciennes[i] if memes(p.places, l) then
     for k, v in pairs(d.places) do if l[k] or p.places[k] == nil then p.places[k] = { v[1], v[2] } end end
     p.echelles = type(p.echelles) == "table" and p.echelles or {}
-    for k, v in pairs(d.echelles) do if p.echelles[k] == nil then p.echelles[k] = v end end
+    for k, v in pairs(d.echelles) do if p.echelles[k] == nil or p.echelles[k] == .85 then p.echelles[k] = v end end -- .85 : taille de cette disposition avant la 0.29
     return true
   end end
 end

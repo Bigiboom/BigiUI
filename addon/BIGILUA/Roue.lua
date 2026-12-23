@@ -116,7 +116,7 @@ end
 function B.RoueRemplit()
   if not roue then return end
   if InCombatLockdown() then B.roueARefaire = true return end
-  local pris, vus, fam, ordre = {}, {}, {}, {}
+  local pris, vus, fam, ordre, doubles = {}, {}, {}, {}, {}
   -- À la manette : les écrans d'abord, puis ce que la croix ne montre pas.
   if B.manette then
     local e = B.Manette.Ecrans()
@@ -137,7 +137,7 @@ function B.RoueRemplit()
           local f = famille(s)
           if not fam[f] then fam[f] = {} ordre[#ordre + 1] = f end
           table.insert(fam[f], s)
-        end
+        else doubles[s] = true end
       end
     end
   end
@@ -152,6 +152,14 @@ function B.RoueRemplit()
     fam.Divers, garde[#garde + 1] = divers, "Divers"
     ordre = garde
   end
+  -- La fenêtre des réglages montre ce contenu et permet de le changer.
+  B.roueContenu, B.roueDoubles = {}, doubles
+  for _, f in ipairs(ordre) do
+    local l = {}
+    for _, s in ipairs(fam[f]) do if type(s) ~= "table" then l[#l + 1] = s end end
+    if #l > 0 then table.insert(B.roueContenu, { nom = f, l = l }) end
+  end
+  if B.RoueChange then B.RoueChange() end
   -- Contenu inchangé : rien n'est refait, et une roue ouverte le reste. Un simple changement de touche ne la ferme pas.
   local signe = { tostring(B.manette), B.db.manetteRoueVue }
   for _, f in ipairs(ordre) do

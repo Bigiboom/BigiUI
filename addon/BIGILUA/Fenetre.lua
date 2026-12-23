@@ -402,7 +402,129 @@ function speciales.dispositions(p)
   rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) main:SetShown(B.AMain()) end
   return 550
 end
-function speciales.touches(p)
+-- La roue, modifiable : son contenu par famille, et une zone où déposer une action. Elle ne garde aucune liste à part :
+-- elle montre ce qui est posé sur une barre sans touche. Ajouter, retirer ou ranger revient donc à changer ces cases.
+local depuis -- case d'où vient l'action tenue par la souris
+local eclaire
+local editeurs = {}
+local function estSansTouche(b, i) return not GetBindingKey(b[1] .. i) end
+local function prend(slot) if InCombatLockdown() then voile.combat() return end depuis = slot PickupAction(slot) B.FenetreMaj() end
+-- Dépose dans une case. L'action qui s'y trouvait prend la place laissée vide : les deux sont échangées.
+local function poseEn(slot)
+  if InCombatLockdown() then voile.combat() return end
+  if not GetCursorInfo() then return end
+  PlaceAction(slot)
+  if GetCursorInfo() and depuis and depuis ~= slot and not AB.HasAction(depuis) then PlaceAction(depuis) end
+  depuis = nil
+  B.FenetreMaj()
+end
+local function versRoue()
+  if InCombatLockdown() then voile.combat() return end
+  if not GetCursorInfo() then return end
+  local libre
+  -- La barre principale change avec les postures : elle ne sert pas de réserve.
+  for b = 2, #B.BARRES do for i = 1, 12 do
+    local s = B.BARRES[b][2] + i - 1
+    if not libre and not AB.HasAction(s) and estSansTouche(B.BARRES[b], i) then libre = s end
+  end end
+  if not libre then UIErrorsFrame:AddMessage("BIGILUA : aucune case libre. Retirez une action de la roue ou d'une barre.", 1, .5, .4) return end
+  PlaceAction(libre) depuis = nil
+  if B.RoueRemplit then B.RoueRemplit() end
+  if B.roueDoubles and B.roueDoubles[libre] then
+    PickupAction(libre) ClearCursor()
+    UIErrorsFrame:AddMessage("BIGILUA : cette action a déjà une touche ou se trouve déjà dans la roue.", 1, .8, .4)
+  end
+  B.FenetreMaj()
+end
+local function nomAction(slot)
+  local t, id = GetActionInfo(slot)
+  return t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(slot) or "Action"
+end
+local function commandeDe(slot) for _, b in ipairs(B.BARRES) do if slot >= b[2] and slot < b[2] + 12 then return b[1] .. slot - b[2] + 1 end end end
+local function editeurRoue(p, suite)
+  local z, icones_, noms_ = CreateFrame("Frame", nil, p), {}, {}
+  z:SetPoint("TOPLEFT") z:SetSize(LARGE, 200)
+  B.Carte(z, 8, B.GLACE[1], B.GLACE[2], B.GLACE[3], .06)
+  local rond = B.Image(z, "circle-dot-dashed", 26) rond:SetPoint("TOPLEFT", 18, -16) rond:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  local titre_ = texte(z, 21, 54, -16, "")
+  local aide = texte(z, 15, 18, -50, "", true) aide:SetWidth(LARGE - 36) aide:SetSpacing(4)
+  local change_ = bouton(z, 190, 32, "Changer la touche", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k B.RoueTouche() end) end) change_:SetPoint("TOPRIGHT", -14, -12)
+  local depot = CreateFrame("Button", nil, z) depot:SetSize(LARGE - 36, 44)
+  B.Carte(depot, 8, 1, 1, 1, .06)
+  local clair_ = depot:CreateTexture(nil, "ARTWORK") clair_:SetAllPoints() B.Arrondi(clair_, 8):SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .3) clair_:Hide()
+  local plus = B.Texte(depot, 15, "CENTER") plus:SetPoint("CENTER")
+  depot:SetScript("OnReceiveDrag", versRoue) depot:SetScript("OnClick", versRoue)
+  depot:SetScript("OnUpdate", function() local la = GetCursorInfo() and true or false if la ~= clair_.la_ then clair_.la_ = la clair_:SetShown(la) plus:SetText(la and "Déposer ici : l'action entre dans la roue" or "Pour ajouter : glisser ici un sort, un objet ou une macro") end end)
+  B.roueDepot = depot
+  local function icone(n)
+    local c = icones_[n]
+    if c then return c end
+    c = CreateFrame("Button", nil, z) c:SetSize(42, 42)
+    c.i = c:CreateTexture(nil, "ARTWORK") c.i:SetAllPoints() c.i:SetTexCoord(.07, .93, .07, .93) B.Rond(c.i)
+    c.a = B.Image(c, "anneau", nil, "OVERLAY") c.a:SetPoint("TOPLEFT", -3, 3) c.a:SetPoint("BOTTOMRIGHT", 3, -3) c.a:SetAlpha(.35)
+    c:RegisterForClicks("LeftButtonUp", "RightButtonUp") c:RegisterForDrag("LeftButton")
+    c:SetScript("OnClick", function(_, s)
+      if InCombatLockdown() then voile.combat() return end
+      if GetCursorInfo() then poseEn(c.case_)
+      elseif s == "RightButton" then PickupAction(c.case_) ClearCursor() B.FenetreMaj()
+      else local q = commandeDe(c.case_) capture("Une touche pour « " .. nomAction(c.case_) .. " »", q, function(k) lier(q, k) end) end
+    end)
+    c:SetScript("OnDragStart", function() prend(c.case_) end)
+    c:SetScript("OnReceiveDrag", function() poseEn(c.case_) end)
+    c:SetScript("OnEnter", function()
+      c.a:SetAlpha(1) eclaire = c.case_ B.RoueChange(true)
+      GameTooltip:SetOwner(c, "ANCHOR_RIGHT") GameTooltip:SetAction(c.case_)
+      GameTooltip:AddLine("Clic : lui donner une touche, il quitte la roue.", B.GLACE[1], B.GLACE[2], B.GLACE[3])
+      GameTooltip:AddLine("Glisser : changer sa place. Clic droit : le retirer.", B.GLACE[1], B.GLACE[2], B.GLACE[3]) GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() c.a:SetAlpha(.35) eclaire = nil B.RoueChange(true) GameTooltip:Hide() end)
+    icones_[n] = c
+    return c
+  end
+  local function maj()
+    local touche, contenu = nomTouche(B.db.roue), B.roueContenu
+    titre_:SetText("Dans la roue, touche " .. touche)
+    aide:SetText(not contenu and "La roue est désactivée. Elle s'active dans la page « Roue »."
+      or B.manette and "À la manette, la roue reçoit les écrans et ce que la croix ne montre pas."
+      or "Maintenir " .. touche .. " ouvre la roue sous la souris. Toute action posée sur une barre sans touche s'y trouve. Avec une touche, elle va sur la barre de sorts.")
+    local y, n = 100, 0
+    for k, g in ipairs(contenu or {}) do
+      local t = noms_[k] or B.Texte(z, 15, "LEFT") noms_[k] = t
+      t:ClearAllPoints() t:SetPoint("TOPLEFT", 18, -y - 12) t:SetWidth(108) t:SetWordWrap(false) t:SetText(g.nom) t:Show()
+      for i, s in ipairs(g.l) do
+        n = n + 1
+        local c = icone(n)
+        c.case_ = s c.i:SetTexture(AB.GetActionTexture(s))
+        c:ClearAllPoints() c:SetPoint("TOPLEFT", 132 + ((i - 1) % 14) * 50, -y - math.floor((i - 1) / 14) * 50) c:Show()
+      end
+      y = y + math.ceil(#g.l / 14) * 50 + 8
+    end
+    for i = #(contenu or {}) + 1, #noms_ do noms_[i]:Hide() end
+    for i = n + 1, #icones_ do icones_[i]:Hide() end
+    depot:SetShown(contenu ~= nil) depot:ClearAllPoints() depot:SetPoint("TOPLEFT", 18, -y - 4)
+    local h = contenu and y + 64 or y
+    z:SetHeight(h) suite(h)
+  end
+  editeurs[#editeurs + 1] = maj
+  rafraichir[#rafraichir + 1] = maj
+  maj()
+end
+function B.RoueChange(leger)
+  if not f or not f:IsShown() then return end
+  if not leger then for _, m in ipairs(editeurs) do m() end end
+  for _, c in ipairs(cellules) do c.Etat() end
+end
+function speciales.roue(p)
+  local h_
+  editeurRoue(p, function(h) h_ = h + 14 if p.Haut then p.Haut(h_) end end)
+  return h_
+end
+function speciales.touches(haut_)
+  local p, h_ = CreateFrame("Frame", nil, haut_), nil
+  p:SetSize(LARGE, 580)
+  editeurRoue(haut_, function(h) h_ = h + 24 p:SetPoint("TOPLEFT", 0, -h_ - 40) if haut_.Haut then haut_.Haut(h_ + 580) end end)
+  texte(p, 21, 0, 38, "Les barres")
+  texte(p, 15, 150, 34, "Clic : choisir une touche. Clic droit : l'enlever, l'action passe alors dans la roue.", true)
   for b, d in ipairs(B.BARRES) do
     local y = -4 - (b - 1) * 66
     texte(p, 16, 0, y - 12, NOMS[b], true)
@@ -423,28 +545,38 @@ function speciales.touches(p)
       B.Arrondi(h, 6):SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .3)
       c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
       c:RegisterForDrag("LeftButton")
-      local function pose() if not InCombatLockdown() then PlaceAction(slot) B.FenetreMaj() end end
       c:SetScript("OnClick", function(_, souris)
         if InCombatLockdown() then voile.combat() return end
-        if GetCursorInfo() then pose()
+        if GetCursorInfo() then poseEn(slot)
         elseif souris == "RightButton" then lier(commande) B.FenetreMaj()
         else capture(NOMS[b] .. ", case " .. i, commande, function(k) lier(commande, k) end) end
       end)
-      c:SetScript("OnDragStart", function() if not InCombatLockdown() then PickupAction(slot) B.FenetreMaj() end end)
-      c:SetScript("OnReceiveDrag", pose)
-      c:SetScript("OnEnter", function(s) if AB.HasAction(slot) then GameTooltip:SetOwner(s, "ANCHOR_RIGHT") GameTooltip:SetAction(slot) end end)
+      c:SetScript("OnDragStart", function() prend(slot) end)
+      c:SetScript("OnReceiveDrag", function() poseEn(slot) end)
+      c:SetScript("OnEnter", function(s) if AB.HasAction(slot) then GameTooltip:SetOwner(s, "ANCHOR_RIGHT") GameTooltip:SetAction(slot)
+        if c.roue_ then GameTooltip:AddLine("Dans la roue. Clic : lui donner une touche.", B.GLACE[1], B.GLACE[2], B.GLACE[3]) GameTooltip:Show()
+        elseif c.double_ then GameTooltip:AddLine("Déjà présent ailleurs : la roue ne le montre qu'une fois.", .74, .81, .85) GameTooltip:Show() end end end)
       c:SetScript("OnLeave", function() GameTooltip:Hide() end)
       c.slot, c.commande = slot, commande
+      c.cadre_ = B.Image(c, "circle-dot-dashed", 16, "OVERLAY") c.cadre_:SetPoint("TOPRIGHT", 5, 5) c.cadre_:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+      function c.Etat()
+        local k = GetBindingKey(commande)
+        c.roue_, c.double_ = false, not k and B.roueDoubles and B.roueDoubles[slot] or false
+        for _, g in ipairs(B.roueContenu or {}) do for _, s in ipairs(g.l) do if s == slot then c.roue_ = true end end end
+        c.k:SetText(k and court(k) or c.roue_ and "Roue" or c.double_ and "double" or "")
+        if k then c.k:SetTextColor(1, 1, 1) elseif c.roue_ then c.k:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else c.k:SetTextColor(.55, .62, .67) end
+        c.cadre_:SetShown(c.roue_) c:SetAlpha(eclaire and eclaire ~= slot and .35 or 1)
+      end
       cellules[#cellules + 1] = c
     end
   end
   rafraichir[#rafraichir + 1] = function()
     for _, c in ipairs(cellules) do
       c.i:SetTexture(AB.HasAction(c.slot) and AB.GetActionTexture(c.slot) or nil)
-      c.k:SetText(court((GetBindingKey(c.commande))))
+      c.Etat()
     end
   end
-  return 540
+  return h_ + 580
 end
 function speciales.manette(p)
   if B.PageManette then return B.PageManette(p, LARGE) end
@@ -532,6 +664,7 @@ function speciales.rapport(p)
 end
 
 -- Construction ----------------------------------------------------------------------
+local pose
 local function bati(k)
   if pages[k] then return pages[k] end
   local def
@@ -544,7 +677,8 @@ local function bati(k)
   local y = 0
   if def.speciale then
     local s = CreateFrame("Frame", nil, z.c) s:SetPoint("TOPLEFT") s:SetSize(LARGE, 10)
-    s.Haut = function(h) z.Hauteur(h + 20) end
+    -- Une page particulière suivie de réglages : ceux-ci descendent avec elle.
+    s.Haut = function(h) s:SetHeight(math.max(1, h)) if #def > 0 then p.debut = h + 8 pose(p) else z.Hauteur(h + 20) end end
     local h
     B.Garde("page " .. def.nom, function() h = speciales[def.speciale](s) end)()
     y = (h or 0) + (#def > 0 and 8 or 0)
@@ -554,7 +688,7 @@ local function bati(k)
   pages[k] = p
   return p
 end
-local function pose(p) local y = empile(p.z.c, p.def, p.debut) p.z.Hauteur(y + 20) end
+function pose(p) local y = empile(p.z.c, p.def, p.debut) p.z.Hauteur(y + 20) end
 
 local function construit()
   local G = B.GLACE
