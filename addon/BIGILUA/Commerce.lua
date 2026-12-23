@@ -116,7 +116,10 @@ B.ModuleFenetre("marchand", function()
     -- Trait entre le nom et le prix.
     r.craie = r:CreateTexture(nil, "BACKGROUND", nil, 2) r.craie:SetColorTexture(.8, .86, .86, .22) r.craie:SetHeight(1) r.craie:SetPoint("BOTTOMLEFT", 82, 5) r.craie:SetPoint("BOTTOMRIGHT", -12, 5)
     r:SetScript("OnClick", function() if r.donnee then achete(r.donnee) end end)
-    r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o) B.BulleAGauche(r, f.ardoise) if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
+    r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o)
+      -- Sous l'article présenté : la bulle ne cache ni la liste, ni le marchand.
+      GameTooltip:SetOwner(r, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("TOPLEFT", f.ardoise, "TOPLEFT", 592, -400)
+      if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
   end, function(r, o)
     r.c.Met(o.texture, o.q, o.stackCount)
     nomme(r, o.name, o.q)

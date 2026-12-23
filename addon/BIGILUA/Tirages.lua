@@ -187,6 +187,8 @@ B.modules[#B.modules + 1] = { "vols", function()
     table.sort(toutes, function(a, b) return B.Pli(a.entier) < B.Pli(b.entier) end)
     f:ClearAllPoints() f:SetPoint("TOPLEFT", w, "TOPRIGHT", 12, 0)
     filtre = "" champ:SetText("") champ:ClearFocus()
+    -- La hauteur suit le nombre de destinations, jusqu'à dix lignes.
+    f:SetHeight(132 + 44 * math.max(3, math.min(10, #toutes)))
     f:Show() trie(true)
     B.Tween(f, "m_e", 0, 1, .3, function(_, v) f:SetAlpha(v) end)
   end
