@@ -85,6 +85,34 @@ QUETES = { { title = "Les Tarides", isHeader = true, isCollapsed = false }, { ti
 SUIVIES = { [1] = 1 }
 for k, f in pairs({ GetNumQuestLogEntries = function() return #QUETES, 5 end, GetInfo = function(i) local q = {} for a, b in pairs(QUETES[i]) do q[a] = b end return q end, IsComplete = function(q) return q == 2 end, GetQuestWatchType = function(q) return SUIVIES[q] end, SetSelectedQuest = function(q) CHOISIE = q end, IsPushableQuest = function() return true end, CanAbandonQuest = function() return true end,
   GetQuestObjectives = function() return { { text = "Plume de trotteuse : 4/7", numFulfilled = 4, numRequired = 7 }, { text = "Patte de sanglier : 7/7", numFulfilled = 7, numRequired = 7, finished = true } } end, AddQuestWatch = function(q) SUIVIES[q] = 1 end, RemoveQuestWatch = function(q) SUIVIES[q] = nil end, SetAbandonQuest = function() end, AbandonQuest = function() APPELS[#APPELS + 1] = "abandon " .. CHOISIE end, }) do C_QuestLog[k] = f end
+-- Liste suivie : trois quêtes et un haut fait. AVANCEES[id] ajoute aux comptes.
+SUIVI_ORDRE, AVANCEES, VISEE, FINIES = { 1, 4, 2 }, {}, 1, { [2] = true }
+do
+  local O = { [1] = { { "Plume de trotteuse", 4, 7 }, { "Patte de sanglier", 7, 7 } }, [2] = {}, [4] = { { "Satyres du bosquet vaincus", 11, 20 }, { "Trouver l'origine de la corruption", 0, 1 } } }
+  local autre = C_QuestLog.GetQuestObjectives
+  local function rang(id) for i, q in ipairs(QUETES) do if q.questID == id then return i end end end
+  C_QuestLog.GetQuestObjectives = function(id)
+    if not O[id] or #O[id] == 0 then return autre(id) end
+    local l = {}
+    for i, o in ipairs(O[id]) do local n = math.min(o[3], o[2] + (i == 1 and AVANCEES[id] or 0)) l[i] = { text = o[3] > 1 and o[1] .. "\194\160: " .. n .. "/" .. o[3] or o[1], numFulfilled = n, numRequired = o[3], finished = n >= o[3], type = "monster" } end
+    return l
+  end
+  C_QuestLog.IsComplete = function(q) return FINIES[q] or false end
+  C_QuestLog.GetNumQuestWatches = function() return #SUIVI_ORDRE end
+  C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return SUIVI_ORDRE[i] end
+  C_QuestLog.GetLogIndexForQuestID = rang
+  C_QuestLog.GetDistanceSqToQuest = function(id) return (id * 137) ^ 2, true end
+  C_QuestLog.GetTitleForQuestID = function(id) return QUETES[rang(id) or 2].title end
+  C_QuestLog.IsFailed = function() return false end C_QuestLog.GetRequiredMoney = function() return 0 end
+  C_SuperTrack = C_SuperTrack or {} C_SuperTrack.GetSuperTrackedQuestID = function() return VISEE end C_SuperTrack.SetSuperTrackedQuestID = function(id) VISEE, SUIVI = id, id end
+  function GetQuestLogCompletionText() return "Rapporter le totem à Tharlidun, au camp de Mojache." end
+  function GetQuestLogSpecialItemInfo(i) if QUETES[i].questID == 4 then return "|cffffffff|Hitem:5462:0|h[Bourse]|h|r", 12, 3, false end end
+  function GetQuestLogSpecialItemCooldown() return 0, 0, 1 end
+  local function texte(s) return { GetText = function() return s end } end
+  ObjectiveTrackerFrame.modules = { { headerText = "Quêtes", hasContents = true, MatchesTag = function() return true end, usedBlocks = {} },
+    { headerText = "Hauts faits", hasContents = true, MatchesTag = function() return false end, OnBlockHeaderClick = function() APPELS[#APPELS + 1] = "haut fait" end,
+      usedBlocks = { m = { [9] = { HeaderText = texte("Explorer Orneval"), GetTop = function() return 5 end, usedLines = { { Text = texte("12/16 Lieux découverts") } } } } } } }
+end
 function GetQuestLogQuestText() return "Les plumes de trotteuse servent aux coiffes de nos guerriers. Les plus belles viennent des plaines, au sud du camp. Prends aussi des pattes de sanglier : le repas de ce soir en dépend, et les jeunes ont faim après une journée de chasse.", "Rapporter 7 plumes de trotteuse et 7 pattes de sanglier à Grull Corne-de-faucon au camp de Narache." end
 function GetNumQuestLogChoices() return 2 end function GetNumQuestLogRewards() return 1 end function GetQuestLogChoiceInfo(i) return "Bottes", i * 4, 1, 2 end function GetQuestLogRewardInfo() return "Potion", 31, 5, 1 end function GetQuestLogRewardXP() return 1250 end function GetQuestLogRewardMoney() return 45000 end function QuestLogPushQuest() end
 -- Marchand

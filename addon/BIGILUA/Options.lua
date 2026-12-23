@@ -49,7 +49,7 @@ function B.Catalogue()
   page("Départ", "disposition", "Disposition", "layout-dashboard", "La place de chaque élément à l'écran.", { speciale = "dispositions",
     titre("Placer à la main"), deplacer,
     titre("Taille des ensembles"),
-    taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"),
+    taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"), taille("tailleSuivi", "Liste des objectifs"),
     taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc") })
   page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu. Celles des classes et des raretés restent fixes.", {
     titre("Vie et ressources"),
@@ -121,7 +121,9 @@ function B.Catalogue()
   page("Monde", "quetes", "Quêtes", "scroll-text", "La barre de dialogue et la liste des objectifs.", {
     module("quêtes", "Barre de dialogue", "Désactivé : les fenêtres de quête du jeu reviennent."), taille("tailleQuetes", "Taille de la barre"),
     titre("Liste des objectifs"),
-    module("suivi de quêtes", "Liste épurée"), opacite("suivi"), curseur("suiviCombat", "Opacité pendant le combat", nil, 0, 1, .05, "%", true) })
+    module("suivi de quêtes", "Utiliser cette liste", "Désactivé : la liste du jeu revient."), presence("suivi"), opacite("suivi"), curseur("suiviCombat", "Opacité pendant le combat", "La souris sur la liste la ramène entière.", 0, 1, .05, "%", true), taille("tailleSuivi", "Taille"),
+    curseur("suiviLarge", "Largeur", nil, 220, 440, 10, "px"), curseur("suiviMax", "Quêtes affichées", "Les autres défilent à la molette.", 1, 15, 1, nil, true),
+    choix("suiviTri", "Ordre", nil, { { "ordre", "Celui du jeu" }, { "proche", "La plus proche" } }, true), case("suiviMasque", "Objectifs remplis masqués", nil, true), case("suiviDistance", "Distance", nil, true), case("suiviNiveau", "Niveau", nil, true) })
   page("Monde", "moments", "Annonces", "megaphone", "Les grands titres et les messages du jeu.", {
     module("moments", "Grands titres"), case("momentLieu", "Nouvelle zone"), case("momentNiveau", "Niveau gagné", nil, true), case("momentQuete", "Quête terminée", nil, true),
     titre("Messages d'erreur"),
@@ -159,8 +161,8 @@ B.DISPOSITIONS = {
   { cle = "centre", nom = "Centre", texte = "Joueur et cible de chaque côté du personnage.", places = {}, echelles = {} },
   { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } }, echelles = {} },
   { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -132, 172 }, cible = { 132, 172 }, incantation = { 0, -24 } }, echelles = {} },
-  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -40 }, cible = { 0, -40 }, incantation = { 0, -40 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, degats = .85, postures = .85 } },
-  { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit.", places = { groupe = { 336, -196 } }, echelles = { groupe = 1.15 } },
+  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, degats = .85, postures = .85 } },
+  { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
 function B.PoseDisposition(d)
   if InCombatLockdown() then return end

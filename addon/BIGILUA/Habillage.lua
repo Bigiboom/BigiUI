@@ -1,5 +1,5 @@
 local _, B = ...
--- Habillage des éléments Blizzard conservés : police, infobulles, bulles, discussion, suivi de quêtes, fenêtres.
+-- Habillage des éléments Blizzard conservés : police, infobulles, bulles, discussion, fenêtres.
 -- Règle : on n'écrit rien dans les tables de Blizzard et on ne déplace rien. On efface ses décors et on pose nos aplats.
 local FOND = { .03, .045, .065 }
 local fait = setmetatable({}, { __mode = "k" })
@@ -81,31 +81,6 @@ module("discussion", function()
     o = B.Vers(o, (not B.db.discussionBoutons or ChatFrame1:IsMouseOver(40, -30, -40, 20)) and 1 or 0, dt, 9)
     for _, n in ipairs(CHAT_FRAMES) do local b = _G[n .. "ButtonFrame"] if b then b:SetAlpha(o) end end
     for _, n in ipairs({ "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton" }) do if _G[n] then _G[n]:SetAlpha(o) end end
-  end))
-end)
-
-module("suivi de quêtes", function()
-  local s = ObjectiveTrackerFrame
-  if not s then return end
-  local function net(f)
-    local h = f.Header
-    if h and h.Background and not fait[h] then
-      fait[h] = true
-      efface(h.Background)
-      local l = h:CreateTexture(nil, "ARTWORK")
-      l:SetColorTexture(B.GLACE[1], B.GLACE[2], B.GLACE[3], .35)
-      l:SetHeight(1)
-      l:SetPoint("BOTTOMLEFT", 0, 2)
-      l:SetPoint("BOTTOMRIGHT", 0, 2)
-      if h.Text then h.Text:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
-    end
-    if f.NineSlice then efface(f.NineSlice) end
-  end
-  local o = 1
-  C_Timer.NewTicker(1, B.Garde("suivi de quêtes", function() net(s) for _, m in ipairs({ s:GetChildren() }) do net(m) end end))
-  CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("suivi en combat", function(_, dt)
-    o = B.Vers(o, InCombatLockdown() and not s:IsMouseOver(20, -20, -20, 20) and B.db.suiviCombat or 1, dt, 5)
-    s:SetAlpha(o * B.Opacite("suivi"))
   end))
 end)
 
