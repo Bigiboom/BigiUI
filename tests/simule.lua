@@ -227,12 +227,13 @@ function SetBinding(k, c) if COMBAT then error("touches en combat") end for n, x
 
 -- Conteneur de buffs du jeu : pose de faux effets avec le vrai habillage de l'addon.
 for k in ("SetIcon SetDurationCooldown SetApplicationCount SetDurationText SetTooltipAnchorPoint SetCancelAuraButtons SetFlowLayoutAnchorPoint SetFlowLayoutAxis SetFlowLayoutMaximumLineSize SetItemEnchantmentLayout SetUnit SetEnabled UpdateAllAuras SetFormatter SetRounding SetDesiredUnitCount SetStripIntervalWhitespace SetDefaultAbbreviation SetMillisecondsThreshold"):gmatch("%S+") do M[k] = function() end end
+function M:SetFlowLayoutMaximumLineSize(n) self.large_ = n end
 function M:SetFlowLayoutGrowthDirection(_, y) self.sens = y self.px, self.py = 0, 0 end
 function M:AddAuraGroup(cle, filtre, o)
   assert(type(o.layout.elementWidth) == "number" and o.maxFrameCount and o.sortMethod and o.sortDirection)
   for i = 1, math.min(o.maxFrameCount, filtre == "HELPFUL" and 14 or filtre:find("RAID") and 1 or 3) do
     local b = nouveau("Button", nil, self) o.initializeFrame(b) verrouille(b)
-    if self.px + b.w > 260 then self.px, self.py = 0, self.py + b.h + 6 end
+    if self.px + b.w > (self.large_ or 260) then self.px, self.py = 0, self.py + b.h + 8 end
     local p = self.sens > 0 and "BOTTOMLEFT" or "TOPLEFT"
     b:SetPoint(p, self, p, self.px, self.py * self.sens) self.px = self.px + b.w + 3
     for _, t in ipairs(b.enfants) do if t.genre == "Texture" and not t.aplat and not t.texture then t.texture = i * 3 + #filtre end end

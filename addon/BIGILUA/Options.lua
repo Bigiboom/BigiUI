@@ -186,9 +186,9 @@ end
 B.DISPOSITIONS = {
   { cle = "centre", nom = "Centre", texte = "Joueur et cible de chaque côté du personnage.", places = {}, echelles = {} },
   { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 }, raid = { 0, -40 } }, echelles = {} },
-  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 } }, echelles = {} },
+  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -36, 172 }, cible = { 36, 172 }, incantation = { 0, -24 }, focus = { 0, 172 }, annexes = { 0, 172 } }, echelles = {} },
   { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -12 }, cible = { 0, -12 }, incantation = { 0, -12 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, raid = .85, degats = .85, postures = .85 } },
-  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 138 }, groupe = { 380, -130 } }, echelles = {} },
+  { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 160 }, groupe = { 380, -108 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
 local function copie(t, seules) local c = {} for k, v in pairs(t or {}) do if not seules or k:find("^fen_") then c[k] = { v[1], v[2] } end end return c end

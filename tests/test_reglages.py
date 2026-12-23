@@ -63,6 +63,27 @@ for _, demi in ipairs({ 'actuel', 672 }) do for _, W in ipairs({ 1920, 1728 }) d
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 4 and dy > 4 then out[#out + 1] = d.cle .. ' ' .. W .. ' lames=' .. math.floor(D) .. ' : ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
 end end end
 UIParent.GetWidth, NS.demiLames = w0, d0 NS.PoseDisposition(NS.DISPOSITIONS[1]) return #out == 0 or table.concat(out, ' | ')"""))
+    # Effets, totems, focus, familier et incantation : positions lues dans l'addon, 16 effets négatifs sur le joueur, 8 à soi et 12 aux autres sur la cible.
+    ok("effets, totems, focus et familier ne se couvrent pas", rt.execute(r"""
+local P = {} for _, p in ipairs(NS.poignees) do P[p.place] = p end
+local TD, out, w8 = NS.db.cadreTailleDebuffs, {}, 0
+for _, a in ipairs(BIGILUACible and BIGILUACible.auras or {}) do w8 = math.max(w8, a.large_ or 0) end
+for _, f in ipairs(CADRES) do if f.large_ then w8 = math.max(w8, f.large_) end end
+for _, d in ipairs(NS.DISPOSITIONS) do
+  local R = {}
+  local function pose(n, de, x1, x2, y1, y2) local s, v = d.echelles[de] or 1, d.places[de] or { 0, 0 } R[#R + 1] = { n, x1 * s + v[1], x2 * s + v[1], y1 * s + v[2], y2 * s + v[2], de } end
+  local j, c, a, f, m, i = P.joueur, P.cible, P.annexes, P.focus, P.familier, P.incantation
+  local L, H, Y = j.l, j.h, j.y + j.h
+  pose('joueur', 'joueur', j.x - L, j.x, j.y, Y) pose('cible', 'cible', c.x, c.x + L, c.y, Y)
+  local parL = math.floor((L + 4) / (TD + 4))
+  pose('négatifs', 'joueur', j.x - L, j.x - L + parL * (TD + 4), Y + 8, Y + 8 + math.ceil(math.min(16, 2 * parL) / parL) * (TD + 8) - 8)
+  local parC = math.floor((w8 + 4) / (TD + 4)) local rangs = math.ceil(8 / parC)
+  pose('à soi', 'cible', c.x, c.x + parC * (TD + 4), Y + 8, Y + 8 + rangs * (TD + 8) - 8)
+  local t8 = math.floor(TD * .8) pose('aux autres', 'cible', c.x, c.x + L, Y + 16 + TD, Y + 16 + TD + t8)
+  pose('totems', 'annexes', a.x - a.l, a.x, a.y - 14, a.y + a.h) pose('focus', 'focus', f.x, f.x + f.l, f.y, f.y + f.h) pose('familier', 'familier', m.x - m.l, m.x, m.y, m.y + m.h) pose('incantation', 'incantation', -140, 140, i.y, i.y + 40)
+  for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 2 and dy > 2 then out[#out + 1] = d.cle .. ' ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
+end
+return #out == 0 or table.concat(out, ' | ')"""))
     ok("compteur au-dessus de la cible, cadres agrandis ou élargis", rt.execute("local f for _, p in ipairs(NS.poignees) do if p.place == 'degats' then f = p.sur end end local w, r = UIParent.GetWidth, nil for _, W in ipairs({ 1920, 1728 }) do for _, c in ipairs({ { 1, 330 }, { 1.2, 330 }, { 1, 460 }, { 1.2, 460 } }) do UIParent.GetWidth = function() return W end NS.db.tailleCadres, NS.db.cadreLarge = c[1], c[2] NS.CaleCompteur() local y, h = f.points[1][5], f:GetHeight() if (252 + c[2]) * c[1] > W / 2 - 328 and y < 332 * c[1] and y + h > 154 * c[1] then r = W .. ' ' .. c[1] .. ' ' .. c[2] .. ' ' .. y .. ' ' .. h end end end UIParent.GetWidth = w NS.db.tailleCadres, NS.db.cadreLarge = 1, 330 NS.CaleCompteur() return r or true"))
     ok("élément à 120 % : son décalage reste celui de la souris", rt.execute("NS.db.places.degats, NS.db.tailleCompteur = { 60, 24 }, 1.2 NS.Echelles() local p, s = BIGILUADegats.points[1], BIGILUADegats:GetScale() NS.db.places.degats, NS.db.tailleCompteur = nil, 1 NS.Echelles() return math.abs(p[4] * 1.2 - 60) < .01 and math.abs(p[5] * 1.2 - 24) < .01 or p[4] .. ' ' .. p[5]"))
     ok("une disposition garde la place des fenêtres", rt.execute("local p = NS.profil p.places = { fen_sacs = { 10, 20 } } NS.PoseDisposition(NS.DISPOSITIONS[2]) local v = p.places.fen_sacs and p.places.fen_sacs[1] == 10 and not next(p.placesMain or {}) NS.PoseDisposition(NS.DISPOSITIONS[1]) p.places.fen_sacs = nil return v"))

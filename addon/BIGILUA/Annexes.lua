@@ -2,7 +2,9 @@ local _, B = ...
 -- Éléments rattachés aux cadres Blizzard remplacés : sortie de vol ou de véhicule, totems, enchantements d'arme temporaires, humeur du familier.
 B.modules[#B.modules + 1] = { "annexes", function()
   local r = B.Racine("BIGILUAAnnexes", "tailleCadres", "annexes")
-  B.Poignee("annexes", "Totems et enchantements d'arme", r, "BOTTOMRIGHT", -430, 356, 6 * 42, 38)
+  -- Au-dessus de deux rangées d'effets négatifs du joueur, durée comprise.
+  local Y = 294 + B.db.cadreVieHaut + 3 * (B.db.cadreTailleDebuffs + 8)
+  B.Poignee("annexes", "Totems et enchantements d'arme", r, "BOTTOMRIGHT", -430, Y, 6 * 42, 38)
   local cases = {}
   local function case(k)
     local c = cases[k]
@@ -20,7 +22,7 @@ B.modules[#B.modules + 1] = { "annexes", function()
     return c
   end
   -- Quatre totems, puis la main droite et la main gauche. Chacun garde sa case tant qu'il est actif.
-  local function pose() local x = 0 for k = 6, 1, -1 do local c = cases[k] if c and c:IsShown() then c:ClearAllPoints() c:SetPoint("BOTTOMRIGHT", r, "BOTTOM", -430 - x, 356) x = x + 42 end end end
+  local function pose() local x = 0 for k = 6, 1, -1 do local c = cases[k] if c and c:IsShown() then c:ClearAllPoints() c:SetPoint("BOTTOMRIGHT", r, "BOTTOM", -430 - x, Y) x = x + 42 end end end
   local function totems()
     for i = 1, 4 do
       local a, _, debut, duree, image = GetTotemInfo(i)

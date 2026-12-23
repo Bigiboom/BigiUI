@@ -437,7 +437,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   B.Garde("buffs de la cible", function()
     -- Effets du joueur en premier et en grand, ceux des autres ensuite.
     if B.db.cadreDebuffs then 
-      auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = TD, max = 8 } })
+      auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = TD, max = 8 } }, false, { "BOTTOMLEFT", "TOPLEFT", 0, 8, math.max(L, 8 * TD + 28) })
       -- Ceux des autres joueurs forment une seconde rangée, montrée au survol : seuls les siens servent à décider.
       if B.db.cadreAutres ~= "jamais" then
         autres = CreateFrame("Frame", nil, lui) autres:SetAllPoints(lui) autres.auras = lui.auras autres:SetAlpha(B.db.cadreAutres == "toujours" and 1 or 0)
