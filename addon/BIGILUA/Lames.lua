@@ -162,7 +162,14 @@ local function lame(i)
   local c = CreateFrame("Button", "BIGILUALame" .. i, tete, "SecureActionButtonTemplate")
   c:RegisterForClicks("AnyDown", "AnyUp")
   c:SetAttribute("type", "action")
-  c:SetAttribute("_childupdate-page", [[ local b = self:GetAttribute("base") if b and b <= 12 then self:SetAttribute("action", (tonumber(message) - 1) * 12 + b) end ]])
+  c:SetAttribute("useOnKeyDown", false) -- au relâchement, comme les barres du jeu : sinon un sort qu'on retire en glissant part d'abord
+  c:SetAttribute("_childupdate-page", [[
+    local n, b = (tonumber(message) - 1) * 12, self:GetAttribute("base")
+    if b and b <= 12 then self:SetAttribute("action", n + b) end
+    b = self:GetAttribute("base-shift") if b and b <= 12 then self:SetAttribute("shift-action1", n + b) end
+    b = self:GetAttribute("base-ctrl") if b and b <= 12 then self:SetAttribute("ctrl-action1", n + b) end
+    b = self:GetAttribute("base-alt") if b and b <= 12 then self:SetAttribute("alt-action1", n + b) end
+  ]])
   c:SetScript("PostClick", function(_, _, down) if down then l.eclat = GetTime() end end)
   c:SetScript("OnEnter", function(s)
     if l.vide or not l.slot then return end
@@ -174,13 +181,17 @@ local function lame(i)
   -- Sort, objet ou macro déposé sur la lame ; retrait en glissant, avec la touche de déplacement du jeu si les barres sont verrouillées.
   c:RegisterForDrag("LeftButton")
   c:SetScript("OnReceiveDrag", function() if l.slot and not InCombatLockdown() then PlaceAction(reel(l.slot)) end end)
-  c:SetScript("OnDragStart", function() if l.slot and not l.vide and not InCombatLockdown() and (not C_CVar.GetCVarBool("lockActionBars") or IsModifiedClick("PICKUPACTION")) then PickupAction(reel(l.slot)) end end)
+  c:SetScript("OnDragStart", function()
+    if InCombatLockdown() or C_CVar.GetCVarBool("lockActionBars") and not IsModifiedClick("PICKUPACTION") then return end
+    -- La touche de déplacement peut aussi changer de page : sans sort sur cette page, celui de la page de base est pris. Autre touche : rien, la lame est invisible.
+    local s = l.slot and not l.vide and l.slot or IsModifiedClick("PICKUPACTION") and c:GetAttribute("base")
+    if s and AB.HasAction(reel(s)) then PickupAction(reel(s)) end
+  end)
   l.clic = c
   return l
 end
 
 local function rempli(slot)
-  if grille then return true end
   if AB.HasAction(slot) then return true end
   if slot <= 12 then for p = 7, 10 do if AB.HasAction((p - 1) * 12 + slot) then return true end end end
 end
@@ -214,10 +225,15 @@ local function construit()
   end
   nb = math.max(nb, fin.SHIFT, fin.CTRL, fin.ALT)
   -- Une place vide sur toutes les pages disparaît : pas de trou dans la rangée.
-  local n = 0
+  -- Pendant un déplacement, les places vides s'ajoutent, sans jamais prendre celle d'un sort.
+  local n, pleins, libres = 0, {}, 24
   for i = 1, nb do
-    local plein = false
-    for _, p in pairs(pages) do if p[i] and rempli(p[i].slot) then plein = true end end
+    for _, p in pairs(pages) do if p[i] and rempli(p[i].slot) then pleins[i] = true end end
+    if pleins[i] then libres = libres - 1 end
+  end
+  for i = 1, nb do
+    local plein = pleins[i]
+    if not plein and grille and libres > 0 then plein, libres = true, libres - 1 end
     if plein and n < 24 then
       n = n + 1
       if n ~= i then for _, p in pairs(pages) do p[n], p[i] = p[i], nil end end
@@ -249,7 +265,8 @@ local function construit()
     for _, m in ipairs(MODS) do
       local p, x = pages[m][i], m:lower()
       c:SetAttribute(x .. "-type1", p and "action" or next(pages[m]) and "" or nil)
-      c:SetAttribute(x .. "-action1", p and p.slot or nil)
+      c:SetAttribute("base-" .. x, p and p.slot or nil)
+      c:SetAttribute(x .. "-action1", p and reel(p.slot) or nil)
     end
   end
   B.pages = pages
@@ -277,7 +294,13 @@ local function dessine(_, dt)
   -- Après un Alt+Tab, le jeu oublie de dire que la touche est relâchée : on regarde nous-mêmes.
   local m = modificateur()
   if m ~= page and (m == "" or pages[m] and next(pages[m])) then changePage(m) end
-  local tenu = TENU[GetCursorInfo() or ""] or false
+  local genre = GetCursorInfo() or ""
+  local tenu = TENU[genre] or false
+  -- Sort pris dans le grimoire : les lames passent devant la fenêtre. Un objet, lui, vise d'abord les sacs.
+  local plan = tenu and genre ~= "item" and "TOOLTIP" or "MEDIUM"
+  if combat then plan = "MEDIUM" end -- dessin et zones de clic restent au même plan
+  if vue.plan ~= plan then vue.plan = plan vue:SetFrameStrata(plan) end
+  if sec.plan ~= plan and not combat then sec.plan = plan sec:SetFrameStrata(plan) end
   local demi = coeur * (LARGE + ECART) / 2
   local pres = mx > -demi - 50 and mx < (page == "" and coeur or nb) * (LARGE + ECART) - demi + 50 and my < BAS + 90
   -- Cible attaquable, combat tout juste fini ou touche pressée : les lames restent là, elles servent encore.
@@ -316,13 +339,14 @@ local function dessine(_, dt)
     l:SetSize(l.l, math.max(.1, (HAUT + math.max(14 * l.z, 5 * l.e)) * o))
     l:ClearAllPoints()
     l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
-    l:SetAlpha(l.vide and not grille and 0 or o * op)
+    local rien = not l.slot or l.vide and not grille
+    l:SetAlpha(rien and 0 or o * op)
     l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
     l.lueur:SetAlpha(math.max(B.db.lameEclat and l.e * .38 or 0, l.proc and .24 + .14 * math.sin(t * 5) or 0))
     l.jet:SetAlpha(math.max(B.db.lameEclat and l.e or 0, l.proc and .8 or 0) * .7) l.jet:SetSize(80, 150)
     l.touche:ClearAllPoints()
     l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
-    l.touche:SetAlpha((l.vide and not grille or not B.db.lameTouches) and 0 or o * .9 * op)
+    l.touche:SetAlpha((rien or not B.db.lameTouches) and 0 or o * .9 * op)
     x = x + l.l + ECART
   end
   local w = 190 + (math.max(total, 300) - 190) * ouvert
@@ -398,6 +422,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       tout()
       vie()
       if n == "ACTIONBAR_SLOT_CHANGED" then if InCombatLockdown() then B.aRefaire = true elseif B.enCours then encore = true else refais() end end
+      if n == "PLAYER_REGEN_DISABLED" and not InCombatLockdown() then sec.plan = "MEDIUM" sec:SetFrameStrata("MEDIUM") end -- dernier instant permis : les zones de clic ne restent pas devant les fenêtres
       if n == "PLAYER_REGEN_DISABLED" then B.Note("vie en combat", issecretvalue(UnitHealth("player")) and "secrète, affichée quand même" or "lisible") end
     end
   end))

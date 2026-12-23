@@ -606,7 +606,7 @@ function speciales.profils(p)
         r = CreateFrame("Button", nil, zone) r:SetSize(LARGE, 46) r:SetPoint("TOPLEFT", 0, -(i - 1) * 50)
         r.fond = B.Lamelle(r, .7, .82, .9, .08) B.Survol(r, 8, .1)
         r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("LEFT", 18, 0) r.s = B.Texte(r, 14, "LEFT") r.s:SetPoint("LEFT", 260, 0) r.s:SetTextColor(.7, .78, .83)
-        r.x = bouton(r, 110, 30, "Supprimer", function() if r.sur then B.SupprimeProfil(r.profil) r.sur = nil else r.sur = true end change() end) r.x:SetPoint("RIGHT", -10, 0)
+        r.x = bouton(r, 110, 30, "Supprimer", function() if not r.sur then r.sur = true B.Arme() elseif B.Double() then return else B.SupprimeProfil(r.profil) r.sur = nil end change() end) r.x:SetPoint("RIGHT", -10, 0)
         r:SetScript("OnClick", function() B.ChoisitProfil(r.profil) change() end)
         rangs[i] = r
       end
@@ -749,7 +749,8 @@ local function construit()
   f.voir:SetScript("OnMouseUp", fin) f.voir:HookScript("OnHide", fin)
   f.voir:HookScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_BOTTOM") GameTooltip:SetText("Maintenir pour voir l'interface", 1, 1, 1) GameTooltip:Show() end) f.voir:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.origine = bouton(f, 170, 30, "Valeurs d'origine", function()
-    if not f.origine.sur then f.origine.sur = true f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
+    if not f.origine.sur then f.origine.sur = true B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
+    if B.Double() then return end
     f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine")
     for _, o in ipairs(pages[courante].def) do if o.cle and o.t ~= "titre" and o.t ~= "action" and o.t ~= "touche" then B.EcritOption(o, B.DepartOption(o)) end end
     if courante == "themes" then B.db.theme = B.DEFAUTS.theme end

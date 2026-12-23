@@ -206,15 +206,22 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   local function range()
     aRanger = InCombatLockdown()
     if aRanger or not IsInRaid() then return end
-    local n = {}
+    local n, seuls = {}, {}
+    local function pose(i, a)
+      local b = n[a] or 0
+      n[a], a = b + 1, a - 1
+      if lignes then a, b = b, a end
+      d.l[i]:ClearAllPoints() d.l[i]:SetPoint("TOPLEFT", a * pl, -b * ph)
+    end
     for i = 1, 40 do
       local _, _, a = GetRaidRosterInfo(i)
-      if a then
-        local b = n[a] or 0
-        n[a], a = b + 1, a - 1
-        if lignes then a, b = b, a end
-        d.l[i]:ClearAllPoints() d.l[i]:SetPoint("TOPLEFT", a * pl, -b * ph)
-      end
+      if a then pose(i, a) else seuls[#seuls + 1] = i end
+    end
+    -- Cadres sans joueur : dans les places libres. Un joueur arrivé en combat n'en recouvre jamais un autre.
+    local a = 1
+    for _, i in ipairs(seuls) do
+      while a < 8 and (n[a] or 0) >= 5 do a = a + 1 end
+      pose(i, a)
     end
   end
   for _, c in ipairs(d.l) do B.Garde("effets privés du raid", function() B.EffetsPrives(c, c.u, 1, 22, "CENTER", "CENTER", 0, 0, 1) end)() end

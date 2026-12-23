@@ -187,7 +187,9 @@ B.ModuleFenetre("butin", function()
     r:SetScript("OnClick", function() local d = r.donnee if d and not HandleModifiedItemClick(GetLootSlotLink(d.i)) then dernier = GetTime() B.Vol(d.texture, r.c)
       -- Maître du butin : le menu du jeu lit l'objet choisi sur sa propre fenêtre.
       if LootFrame then LootFrame.selectedLootFrame, LootFrame.selectedSlot, LootFrame.selectedItemLink, LootFrame.selectedQuality, LootFrame.selectedItemName, LootFrame.selectedTexture = r, d.i, GetLootSlotLink(d.i), d.q, d.nom, d.texture end
-      LootSlot(d.i) end end)
+      -- Un autre objet choisi : l'attribution en cours se ferme, sinon elle donnerait celui-ci sous le nom du précédent.
+      if MasterLooterFrame then MasterLooterFrame:Hide() end
+      StaticPopup_Hide("CONFIRM_LOOT_DISTRIBUTION") LootSlot(d.i) end end)
     r:HookScript("OnEnter", function() if r.donnee and GetLootSlotLink(r.donnee.i) then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetLootItem(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, d)
     r.c.Met(d.texture, d.q, d.nb) nomme(r, d.nom, d.q)
@@ -196,11 +198,14 @@ B.ModuleFenetre("butin", function()
   end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT", 0, -56)
   B.Fantome(LootFrame)
+  -- Attribution par le maître du butin : fenêtre du jeu, enfant de celle qui vient d'être cachée.
+  local attribue = MasterLooterFrame
+  if attribue then attribue:SetParent(UIParent) attribue:SetFrameStrata("DIALOG") end
   local e, ouvert = CreateFrame("Frame"), false
   e:RegisterEvent("LOOT_OPENED") e:RegisterEvent("LOOT_CLOSED")
   e:SetScript("OnEvent", B.Garde("butin", function(_, n, auto)
     ouvert = n == "LOOT_OPENED"
-    if not ouvert then f.temoin:Hide()
+    if not ouvert then f.temoin:Hide() if attribue then attribue:Hide() end
     elseif auto then
       -- Ramassage automatique : pas de fenêtre, les objets filent du centre de l'écran vers le sac. Elle ne s'ouvre que s'il reste quelque chose.
       for k, d in ipairs(contenu()) do if k <= 6 then B.Vol(d.texture, nil, (k - 1) * .09) end end

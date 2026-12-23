@@ -92,7 +92,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.1. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
+Version 1.0.2. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 
@@ -109,6 +109,7 @@ python tests/test_reglages.py                # tests des réglages, thèmes et p
 python tests/test_manette.py                 # tests du mode manette
 python tests/test_bigitools.py               # tests du raccord avec BigiTools
 python tests/test_abime.py                   # reprise de réglages anciens ou abîmés
+python tests/test_situations.py              # raid en combat, sorts glissés, postures, double clic, écran étroit
 ```
 
 Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. La documentation de l'API (`BIGILUA_DOC`) et les icônes du jeu (`maquettes/icones`) appartiennent à Blizzard et ne sont pas distribuées avec le projet.

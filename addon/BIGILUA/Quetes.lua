@@ -191,7 +191,7 @@ local function offre()
   if auto then boutons("D'accord", function() AcknowledgeAutoAcceptQuest() f:Hide() end)
   elseif QuestFlagsPVP() then
     -- Accepter cette quête active le JcJ : on demande une seconde fois, dans le bouton.
-    boutons("Accepter (JcJ)", function() boutons("Oui, activer le JcJ", AcceptQuest, "Refuser", true) end, "Refuser")
+    boutons("Accepter (JcJ)", function() B.Arme() boutons("Oui, activer le JcJ", function() if not B.Double() then AcceptQuest() end end, "Refuser", true) end, "Refuser")
   else boutons("Accepter", AcceptQuest, "Refuser") end
 end
 local function encours()
@@ -216,8 +216,8 @@ local function rendre()
   pose(GetTitleText(), niveauQuete(), "Terminée. " .. net(recit), .65, .95, .7)
   recompenses()
   if n > 1 and choix == 0 then boutons("Choisissez un objet", nil, "Plus tard")
-  elseif cout > 0 and not paye then boutons("Terminer", function() paye = true f.maj() end, "Plus tard")
-  else boutons(cout > 0 and "Payer " .. argent(cout) or "Terminer", function() GetQuestReward(choix) end, "Plus tard", cout > 0) end
+  elseif cout > 0 and not paye then boutons("Terminer", function() paye = true B.Arme() f.maj() end, "Plus tard")
+  else boutons(cout > 0 and "Payer " .. argent(cout) or "Terminer", function() if cout > 0 and B.Double() then return end GetQuestReward(choix) end, "Plus tard", cout > 0) end
 end
 
 local function liste(titre, texte, l)

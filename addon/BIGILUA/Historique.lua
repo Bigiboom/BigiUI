@@ -112,7 +112,8 @@ B.ModuleFenetre("historique", function()
   local ecrire = B.Bouton(f.fiche, 110, 32, "Écrire", function() if choisie then M.Ouvre(choisie, true) end end, true) ecrire:SetPoint("TOPRIGHT", -8, -2)
   local oublie oublie = B.Bouton(f.fiche, 110, 32, "Supprimer", function()
     if not choisie then return end
-    if f.sur ~= choisie then f.sur = choisie oublie.t:SetText("Confirmer") C_Timer.After(3, function() f.sur = nil oublie.t:SetText("Supprimer") end) return end
+    if f.sur ~= choisie then f.sur = choisie B.Arme() oublie.t:SetText("Confirmer") C_Timer.After(3, function() f.sur = nil oublie.t:SetText("Supprimer") end) return end
+    if B.Double() then return end
     f.sur = nil oublie.t:SetText("Supprimer") M.Oublie(choisie) choisie = nil liste(true) fil()
   end) f.oublie_ = oublie oublie:SetPoint("RIGHT", ecrire, "LEFT", -10, 0)
   f.zone = B.Zone(f.fiche, 630, 480) f.zone:SetPoint("TOPLEFT", 0, -72)

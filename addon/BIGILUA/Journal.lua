@@ -88,7 +88,7 @@ B.ModuleFenetre("journal", function()
     f.zone.Hauteur(y + (f.recit:GetStringHeight() or 100) + 20)
     f.suivre.t:SetText(q.suivie and "Ne plus suivre" or "Suivre")
     f.partager.eteint = not (C_QuestLog.IsPushableQuest(q.questID) and IsInGroup()) f.partager.Peint()
-    f.lacher.t:SetText(sur and sur == choisie and (perdus and "Objets détruits : confirmer" or "Oui, abandonner") or "Abandonner")
+    f.lacher.t:SetText(sur and sur == choisie and (perdus and "Oui, objets détruits" or "Oui, abandonner") or "Abandonner")
     f.lacher.eteint = not C_QuestLog.CanAbandonQuest(q.questID) f.lacher.Peint()
   end
   local courante, montree

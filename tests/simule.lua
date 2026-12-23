@@ -220,7 +220,7 @@ C_UI = { Reload = function() RECHARGE = true end }
 UISpecialFrames, BINDING_NAME_MOVEFORWARD = {}, "Avancer"
 function UnitXP() return XP end function UnitXPMax() return 100000 end function UnitLevel(u) return u == "player" and NIVEAU or 57 end function GetMaxLevelForPlayerExpansion() return 60 end
 function BreakUpLargeNumbers(n) return tostring(n) end function GetBindingText(k) return k end function GetCurrentBindingSet() return 1 end function SaveBindings() ENREGISTRE = true end
-function GetCursorInfo() return CURSEUR end function ClearCursor() CURSEUR = nil end
+function GetCursorInfo() if type(CURSEUR) == 'table' then return unpack(CURSEUR) end return CURSEUR end function ClearCursor() CURSEUR = nil end
 function PickupAction(s) CURSEUR = ACTIONS[s] ACTIONS[s] = nil end function PlaceAction(s) ACTIONS[s], CURSEUR = CURSEUR, ACTIONS[s] end
 function GetBindingAction(k) if k == "Z" then return "MOVEFORWARD" end for c, x in pairs(LIAISONS) do if x == k then return c end end return "" end
 function SetBinding(k, c) if COMBAT then error("touches en combat") end for n, x in pairs(LIAISONS) do if x == k then LIAISONS[n] = nil end end if c then LIAISONS[c] = k end EV("UPDATE_BINDINGS") end
@@ -517,3 +517,4 @@ function RELACHE(b)
 end
 function CLIQUE(b) APPUIE(b) AVANCEFILM(.08) RELACHE(b) end
 function MOLETTE(n) local f = DESSOUS(true) joue(f, "OnMouseWheel", n) end
+StaticPopup_Hide = StaticPopup_Hide or function() end

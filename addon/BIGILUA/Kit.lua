@@ -647,6 +647,9 @@ function B.Fen(o)
   a:SetPoint(o.point or "CENTER", r, o.point or "CENTER", o.x or 0, o.y or 0)
   a:SetFrameStrata(o.scene and "HIGH" or "DIALOG")
   if o.scene then a:SetFrameLevel(10) end
+  -- Écran étroit : la scène est réduite pour tenir. Recalculé quand la résolution ou l'échelle change, fenêtre ouverte comprise.
+  local function ajuste() if o.scene then local s = math.min(1, r:GetWidth() / 1860) a:SetScale(s > 0 and s or 1) end end
+  B.echelles[#B.echelles + 1] = ajuste
   local f = CreateFrame("Frame", nil, a)
   f:SetSize(o.l, o.h)
   f:SetPoint("CENTER")
@@ -749,7 +752,7 @@ function B.Fen(o)
     end
     decor:Show()
     f.t = 0
-    if o.scene then local s = math.min(1, r:GetWidth() / 1860) a:SetScale(s > 0 and s or 1) end
+    ajuste()
     f:Show() f:Raise()
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
     if o.ouvre then o.ouvre(f) end
@@ -985,5 +988,6 @@ function B.Double() return GetTime() - arme_a < .4 end
 function B.AjouteAmi(n)
   if n:find("[#@]") and BNConnected() then BNSendFriendInvite(n, "")
   elseif C_BattleNet.AreTitleFriendsEnabled() then C_BattleNet.SendTitleFriendInviteByName(n)
+  elseif C_FriendList.IsLegacyFriendSystemEnabled and not C_FriendList.IsLegacyFriendSystemEnabled() then UIErrorsFrame:AddMessage("Ajout par nom indisponible sur ce serveur : utiliser un BattleTag.", 1, .3, .25)
   else C_FriendList.AddFriend(n) end
 end

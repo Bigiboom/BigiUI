@@ -313,6 +313,7 @@ B.ModuleFenetre("talents", function()
     config = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(groupe)
     local info = config and C_Traits.GetConfigInfo(config)
     local arbre = info and info.treeIDs[1]
+    f.arbre:SetShown(arbre ~= nil) for _, t in ipairs(courants) do t:SetShown(arbre ~= nil) end
     if not arbre then f.valider:Hide() f.annuler:Hide() f.activer:Hide() f.detail:SetText("Talents indisponibles pour l'instant.") return end
     local l, y0, y1 = {}, 1e9, -1e9
     for _, id in ipairs(C_Traits.GetTreeNodes(arbre)) do

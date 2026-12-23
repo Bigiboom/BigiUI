@@ -144,7 +144,8 @@ B.modules[#B.modules + 1] = { "compteur", function()
   -- Tous les combats sont effacés : un second clic confirme.
   local arme
   local function efface()
-    if not arme then arme = true if grande and grande.zero then grande.zero.t:SetText("Confirmer") end C_Timer.After(4, function() arme = nil if grande and grande.zero then grande.zero.t:SetText("Remettre à zéro") end end) return end
+    if not arme then arme = true B.Arme() if grande and grande.zero then grande.zero.t:SetText("Confirmer") end C_Timer.After(4, function() arme = nil if grande and grande.zero then grande.zero.t:SetText("Remettre à zéro") end end) return end
+    if B.Double() then return end
     arme = nil if grande and grande.zero then grande.zero.t:SetText("Remettre à zéro") end
     C_DamageMeter.ResetAllCombatSessions() K.session = "cours" maj()
   end

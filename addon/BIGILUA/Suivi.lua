@@ -120,7 +120,11 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
       if C_QuestLog.IsPushableQuest(q.id) and IsInGroup() then m:CreateButton("Partager avec le groupe", function() C_QuestLog.SetSelectedQuest(q.id) QuestLogPushQuest() end) end
       if not C_QuestLog.CanAbandonQuest or C_QuestLog.CanAbandonQuest(q.id) then
         local a = m:CreateButton("Abandonner…")
-        if a and a.CreateButton then a:CreateButton("Confirmer l'abandon", function() C_QuestLog.SetSelectedQuest(q.id) C_QuestLog.SetAbandonQuest() C_QuestLog.AbandonQuest() end) end
+        local avant = C_QuestLog.GetSelectedQuest() -- lecture des objets de la quête, puis sélection remise
+        C_QuestLog.SetSelectedQuest(q.id) C_QuestLog.SetAbandonQuest()
+        local perdus = #(C_QuestLog.GetAbandonQuestItems and C_QuestLog.GetAbandonQuestItems() or {}) > 0
+        C_QuestLog.SetSelectedQuest(avant or 0)
+        if a and a.CreateButton then a:CreateButton(perdus and "Confirmer : des objets de quête seront détruits" or "Confirmer l'abandon", function() C_QuestLog.SetSelectedQuest(q.id) C_QuestLog.SetAbandonQuest() C_QuestLog.AbandonQuest() end) end
       end
       m:CreateButton("Retirer de la liste", function() C_QuestLog.RemoveQuestWatch(q.id) end)
     end)
