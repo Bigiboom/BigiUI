@@ -1,7 +1,6 @@
 local _, B = ...
 -- Habillage des éléments Blizzard conservés : police, infobulles, bulles, discussion, suivi de quêtes, fenêtres.
 -- Règle : on n'écrit rien dans les tables de Blizzard et on ne déplace rien. On efface ses décors et on pose nos aplats.
-UNIT_NAME_FONT, DAMAGE_TEXT_FONT, STANDARD_TEXT_FONT, NAMEPLATE_FONT = B.POLICE, B.POLICE, B.POLICE, B.POLICE
 local FOND = { .03, .045, .065 }
 local fait = setmetatable({}, { __mode = "k" })
 local function module(nom, f) B.modules[#B.modules + 1] = { nom, function() if B.db.habillage then f() end end } end
@@ -60,7 +59,7 @@ module("discussion", function()
     fait[f] = true
     for _, t in ipairs(CHAT_FRAME_TEXTURES) do efface(_G[nom .. t]) end
     local _, taille, style = f:GetFont()
-    f:SetFont(B.POLICE, taille and taille > 0 and taille or 14, style or "")
+    f:SetFont(B.POLICE, B.db.discussionTaille ~= 14 and B.db.discussionTaille or taille and taille > 0 and taille or 14, style or "")
     f:SetShadowColor(0, 0, 0, 1)
     f:SetShadowOffset(1, -1)
     local o = _G[nom .. "Tab"]
@@ -79,7 +78,7 @@ module("discussion", function()
   e:SetScript("OnEvent", B.Garde("discussion", tous))
   -- Les boutons de la discussion n'apparaissent qu'à l'approche. Les messages s'effacent seuls, comme d'origine.
   e:SetScript("OnUpdate", B.Garde("boutons de discussion", function(_, dt)
-    o = B.Vers(o, ChatFrame1:IsMouseOver(40, -30, -40, 20) and 1 or 0, dt, 9)
+    o = B.Vers(o, (not B.db.discussionBoutons or ChatFrame1:IsMouseOver(40, -30, -40, 20)) and 1 or 0, dt, 9)
     for _, n in ipairs(CHAT_FRAMES) do local b = _G[n .. "ButtonFrame"] if b then b:SetAlpha(o) end end
     for _, n in ipairs({ "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton" }) do if _G[n] then _G[n]:SetAlpha(o) end end
   end))
@@ -94,19 +93,19 @@ module("suivi de quêtes", function()
       fait[h] = true
       efface(h.Background)
       local l = h:CreateTexture(nil, "ARTWORK")
-      l:SetColorTexture(.557, .863, .91, .35)
+      l:SetColorTexture(B.GLACE[1], B.GLACE[2], B.GLACE[3], .35)
       l:SetHeight(1)
       l:SetPoint("BOTTOMLEFT", 0, 2)
       l:SetPoint("BOTTOMRIGHT", 0, 2)
-      if h.Text then h.Text:SetTextColor(.557, .863, .91) end
+      if h.Text then h.Text:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
     end
     if f.NineSlice then efface(f.NineSlice) end
   end
   local o = 1
   C_Timer.NewTicker(1, B.Garde("suivi de quêtes", function() net(s) for _, m in ipairs({ s:GetChildren() }) do net(m) end end))
   CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("suivi en combat", function(_, dt)
-    o = B.Vers(o, InCombatLockdown() and not s:IsMouseOver(20, -20, -20, 20) and .3 or 1, dt, 5)
-    s:SetAlpha(o)
+    o = B.Vers(o, InCombatLockdown() and not s:IsMouseOver(20, -20, -20, 20) and B.db.suiviCombat or 1, dt, 5)
+    s:SetAlpha(o * B.Opacite("suivi"))
   end))
 end)
 
@@ -175,7 +174,7 @@ local function traite(f, genre)
     for _, k in ipairs({ "Begin", "Middle", "End" }) do efface(f.Track[k]) efface(p[k]) end
     local t = B.Arrondi(p:CreateTexture(nil, "OVERLAY"), 3)
     t:SetPoint("TOP") t:SetPoint("BOTTOM") t:SetWidth(6)
-    t:SetVertexColor(.557, .863, .91, .5)
+    t:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .5)
     return
   end
   if f.NineSlice then efface(f.NineSlice) end
@@ -204,8 +203,8 @@ module("fenêtres", function()
   -- Une fenêtre que nos écrans remplacent reste ouverte, invisible : inutile de l'habiller.
   local function cachee(w) return (w:GetEffectiveAlpha() or 1) < .01 end
   local passe = B.Garde("fenêtre du jeu", function(w) parcourt(w, 0) end)
-  local function prend(nom)
-    local w = _G[nom]
+  local function prend(nom, w)
+    w = w or _G[nom]
     if EXCLUES[nom] or suivies[nom] or type(w) ~= "table" or not w.HookScript or w:IsForbidden() then return end
     suivies[nom] = w
     B.Ombre(w)
@@ -243,5 +242,18 @@ module("fenêtres", function()
   e:RegisterEvent("ADDON_LOADED")
   e:SetScript("OnEvent", B.Garde("recherche des fenêtres", cherche))
   -- Les listes se remplissent après l'ouverture : une passe légère, hors combat, tant que la fenêtre est ouverte.
+  -- Boîtes de dialogue sans nom connu (changement de monde, avis du serveur) : reconnues à leur bordure et à leurs boutons.
+  local COUCHES, vus = { DIALOG = true, FULLSCREEN = true, FULLSCREEN_DIALOG = true }, setmetatable({}, { __mode = "k" })
+  local function dialogues()
+    for _, w in ipairs({ UIParent:GetChildren() }) do
+      if not vus[w] and not w:IsForbidden() and COUCHES[w:GetFrameStrata()] and w:IsVisible() then
+        vus[w] = true
+        local n = w:GetName() or ""
+        local bord = w.Border or w.BorderFrame or w.NineSlice or w.DialogBG or w.Bg or w.backdropInfo
+        if bord and not n:find("^BIGILUA") and not suivies[n] then prend(n ~= "" and n or tostring(w), w) B.Note("dialogue", (n ~= "" and n or "sans nom") .. " habillé") end
+      end
+    end
+  end
+  C_Timer.NewTicker(.4, B.Garde("dialogues", dialogues))
   C_Timer.NewTicker(.4, function() if not InCombatLockdown() then for _, w in pairs(suivies) do if w:IsVisible() and not cachee(w) then passe(w) end end end end)
 end)

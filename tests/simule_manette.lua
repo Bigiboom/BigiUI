@@ -102,7 +102,7 @@ local function barreN(nom, debut)
   u.actionBars[nom] = b
   return b
 end
-barreN("topBar", 180) barreN("leftBar", 188) barreN("rightBar", 196) barreN("bottomBar", 204) barreN("possessBar") u.overrideBars[1] = barreN("friendlyTargetingBar", 212) barreN("stanceBar")
+barreN("topBar", 180) barreN("leftBar", 188) barreN("rightBar", 196) barreN("bottomBar", 204) barreN("possessBar") u.overrideBars[1], u.overrideBars[2] = barreN("friendlyTargetingBar", 212), u.actionBars.possessBar barreN("stanceBar")
 u.activeBar = u.actionBars.topBar
 function PAGEPAD(p) u.PageTracker.currentPage = p for i, n in ipairs({ "topBar", "leftBar", "rightBar", "bottomBar" }) do for k = 1, 8 do u.actionBars[n].actionButtons[k].action = 180 + (p - 1) * 32 + (i - 1) * 8 + k end end end
 for i, s in ipairs({ 3, 7, 12, 17, 0, 0, 0, 0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25 }) do if s > 0 then ACTIONS[180 + i] = { "spell", 100 + s } end end
@@ -131,3 +131,9 @@ do local pose = M.SetPoint function M:SetPoint(p, a, ...) if a == "$screen" then
 do local suit = RegisterStateDriver function RegisterStateDriver(f, n, c) suit(f, n, c) if n == "visibility" and MODE == "Gamepad" then f.shown = c ~= "hide" end end end
 function GetCursorInfo() if CURSEUR then return unpack(CURSEUR) end end function ClearCursor() CURSEUR = nil end
 C_SpellBook.PickupSpellBookItem = function(i) CURSEUR = { "spell", 1000 + i, "spell", 1000 + i } end
+for k, v in pairs({ TOGGLEAUTORUN = "Course automatique", TOGGLEPINGSYSTEM = "Signal", TOGGLEWORLDMAP = "Carte", SCREENSHOT = "Capture d'écran", GAMEPADLEFTTARGETMODIFIER = "Viser un allié", GAMEPADRIGHTTARGETMODIFIER = "Viser un ennemi", OPENRADIAL = "Roue du jeu" }) do _G["BINDING_NAME_" .. k] = v end
+NATIVES.PADLTRIGGER, NATIVES.PADRTRIGGER, NATIVES.PADLSHOULDER, NATIVES.PADRSHOULDER = "GAMEPADLEFTMOD", "GAMEPADRIGHTMOD", "GAMEPADLEFTTARGETMODIFIER", "GAMEPADRIGHTTARGETMODIFIER"
+function M:SetAnchorType(a) self.ou = a end function M:GetAnchorType() return self.ou end
+function M:GetMinMaxValues() return self.mini or 0, self.maxi or 1 end function M:SetValueStep(p) self.pas_ = p end function M:GetValueStep() return self.pas_ or 0 end M.GetValue = M.GetValue or function(self) return self.valeur or 0 end
+-- Un cadre qui change de parent quitte la liste de l'ancien, comme en jeu.
+do local change = M.SetParent function M:SetParent(p) local a = self.parent if a and a.enfants then for i, e in ipairs(a.enfants) do if e == self then table.remove(a.enfants, i) break end end end change(self, p) if p and p.enfants then p.enfants[#p.enfants + 1] = self end end end

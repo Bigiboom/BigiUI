@@ -31,7 +31,7 @@ function B.Racine(nom, reglage, place)
   r:SetAllPoints(UIParent)
   local function echelle()
     if InCombatLockdown() then return end
-    local s = UIParent:GetHeight() / 1080 * (reglage and B.db[reglage] or 1)
+    local s = UIParent:GetHeight() / 1080 * (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1)
     r:SetScale(s)
     r:ClearAllPoints()
     local d = place and B.db.places[place]
@@ -50,22 +50,23 @@ function B.Connu(v) return v ~= nil and not issecretvalue(v) end
 function B.Aplat(p, r, g, b, a, couche, sous)
   local t = p:CreateTexture(nil, couche or "BACKGROUND", nil, sous)
   t:SetAllPoints()
+  r, g, b = B.Ton(r, g, b)
   t:SetColorTexture(r, g, b, a)
   return t
 end
 -- Graisses : Light pour les grands titres, SemiBold pour les chiffres, Medium sinon.
 function B.Texte(parent, taille, align, graisse)
   local t = parent:CreateFontString(nil, "OVERLAY")
-  t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille, "")
+  t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, "")
   t:SetShadowColor(0, 0, 0, 1)
   t:SetShadowOffset(1, -1)
   if align then t:SetJustifyH(align) end
-  return t
+  return B.SuitTexte(t)
 end
 function B.Barre(parent, c)
   local b = CreateFrame("StatusBar", nil, parent)
   b:SetStatusBarTexture(B.BLANC)
-  b:SetStatusBarColor(c[1], c[2], c[3])
+  b:SetStatusBarColor(B.Ton(c[1], c[2], c[3]))
   b:SetMinMaxValues(0, 1)
   b:SetValue(1)
   return b
@@ -74,7 +75,7 @@ function B.Image(parent, nom, taille, couche)
   local t = parent:CreateTexture(nil, couche or "ARTWORK")
   t:SetTexture(B.IMG .. nom)
   if taille then t:SetSize(taille, taille) end
-  return t
+  return B.SuitImage(t)
 end
 -- Icône ronde : le masque suit la taille de l'icône.
 function B.Rond(t)
@@ -110,6 +111,22 @@ function B.Effacer(f)
   for _, e in ipairs({ f:GetChildren() }) do if e.EnableMouse then e:EnableMouse(false) end end
 end
 
+-- Présence d'un élément : « auto » suit la règle de l'élément, les autres modes la remplacent. L'opacité se règle à part.
+function B.Vise(cle, auto, survol)
+  local m = B.db.modes[cle] or B.MODES[cle]
+  if survol then auto = 1 end
+  if m == "toujours" then auto = 1 elseif m == "combat" then auto = (InCombatLockdown() or survol) and 1 or 0 elseif m == "survol" then auto = survol and 1 or 0 end
+  return auto
+end
+B.MODES = { groupe = "toujours" }
+function B.Opacite(cle) return B.db.opacites[cle] or 1 end
+-- Un module éteint n'est pas chargé : l'élément du jeu reste à sa place.
+function B.Eteint(nom) return B.db.eteints[nom] or false end
+-- Nombre écrit en entier ou abrégé. Les deux passent aussi avec une valeur secrète.
+function B.Nombre(v) if B.db.cadreNombres == "courts" then return AbbreviateNumbers(v) end return v end
+-- Couleur réglable : celle du profil, sinon celle donnée.
+function B.Teinte(cle, c) return B.db.couleurs[cle] or c end
+
 -- Seuils de vie : le jeu fait le calcul lui-même, l'addon n'a pas le droit de lire la vie en combat.
 local function courbe(...)
   local c, p = C_CurveUtil.CreateCurve(), { ... }
@@ -119,28 +136,98 @@ end
 B.CRITIQUE = courbe(0, 1, .35, 1, .36, 0, 1, 0) -- 1 sous 35 % de vie
 B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chiffre est masqué
 
+-- Réglages ------------------------------------------------------------------
+-- Valeurs de départ. Un profil ne garde que ce qui s'en écarte : il reste court à partager, et une valeur de départ corrigée profite à tous.
+B.DEFAUTS = {
+  roue = "T", anims = true, habillage = true, fenetres = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
+  -- Lames
+  lameLarge = 28, lamePleine = 62, lameHaut = 52, lameEcart = 4, lameTouches = true, lameDecompte = true, lameVie = true, lameFond = .5, lamePortee = true, lameEclat = true,
+  -- Joueur et cible
+  cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
+  cadreBuffs = true, cadreDebuffs = true, cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
+  -- Groupe et raid
+  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDebuffs = 5, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
+  raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true,
+  -- Barres de nom des ennemis
+  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 6, plaqueBuffs = 4, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
+  -- Compteur, discussion, suivi, annonces
+  degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .3, erreurs = "unique",
+  momentLieu = true, momentNiveau = true, momentQuete = true, decors = "theme", decorForce = 1, experience = true,
+  tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = 1,
+  -- Manette
+  manetteMode = "auto", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = 1, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto",
+  manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,
+  theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
+}
+-- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
+local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true }
+local TABLES = { places = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
+B.LIBRES, B.TABLES = LIBRES, TABLES
+local function reglage(k) return B.DEFAUTS[k] ~= nil or LIBRES[k] or TABLES[k] end
+function B.CleProfil() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "") end
+-- B.db : un seul accès pour tout. Les réglages vont dans le profil actif, le reste (messages, journal) reste commun.
+function B.Prepare()
+  if B.db then return end
+  BIGILUA_DB = BIGILUA_DB or {}
+  local d = BIGILUA_DB
+  d.journal = B.attente or {}
+  -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
+  if (d.version or 0) < 4 then d.cadreFixe, d.menu, d.tailleCarte, d.version = nil, nil, nil, 4 end
+  -- Le groupe et le raid restent affichés : c'est le réglage de départ, y compris pour qui avait déjà l'addon.
+  if d.version < 5 then d.groupeFixe, d.version = nil, 5 end
+  d.profils, d.attribue = d.profils or {}, d.attribue or {}
+  local cle = B.CleProfil()
+  local nom = d.attribue[cle]
+  if not nom or not d.profils[nom] then nom = "Général" end
+  d.profils[nom] = d.profils[nom] or {}
+  local p = d.profils[nom]
+  -- Avant la 0.12, un seul jeu de réglages, à la racine : il devient le profil « Général ».
+  for k, v in pairs(d) do if reglage(k) then if p[k] == nil and v ~= B.DEFAUTS[k] then p[k] = v end d[k] = nil end end
+  -- Avant la 0.12, la présence se réglait par des cases séparées.
+  local m = p.modes or {}
+  for ancien, x in pairs({ lamesFixes = "lames", cadreFixe = "joueur", menu = "menu", compteurFixe = "degats" }) do
+    local v = p[ancien] if v == nil then v = d[ancien] end
+    if v == true then m[x] = "toujours" end
+    p[ancien], d[ancien] = nil, nil
+  end
+  if d.groupeFixe == false then m.groupe = "auto" end
+  if d.visages == false then p.cadrePortraits = "image" end
+  for ancien, x in pairs({ quetes = "quêtes", procs = "procs", plaques = "plaques de nom", moments = "moments" }) do if d[ancien] == false then p.eteints = p.eteints or {} p.eteints[x] = true end d[ancien] = nil end
+  d.groupeFixe, d.visages, p.modes = nil, nil, m
+  B.profil, B.nomProfil = p, nom
+  -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.
+  local charge = {} for k, v in pairs(p) do if type(v) == "table" then local t = {} for a, b in pairs(v) do t[a] = b end charge[k] = t else charge[k] = v end end
+  B.charge = charge
+  B.db = setmetatable({}, {
+    __index = function(_, k)
+      if not reglage(k) then return BIGILUA_DB[k] end
+      local v = p[k]
+      if v == nil then if TABLES[k] then v = {} p[k] = v return v end return B.DEFAUTS[k] end
+      return v
+    end,
+    __newindex = function(_, k, v)
+      if not reglage(k) then BIGILUA_DB[k] = v return end
+      if v == B.DEFAUTS[k] then v = nil end
+      p[k] = v
+    end,
+  })
+  if B.PoseTheme then B.PoseTheme() end
+end
+
 B.modules = {}
 local ev = CreateFrame("Frame")
+ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_ACTION_BLOCKED")
 ev:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("UI_SCALE_CHANGED")
 ev:SetScript("OnEvent", function(_, e, a, b)
-  if e == "PLAYER_LOGIN" then
-    BIGILUA_DB = BIGILUA_DB or {}
-    B.db = BIGILUA_DB
-    B.db.journal = B.attente or {}
-    -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
-    if (B.db.version or 0) < 4 then B.db.cadreFixe, B.db.menu, B.db.tailleCarte, B.db.version = nil, nil, nil, 4 end
-    -- Le groupe et le raid restent affichés : c'est le réglage de départ, y compris pour qui avait déjà l'addon.
-    if B.db.version < 5 then B.db.groupeFixe, B.db.version = nil, 5 end
-    for k, v in pairs({ roue = "T", menu = false, lamesFixes = false, degatsCombat = true, cadreFixe = false, groupeFixe = true, visages = true, procs = true, quetes = true, fenetres = true, anims = true, moments = true, plaques = true, habillage = true, discussion = true, messagerie = true, messagesCombat = true, camera = true, tailleMessages = 1,
-      tailleLames = 1, tailleRoue = 1, tailleCadres = 1, tailleGroupe = 1, tailleQuetes = 1, tailleFenetres = 1, places = {} }) do
-      if B.db[k] == nil then B.db[k] = v end
-    end
+  if e == "ADDON_LOADED" then if a == "BIGILUA" then B.Prepare() end
+  elseif e == "PLAYER_LOGIN" then
+    B.Prepare()
     B.Note("version", C_AddOns.GetAddOnMetadata("BIGILUA", "Version") .. ", client " .. tostring((GetBuildInfo())))
-    for _, m in ipairs(B.modules) do B.Garde(m[1], m[2])() end
+    for _, m in ipairs(B.modules) do if B.db.eteints[m[1]] then B.Note("module éteint", m[1]) else B.Garde(m[1], m[2])() end end
   elseif e == "ADDON_ACTION_BLOCKED" or e == "ADDON_ACTION_FORBIDDEN" then
     if a == "BIGILUA" then B.Note("BLOQUÉ " .. tostring(b), e .. (InCombatLockdown() and " en combat" or "")) end
   else

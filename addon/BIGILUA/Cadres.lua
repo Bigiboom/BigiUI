@@ -1,6 +1,6 @@
 local _, B = ...
 -- Cadres du joueur et de la cible, placés au-dessus des barres d'action pour laisser le centre de l'écran libre.
-local L, H, BAS, ECART = 330, 84, 228, 152
+local L, H, V, BAS, ECART = 330, 84, 26, 228, 152
 local PL, PH = 100, 116 -- portrait, du côté extérieur
 local cadres, marque = {}, nil
 local ELITE = { elite = "élite", rare = "rare", rareelite = "rare élite", worldboss = "boss" }
@@ -51,13 +51,19 @@ local function habille(taille, annule)
     h:SetAllPoints()
     h:SetFrameLevel(cd:GetFrameLevel() + 1)
     B.Bord(h, taille > 20 and 6 or 3, 1, 1, 1, .14)
-    local n = B.Texte(h, taille > 24 and 14 or 11, "RIGHT")
-    n:SetPoint("TOPRIGHT", 2, 3)
+    -- Bas de l'icône assombri : la durée se lit sur n'importe quelle image.
+    if taille >= 20 and B.db.cadreDurees then
+      local v = h:CreateTexture(nil, "BACKGROUND")
+      v:SetPoint("BOTTOMLEFT", 1, 1) v:SetPoint("BOTTOMRIGHT", -1, 1) v:SetHeight(taille * .52)
+      v:SetColorTexture(1, 1, 1) v:SetGradient("VERTICAL", CreateColor(0, 0, 0, .92), CreateColor(0, 0, 0, 0))
+    end
+    local n = B.Texte(h, taille > 24 and 14 or 11, "RIGHT", "SemiBold")
+    n:SetPoint("TOPRIGHT", 0, 1)
     if taille >= 16 then b:SetApplicationCount(n, {}) end
     -- Sous 20, la durée serait illisible : le voile qui tourne suffit.
-    if taille >= 20 then
-      local d = B.Texte(h, taille > 24 and 13 or 11, "CENTER")
-      d:SetPoint("BOTTOM", 0, -3)
+    if taille >= 20 and B.db.cadreDurees then
+      local d = B.Texte(h, taille > 24 and 13 or 11, "CENTER", "SemiBold")
+      d:SetPoint("BOTTOM", 1, 0)
       if not pcall(b.SetDurationText, b, d, { textFormatter = formatDuree() }) then b:SetDurationText(d, {}) B.Note("format des durées", "refusé, format du jeu") end
     end
     b:SetTooltipAnchorPoint("ANCHOR_TOPLEFT", 0, 6)
@@ -70,8 +76,8 @@ local function repli(c, y)
   local b = CreateFrame("Frame", nil, c)
   b:SetClipsChildren(true)
   b:SetPoint("TOPLEFT", c, "BOTTOMLEFT", -4, y)
-  b:SetSize(L + 12, 42)
-  b.auras, b.h = c.auras, 42
+  b:SetSize(L + 12, B.db.cadreTailleBuffs + 10)
+  b.auras, b.h = c.auras, B.db.cadreTailleBuffs + 10
   replis[#replis + 1] = b
   return b
 end
@@ -88,7 +94,7 @@ local function auras(c, unite, haut, groupes, enchantements, ancre)
       layout = { elementSpacing = 4, lineSpacing = 8, groupSpacing = 6, elementWidth = g.taille, elementHeight = g.taille }, initializeFrame = habille(g.taille, g.annule) })
   end
   if enchantements then
-    for _, m in ipairs({ "MainHand", "OffHand" }) do a:AddItemEnchantment(AuraContainerItemEnchantmentSlot[m], { initializeFrame = habille(32) }) end
+    for _, m in ipairs({ "MainHand", "OffHand" }) do a:AddItemEnchantment(AuraContainerItemEnchantmentSlot[m], { initializeFrame = habille(B.db.cadreTailleBuffs) }) end
     a:SetItemEnchantmentLayout({ elementSpacing = 3, placement = CustomAuraContainerItemEnchantmentPlacement.BeforeAuraGroups })
   end
   a:SetUnit(unite)
@@ -98,16 +104,18 @@ local function auras(c, unite, haut, groupes, enchantements, ancre)
 end
 B.Auras = auras
 
+local HOSTILE, NEUTRE, AMI = { .86, .27, .24 }, { .9, .75, .25 }, { .3, .72, .4 }
+B.HOSTILE, B.NEUTRE, B.AMI = HOSTILE, NEUTRE, AMI
 local function couleur(u)
   if UnitIsPlayer(u) then
     local _, classe = UnitClass(u)
     local c = connu(classe) and RAID_CLASS_COLORS[classe]
-    if c then return c.r, c.g, c.b end
+    if c and B.db.cadreClasse then return c.r, c.g, c.b end
   end
   if UnitIsTapDenied(u) then return .5, .5, .5 end
   local r = UnitReaction(u, "player")
-  if not connu(r) then return .6, .6, .6 elseif r <= 3 then return .86, .27, .24 elseif r == 4 then return .9, .75, .25 end
-  return .3, .72, .4
+  if not connu(r) then return .6, .6, .6 end
+  return unpack(r <= 3 and B.Teinte("hostile", HOSTILE) or r == 4 and B.Teinte("neutre", NEUTRE) or B.Teinte("ami", AMI))
 end
 B.Couleur = couleur
 -- Vie secrète hors combat : comptée comme pleine, sinon le cadre resterait affiché en permanence.
@@ -119,6 +127,11 @@ local function blesse(v, m)
   return v < m
 end
 B.Blesse = blesse
+local function chiffres(t, v, m)
+  local g = B.db.cadreValeurs
+  if g == "aucun" then t:SetText("") elseif B.db.cadreNombres == "courts" then t:SetFormattedText(g == "actuel" and "%s" or "%s / %s", AbbreviateNumbers(v), AbbreviateNumbers(m))
+  else t:SetFormattedText(g == "actuel" and "%d" or "%d / %d", v, m) end
+end
 local function vie(c)
   local u = c.unite
   local v, m = UnitHealth(u), UnitHealthMax(u)
@@ -129,7 +142,7 @@ local function vie(c)
   if c.danger then c.danger:SetAlpha(UnitHealthPercent(u, true, B.CRITIQUE)) end
   if UnitIsDeadOrGhost(u) then c.pv:SetText("Mort") c.pct:SetText("") c.signe:Hide() return end
   c.signe:Show()
-  c.pv:SetFormattedText("%d / %d", v, m)
+  chiffres(c.pv, v, m)
   c.pct:SetFormattedText("%.0f", UnitHealthPercent(u, true, CurveConstants.ScaleTo100))
 end
 local function energie(c)
@@ -142,19 +155,25 @@ local function energie(c)
   c.vide = type == "MANA" and blesse(v, m)
   c.energie:SetMinMaxValues(0, m)
   c.energie:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
-  c.pe:SetFormattedText("%d / %d", v, m)
+  chiffres(c.pe, v, m)
 end
+local MANA = { .15, .34, .64 }
+B.MANA = MANA
 local function identite(c)
   local u = c.unite
   local r, g, b = couleur(u)
-  c.vie:SetStatusBarColor(r * .72, g * .72, b * .72)
+  local perso = c.unite == "player" and B.db.couleurs.vie
+  if perso then c.vie:SetStatusBarColor(perso[1], perso[2], perso[3]) else c.vie:SetStatusBarColor(r * .72, g * .72, b * .72) end
   c.trait:SetVertexColor(r, g, b, 1)
-  c.nom:SetText(UnitName(u))
+  local nom = UnitName(u)
+  c.nom:SetText(nom)
+  -- Un nom long passe en plus petit avant d'être coupé.
+  if connu(nom) then c.nom:SetFont(B.POLICE, (#nom > 24 and 15 or #nom > 18 and 17 or 19) * B.CORPS, "") end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.niveau:SetText((n < 0 and "??" or n) .. (t and " " .. t or ""))
   local _, type = UnitPowerType(u)
   local p = connu(type) and PowerBarColor[type]
-  if type == "MANA" or not p then c.energie:SetStatusBarColor(.15, .34, .64) else c.energie:SetStatusBarColor(p.r * .85, p.g * .85, p.b * .85) end
+  if type == "MANA" or not p then local x = B.Teinte("mana", MANA) c.energie:SetStatusBarColor(x[1], x[2], x[3]) else c.energie:SetStatusBarColor(p.r * .85, p.g * .85, p.b * .85) end
 end
 local function incante(c)
   local u = c.unite
@@ -176,9 +195,10 @@ local function incante(c)
   if bloque == nil then c.gris:SetAlpha(0) else c.gris:SetAlphaFromBoolean(bloque, 1, 0) end
 end
 B.Incante = incante
+B.SORT, B.SORTMOI = { .86, .56, .1 }, { .36, .74, .86 }
 -- Barre d'incantation d'un ennemi : icône, nom, temps, gris si on ne peut pas l'interrompre.
 function B.BarreSort(c, l, h, taille, y)
-  c.sort = B.BarreRonde(c, { .86, .56, .1 }, 6, 34)
+  c.sort = B.BarreRonde(c, B.Teinte("sortEnnemi", B.SORT), 6, 34)
   c.sort:SetPoint("TOPLEFT", c, "BOTTOMLEFT", h + 3, y)
   c.sort:SetSize(l - h - 3, h)
   c.gris = c.sort:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -228,20 +248,20 @@ local function cadre(vue, sec, unite, cote)
   c.trait = B.Lamelle(p, 1, 1, 1, 1, "ARTWORK")
   c.nom = B.Texte(c, 19, dehors)
   c.nom:SetPoint(dehors, p, dedans, sens * 8, 0)
-  c.nom:SetSize(190, 23)
+  c.nom:SetSize(math.max(120, L - 128), 23)
   c.nom:SetWordWrap(false)
   c.niveau = B.Texte(c, 15, dehors)
   c.niveau:SetPoint(dehors, c.nom, dehors, 0, 21)
-  c.niveau:SetTextColor(.7, .77, .82)
+  c.niveau:SetTextColor(.7, .77, .82) c.niveau:SetShown(B.db.cadreNiveau)
   c.vie = B.BarreRonde(c, B.VIE, 6, 46)
   c.vie.miroir = lui
   c.vie:SetPoint("TOPLEFT", 0, -44)
-  c.vie:SetSize(L, 26)
+  c.vie:SetSize(L, V)
   c.vie:SetFrameLevel(c:GetFrameLevel() + 3)
   B.Trainee(c.vie)
   -- Un reflet parcourt la barre à l'entrée en combat et à chaque nouvelle cible.
-  c.passe = B.Reflet(c.vie, L, 26, c.vie.masque)
-  c.flash = CreateFrame("Frame", nil, c.vie) c.flash:SetAllPoints() c.flash:SetFrameLevel(c.vie:GetFrameLevel() + 2) c.flash.miroir = lui c.flash:SetSize(L, 26)
+  c.passe = B.Reflet(c.vie, L, V, c.vie.masque)
+  c.flash = CreateFrame("Frame", nil, c.vie) c.flash:SetAllPoints() c.flash:SetFrameLevel(c.vie:GetFrameLevel() + 2) c.flash.miroir = lui c.flash:SetSize(L, V)
   B.Lamelle(c.flash, 1, 1, 1, 1, "OVERLAY") c.flash:SetAlpha(0)
   -- Vie basse : barre rouge avec pulsation.
   c.pouls = CreateFrame("Frame", nil, c.vie)
@@ -251,7 +271,7 @@ local function cadre(vue, sec, unite, cote)
   c.alerte:SetColorTexture(.95, .16, .14, 1)
   c.alerte:AddMaskTexture(c.vie.masque) c.alerte:AddMaskTexture(c.vie.bout)
   c.alerte:SetAlpha(0)
-  if cote < 0 then
+  if cote < 0 and B.db.cadreDanger then
     -- Vie critique : voile rouge sur les bords de l'écran.
     local d = CreateFrame("Frame", nil, UIParent) d:SetAllPoints(UIParent) d:SetFrameStrata("BACKGROUND") d:SetAlpha(.34)
     c.danger = B.Lumiere(d, "danger", 1, 1, { .85, .2, .16 }, 1, "BACKGROUND") c.danger:ClearAllPoints() c.danger:SetAllPoints(d) c.danger:SetAlpha(0)
@@ -261,26 +281,30 @@ local function cadre(vue, sec, unite, cote)
   t:SetFrameLevel(c.vie:GetFrameLevel() + 3)
   c.pv = surTexte(t, 17, dehors, sens * 14)
   B.Bouclier(c, c.vie, 4, c.vie.masque)
-  c.abs = B.Texte(t, 17, dehors, "SemiBold") c.abs:SetPoint(dehors, c.pv, dedans, sens * 10, 0) c.abs:SetTextColor(.72, .94, 1)
+  -- À l'autre bout de la barre : il ne touche jamais la vie, quelle que soit la longueur des nombres.
+  c.abs = B.Texte(t, 17, dedans, "SemiBold") c.abs:SetPoint(dedans, c.vie, dedans, -sens * 12, 0) c.abs:SetShown(B.db.cadreBouclier) c.abs:SetTextColor(.72, .94, 1)
   c.pct = B.Texte(t, 48, dedans, "Light")
   c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 24, -5)
   local pc = B.Texte(t, 17, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
   c.signe = pc
+  c.pct:SetAlpha(B.db.cadrePct and 1 or 0) pc:SetAlpha(B.db.cadrePct and 1 or 0)
   c.energie = B.BarreRonde(c, B.GLACE, 3, 30)
   c.energie.miroir = lui
   c.energie:SetPoint("TOP" .. dedans, c.vie, "BOTTOM" .. dedans, -sens * 6, -3)
-  c.energie:SetSize(L - 104, 9)
+  c.energie:SetSize(L - 104, B.db.cadreManaHaut)
   c.pe = B.Texte(c.energie, 15, dehors) c.pe:SetPoint(dedans, c.energie, dehors, -sens * 6, -3)
   c.portrait = B.Portrait(c, unite, PL, PH, { sens = sens })
+  if B.db.cadrePortraits == "aucun" then c.portrait:SetSize(.1, PH) c.portrait.absent = true end
   c.portrait:SetPoint("BOTTOM" .. dedans, c, "BOTTOM" .. dehors, sens * 5, 0)
   -- Sous les textes et les barres, qui débordent légèrement de ce côté.
   c.portrait:SetFrameLevel(c:GetFrameLevel())
   p:SetFrameLevel(c:GetFrameLevel() + 4) c.energie:SetFrameLevel(c:GetFrameLevel() + 4)
   if unite == "target" then
     B.BarreSort(c, L, 24, 16, -8)
+    if not B.db.cadreSortCible then c.sort = nil end
     c.vise = B.Texte(c, 13, "LEFT")
     c.vise:SetPoint("TOPLEFT", c.portrait, "BOTTOMLEFT", 14, -6)
-    c.vise:SetTextColor(.8, .85, .88)
+    c.vise:SetTextColor(.8, .85, .88) c.vise:SetShown(B.db.cadreVise)
   end
   -- Clic gauche : cibler. Clic droit : menu. En dessous, un vrai bouton sécurisé que le jeu montre ou cache lui-même.
   local b = CreateFrame("Button", "BIGILUACadre_" .. unite, sec, "SecureUnitButtonTemplate")
@@ -307,7 +331,7 @@ local function chevron()
     for k = 1, 2 do
       local l = marque:CreateLine(nil, k == 1 and "BACKGROUND" or "ARTWORK")
       l:SetThickness(k == 1 and 6 or 3)
-      if k == 1 then l:SetColorTexture(0, 0, 0, .7) else l:SetColorTexture(.557, .863, .91, 1) end
+      if k == 1 then l:SetColorTexture(0, 0, 0, .7) else l:SetColorTexture(B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) end
       l:SetStartPoint("BOTTOM", marque, 0, 0)
       l:SetEndPoint("TOP", marque, x * 12, 0)
     end
@@ -318,10 +342,13 @@ local function suit()
   local p = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")
   marque:ClearAllPoints()
   if p then marque:SetPoint("BOTTOM", p, "CENTER", 0, 46) end
-  marque:SetShown(p and true or false)
+  marque:SetShown(p and B.db.cadreChevron or false)
 end
 
 B.modules[#B.modules + 1] = { "cadres", function()
+  L, V = B.db.cadreLarge, B.db.cadreVieHaut
+  H = 58 + V PH = H + 32
+  for _, n in ipairs({ "PlayerFrame", "TargetFrame" }) do B.Cacher(_G[n]) end
   local vue, vue2 = B.Racine("BIGILUACadres", "tailleCadres", "joueur"), B.Racine("BIGILUACadreCible", "tailleCadres", "cible")
   local moi = cadre(vue, B.Racine("BIGILUACadresClic", "tailleCadres", "joueur"), "player", -1)
   local lui = cadre(vue2, B.Racine("BIGILUACadreCibleClic", "tailleCadres", "cible"), "target", 1)
@@ -333,8 +360,9 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance.unite = "player"
   lance:SetSize(280, 1)
   lance:SetPoint("BOTTOM", z, "BOTTOM", 0, BAS + H)
+  if B.db.cadreIncante then B.Cacher(PlayerCastingBarFrame) end
   B.BarreSort(lance, 280, 22, 15, 0)
-  lance.sort:SetStatusBarColor(.36, .74, .86)
+  local x = B.Teinte("sortMoi", B.SORTMOI) lance.sort:SetStatusBarColor(x[1], x[2], x[3])
   -- Barre fine, nom du sort au-dessus.
   lance.sort:ClearAllPoints() lance.sort:SetPoint("BOTTOM", z, "BOTTOM", 0, BAS + 22) lance.sort:SetSize(276, 11)
   lance.isort:ClearAllPoints() lance.isort:SetPoint("BOTTOMLEFT", lance.sort, "TOPLEFT", 6, 5) lance.isort:SetSize(26, 26)
@@ -342,19 +370,18 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance.ttemps:ClearAllPoints() lance.ttemps:SetPoint("BOTTOMRIGHT", lance.sort, "TOPRIGHT", 0, 7)
   B.Poignee("incantation", "Incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
   local m = CreateFrame("Frame")
-  for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end
+  if B.db.cadreIncante then for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end end
   m:SetScript("OnEvent", B.Garde("incantation du joueur", function() B.Incante(lance) end))
+  local TB, TD = B.db.cadreTailleBuffs, B.db.cadreTailleDebuffs
   B.Garde("buffs du joueur", function()
-    auras(moi, "player", true, { { filtre = "HARMFUL", taille = 30, max = 7 } })
-    auras(repli(moi, -9), "player", false, { { filtre = "HELPFUL", taille = 32, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L })
-    B.Cacher(BuffFrame)
-    B.Cacher(DebuffFrame)
+    if B.db.cadreDebuffs then auras(moi, "player", true, { { filtre = "HARMFUL", taille = TD, max = 7 } }) B.Cacher(DebuffFrame) end
+    if B.db.cadreBuffs then auras(repli(moi, -9), "player", false, { { filtre = "HELPFUL", taille = TB, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L }) B.Cacher(BuffFrame) end
     B.Note("buffs du joueur", "en place")
   end)()
   B.Garde("buffs de la cible", function()
     -- Effets du joueur en premier et en grand, ceux des autres ensuite.
-    auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = 30, max = 8 }, { filtre = "HARMFUL|!PLAYER", taille = 22, max = 12 } })
-    auras(repli(lui, -36), "target", false, { { filtre = "HELPFUL", taille = 32, max = 24 } }, false, { "TOPLEFT", "TOPLEFT", 4, -5, L })
+    if B.db.cadreDebuffs then auras(lui, "target", true, { { filtre = "HARMFUL|PLAYER", taille = TD, max = 8 }, { filtre = "HARMFUL|!PLAYER", taille = math.floor(TD * .74), max = 12 } }) end
+    if B.db.cadreBuffs then auras(repli(lui, -36), "target", false, { { filtre = "HELPFUL", taille = TB, max = 24 } }, false, { "TOPLEFT", "TOPLEFT", 4, -5, L }) end
     B.Note("buffs de la cible", "en place")
   end)()
   B.Garde("chevron", chevron)()
@@ -364,7 +391,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION" }) do e:RegisterUnitEvent(n, "player", "target") end
   local s = CreateFrame("Frame")
   for _, n in ipairs(B.EV_SORT) do s:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "target") end
-  s:SetScript("OnEvent", B.Garde("incantation de la cible", function() incante(lui) end))
+  s:SetScript("OnEvent", B.Garde("incantation de la cible", function() if lui.sort then incante(lui) end end))
   e:SetScript("OnEvent", B.Garde("cadres", function(_, n, u)
     if n:find("^NAME_PLATE") then suit() return end
     if n == "PLAYER_REGEN_DISABLED" then moi.passe(.7) lui.passe(.7) return end
@@ -392,16 +419,20 @@ B.modules[#B.modules + 1] = { "cadres", function()
     B.actif = actif
     local occupe = B.Occupe()
     for _, b in ipairs(replis) do
-      b.h = B.Vers(b.h, b:IsMouseOver() and 42 + 4 * 40 or 42, dt, 14)
+      b.h = B.Vers(b.h, b:IsMouseOver() and (TB + 10) + 4 * (TB + 8) or TB + 10, dt, 14)
       b:SetHeight(b.h)
     end
     for _, c in pairs(cadres) do
-      local but = occupe and 0 or c == lui and (cible and 1 or 0) or actif and 1 or B.db.cadreFixe and .8 or 0
+      local but
+      if occupe then but = 0
+      elseif c == lui then but = cible and B.Vise("cible", 1, lui.survol) or 0
+      else but = B.Vise("joueur", actif and 1 or 0, moi.survol or moi:IsMouseOver(110, -130, -90, 60)) if but == 1 and not actif then but = .8 end end
+      but = but * B.Opacite(c == lui and "cible" or "joueur")
       c.o = B.Vers(c.o, but, dt, but > c.o and 14 or 4)
       c:SetAlpha(c.o)
       -- Un modèle 3D peut ignorer la transparence de son parent.
       if c.portrait.m then c.portrait.m:SetModelAlpha(c.o) end
-      c.portrait:SetShown(c.o > .02)
+      c.portrait:SetShown(c.o > .02 and not c.portrait.absent)
       -- Animation d'entrée : la cible glisse depuis le centre, le joueur monte de quelques pixels.
       if c.o ~= c.vu then c.vu = c.o c:SetPoint(c == moi and "BOTTOMRIGHT" or "BOTTOMLEFT", c == moi and vue or vue2, "BOTTOM", c == moi and -ECART or ECART - 26 * (1 - c.o), BAS - (c == moi and 14 * (1 - c.o) or 0)) end
       c.flash:SetAlpha(math.max(0, 1 - (GetTime() - c.eclat) / .3) ^ 2 * .35)

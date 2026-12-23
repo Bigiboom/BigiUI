@@ -1,0 +1,237 @@
+local _, B = ...
+-- Catalogue des réglages. Une ligne par réglage : la fenêtre (Fenetre.lua) les dessine, la recherche les parcourt.
+-- Un réglage sans « direct » s'applique au prochain rechargement : la fenêtre le compte et propose de recharger.
+local function lire(o)
+  local d = B.db
+  if o.table then local v = d[o.table][o.cle] if v == nil then return o.depart end return v end
+  local v = d[o.cle]
+  if v == nil then return o.depart end
+  return v
+end
+local function ecrire(o, v)
+  if v == o.depart then v = nil end
+  if o.table then B.db[o.table][o.cle] = v else B.db[o.cle] = v end
+  if o.suite then o.suite(v) end
+end
+B.LitOption, B.EcritOption = lire, ecrire
+function B.DepartOption(o) if o.table or o.depart ~= nil then return o.depart end return B.DEFAUTS[o.cle] end
+
+local function case(cle, nom, aide, direct, suite) return { t = "case", cle = cle, nom = nom, aide = aide, direct = direct, suite = suite } end
+local function module(cle, nom, aide) return { t = "case", table = "eteints", cle = cle, inverse = true, nom = nom, aide = aide } end
+local function curseur(cle, nom, aide, mini, maxi, pas, unite, direct, suite) return { t = "curseur", cle = cle, nom = nom, aide = aide, mini = mini, maxi = maxi, pas = pas, unite = unite, direct = direct, suite = suite } end
+local function taille(cle, nom, aide) return curseur(cle, nom, aide or "Agrandit ou réduit l'ensemble.", .6, 1.6, .05, "%", true, function() B.Echelles() end) end
+local function choix(cle, nom, aide, valeurs, direct, suite) return { t = "choix", cle = cle, nom = nom, aide = aide, valeurs = valeurs, direct = direct, suite = suite } end
+local PRESENCES = { { "auto", "Automatique" }, { "toujours", "Toujours" }, { "combat", "En combat" }, { "survol", "Au survol" } }
+local function presence(cle, nom, aide) return { t = "choix", table = "modes", cle = cle, depart = B.MODES[cle] or "auto", nom = nom or "Présence à l'écran", aide = aide, valeurs = PRESENCES, direct = true } end
+local function opacite(cle, direct) return { t = "curseur", table = "opacites", cle = cle, depart = 1, nom = "Opacité", aide = "Transparence de l'élément quand il est affiché.", mini = .2, maxi = 1, pas = .05, unite = "%", direct = direct ~= false } end
+local function couleur(cle, nom, aide, origine) return { t = "couleur", table = "couleurs", cle = cle, nom = nom, aide = aide, origine = origine } end
+local function titre(s) return { t = "titre", nom = s } end
+local function action(nom, aide, texte, f) return { t = "action", nom = nom, aide = aide, texte = texte, action = f } end
+local function manette() if B.ManetteMaj then B.ManetteMaj() end end
+local deplacer = action("Déplacer les éléments", "Chaque élément se glisse à la souris. Clic droit : position d'origine.", "Déplacer", function() B.Deplacer() end)
+
+function B.Catalogue()
+  if B.catalogue then return B.catalogue end
+  local C = {}
+  local function page(groupe, cle, nom, icone, resume, l) l.groupe, l.cle, l.nom, l.icone, l.resume = groupe, cle, nom, icone, resume C[#C + 1] = l end
+
+  page("Départ", "decouvrir", "Découvrir", "sparkles", "Le fonctionnement de l'interface en une page.", { speciale = "decouvrir" })
+  page("Départ", "themes", "Thèmes", "palette", "L'apparence générale. Un clic choisit le thème, le rechargement l'applique.", { speciale = "themes",
+    titre("Personnaliser le thème"),
+    choix("accent", "Couleur d'accent", "Traits, sélections et boutons principaux.", { { "theme", "Du thème" }, { "classe", "De la classe" }, { "perso", "Personnalisée" } }),
+    { t = "couleur", cle = "accentCouleur", nom = "Accent personnalisé", aide = "Utilisé avec le choix « Personnalisée ».", origine = B.GLACE, suite = function(v) if v then B.db.accent = "perso" end end },
+    choix("forme", "Forme des éléments", "Barres, lames, boutons et panneaux.", B.FORMES),
+    choix("police", "Police", "Toutes les polices fournies sont libres.", (function() local l = { { "theme", "Celle du thème" } } for _, p in ipairs(B.POLICES) do l[#l + 1] = p end return l end)()),
+    curseur("tailleTextes", "Taille des textes", "Agrandit les textes sans changer les cadres.", .85, 1.3, .05, "%"),
+    curseur("lueurs", "Lumières", "Force des halos et des reflets. À zéro, l'interface devient mate.", 0, 1.5, .1, "%"),
+    choix("decors", "Fond des grands écrans", "Personnage, grimoire, talents, carte…", { { "theme", "Du thème" }, { "lieux", "Paysages" }, { "uni", "Uni" } }),
+    curseur("decorForce", "Luminosité des paysages", "Les textes restent lisibles quand le fond est plus sombre.", .3, 1.2, .1, "%"),
+    case("anims", "Animations", "Mouvements, icônes qui volent, profondeur. À couper sur une machine modeste.", true) })
+  page("Départ", "disposition", "Disposition", "layout-dashboard", "La place de chaque élément à l'écran.", { speciale = "dispositions",
+    titre("Placer à la main"), deplacer,
+    titre("Taille des ensembles"),
+    taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"),
+    taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc"), taille("manetteTaille", "Croix de la manette") })
+  page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu. Celles des classes et des raretés restent fixes.", {
+    titre("Vie et ressources"),
+    couleur("vie", "Vie du joueur", "Sans choix : la couleur de la classe.", B.VIE), couleur("mana", "Mana", nil, { .15, .34, .64 }), couleur("manque", "Vie manquante du groupe", "Fond des cadres de groupe et de raid.", { .34, .08, .09 }),
+    titre("Cibles"),
+    couleur("hostile", "Ennemi", "Cadre de cible et barre de nom.", { .86, .27, .24 }), couleur("neutre", "Neutre", nil, { .9, .75, .25 }), couleur("ami", "Allié", nil, { .3, .72, .4 }), couleur("menace", "Ennemi qui vise le joueur", "En groupe, sur la barre de nom.", { 1, .58, .15 }),
+    titre("Incantations"),
+    couleur("sortMoi", "Incantation du joueur", nil, { .36, .74, .86 }), couleur("sortEnnemi", "Incantation ennemie", "Une incantation impossible à interrompre reste grise.", { .86, .56, .1 }) })
+
+  page("Combat", "lames", "Lames", "barres", "Les barres d'action, en bas de l'écran.", {
+    module("lames", "Utiliser les lames", "Désactivé : les barres d'action du jeu restent en place."),
+    presence("lames", nil, "Automatique : combat, souris proche, Maj, Ctrl ou Alt."), opacite("lames"), taille("tailleLames", "Taille"),
+    titre("Forme"),
+    curseur("lameLarge", "Largeur au repos", nil, 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
+    curseur("lameFond", "Fond sous les lames", nil, 0, .5, .05, "x2", true),
+    titre("Informations"),
+    case("lameTouches", "Raccourcis sous les lames", nil, true), case("lameDecompte", "Temps de recharge en chiffres", "La recharge globale n'est jamais comptée.", true), case("lamePortee", "Raccourci rouge hors de portée", nil, true), case("lameEclat", "Éclairage à l'appui", nil, true), case("lameVie", "Traits de vie et de mana sous les lames", nil, true),
+    titre("Autour des lames"),
+    module("postures et familier", "Postures, ordres du familier et points de combo"), presence("postures", "Présence des postures et du familier") })
+  page("Combat", "roue", "Roue", "circle-dot-dashed", "Une touche maintenue ouvre toutes les actions restantes sous la souris.", {
+    module("roue", "Utiliser la roue"), { t = "touche", nom = "Touche de la roue", aide = "À maintenir pour ouvrir la roue." }, taille("tailleRoue", "Taille") })
+  page("Combat", "cadres", "Joueur et cible", "heart-pulse", "Vie, ressources, incantations et effets.", {
+    module("cadres", "Utiliser ces cadres", "Désactivé : les cadres du joueur et de la cible du jeu restent en place."),
+    presence("joueur", "Présence du joueur", "Automatique : combat, cible, blessure ou survol."), { t = "curseur", table = "opacites", cle = "joueur", depart = 1, nom = "Opacité du joueur", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true },
+    presence("cible", "Présence de la cible"), { t = "curseur", table = "opacites", cle = "cible", depart = 1, nom = "Opacité de la cible", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true }, taille("tailleCadres", "Taille"),
+    titre("Forme"),
+    curseur("cadreLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("cadreVieHaut", "Hauteur de la vie", nil, 14, 44, 1, "px"), curseur("cadreManaHaut", "Hauteur de la ressource", nil, 4, 20, 1, "px"),
+    choix("cadrePortraits", "Portraits", "Animé : le modèle du personnage réagit aux coups et aux sorts.", { { "anime", "Animés" }, { "image", "Image fixe" }, { "aucun", "Aucun" } }),
+    titre("Nombres"),
+    choix("cadreValeurs", "Vie et ressource", nil, { { "tout", "3400 / 5000" }, { "actuel", "3400" }, { "aucun", "Aucun" } }, true), choix("cadreNombres", "Écriture", "Abrégés : 3,4 k.", { { "entiers", "Entiers" }, { "courts", "Abrégés" } }, true),
+    case("cadrePct", "Pourcentage de vie"), case("cadreNiveau", "Niveau"), case("cadreBouclier", "Montant du bouclier", "Affiché à l'intérieur de la barre, à l'opposé de la vie."), case("cadreClasse", "Joueurs en couleur de classe", nil, true),
+    titre("Effets"),
+    case("cadreBuffs", "Améliorations"), curseur("cadreTailleBuffs", "Taille des améliorations", nil, 20, 48, 1, "px"), case("cadreDebuffs", "Effets négatifs"), curseur("cadreTailleDebuffs", "Taille des effets négatifs", nil, 20, 48, 1, "px"), case("cadreDurees", "Durée sur les icônes"),
+    titre("Incantations et repères"),
+    case("cadreIncante", "Incantation du joueur", "Désactivée : la barre du jeu revient."), case("cadreSortCible", "Incantation de la cible"), case("cadreVise", "Cible de la cible"), case("cadreChevron", "Chevron au-dessus de la cible", nil, true), case("cadreDanger", "Bords rouges quand la vie est critique") })
+  page("Combat", "groupe", "Groupe et raid", "users", "Les cadres des alliés, du familier et du focus.", {
+    module("groupe et raid", "Utiliser ces cadres", "Désactivé : les cadres de groupe du jeu restent en place."),
+    presence("groupe"), opacite("groupe"), taille("tailleGroupe", "Taille"), presence("familier", "Présence du familier"),
+    titre("Groupe"),
+    curseur("groupeLarge", "Largeur", nil, 120, 320, 5, "px"), curseur("groupeHaut", "Hauteur", nil, 26, 64, 1, "px"), curseur("groupeEcart", "Écart", nil, 6, 60, 1, "px"), choix("groupeSens", "Alignement", nil, { { "colonne", "En colonne" }, { "ligne", "En ligne" } }), case("groupePortraits", "Portraits"),
+    titre("Raid"),
+    curseur("raidLarge", "Largeur d'une case", nil, 60, 180, 2, "px"), curseur("raidHaut", "Hauteur d'une case", nil, 24, 60, 1, "px"), curseur("raidEcart", "Écart", nil, 0, 20, 1, "px"), choix("raidSens", "Groupes de raid", nil, { { "colonnes", "En colonnes" }, { "lignes", "En lignes" } }), case("raidPortraits", "Portraits"),
+    titre("Informations"),
+    choix("groupePct", "Pourcentage de vie", nil, { { "entame", "Si blessé" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }, true), case("groupeClasse", "Vie en couleur de classe", "Sinon la vie est grise et la couleur de classe reste sur le bord.", true), curseur("groupeLoin", "Opacité hors de portée", nil, .1, 1, .05, "%", true),
+    titre("Effets sur le groupe"),
+    curseur("groupeDebuffs", "Effets négatifs affichés", nil, 0, 8, 1, ""), curseur("groupeTailleDebuffs", "Taille des effets négatifs", nil, 14, 40, 1, "px"), curseur("groupeBuffs", "Améliorations du joueur affichées", "Seulement celles lancées par le joueur.", 0, 8, 1, ""), curseur("groupeTailleBuffs", "Taille des améliorations", nil, 12, 36, 1, "px") })
+  page("Combat", "plaques", "Barres de nom", "viseur", "Les barres au-dessus des ennemis.", {
+    module("plaques de nom", "Utiliser ces barres", "Désactivé : les barres de nom du jeu restent en place."),
+    titre("Forme"),
+    curseur("plaqueLarge", "Largeur", nil, 90, 260, 2, "px"), curseur("plaqueHaut", "Hauteur", nil, 8, 30, 1, "px"), case("plaqueGrossit", "La cible grandit", nil, true), curseur("plaqueAutres", "Opacité des autres ennemis", "Quand une cible est choisie.", .2, 1, .05, "%", true), curseur("plaqueDistance", "Distance d'affichage", nil, 20, 60, 1, " m"),
+    titre("Informations"),
+    case("plaqueNom", "Nom"), case("plaqueNiveau", "Niveau"), case("plaquePct", "Pourcentage de vie"), case("plaqueMenace", "Couleur quand l'ennemi vise le joueur", "En groupe seulement.", true),
+    titre("Effets"),
+    curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
+  page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort devient gratuit ou instantané.", {
+    module("procs", "Utiliser ces alertes", "Désactivé : les alertes du jeu restent en place."), opacite("procs", false), taille("tailleProcs", "Taille"), deplacer })
+  page("Combat", "compteur", "Compteur", "gauge", "Dégâts, soins, menace et détail de chaque combat.", {
+    module("compteur", "Utiliser ce compteur", "Désactivé : le compteur du jeu reste en place."),
+    presence("degats", nil, "Automatique : pendant le combat, puis quelques secondes après."), opacite("degats"), taille("tailleCompteur", "Taille"),
+    case("degatsCombat", "Visible pendant le combat", "Sinon il apparaît seulement à la fin.", true), curseur("compteurApres", "Durée après le combat", nil, 0, 60, 1, " s", true), curseur("compteurLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("compteurLignes", "Nombre de joueurs", nil, 3, 12, 1, "") })
+  page("Combat", "manette", "Manette", "gamepad-2", "Jouer à la manette avec la même interface.", { speciale = "manette",
+    module("manette", "Utiliser le mode manette", "Désactivé : l'interface manette du jeu reste telle quelle."),
+    choix("manetteMode", "Passage d'un mode à l'autre", "Automatique : selon l'appareil utilisé, hors combat.", { { "auto", "Automatique" }, { "manette", "Manette" }, { "clavier", "Clavier" } }, true, manette),
+    curseur("manetteRetour", "Délai avant le retour au clavier", "Durée sans toucher la manette.", 1, 15, 1, " s", true, manette),
+    titre("La croix"),
+    taille("manetteTaille", "Taille"),
+    choix("manetteRepos", "Hors combat", "Elle revient au premier bouton, avec une cible ou en combat.", { { "discrete", "Discrète" }, { "pleine", "Visible" }, { "masquee", "Masquée" } }, true, manette),
+    case("manettePetits", "Groupes des gâchettes", "Montre en petit ce que donnent les gâchettes, autour du groupe actif.", true, manette), case("manetteVie", "Vie et ressource sous la croix", nil, true, manette),
+    titre("Boutons"),
+    choix("manetteSymboles", "Symboles", "Automatique : selon la manette branchée.", { { "auto", "Auto" }, { "Letters", "Xbox" }, { "Shapes", "PlayStation" }, { "Reverse", "Nintendo" } }, true, manette), case("manetteCouleurs", "Symboles colorés", nil, true, manette),
+    choix("manetteRoue", "Bouton de la roue", "Automatique : le premier bouton que le jeu n'utilise pas.", { { "auto", "Auto" }, { "PADPADDLE1", "P1" }, { "PADPADDLE2", "P2" }, { "PADPADDLE3", "P3" }, { "PADPADDLE4", "P4" }, { "PADLSTICK", "Stick G" }, { "PADRSTICK", "Stick D" }, { "PADSOCIAL", "Partage" }, { "PADBACK", "Vue" }, { "aucun", "Aucun" } }, true, manette),
+    curseur("manetteVibre", "Vibrations", "Sort disponible, bord d'une fenêtre, choix dans la roue. À zéro : aucune.", 0, 1, .05, "%", true),
+    titre("Dans les fenêtres"),
+    curseur("manetteVitesse", "Vitesse de répétition", "Quand la croix directionnelle reste enfoncée.", 4, 18, 1, " /s", true), case("manetteLegende", "Rappel des boutons", "En bas de l'écran, selon la fenêtre ouverte.", true), case("manetteBulle", "Infobulles", "Description de l'élément visé.", true) })
+
+  page("Monde", "carte", "Carte", "mappe", "La carte du monde en deux formats, avec les grottes et les donjons.", {
+    module("carte", "Utiliser cette carte", "Désactivé : la carte du jeu revient."),
+    titre("Contenu"),
+    { t = "case", cle = "carteInconnu", depart = true, nom = "Zones inexplorées" }, { t = "case", cle = "carteNoms", depart = true, nom = "Noms des lieux" }, { t = "case", cle = "carteRelief", depart = true, nom = "Vue du ciel" }, { t = "case", cle = "carteGrottes", depart = true, nom = "Grottes" },
+    { t = "case", cle = "carteVols", depart = true, nom = "Transports" }, { t = "case", cle = "carteDonjons", depart = true, nom = "Donjons" }, { t = "case", cle = "carteQuetes", depart = true, nom = "Quêtes" }, { t = "case", cle = "carteChemin", depart = true, nom = "Itinéraire de BigiTools" },
+    action("Taille de la petite carte", "Le coin en bas à droite de la carte se tire à la souris.", "Taille d'origine", function() B.db.carteTaille = nil B.db.places.carte = nil end) })
+  page("Monde", "quetes", "Quêtes", "scroll-text", "La barre de dialogue et la liste des objectifs.", {
+    module("quêtes", "Barre de dialogue", "Désactivé : les fenêtres de quête du jeu reviennent."), taille("tailleQuetes", "Taille de la barre"),
+    titre("Liste des objectifs"),
+    module("suivi de quêtes", "Liste épurée"), opacite("suivi"), curseur("suiviCombat", "Opacité pendant le combat", nil, 0, 1, .05, "%", true) })
+  page("Monde", "moments", "Annonces", "megaphone", "Les grands titres et les messages du jeu.", {
+    module("moments", "Grands titres"), case("momentLieu", "Nouvelle zone"), case("momentNiveau", "Niveau gagné", nil, true), case("momentQuete", "Quête terminée", nil, true),
+    titre("Messages d'erreur"),
+    choix("erreurs", "« Le sort n'est pas encore prêt »…", "Une ligne : le même message ne s'empile plus.", { { "unique", "Une ligne" }, { "jeu", "Ceux du jeu" }, { "aucun", "Masqués" } }),
+    titre("Expérience"),
+    case("experience", "Trait d'expérience en bas de l'écran", "Le détail s'affiche au survol.", true) })
+  page("Monde", "camera", "Caméra", "camera", "Le recul de la vue.", { case("camera", "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", true, function() B.Camera() end) })
+
+  page("Échanges", "discussion", "Discussion", "bulle", "La fenêtre de discussion et les bulles.", {
+    case("discussion", "Discussion épurée"), curseur("discussionTaille", "Taille du texte", "Remplace la taille choisie dans le jeu.", 10, 22, 1, "px"), case("discussionBoutons", "Boutons masqués au repos", nil, true), module("bulles", "Bulles de dialogue habillées") })
+  page("Échanges", "messages", "Messages privés", "mail", "Une fenêtre par conversation, avec l'historique.", {
+    case("messagerie", "Messages privés en fenêtre"), case("messagesCombat", "Fenêtres ouvertes en combat", "Sinon une pastille attend au bord de l'écran.", true), taille("tailleMessages", "Taille") })
+
+  local fen = { case("fenetres", "Fenêtres BIGILUA", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), titre("Fenêtre par fenêtre") }
+  for _, x in ipairs({ { "personnage", "Personnage" }, { "sacs", "Sacs" }, { "grimoire", "Grimoire" }, { "talents", "Talents" }, { "journal", "Journal de quêtes" }, { "métiers", "Métiers" }, { "groupes", "Donjons et groupes" }, { "social", "Amis et guilde" }, { "collections", "Collections" },
+    { "marchand", "Marchand" }, { "butin", "Butin" }, { "maître", "Maître de classe" }, { "banque", "Banque" }, { "courrier", "Courrier" }, { "historique", "Historique des messages" }, { "pause", "Menu Échap" } }) do fen[#fen + 1] = module(x[1], x[2]) end
+  fen[#fen + 1] = titre("Autres fenêtres du jeu")
+  fen[#fen + 1] = case("habillage", "Habillage", "Police, infobulles et fenêtres du jeu aux couleurs du thème.")
+  fen[#fen + 1] = module("infobulles", "Infobulles")
+  page("Échanges", "fenetres", "Fenêtres", "backpack", "Sacs, personnage, marchands… Chacune peut revenir à celle du jeu.", fen)
+  page("Échanges", "menu", "Menu et bouton", "menu", "Les icônes en bas à droite et le bouton qui regroupe les addons.", {
+    module("menu et sacs", "Menu et sacs"), presence("menu", nil, "Automatique : seuls les sacs restent affichés au repos."), taille("tailleMenu", "Taille"), module("lanceur", "Bouton BIGILUA") })
+
+  page("Système", "touches", "Touches", "keyboard", "Clic : choisir une touche. Clic droit : l'enlever. Les sorts se glissent.", { speciale = "touches" })
+  page("Système", "bigitools", "BigiTools", "navigation", "L'application qui guide les quêtes et l'hôtel des ventes.", { speciale = "bigitools",
+    module("itinéraires", "Itinéraire sur la carte", "La route calculée par BigiTools se dessine sur la carte."), module("apparence de BigiTools", "Apparence accordée", "Police et cadres de BigiTools aux couleurs du thème.") })
+  page("Système", "profils", "Profils", "users", "Un profil contient tous les réglages. Chaque personnage choisit le sien.", { speciale = "profils" })
+  page("Système", "rapport", "Rapport", "life-buoy", "Les événements relevés depuis la connexion. Les erreurs sont en rouge.", { speciale = "rapport" })
+  B.catalogue = C
+  return C
+end
+
+-- Dispositions : des places et des tailles prêtes à l'emploi. Elles remplacent les places choisies à la main.
+B.DISPOSITIONS = {
+  { cle = "centre", nom = "Centre", texte = "Joueur et cible de chaque côté du personnage.", places = {}, echelles = {} },
+  { cle = "classique", nom = "Classique", texte = "Joueur et cible en haut à gauche, comme dans le jeu.", places = { joueur = { -352, 712 }, cible = { -604, 712 }, groupe = { 0, -40 } }, echelles = {} },
+  { cle = "large", nom = "Dégagé", texte = "Cadres écartés, à hauteur du personnage. Le centre reste vide.", places = { joueur = { -132, 172 }, cible = { 132, 172 }, incantation = { 0, -24 } }, echelles = {} },
+  { cle = "compact", nom = "Compact", texte = "Tout est plus petit et plus bas.", places = { joueur = { 0, -40 }, cible = { 0, -40 }, incantation = { 0, -40 } }, echelles = { lames = .85, joueur = .85, cible = .85, incantation = .85, groupe = .85, degats = .85, postures = .85 } },
+  { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit.", places = { groupe = { 336, -196 } }, echelles = { groupe = 1.15 } },
+}
+function B.PoseDisposition(d)
+  if InCombatLockdown() then return end
+  local p, e = B.profil, {}
+  p.places = {}
+  for k, v in pairs(d.places) do p.places[k] = { v[1], v[2] } end
+  for k, v in pairs(d.echelles) do e[k] = v end
+  p.echelles = e
+  p.disposition = d.cle
+  B.Echelles()
+end
+
+-- Profils --------------------------------------------------------------------
+-- Texte de partage lisible : « BigiUI1;theme=encre;places.lames=12,40 ». Rien n'est exécuté à la lecture : chaque valeur est contrôlée.
+local function valeur(v) if type(v) == "table" then local l = {} for i, x in ipairs(v) do l[i] = ("%.4g"):format(x) end return table.concat(l, ",") end return tostring(v) end
+function B.ExporteProfil()
+  local l = {}
+  for k, v in pairs(B.profil) do
+    if B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
+    elseif k ~= "carteTaille" then l[#l + 1] = k .. "=" .. valeur(v) end
+  end
+  table.sort(l)
+  return "BigiUI1;" .. table.concat(l, ";")
+end
+local function lit(s, modele)
+  if s == "true" then return true elseif s == "false" then return false end
+  if s:find("^%-?[%d%.]+,") then local l = {} for n in s:gmatch("[^,]+") do l[#l + 1] = tonumber(n) end return (#l == 2 or #l == 3) and l or nil end
+  return tonumber(s) or #s < 60 and not s:find("|") and s or nil
+end
+local GENRES = { places = "table", couleurs = "table", echelles = "number", opacites = "number", modes = "string", eteints = "boolean" }
+function B.ImporteProfil(texte)
+  texte = strtrim(texte or "")
+  if texte:sub(1, 8) ~= "BigiUI1;" then return nil, "Ce texte n'est pas un profil BigiUI." end
+  local p, n = {}, 0
+  for m in texte:sub(9):gmatch("[^;]+") do
+    local k, s = m:match("^(.-)=(.*)$")
+    local t, cle
+    if k then t, cle = k:match("^(%a+)%.(.+)$") end
+    if t and GENRES[t] then
+      local v = lit(s)
+      if type(v) == GENRES[t] and (t ~= "places" or #v == 2) and (t ~= "couleurs" or #v == 3) then p[t] = p[t] or {} p[t][cle] = v n = n + 1 end
+    elseif k and not B.TABLES[k] then
+      local v = lit(s)
+      local d = B.DEFAUTS[k]
+      if d ~= nil and type(v) == type(d) or k == "accentCouleur" and type(v) == "table" and #v == 3 or B.LIBRES[k] and k ~= "accentCouleur" and type(v) ~= "table" and v ~= nil then p[k] = v n = n + 1 end
+    end
+  end
+  return p, n
+end
+local function copie(t) if type(t) ~= "table" then return t end local c = {} for k, v in pairs(t) do c[k] = copie(v) end return c end
+B.CopieProfil = copie
+function B.NomLibre(base) local n, i = base, 2 while BIGILUA_DB.profils[n] do n = base .. " " .. i i = i + 1 end return n end
+function B.AjouteProfil(nom, p) nom = B.NomLibre(nom) BIGILUA_DB.profils[nom] = p BIGILUA_DB.attribue[B.CleProfil()] = nom return nom end
+function B.ChoisitProfil(nom) BIGILUA_DB.attribue[B.CleProfil()] = nom end
+function B.ProfilChoisi() local n = BIGILUA_DB.attribue[B.CleProfil()] return n and BIGILUA_DB.profils[n] and n or "Général" end
+function B.SupprimeProfil(nom)
+  if nom == "Général" or nom == B.ProfilChoisi() then return end
+  BIGILUA_DB.profils[nom] = nil
+  for k, v in pairs(BIGILUA_DB.attribue) do if v == nom then BIGILUA_DB.attribue[k] = nil end end
+end

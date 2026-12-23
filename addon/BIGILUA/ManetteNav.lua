@@ -68,6 +68,8 @@ local function accepte(e, genre)
   if not sur(e.IsMouseEnabled, e) then return false end
   if ACTIF[genre] then
     if genre ~= "EditBox" and genre ~= "Slider" and sur(e.IsEnabled, e) == false then return false end
+    -- Un titre de rubrique n'a rien à cliquer.
+    if genre == "Button" and not (e:GetScript("OnClick") or e:GetScript("OnEnter") or e:GetScript("OnMouseUp") or e:GetScript("OnMouseDown") or e:GetAttribute("type") or e:GetAttribute("type1")) then return false end
     -- Une barre de titre ne sert qu'à déplacer la fenêtre à la souris.
     if e:GetScript("OnDragStart") and not e:GetScript("OnEnter") then return false end
     return true
@@ -150,6 +152,9 @@ local function vise(n)
   local p = BIGILUAPrise
   if p and p:IsShown() then sur(p:GetScript("OnEnter"), p) end
   if not B.db.manetteBulle then GameTooltip:Hide()
+  elseif n.r and n.r.cle == "quete" and GameTooltip:IsShown() then
+    -- Sous la barre de quête : les autres récompenses restent lisibles.
+    GameTooltip:SetAnchorType("ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("TOPLEFT", n.n, "BOTTOMLEFT", 0, -22)
   elseif GameTooltip:IsShown() and (GameTooltip.GetAnchorType and GameTooltip:GetAnchorType() or ""):find("CURSOR") then
     -- L'infobulle prévue sous la souris suit l'anneau.
     GameTooltip:SetAnchorType("ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", n.n, "TOPRIGHT", 8, 4)
@@ -158,6 +163,12 @@ local function vise(n)
 end
 -- Premier élément d'une fenêtre : le dernier visé, l'action principale d'une quête, le premier d'une liste, sinon le plus haut à gauche.
 local function premier(r)
+  if r.cle == "reglages" and not r.memo then
+    -- Les réglages s'ouvrent sur leur page courante, dans la liste de gauche.
+    local nom
+    for _, p in ipairs(B.Catalogue()) do if p.cle == B.pageFenetre then nom = p.nom end end
+    for _, n in ipairs(noeuds) do if n.r == r and n.n.fond and n.n.i and type(n.n.t) == "table" and n.n.t:GetText() == nom then return n end end
+  end
   local m = memoire(r)
   if m then for _, n in ipairs(noeuds) do if n.r == r and (m[2] ~= nil and n.n.donnee == m[2] or m[2] == nil and n.n == m[1]) then return n end end end
   local mieux, score = nil, 1e9
@@ -170,6 +181,8 @@ local function premier(r)
       local p = n.n:GetParent()
       if p and p.boutons and p.Va then s = s + 6e3 end
       if n.d - n.g < 40 and n.h - n.b < 40 and not n.s then s = s + 3e3 end
+      -- Les liens du bas de l'écran passent en dernier.
+      if n.y < HE * .07 then s = s + 9e3 end
       if s < score then mieux, score = n, s end
     end
   end
@@ -180,12 +193,18 @@ local function proche(x, y, dans)
   for _, n in ipairs(noeuds) do if not dans or n.r == dans then local s = (n.x - x) ^ 2 + (n.y - y) ^ 2 if s < score then mieux, score = n, s end end end
   return mieux
 end
+local function defileur(n)
+  local f = n
+  while f and f ~= UIParent do if f:GetScript("OnMouseWheel") then return f end f = f:GetParent() end
+end
 -- Voisin dans une direction : le plus proche en face, puis le moins décalé de côté.
 local function voisin(dx, dy, dans)
   local c = cible
   if not c or not c.n then return end
   local cx, cy = (c.g + c.dr) / 2, (c.b + c.h) / 2
   local mieux, score = nil, 1e9
+  local z = dy ~= 0 and defileur(c.n)
+  local ferme = z and z.max and true or false
   for _, n in ipairs(noeuds) do
     if n.n ~= c.n and (not dans or n.s == dans or n.zone == dans) then
       local loin, ecart, biais
@@ -194,9 +213,13 @@ local function voisin(dx, dy, dans)
       else loin = dy > 0 and n.b - c.h or dy < 0 and c.b - n.h ecart = max(0, n.g - c.dr, c.g - n.d) biais = abs(n.x - cx)
         if (n.y - cy) * dy <= 2 then loin = nil end
       end
+      -- Un réglage contient ses propres boutons : la direction entre et sort de la ligne.
+      if n.g >= c.g - 1 and n.d <= c.dr + 1 and n.b >= c.b - 1 and n.h <= c.h + 1 then loin = dx > 0 and (n.g - c.g) * .1 or nil ecart, biais = 0, 0
+      elseif c.g >= n.g - 1 and c.dr <= n.d + 1 and c.b >= n.b - 1 and c.h <= n.h + 1 then loin = dx < 0 and 60 or nil ecart, biais = 0, 0 end
       -- Chevauchement franc : ce n'est pas « à côté ».
       if loin and loin > -.45 * (dx ~= 0 and min(c.dr - c.g, n.d - n.g) or min(c.h - c.b, n.h - n.b)) then
-        local s = max(0, loin) + ecart * 2.4 + biais * .22 + (n.n:GetParent() == c.n:GetParent() and 0 or 14) + (n.r ~= c.r and 40 or 0)
+        -- Trop de côté : ce n'est plus la direction demandée. Au bout d'une page qui défile, l'anneau y reste.
+        local s = (ecart > max(0, loin) * 1.2 + 6 and (ferme and 1e9 or 2e3) or 0) + max(0, loin) + ecart * 2.4 + biais * .3 + (n.n:GetParent() == c.n:GetParent() and 0 or 8) + (n.r ~= c.r and 40 or 0)
         if s < score then mieux, score = n, s end
       end
     end
@@ -211,7 +234,9 @@ local function dansListe(dy)
   local s = c and c.s
   if not s or type(c.d) ~= "table" then return end
   local k
-  for i, d in ipairs(s.donnees) do if d == c.d then k = i break end end
+  -- Une ligne attendue compte déjà : la répétition n'attend pas le défilement.
+  local de = c.voulu and c.voulu[1] or c.d
+  for i, d in ipairs(s.donnees) do if d == de then k = i break end end
   if not k then return end
   local col, haut, pas = 0, c.n:GetHeight(), nil
   local y0
@@ -226,10 +251,6 @@ local function dansListe(dy)
   s.but = max(s.but, min((li + 1) * pas - h + pas * .5, math.ceil(#s.donnees / col) * pas - h))
   s.but = max(0, s.but)
   return s.donnees[v]
-end
-local function defileur(n)
-  local f = n
-  while f and f ~= UIParent do if f:GetScript("OnMouseWheel") then return f end f = f:GetParent() end
 end
 -- Sans défileur au-dessus de l'anneau : le plus grand de la fenêtre.
 local function chercheDefileur(r)
@@ -250,6 +271,20 @@ local function defile(sens)
   local s = f.Donne and f or nil
   if s then s.but = max(0, s.but + sens * s:GetHeight() * .7) else for _ = 1, 3 do sur(f:GetScript("OnMouseWheel"), f, -sens) end end
   M.recale = GetTime() + .2
+end
+
+-- Dans une page qui défile, l'élément visé garde de la place devant lui : la suite se voit avant d'y arriver.
+local function degage(n)
+  local z = n and not n.s and defileur(n.n)
+  if not z or not z.max or z.max < 1 or not z.but or z.Donne then return end
+  local _, b, _, h = rect(z)
+  if not b then return end
+  local e = z:GetEffectiveScale()
+  local marge = min(120, (h - b) / e / 4)
+  local bas, haut = z.y + (b - n.b) / e + marge, z.y - (n.h - h) / e - marge
+  local v = bas > z.but and min(z.max, bas) or z.but
+  if haut < v then v = max(0, haut) end
+  if abs(v - z.but) > 1 then sur(z:GetScript("OnMouseWheel"), z, (z.but - v) / 60) end
 end
 
 -- Gestes ---------------------------------------------------------------------------
@@ -285,11 +320,18 @@ local function bouge(dx, dy)
       return
     end
   end
-  if n then vise(n) else bute(dx, dy) end
+  if n then vise(n) degage(n) else bute(dx, dy) end
 end
 local function onglet(sens)
   local r = haute()
   local f = r and r.plus
+  if r and r.cle == "reglages" and B.Catalogue then
+    local l, ici = B.Catalogue(), 1
+    for i, p in ipairs(l) do if p.cle == B.pageFenetre then ici = i end end
+    PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) r.memo = nil quitte() cible = nil B.Fenetre(l[(ici - 1 + sens) % #l + 1].cle)
+    return
+  end
+  if r then r.memo, M.neuf = nil, true end
   -- Une fenêtre peut fournir ses propres onglets : cadre.Onglet(sens).
   if f and f.Onglet then f.Onglet(sens) M.recale = GetTime() + .1 return end
   local s = f and (f.segments or type(f.onglets) == "table" and f.onglets.Va and f.onglets)
@@ -354,6 +396,14 @@ local function presse(k, bas)
       elseif not n.Click then sur(n:GetScript("OnMouseUp"), n, k == "PAD3" and "RightButton" or "LeftButton") end
     end
     M.recale = GetTime() + .08
+    if n and k == "PAD1" then
+      -- Une ligne de réglage sans action propre donne accès à son contrôle ; une récompense choisie mène à « Terminer ».
+      if n.Maj and n.c and not n.clic then bouge(1, 0)
+      elseif cible.r and cible.r.cle == "quete" and n.sorte == "choice" then
+        local f = cible.r.cadre
+        C_Timer.After(.16, B.Garde("récompense choisie", function() if lie and f.oui and f.oui:IsShown() and not f.oui.eteint then collecte() local o = trouve(f.oui) if o then vise(o) end end end))
+      end
+    end
   end
 end
 local GESTES = {
@@ -470,7 +520,7 @@ local function ecritLegende()
     local f = r.plus
     if surCarte() then l[#l + 1] = { "PADRSTICK", nil, "Déplacer" } l[#l + 1] = { "PADLTRIGGER", "PADRTRIGGER", "Zoom" }
     else
-      if f and (f.segments and f.segments:IsShown() or f.Onglet or type(f.onglets) == "table" and (f.onglets.Va or f.onglets[2] and f.onglets[2]:IsShown())) then l[#l + 1] = { "PADLSHOULDER", "PADRSHOULDER", "Onglets" }
+      if f and (f.segments and f.segments:IsShown() or f.Onglet or r.cle == "reglages" or type(f.onglets) == "table" and (f.onglets.Va or f.onglets[2] and f.onglets[2]:IsShown())) then l[#l + 1] = { "PADLSHOULDER", "PADRSHOULDER", r.cle == "reglages" and "Pages" or "Onglets" }
       elseif scene(f) and r.cle ~= "pause" and r.cle ~= "marchand" and r.cle ~= "courrier" and r.cle ~= "banque" then l[#l + 1] = { "PADLSHOULDER", "PADRSHOULDER", "Écrans" } end
       if M.defileur then l[#l + 1] = { "PADLTRIGGER", "PADRTRIGGER", "Défiler" } end
     end
@@ -548,8 +598,10 @@ local function image(_, dt)
         if c.d ~= nil and c.s then for _, x in ipairs(noeuds) do if x.s == c.s and x.n.donnee == c.d then n = x end end end
         if not n and visible(c.n) and (c.d == nil or c.n.donnee == c.d) then n = trouve(c.n) end
         if apres then M.apres = nil if n then cible.g, cible.b, cible.dr, cible.h = n.g, n.b, n.d, n.h end n = voisin(apres[1], apres[2]) or n end
+        if M.neuf then M.neuf = nil n = premier(haute() or {}) or n end
         n = n or proche((c.g + c.dr) / 2, (c.b + c.h) / 2, c.r and not c.r.fixe and c.r or nil) or proche((c.g + c.dr) / 2, (c.b + c.h) / 2)
-        if n then vise(n) else quitte() end
+        local attend = c.voulu
+        if n then vise(n) if attend and cible.d == c.d then cible.voulu = attend end else quitte() end
         relie()
       end
     elseif #noeuds > 0 then local h = haute() vise(h and premier(h) or noeuds[1]) end
@@ -578,12 +630,14 @@ local function image(_, dt)
   anneau:SetAlpha(anneau.o_)
   anneau.halo:SetAlpha(.13 + .05 * math.sin(t * 3.2))
   local genre, id, lien = GetCursorInfo()
-  local image_ = n and genre and (genre == "item" and sur(C_Item.GetItemIconByID, id) or genre == "spell" and sur(C_Spell.GetSpellTexture, sur(select, 4, GetCursorInfo()) or id))
-  anneau.objet:SetShown(image_ and true or false)
+  local image_ = genre and (genre == "item" and sur(C_Item.GetItemIconByID, id) or genre == "spell" and sur(C_Spell.GetSpellTexture, sur(select, 4, GetCursorInfo()) or id))
+  M.tient = image_
+  anneau.objet:SetShown(n and image_ and true or false)
   if image_ then anneau.objet.i:SetTexture(image_) end
   local v = lie and B.db.manetteLegende and 1 or 0
   legende.o_ = B.Vers(legende.o_, v, dt, 12)
   if v == 1 then ecritLegende() end
+  legende:SetPoint("BOTTOM", 0, pose and 14 or 42)
   legende:SetAlpha(legende.o_ < .01 and 0 or legende.o_)
 end
 
@@ -595,9 +649,11 @@ function M.Navigation()
   if B.manette then moteur:Show()
   else rend(true) ouvertes = {} M.navigue, M.outils, B.lanceurTenu = false, false, false anneau.o_, legende.o_ = 0, 0 anneau:SetAlpha(0) legende:SetAlpha(0) moteur:Hide() end
 end
+function M.PoseImage() return M.tient end
 function M.Visee() return cible and cible.n, cible and cible.r and cible.r.cle, lie end
 
 B.modules[#B.modules + 1] = { "navigation à la manette", function()
+  if B.db.eteints.manette then return end
   cree()
   dessineAnneau()
   -- Ouvre la colonne du lanceur depuis la roue.

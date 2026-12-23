@@ -37,6 +37,7 @@ function M:SetVertexColor(r, v, b, a) self.teinte = { r, v, b } if a then self.a
 function M:SetColorTexture(...) self.aplat = { ... } end
 function M:SetStatusBarColor(...) self.barre = { ... } end
 function M:SetFrameStrata(v) self.strate = v end
+function M:GetFrameStrata() local f = self while f do if f.strate then return f.strate end f = f.parent end return 'MEDIUM' end
 function M:SetFrameLevel(v) local d = v - self:GetFrameLevel() local function suit(f) for _, e in ipairs(f.enfants) do if e._niv then e._niv = e._niv + d suit(e) end end end suit(self) self._niv = v end
 function M:GetParent() return self.parent end
 function M:GetChildren() local l = {} for _, e in ipairs(self.enfants) do if e.genre ~= "Texture" and e.genre ~= "Texte" then l[#l + 1] = e end end return unpack(l) end
@@ -107,6 +108,7 @@ function M:SetWordWrap(v) self.unique = not v end
 function M:SetClipsChildren(v) self.coupe = v end
 function M:SetFormattedText(f, ...) local l = { ... } self.cache = false for i = 1, #l do if issecretvalue(l[i]) then self.cache = true end l[i] = clair(l[i]) end self.texte = f:format(unpack(l)) end
 function M:SetValue(v, i) self.duree = nil if FILM and i and i ~= "Immediate" and type(self.valeur) == "number" then self.vise_ = clair(v) else self.valeur, self.vise_ = clair(v), nil end if self.genre == "Slider" and self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v) end end
+function M:GetValue() return self.valeur or self.mini or 0 end
 function M:SetTimerDuration(d, _, sens) assert(d, "durée absente") if self.duree ~= d then self.t0 = T end self.duree, self.sensDuree = d, sens end
 function M:SetTexture(t) self.texture, self.aplat = t, nil end
 function M:SetAtlas(a) self.atlas = a end

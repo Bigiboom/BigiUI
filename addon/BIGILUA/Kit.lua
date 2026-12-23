@@ -2,7 +2,6 @@ local _, B = ...
 -- Bibliothèque graphique commune : formes, animations, listes, champs et fenêtres. Forme de base : la lamelle, coupée à 12 degrés.
 B.FOND = { .05, .072, .095 }
 B.OR = { .914, .741, .467 }
-B.PENTE = math.tan(math.rad(12))
 local CLAMP = "CLAMPTOBLACKADDITIVE"
 
 -- Mouvement -----------------------------------------------------------------
@@ -74,13 +73,13 @@ end
 function B.Lamelle(p, r, g, b, a, couche, sous)
   local t = p:CreateTexture(nil, couche or "BACKGROUND", nil, sous)
   t:SetAllPoints()
-  B.Suit(p, function(n) t:SetTexture(B.IMG .. (p.miroir and "lamei" or "lame") .. n) end)
-  t:SetVertexColor(r, g, b, a)
+  B.Suit(p, function(n) t:SetTexture(B.ImageLame(p.miroir, n)) end)
+  B.SuitImage(t):SetVertexColor(r, g, b, a)
   return t
 end
 -- Panneau à deux coins coupés. Tailles disponibles : 3, 6, 8, 14.
 function B.Arrondi(t, r, image)
-  t:SetTexture(B.IMG .. (image or "coin") .. r)
+  t:SetTexture(B.ImagePiece((image or "coin") .. r))
   t:SetTextureSliceMargins(r, r, r, r)
   t:SetTextureSliceMode(Enum.UITextureSliceMode.Stretched)
   return t
@@ -88,13 +87,13 @@ end
 function B.Carte(p, rayon, r, g, b, a, couche, sous)
   local t = B.Arrondi(p:CreateTexture(nil, couche or "BACKGROUND", nil, sous), rayon)
   t:SetAllPoints()
-  t:SetVertexColor(r, g, b, a)
+  B.SuitImage(t):SetVertexColor(r, g, b, a)
   return t
 end
 function B.Bord(p, rayon, r, g, b, a)
   local t = B.Arrondi(p:CreateTexture(nil, "OVERLAY", nil, 1), rayon, "bord")
   t:SetAllPoints()
-  t:SetVertexColor(r, g, b, a)
+  t:SetVertexColor(B.CouleurBord(r, g, b, a))
   return t
 end
 -- Encre sur papier : brun presque noir, sans ombre portée.
@@ -115,7 +114,7 @@ function B.Lumiere(p, nom, l, h, c, a, couche, sous)
   t:SetTexture(B.IMG .. nom)
   t:SetBlendMode("ADD")
   t:SetSize(l, h)
-  t:SetVertexColor(c[1], c[2], c[3], a or 1)
+  B.SuitImage(t, true):SetVertexColor(c[1], c[2], c[3], a or 1)
   return t
 end
 -- Bouclier : un fil de lumière sur le haut de la barre de vie, à la même échelle qu'elle. Vide, il disparaît.
@@ -148,7 +147,7 @@ end
 -- Découpe des images de « p ». « carre » : icône à deux coins coupés ; sinon lamelle.
 function B.Masque(p, carre, ...)
   local m = p:CreateMaskTexture()
-  if carre then m:SetTexture(B.IMG .. "masque", CLAMP, CLAMP) else B.Suit(p, function(n) m:SetTexture(B.IMG .. (p.miroir and "lamei" or "lame") .. n, CLAMP, CLAMP) end) end
+  if carre then m:SetTexture(B.ImagePiece("masque"), CLAMP, CLAMP) else B.Suit(p, function(n) m:SetTexture(B.ImageLame(p.miroir, n), CLAMP, CLAMP) end) end
   m:SetAllPoints(p)
   for _, t in ipairs({ ... }) do t:AddMaskTexture(m) end
   return m
@@ -158,10 +157,16 @@ local function bout(b, t, ...)
   local m = b:CreateMaskTexture()
   m:SetPoint("TOPRIGHT", t, "TOPRIGHT")
   m:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT")
-  B.Suit(b, function() local l, h = b:GetWidth(), b:GetHeight() m:SetWidth(l + 2 * h + 1) m:SetTexture(B.IMG .. (b.miroir and "lamei" or "lame") .. B.Proportion(l + 2 * h + 1, h), CLAMP, CLAMP) end)
+  B.Suit(b, function() local l, h = b:GetWidth(), b:GetHeight() m:SetWidth(l + 2 * h + 1) m:SetTexture(B.ImageLame(b.miroir, B.Proportion(l + 2 * h + 1, h)), CLAMP, CLAMP) end)
   t:AddMaskTexture(m)
   for _, x in ipairs({ ... }) do x:AddMaskTexture(m) end
   return m
+end
+-- Filet de contour, pour les thèmes qui en portent un.
+function B.Filet(p)
+  if not B.theme.bord then return end
+  local f = CreateFrame("Frame", nil, p) f:SetPoint("TOPLEFT", -1, 1) f:SetPoint("BOTTOMRIGHT", 1, -1) f:SetFrameLevel(p:GetFrameLevel() + 3)
+  B.Bord(f, 3, 1, 1, 1, .26)
 end
 function B.BarreRonde(p, c, _, reflet)
   local b = B.Barre(p, c)
@@ -176,7 +181,8 @@ function B.BarreRonde(p, c, _, reflet)
     b.reflet:SetPoint("TOPRIGHT", t, "TOPRIGHT")
     b.reflet:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT")
     b.reflet:SetWidth(reflet)
-    b.reflet:SetVertexColor(1, 1, 1, .42)
+    b.reflet:SetVertexColor(1, 1, 1, .42 * math.min(1, B.LUEUR))
+    if reflet >= 34 then B.Filet(b) end
     b.reflet:AddMaskTexture(b.masque)
     b.reflet:AddMaskTexture(b.bout)
   end
@@ -192,7 +198,7 @@ function B.Trainee(b)
   b.fond:Hide()
   local f = b:GetParent():CreateTexture(nil, "BACKGROUND", nil, 2)
   f:SetAllPoints(b)
-  B.Suit(b, function(n) f:SetTexture(B.IMG .. (b.miroir and "lamei" or "lame") .. n) end)
+  B.Suit(b, function(n) f:SetTexture(B.ImageLame(b.miroir, n)) end)
   f:SetVertexColor(.02, .03, .04, .7)
   b.trainee = t
 end
@@ -250,7 +256,7 @@ function B.Bouton(p, l, h, s, action, principal)
   function b.Peint()
     if principal and not b.eteint then
       fond:SetVertexColor(G[1], G[2], G[3], .96)
-      b.t:SetTextColor(.02, .06, .08) b.t:SetShadowColor(0, 0, 0, 0)
+      b.t:SetTextColor(.02, .06, .08, 1) b.t:SetShadowColor(0, 0, 0, 0)
     else
       fond:SetVertexColor(.6, .75, .85, b.eteint and .06 or .16)
       b.t:SetTextColor(1, 1, 1, b.eteint and .4 or 1) b.t:SetShadowColor(0, 0, 0, .6)
@@ -393,7 +399,7 @@ function B.Recherche(p, l, action, invite)
   local e = CreateFrame("EditBox", nil, p)
   e:SetSize(l, 30)
   e:SetAutoFocus(false)
-  e:SetFont(B.POLICE, 16, "")
+  e:SetFont(B.POLICE, 16 * B.CORPS, "") B.SuitTexte(e)
   e:SetTextInsets(2, 12, 0, 0)
   local trait = B.Aplat(e, .6, .72, .8, .3) trait:ClearAllPoints() trait:SetPoint("BOTTOMLEFT") trait:SetPoint("BOTTOMRIGHT") trait:SetHeight(1)
   local vif = CreateFrame("Frame", nil, e) vif:SetPoint("BOTTOMLEFT") vif:SetSize(1, 3) B.Lamelle(vif, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1) vif:SetAlpha(0)

@@ -1,19 +1,26 @@
 local _, B = ...
+-- Fenêtre des réglages. Les pages viennent du catalogue (Options.lua) ; ici, seulement le dessin et les pages particulières.
 local AB = C_ActionBar
-local L, H = 860, 700
-local f, voile, pages, onglets, cellules, rafraichir = nil, nil, {}, {}, {}, {}
+local L, H, GAUCHE, LARGE = 1180, 920, 250, 850
+local f, voile, pages, onglets, cellules, rafraichir, courante = nil, nil, {}, {}, {}, {}, nil
 local NOMS = { "Barre principale", "Barre 2", "Barre 3", "Barre 4", "Barre 5", "Barre 6", "Barre 7", "Barre 8" }
+local bouton = B.Bouton
+local menu, palette
 
 local function texte(p, taille, x, y, s, gris)
   local t = B.Texte(p, taille, "LEFT")
   t:SetPoint("TOPLEFT", x, y)
   t:SetText(s)
-  if gris then t:SetTextColor(.78, .85, .89) end
+  if gris then t:SetTextColor(.74, .81, .85) end
   return t
 end
-local bouton = B.Bouton
 local function nomTouche(k) return k and k ~= "" and GetBindingText(k) or "Aucune" end
 local function court(k) return k and (k:gsub("SHIFT%-", "M-"):gsub("CTRL%-", "C-"):gsub("ALT%-", "A-"):gsub("MOUSEWHEELUP", "Mol+"):gsub("MOUSEWHEELDOWN", "Mol-"):gsub("BUTTON", "S"):gsub("SPACE", "Esp")) or "" end
+local function egal(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+  for i = 1, 3 do if a[i] ~= b[i] then return false end end
+  return true
+end
 
 -- Capture d'une touche : tout l'écran écoute, clavier, boutons de souris et molette.
 local function capture(titre, commande, valider)
@@ -31,7 +38,7 @@ local function recu(k)
   local prise = GetBindingAction(k)
   if prise and prise ~= "" and prise ~= voile.commande and voile.attend ~= k then
     voile.attend = k
-    voile.info:SetText(nomTouche(k) .. " sert déjà à : " .. (_G["BINDING_NAME_" .. prise] or prise) .. ".\nAppuie encore dessus pour la remplacer. Échap : annuler.")
+    voile.info:SetText(nomTouche(k) .. " sert déjà à : " .. (_G["BINDING_NAME_" .. prise] or prise) .. ".\nAppuyez encore dessus pour la remplacer. Échap : annuler.")
     return
   end
   voile:Hide()
@@ -47,86 +54,349 @@ local function lier(commande, k)
   SaveBindings(GetCurrentBindingSet())
 end
 
-local function coche(p, x, y, titre, detail, lire, ecrire)
-  local b = CreateFrame("Button", nil, p)
-  b:SetSize(330, 40)
-  b:SetPoint("TOPLEFT", x, y)
-  local rail = CreateFrame("Frame", nil, b)
-  rail:SetSize(38, 22)
-  rail:SetPoint("LEFT")
-  local fond = B.Image(rail, "coin14") B.Arrondi(fond, 14) fond:SetAllPoints()
-  local pion = B.Image(rail, "rond", 16, "OVERLAY")
+
+-- Rechargement en attente -----------------------------------------------------
+local function auChargement(o)
+  local c = B.charge
+  local v
+  if o.table then v = c[o.table] and c[o.table][o.cle] else v = c[o.cle] end
+  if v == nil then v = B.DepartOption(o) end
+  return v
+end
+local function enAttente()
+  local n, vu = 0, {}
+  if B.ProfilChoisi() ~= B.nomProfil then n = 1 end
+  for _, p in ipairs(B.Catalogue()) do for _, o in ipairs(p) do
+    if o.cle and not o.direct and o.t ~= "titre" and o.t ~= "touche" then
+      local id = (o.table or "") .. "/" .. o.cle
+      if not vu[id] then vu[id] = true if not egal(B.LitOption(o), auChargement(o)) then n = n + 1 end end
+    end
+  end end
+  if B.db.theme ~= (B.charge.theme or B.DEFAUTS.theme) then n = n + 1 end
+  return n
+end
+local function recharge()
+  if InCombatLockdown() then UIErrorsFrame:AddMessage("BIGILUA : le rechargement se fait hors combat.", 1, .5, .4) return end
+  BIGILUA_DB.rouvre = courante
+  C_UI.Reload()
+end
+local function change() B.FenetreMaj() end
+
+-- Contrôles ---------------------------------------------------------------------
+local controles = {}
+function controles.case(r, o)
+  local b = CreateFrame("Button", nil, r)
+  b:SetSize(46, 26)
+  local rail = CreateFrame("Frame", nil, b) rail:SetAllPoints() rail:SetSize(46, 26)
+  local fond = B.Lamelle(rail, 1, 1, 1, 1)
+  local pion = CreateFrame("Frame", nil, b) pion:SetSize(17, 17) local pi = B.Image(pion, "rond", 17, "OVERLAY") pi:SetPoint("CENTER")
   local function glisse(_, v)
-    pion:SetPoint("CENTER", rail, "LEFT", 11 + 16 * v, 0)
-    fond:SetVertexColor(1 - .6 * v, 1 - .2 * v, 1, .16 + .74 * v)
+    pion:SetPoint("CENTER", b, "LEFT", 14 + 18 * v, 0)
+    local G = B.GLACE
+    fond:SetVertexColor(.45 + (G[1] - .45) * v, .52 + (G[2] - .52) * v, .56 + (G[3] - .56) * v, .28 + .62 * v)
+    pi:SetVertexColor(1 - .95 * v, 1 - .92 * v, 1 - .9 * v)
   end
-  texte(b, 17, 52, -2, titre)
-  texte(b, 14, 52, -23, detail, true)
   glisse(nil, 0)
-  local function maj()
-    local v = lire()
-    B.Anime(rail, "m_v", v and 1 or 0, 18, glisse)
+  local function vrai() local v = B.LitOption(o) if o.inverse then return not v end return v and true or false end
+  local function bascule()
+    if o.inverse then B.EcritOption(o, vrai() or nil) else B.EcritOption(o, not vrai()) end
+    PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+    change()
   end
-  b:SetScript("OnClick", function() ecrire(not lire()) maj() end)
-  rafraichir[#rafraichir + 1] = maj
+  b:SetScript("OnClick", bascule)
+  r.clic = bascule
+  return b, function() B.Anime(b, "m_v", vrai() and 1 or 0, 18, glisse) end
 end
-local function curseur(p, x, y, titre, cle, mini, maxi)
-  texte(p, 17, x, y, titre)
-  local v = B.Texte(p, 15, "RIGHT")
-  v:SetPoint("TOPRIGHT", p, "TOPLEFT", x + 270, y)
-  local s = CreateFrame("Slider", nil, p)
-  s:SetOrientation("HORIZONTAL")
-  s:SetSize(270, 22)
-  s:SetPoint("TOPLEFT", x, y - 22)
-  local rail = s:CreateTexture(nil, "BACKGROUND")
-  rail:SetColorTexture(1, 1, 1, .2)
-  rail:SetPoint("LEFT") rail:SetPoint("RIGHT") rail:SetHeight(3)
+function controles.curseur(r, o)
+  local c = CreateFrame("Frame", nil, r) c:SetSize(300, 30)
+  local v = B.Texte(c, 16, "RIGHT", "SemiBold") v:SetPoint("RIGHT") v:SetSize(66, 20)
+  local s = CreateFrame("Slider", nil, c)
+  s:SetOrientation("HORIZONTAL") s:SetSize(220, 26) s:SetPoint("LEFT")
+  local rail = CreateFrame("Frame", nil, s) rail:SetPoint("LEFT") rail:SetSize(220, 4) B.Lamelle(rail, .6, .7, .76, .35)
   s:SetThumbTexture(B.IMG .. "rond")
-  s:GetThumbTexture():SetSize(16, 16)
-  s:GetThumbTexture():SetVertexColor(.557, .863, .91)
-  s:SetMinMaxValues(mini, maxi)
-  s:SetValueStep(.05)
-  s:SetObeyStepOnDrag(true)
-  s:SetScript("OnValueChanged", function(_, n)
-    n = math.floor(n * 20 + .5) / 20
-    v:SetText(math.floor(n * 100 + .5) .. " %")
-    if B.db[cle] ~= n then B.db[cle] = n B.Echelles() end
-  end)
-  rafraichir[#rafraichir + 1] = function() s:SetValue(B.db[cle]) v:SetText(math.floor(B.db[cle] * 100 + .5) .. " %") end
-end
-
-local function decouvrir(p)
-  local y = -4
-  for _, l in ipairs({
-    { "Écran vide au repos", "Hors combat tout s'efface. La souris, un combat ou une blessure font revenir ce qu'il faut." },
-    { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent vos touches actuelles." },
-    { "Quêtes", "Une barre en haut. Espace accepte, 1 à 9 choisissent. La souris sur le visage montre le récit complet." },
-    { "Maj, Ctrl, Alt", "Maintenez l'une de ces touches : les lames montrent ce qu'elle lance." },
-    { "La roue", "Maintenez sa touche, visez une icône et relâchez pour lancer l'action. Relâchez au centre pour annuler." },
-    { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran, avec les onglets en haut." },
-    { "Dégâts", "Au-dessus du menu, pendant et après le combat. Passez la souris à cet endroit pour les revoir." },
-    { "Joueur et cible", "De chaque côté du personnage. Clic droit : le menu, ou retirer une de vos améliorations." },
-  }) do
-    texte(p, 18, 0, y, l[1])
-    local t = texte(p, 16, 190, y - 1, l[2], true)
-    t:SetWidth(430)
-    t:SetSpacing(3)
-    y = y - 62
+  s:GetThumbTexture():SetSize(17, 17)
+  local plein = CreateFrame("Frame", nil, s) plein:SetPoint("LEFT") plein:SetSize(1, 4) B.Lamelle(plein, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+  s:GetThumbTexture():SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+  s:SetMinMaxValues(o.mini, o.maxi) s:SetValueStep(o.pas) s:SetObeyStepOnDrag(true)
+  local function arrondi(n) return math.floor(n / o.pas + .5) * o.pas end
+  local function montre(n)
+    plein:SetWidth(math.max(1, 220 * (n - o.mini) / (o.maxi - o.mini)))
+    v:SetText(o.unite == "%" and math.floor(n * 100 + .5) .. " %" or o.unite == "x2" and math.floor(n * 200 + .5) .. " %" or math.floor(n + .5) .. ((o.unite or "") ~= "" and (o.unite:sub(1, 1) == " " and o.unite or " " .. o.unite) or ""))
   end
-  bouton(p, 210, 36, "Choisir mes touches", function() B.Fenetre(2) end, true):SetPoint("BOTTOMLEFT")
-  bouton(p, 230, 36, "Déplacer les éléments", function() B.Deplacer() end):SetPoint("BOTTOMLEFT", 222, 0)
+  s:SetScript("OnValueChanged", function(_, n)
+    n = arrondi(n)
+    montre(n)
+    if math.abs((B.LitOption(o) or 0) - n) > .0001 then B.EcritOption(o, n) change() end
+  end)
+  -- Molette : un pas à la fois, pour les réglages fins. La page ne défile pas pendant ce temps.
+  s:EnableMouseWheel(true)
+  s:SetScript("OnMouseWheel", function(_, d) s:SetValue(math.max(o.mini, math.min(o.maxi, arrondi(B.LitOption(o)) + d * o.pas))) end)
+  return c, function() local n = B.LitOption(o) or o.mini s:SetValue(n) montre(n) end
+end
+-- Liste déroulante commune à toute la fenêtre.
+local function ouvreMenu(ancre, o)
+  if not menu then
+    menu = CreateFrame("Frame", nil, f) menu:SetFrameStrata("FULLSCREEN") menu:EnableMouse(true) menu.b = {}
+    B.Ombre(menu, .6) B.Carte(menu, 8, B.FOND[1] * 1.6, B.FOND[2] * 1.6, B.FOND[3] * 1.6, .99) B.Bord(menu, 8, 1, 1, 1, .14)
+    menu:SetScript("OnUpdate", function(_, dt) if menu:IsMouseOver(14, -14, -14, 14) or menu.ancre:IsMouseOver() then menu.t = 0 else menu.t = menu.t + dt if menu.t > .35 then menu:Hide() end end end)
+  end
+  if menu:IsShown() and menu.ancre == ancre then menu:Hide() return end
+  menu.ancre, menu.t = ancre, 0
+  menu:SetSize(230, 12 + 32 * #o.valeurs) menu:ClearAllPoints() menu:SetPoint("TOPRIGHT", ancre, "BOTTOMRIGHT", 0, -4)
+  for i = 1, math.max(#menu.b, #o.valeurs) do
+    local b, x = menu.b[i], o.valeurs[i]
+    if not b then b = CreateFrame("Button", nil, menu) b:SetSize(218, 30) b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * 32) b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("LEFT", 12, 0) B.Survol(b, 6, .16) menu.b[i] = b end
+    b:SetShown(x ~= nil)
+    if x then
+      b.t:SetText(x[2])
+      if B.LitOption(o) == x[1] then b.t:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else b.t:SetTextColor(1, 1, 1) end
+      b:SetScript("OnClick", function() B.EcritOption(o, x[1]) menu:Hide() change() end)
+    end
+  end
+  menu:Show()
+end
+function controles.choix(r, o)
+  local lettres = 0
+  for _, x in ipairs(o.valeurs) do lettres = lettres + #x[2] end
+  if #o.valeurs > 4 or lettres > 46 then
+    local b = bouton(r, 230, 32, "", function(s) ouvreMenu(s, o) end)
+    b.fl = B.Texte(b, 15, "RIGHT") b.fl:SetPoint("RIGHT", -12, 1) b.fl:SetText("v")
+    return b, function() local v = B.LitOption(o) for _, x in ipairs(o.valeurs) do if x[1] == v then b.t:SetText(x[2]) end end end
+  end
+  local c, bs, x = CreateFrame("Frame", nil, r), {}, 0
+  for i, d in ipairs(o.valeurs) do
+    local b = CreateFrame("Button", nil, c)
+    b.t = B.Texte(b, 15, "CENTER") b.t:SetPoint("CENTER") b.t:SetText(d[2])
+    local l = (b.t:GetStringWidth() or 60) + 28
+    b:SetSize(l, 30) b:SetPoint("LEFT", x, 0) x = x + l + 4
+    b.fond = B.Lamelle(b, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+    b.creux = B.Lamelle(b, .6, .72, .8, .14) B.Survol(b, 6, .1)
+    b:SetScript("OnClick", function() B.EcritOption(o, d[1]) PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) change() end)
+    bs[i] = b
+  end
+  c:SetSize(math.max(1, x - 4), 30)
+  return c, function() local v = B.LitOption(o) for i, b in ipairs(bs) do local la = o.valeurs[i][1] == v b.fond:SetAlpha(la and .94 or 0) if la then b.t:SetTextColor(.02, .06, .08) b.t:SetShadowColor(0, 0, 0, 0) else b.t:SetTextColor(.86, .91, .94) b.t:SetShadowColor(0, 0, 0, .7) end end end
+end
+-- Couleurs : teinte, saturation, clarté.
+local function versRVB(h, s, v)
+  local i = math.floor(h * 6) local x = h * 6 - i
+  local p, q, t = v * (1 - s), v * (1 - x * s), v * (1 - (1 - x) * s)
+  i = i % 6
+  if i == 0 then return v, t, p elseif i == 1 then return q, v, p elseif i == 2 then return p, v, t elseif i == 3 then return p, q, v elseif i == 4 then return t, p, v end
+  return v, p, q
+end
+local function versTSV(r, g, b)
+  local a, z = math.max(r, g, b), math.min(r, g, b)
+  local d, h = a - z, 0
+  if d > 0 then if a == r then h = ((g - b) / d) % 6 elseif a == g then h = (b - r) / d + 2 else h = (r - g) / d + 4 end end
+  return h / 6, a > 0 and d / a or 0, a
+end
+B.VersRVB, B.VersTSV = versRVB, versTSV
+local TEINTES = { { .557, .863, .91 }, { .41, .8, .94 }, { .35, .55, .95 }, { .62, .5, .95 }, { .86, .5, .9 }, { .96, .45, .6 }, { .9, .3, .27 }, { .96, .59, .32 }, { .96, .78, .4 }, { .72, .85, .4 }, { .4, .78, .46 }, { .4, .82, .7 }, { .94, .92, .86 }, { .7, .76, .8 }, { .45, .5, .55 }, { .2, .24, .28 } }
+local function ouvrePalette(ancre, o)
+  if not palette then
+    local p = CreateFrame("Frame", nil, f) palette = p
+    p:SetFrameStrata("FULLSCREEN") p:EnableMouse(true) p:SetSize(330, 262)
+    B.Ombre(p, .6) B.Carte(p, 14, B.FOND[1] * 1.6, B.FOND[2] * 1.6, B.FOND[3] * 1.6, .99) B.Bord(p, 14, 1, 1, 1, .14)
+    p.c = {}
+    for i, n in ipairs({ "Teinte", "Force", "Clarté" }) do
+      local y = -16 - (i - 1) * 42
+      texte(p, 14, 18, y, n, true)
+      local s = CreateFrame("Slider", nil, p) s:SetOrientation("HORIZONTAL") s:SetSize(294, 18) s:SetPoint("TOPLEFT", 18, y - 17)
+      s:SetMinMaxValues(0, 1) s:SetValueStep(.005) s:SetThumbTexture(B.IMG .. "rond") s:GetThumbTexture():SetSize(18, 18)
+      s.bandes = {}
+      for k = 1, i == 1 and 6 or 1 do local t = s:CreateTexture(nil, "BACKGROUND") local w = i == 1 and 49 or 294 t:SetSize(w, 8) t:SetPoint("LEFT", (k - 1) * w, 0) t:SetColorTexture(1, 1, 1) s.bandes[k] = t end
+      if i == 1 then for k, t in ipairs(s.bandes) do local r1, g1, b1 = versRVB((k - 1) / 6, .75, 1) local r2, g2, b2 = versRVB((k % 6) / 6, .75, 1) t:SetGradient("HORIZONTAL", CreateColor(r1, g1, b1, 1), CreateColor(r2, g2, b2, 1)) end end
+      s:SetScript("OnValueChanged", function() if not p.pose then p.Ecrit() end end)
+      p.c[i] = s
+    end
+    for i, c in ipairs(TEINTES) do
+      local b = CreateFrame("Button", nil, p) b:SetSize(31, 26) b:SetPoint("TOPLEFT", 18 + (i - 1) % 8 * 37.5, -146 - math.floor((i - 1) / 8) * 32)
+      B.Carte(b, 6, c[1], c[2], c[3], 1) B.Bord(b, 6, 1, 1, 1, .2)
+      b:SetScript("OnClick", function() p.Pose(c) p.Ecrit() end)
+    end
+    p.retour = bouton(p, 294, 30, "Couleur d'origine", function() B.EcritOption(p.o, nil) p:Hide() change() end) p.retour:SetPoint("BOTTOM", 0, 14)
+    function p.Degrade() local h, s, v = p.c[1]:GetValue(), p.c[2]:GetValue(), p.c[3]:GetValue() local a, b, c = versRVB(h, 0, math.max(.15, v)) local d, e, g = versRVB(h, 1, math.max(.15, v)) p.c[2].bandes[1]:SetGradient("HORIZONTAL", CreateColor(a, b, c, 1), CreateColor(d, e, g, 1)) d, e, g = versRVB(h, s, 1) p.c[3].bandes[1]:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, 1), CreateColor(d, e, g, 1)) end
+    function p.Pose(c) p.pose = true local h, s, v = versTSV(c[1], c[2], c[3]) p.c[1]:SetValue(h) p.c[2]:SetValue(s) p.c[3]:SetValue(v) p.pose = false p.Degrade() end
+    function p.Ecrit() local r, g, b = versRVB(math.min(.9999, p.c[1]:GetValue()), p.c[2]:GetValue(), p.c[3]:GetValue()) local function n(x) return math.floor(x * 1000 + .5) / 1000 end B.EcritOption(p.o, { n(r), n(g), n(b) }) p.Degrade() change() end
+    p:SetScript("OnUpdate", function(_, dt) if p:IsMouseOver(30, -30, -30, 30) or p.ancre:IsMouseOver() or IsMouseButtonDown and IsMouseButtonDown() then p.t = 0 else p.t = p.t + dt if p.t > .6 then p:Hide() end end end)
+  end
+  if palette:IsShown() and palette.o == o then palette:Hide() return end
+  palette.o, palette.ancre, palette.t = o, ancre, 0
+  palette.Pose(B.LitOption(o) or o.origine)
+  palette:ClearAllPoints() palette:SetPoint("TOPRIGHT", ancre, "BOTTOMRIGHT", 0, -6) palette:SetClampedToScreen(true)
+  palette:Show()
+end
+function controles.couleur(r, o)
+  local b = CreateFrame("Button", nil, r) b:SetSize(64, 28)
+  local t = B.Carte(b, 6, 1, 1, 1, 1) B.Bord(b, 6, 1, 1, 1, .25)
+  b:SetScript("OnClick", function() ouvrePalette(b, o) end)
+  r.clic = function() ouvrePalette(b, o) end
+  return b, function() local c = B.LitOption(o) or o.origine t:SetVertexColor(c[1], c[2], c[3]) end
+end
+function controles.touche(r, o)
+  local b = bouton(r, 150, 32, "", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k if B.RoueTouche and not B.Eteint("roue") then B.RoueTouche() end end) end)
+  return b, function() b.t:SetText(nomTouche(B.db.roue)) end
+end
+function controles.action(r, o) return bouton(r, 170, 32, o.texte, function() o.action() change() end), function() end end
+
+-- Une ligne par réglage : nom et aide à gauche, contrôle à droite. Clic droit : valeur d'origine. La ligne sert à sa page et aux résultats de recherche.
+local function ligne(o)
+  if o.ligne then return o.ligne end
+  local r = CreateFrame("Button", nil, f)
+  o.ligne = r
+  if o.t == "titre" then
+    r:SetSize(LARGE, 46) r.haut = 46
+    local t = B.Texte(r, 21, "LEFT", "Light") t:SetPoint("BOTTOMLEFT", 0, 9) t:SetText(o.nom)
+    local l = B.Aplat(r, B.GLACE[1], B.GLACE[2], B.GLACE[3], .28) l:ClearAllPoints() l:SetPoint("BOTTOMLEFT", 0, 3) l:SetSize(LARGE, 1)
+    r.Maj = function() end
+    return r
+  end
+  local haut = o.aide and 52 or 42
+  r:SetSize(LARGE, haut) r.haut = haut
+  local voileL = B.Lamelle(r, .7, .82, .9, .07) voileL:SetAlpha(0)
+  r.t = B.Texte(r, 17, "LEFT") r.t:SetPoint("LEFT", 14, o.aide and 10 or 0) r.t:SetText(o.nom)
+  if o.aide then r.a = B.Texte(r, 14, "LEFT") r.a:SetPoint("LEFT", 14, -11) r.a:SetSize(LARGE - 400, 18) r.a:SetWordWrap(false) r.a:SetText(o.aide) r.a:SetTextColor(.68, .76, .81) end
+  -- Pastille : réglage différent de la valeur d'origine.
+  r.p = B.Image(r, "rond", 7, "OVERLAY") r.p:SetPoint("LEFT", 2, o.aide and 10 or 0) r.p:SetVertexColor(B.OR[1], B.OR[2], B.OR[3])
+  local c, maj = controles[o.t](r, o)
+  c:SetPoint("RIGHT", -14, 0)
+  if r.a then r.a:SetWidth(LARGE - (c:GetWidth() or 300) - 60) end
+  r.c = c
+  function r.Maj()
+    maj()
+    local d = o.t ~= "action" and o.t ~= "touche" and not egal(B.LitOption(o), B.DepartOption(o))
+    r.p:SetShown(d or false)
+    r.change = d
+  end
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(_, b)
+    if b == "RightButton" then if r.change then B.EcritOption(o, o.table and o.depart or not o.table and B.DepartOption(o) or nil) change() end
+    elseif r.clic then r.clic() end
+  end)
+  r:SetScript("OnEnter", function()
+    voileL:SetAlpha(.1)
+    local coupe = r.a and r.a.IsTruncated and r.a:IsTruncated()
+    if coupe then GameTooltip:SetOwner(r, "ANCHOR_TOPLEFT") GameTooltip:SetText(o.aide, 1, 1, 1, 1, true) GameTooltip:Show() end
+  end)
+  r:SetScript("OnLeave", function() voileL:SetAlpha(0) GameTooltip:Hide() end)
+  return r
+end
+local function empile(parent, l, y)
+  for _, o in ipairs(l) do
+    local r = ligne(o)
+    r:SetParent(parent) r:ClearAllPoints() r:SetPoint("TOPLEFT", 0, -y) r:Show() r.Maj()
+    y = y + r.haut + (o.t == "titre" and 4 or 2)
+  end
+  return y
 end
 
-local function touches(p)
-  texte(p, 14, 0, -2, "Clic : choisir une touche (M Maj, C Ctrl, A Alt). Clic droit : l'enlever. Les sorts se glissent.", true)
+-- Pages particulières -----------------------------------------------------------
+local speciales = {}
+function speciales.decouvrir(p)
+  local y = 0
+  for _, l in ipairs({
+    { "Écran vide au repos", "Hors combat, l'interface s'efface. La souris, un combat ou une blessure font revenir l'élément utile." },
+    { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent les touches déjà choisies dans le jeu." },
+    { "Maj, Ctrl, Alt", "Une de ces touches maintenue : les lames montrent ce qu'elle lance." },
+    { "La roue", "Maintenir sa touche, viser une icône, relâcher : l'action part. Relâcher au centre annule." },
+    { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. La souris sur le visage montre le récit complet." },
+    { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran, avec les onglets en haut." },
+    { "Compteur", "Au-dessus du menu, pendant et après le combat. La souris à cet endroit le fait revenir." },
+    { "Joueur et cible", "De chaque côté du personnage. Clic droit : le menu, ou retirer une amélioration." },
+  }) do
+    texte(p, 19, 0, -y - 4, l[1])
+    local t = texte(p, 16, 230, -y - 5, l[2], true) t:SetWidth(LARGE - 240) t:SetSpacing(4)
+    y = y + 58
+  end
+  y = y + 10
+  bouton(p, 210, 38, "Choisir un thème", function() B.Fenetre("themes") end, true):SetPoint("TOPLEFT", 0, -y)
+  bouton(p, 230, 38, "Choisir une disposition", function() B.Fenetre("disposition") end):SetPoint("TOPLEFT", 222, -y)
+  bouton(p, 210, 38, "Choisir les touches", function() B.Fenetre("touches") end):SetPoint("TOPLEFT", 464, -y)
+  return y + 50
+end
+-- Aperçu d'un thème : sa police, sa forme et ses couleurs, sur une petite scène de combat.
+local function carteTheme(p, t, x, y)
+  local l, h = 410, 178
+  local b = CreateFrame("Button", nil, p) b:SetSize(l, h) b:SetPoint("TOPLEFT", x, -y)
+  local function image(q, m, n, r, g, bl, a) local i = q:CreateTexture(nil, "BACKGROUND", nil, n) i:SetTexture(m) i:SetVertexColor(r, g, bl, a or 1) return i end
+  local coin = t.forme == "gelule" and "rcoin14" or t.forme == "droit" and "dcoin14" or "coin14"
+  local fond = b:CreateTexture(nil, "BACKGROUND") fond:SetTexture(B.IMG .. coin) fond:SetTextureSliceMargins(14, 14, 14, 14) fond:SetAllPoints() fond:SetVertexColor(t.fond[1] * 1.5, t.fond[2] * 1.5, t.fond[3] * 1.5)
+  local a, n = t.accent, t.neutre or { 1, 1, 1 }
+  local police = [[Interface\AddOns\BIGILUA\Fonts\]] .. t.police .. "-"
+  local function ecrit(q, taille, style, s, r, g, bl) local e = q:CreateFontString(nil, "OVERLAY") e:SetFont(police .. style .. ".ttf", taille * (t.corps or 1), "") e:SetText(s) e:SetTextColor(r, g, bl) return e end
+  ecrit(b, 28, "Light", t.nom, n[1], n[2], n[3]):SetPoint("TOPLEFT", 18, -14)
+  local d = ecrit(b, 14, "Medium", t.texte, n[1] * .74, n[2] * .74, n[3] * .74) d:SetPoint("TOPLEFT", 18, -50) d:SetWidth(l - 36) d:SetJustifyH("LEFT")
+  -- Lames et barre de vie dans la forme du thème.
+  local function forme(q, w, k) local m = t.forme == "droit" and B.BLANC or B.IMG .. (t.forme == "gelule" and "gelule" or t.forme) .. B.Proportion(w, k) local c = CreateFrame("Frame", nil, q) c:SetSize(w, k) c.m = m return c end
+  local v = forme(b, 214, 18) v:SetPoint("BOTTOMLEFT", 18, 46) image(v, v.m, 1, .1, .1, .1, .7):SetAllPoints()
+  local v2 = forme(v, 148, 18) v2:SetPoint("LEFT") image(v2, v2.m, 2, a[1], a[2], a[3], 1):SetAllPoints()
+  ecrit(v2, 13, "Medium", "3400 / 5000", .03, .04, .05):SetPoint("LEFT", 10, 0)
+  ecrit(b, 30, "Light", "68", n[1], n[2], n[3]):SetPoint("BOTTOMRIGHT", v, "TOPRIGHT", 0, -2)
+  ecrit(b, 15, "Medium", "Elyan", n[1], n[2], n[3]):SetPoint("BOTTOMLEFT", v, "TOPLEFT", 2, 4)
+  for i = 1, 6 do
+    local c = forme(b, 22, 38) c:SetPoint("BOTTOMRIGHT", -18 - (6 - i) * 25, 42)
+    local k = ({ .3, .5, 1, .62, .4, .8 })[i]
+    image(c, c.m, 1, a[1] * k, a[2] * k, a[3] * k, 1):SetAllPoints()
+  end
+  local m = forme(b, 214, 4) m:SetPoint("BOTTOMLEFT", 18, 38) image(m, m.m, 1, t.second[1], t.second[2], t.second[3]):SetAllPoints()
+  local etat = ecrit(b, 14, "Medium", "", a[1], a[2], a[3]) etat:SetPoint("BOTTOMLEFT", 18, 13)
+  local bord = b:CreateTexture(nil, "OVERLAY") bord:SetTexture(B.IMG .. coin:gsub("coin", "bord")) bord:SetTextureSliceMargins(14, 14, 14, 14) bord:SetAllPoints()
+  local survol = 0
+  local function maj()
+    local choisi = B.db.theme == t.cle
+    if choisi then bord:SetVertexColor(a[1], a[2], a[3], 1) else bord:SetVertexColor(1, 1, 1, .12 + .3 * survol) end
+    etat:SetText(choisi and (B.theme.cle == t.cle and "Thème actuel" or "S'appliquera au rechargement") or "")
+  end
+  b:SetScript("OnEnter", function() survol = 1 maj() end) b:SetScript("OnLeave", function() survol = 0 maj() end)
+  b:SetScript("OnClick", function() B.db.theme = t.cle PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) change() end)
+  b.theme = t.cle
+  rafraichir[#rafraichir + 1] = maj
+  maj()
+end
+function speciales.themes(p)
+  for i, t in ipairs(B.THEMES) do carteTheme(p, t, (i - 1) % 2 * 426, math.floor((i - 1) / 2) * 194) end
+  local x = 426
+  local t = texte(p, 17, x + 18, -404, "Mélanger", false)
+  local d = texte(p, 15, x + 18, -432, "Couleur, forme, police et fond se choisissent aussi séparément, sous les thèmes. Un choix séparé reste actif quand le thème change.", true) d:SetWidth(370) d:SetSpacing(4)
+  bouton(p, 220, 34, "Revenir au thème seul", function() for _, k in ipairs({ "accent", "accentCouleur", "forme", "police", "tailleTextes", "lueurs", "decors", "decorForce" }) do B.db[k] = B.DEFAUTS[k] end change() end):SetPoint("TOPLEFT", x + 18, -512)
+  return 582
+end
+-- Schéma d'une disposition : l'écran en miniature.
+function speciales.dispositions(p)
+  local e = 266 / 1920
+  for i, d in ipairs(B.DISPOSITIONS) do
+    local b = CreateFrame("Button", nil, p) b:SetSize(274, 218) b:SetPoint("TOPLEFT", (i - 1) % 3 * 288, -math.floor((i - 1) / 3) * 232)
+    local fond = B.Carte(b, 8, .7, .82, .9, .07)
+    local s = CreateFrame("Frame", nil, b) s:SetSize(266, 150) s:SetPoint("TOP", 0, -4) B.Carte(s, 6, .01, .015, .02, .8)
+    local function bloc(cle, x, y, l, h, accent)
+      local o, k = d.places[cle] or { 0, 0 }, d.echelles[cle] or 1
+      local c = CreateFrame("Frame", nil, s) c:SetSize(l * k * e, math.max(2, h * k * e)) c:SetPoint("BOTTOMLEFT", s, "BOTTOM", (x * k + o[1]) * e, (y * k + o[2]) * e)
+      if accent then B.Lamelle(c, B.GLACE[1], B.GLACE[2], B.GLACE[3], .9) else B.Lamelle(c, .7, .8, .86, .6) end
+    end
+    bloc("lames", -260, 40, 520, 80, true) bloc("joueur", -577, 228, 425, 100) bloc("cible", 152, 228, 425, 100) bloc("incantation", -140, 250, 280, 22, true)
+    local g, k = d.places.groupe or { 0, 0 }, d.echelles.groupe or 1
+    for n = 0, 3 do local c = CreateFrame("Frame", nil, s) c:SetSize(240 * k * e, 40 * k * e) c:SetPoint("TOPLEFT", (40 + g[1]) * e, (-300 * k + g[2] - n * 58 * k + (k - 1) * 1080 * 0) * e) B.Lamelle(c, .45, .75, .55, .7) end
+    local c = CreateFrame("Frame", nil, s) c:SetSize(300 * e, 120 * e) c:SetPoint("BOTTOMRIGHT", -28 * e, 110 * e) B.Lamelle(c, .7, .8, .86, .3)
+    local m = CreateFrame("Frame", nil, s) m:SetSize(26, 26) m:SetPoint("TOPRIGHT", -4, -4) B.Image(m, "rond", 26):SetPoint("CENTER")
+    local n = texte(b, 17, 12, -160, d.nom) local t = texte(b, 14, 12, -181, d.texte, true) t:SetWidth(252)
+    B.Survol(b, 8, .1)
+    b:SetScript("OnClick", function() if InCombatLockdown() then UIErrorsFrame:AddMessage("BIGILUA : les éléments se déplacent hors combat.", 1, .5, .4) return end B.PoseDisposition(d) change() end)
+    b.disposition = d.cle
+    rafraichir[#rafraichir + 1] = function() local la = (B.db.disposition or "centre") == d.cle fond:SetVertexColor(la and B.GLACE[1] or .7, la and B.GLACE[2] or .82, la and B.GLACE[3] or .9, la and .26 or .07) if la then n:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else n:SetTextColor(1, 1, 1) end end
+  end
+  local t = texte(p, 15, 594, -240, "Une disposition remplace les places choisies à la main. Elle s'applique aussitôt.", true) t:SetWidth(240) t:SetSpacing(4)
+  return 470
+end
+function speciales.touches(p)
   for b, d in ipairs(B.BARRES) do
-    local y = -34 - (b - 1) * 63
-    texte(p, 14, 0, y - 14, NOMS[b], true)
+    local y = -4 - (b - 1) * 66
+    texte(p, 16, 0, y - 12, NOMS[b], true)
     for i = 1, 12 do
       local slot, commande = d[2] + i - 1, d[1] .. i
       local c = CreateFrame("Button", nil, p)
-      c:SetSize(38, 38)
-      c:SetPoint("TOPLEFT", 118 + (i - 1) * 43, y)
+      c:SetSize(42, 42)
+      c:SetPoint("TOPLEFT", 150 + (i - 1) * 52, y)
       B.Carte(c, 6, 1, 1, 1, .07)
       c.i = c:CreateTexture(nil, "ARTWORK")
       c.i:SetAllPoints()
@@ -136,7 +406,7 @@ local function touches(p)
       c.k:SetPoint("TOP", c, "BOTTOM", 0, -1)
       local h = c:CreateTexture(nil, "HIGHLIGHT")
       h:SetAllPoints()
-      B.Arrondi(h, 6):SetVertexColor(.557, .863, .91, .3)
+      B.Arrondi(h, 6):SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .3)
       c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
       c:RegisterForDrag("LeftButton")
       local function pose() if not InCombatLockdown() then PlaceAction(slot) B.FenetreMaj() end end
@@ -160,58 +430,120 @@ local function touches(p)
       c.k:SetText(court((GetBindingKey(c.commande))))
     end
   end
+  return 540
 end
-
-local function reglages(p)
-  local function option(cle, suite) return function() return B.db[cle] end, function(v) B.db[cle] = v if suite then suite() end end end
-  for i, o in ipairs({
-    { "Mon cadre toujours visible", "Sinon : combat, cible, blessure ou souris.", option("cadreFixe") },
-    { "Groupe toujours visible", "Sinon : combat, blessé ou souris.", option("groupeFixe") },
-    { "Portraits animés", "Sinon une image fixe.", option("visages") },
-    { "Alertes de proc", "Au prochain rechargement.", option("procs") },
-    { "Lames toujours sorties", "Sinon, elles se masquent au repos.", option("lamesFixes") },
-    { "Menu toujours déplié", "Sinon seuls les sacs restent affichés.", option("menu") },
-    { "Dégâts pendant le combat", "Sinon ils s'affichent seulement à la fin.", option("degatsCombat") },
-    { "Fenêtres BIGILUA", "Sacs, marchand… Au rechargement.", option("fenetres") },
-    { "Animations", "Lumières, icônes qui volent, profondeur.", option("anims") },
-    { "Grands titres", "Lieu, niveau, quête. Au rechargement.", option("moments") },
-    { "Barre de quête", "Au prochain rechargement.", option("quetes") },
-    { "Barres de nom des ennemis", "Au prochain rechargement.", option("plaques") },
-    { "Discussion épurée", "Au prochain rechargement.", option("discussion") },
-    { "Messages privés en fenêtre", "Comme WIM. Au rechargement.", option("messagerie") },
-    { "Messages ouverts en combat", "Sinon une pastille attend au bord.", option("messagesCombat") },
-    { "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", option("camera", B.Camera) },
-    { "Fenêtres du jeu habillées", "Au prochain rechargement.", option("habillage") },
-  }) do coche(p, 0, -2 - (i - 1) * 35, o[1], o[2], o[3], o[4]) end
-  local x = 370
-  texte(p, 17, x, -8, "Touche de la roue")
-  local b = bouton(p, 110, 34, "", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k B.RoueTouche() end) end)
-  b:SetPoint("TOPLEFT", x + 160, 0)
-  rafraichir[#rafraichir + 1] = function() b.t:SetText(nomTouche(B.db.roue)) end
-  for i, o in ipairs({ { "Taille des lames", "tailleLames" }, { "Taille des cadres", "tailleCadres" }, { "Taille du groupe", "tailleGroupe" }, { "Taille de la roue", "tailleRoue" }, { "Taille de la barre de quête", "tailleQuetes" }, { "Taille des fenêtres", "tailleFenetres" }, { "Taille des messages", "tailleMessages" } }) do
-    curseur(p, x, -52 - (i - 1) * 47, o[1], o[2], .7, 1.5)
+function speciales.manette(p)
+  if B.PageManette then return B.PageManette(p, LARGE) end
+  texte(p, 16, 0, -4, "Le mode manette n'est pas disponible dans cette version.", true)
+  return 40
+end
+function speciales.bigitools(p)
+  local la = C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("BigiTools")
+  local v = la and C_AddOns.GetAddOnMetadata("BigiTools", "Version")
+  texte(p, 22, 0, -2, la and "BigiTools " .. (v or "") .. " est actif." or "BigiTools n'est pas chargé.")
+  local t = texte(p, 16, 0, -40, la and "La flèche et l'itinéraire viennent de l'application BigiTools ouverte à côté du jeu. BigiUI les dessine sur la carte et dans son style. Leurs réglages se trouvent dans l'application."
+    or "BigiTools est une application pour Windows : guide de quêtes, flèche, itinéraire et hôtel des ventes. BigiUI fonctionne aussi sans elle.", true) t:SetWidth(LARGE - 20) t:SetSpacing(4)
+  return 104
+end
+-- Profils : la liste, puis créer, copier, partager.
+function speciales.profils(p)
+  local rangs = {}
+  local zone = CreateFrame("Frame", nil, p) zone:SetSize(LARGE, 200) zone:SetPoint("TOPLEFT")
+  local bas = CreateFrame("Frame", nil, p) bas:SetSize(LARGE, 330)
+  local function maj()
+    local noms, choisi = {}, B.ProfilChoisi()
+    for n in pairs(BIGILUA_DB.profils) do noms[#noms + 1] = n end
+    table.sort(noms)
+    for i = 1, math.max(#noms, #rangs) do
+      local r, n = rangs[i], noms[i]
+      if not r then
+        r = CreateFrame("Button", nil, zone) r:SetSize(LARGE, 46) r:SetPoint("TOPLEFT", 0, -(i - 1) * 50)
+        r.fond = B.Lamelle(r, .7, .82, .9, .08) B.Survol(r, 8, .1)
+        r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("LEFT", 18, 0) r.s = B.Texte(r, 14, "LEFT") r.s:SetPoint("LEFT", 260, 0) r.s:SetTextColor(.7, .78, .83)
+        r.x = bouton(r, 110, 30, "Supprimer", function() if r.sur then B.SupprimeProfil(r.profil) r.sur = nil else r.sur = true end change() end) r.x:SetPoint("RIGHT", -10, 0)
+        r:SetScript("OnClick", function() B.ChoisitProfil(r.profil) change() end)
+        rangs[i] = r
+      end
+      r:SetShown(n ~= nil)
+      if n then
+        if r.profil ~= n then r.sur = nil end
+        r.profil = n
+        r.t:SetText(n)
+        local nb = 0 for _, v in pairs(BIGILUA_DB.attribue) do if v == n then nb = nb + 1 end end
+        r.s:SetText(n == choisi and (n == B.nomProfil and "Utilisé par ce personnage" or "Au prochain rechargement") or nb > 0 and "Utilisé par " .. nb .. (nb > 1 and " personnages" or " personnage") or "")
+        if n == choisi then r.t:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else r.t:SetTextColor(1, 1, 1) end
+        r.x:SetShown(n ~= "Général" and n ~= choisi) r.x.t:SetText(r.sur and "Confirmer" or "Supprimer")
+      end
+    end
+    local y = #noms * 50 + 14
+    zone:SetHeight(y) bas:ClearAllPoints() bas:SetPoint("TOPLEFT", 0, -y)
+    p.haut = y + 330
+    if p.Haut then p.Haut(p.haut) end
   end
-  bouton(p, 270, 38, "Déplacer les éléments", function() B.Deplacer() end, true):SetPoint("TOPLEFT", x, -392)
-  bouton(p, 270, 34, "Recharger l'interface", function() if not InCombatLockdown() then C_UI.Reload() end end):SetPoint("TOPLEFT", x, -440)
+  texte(bas, 21, 0, 0, "Nouveau profil")
+  local e = B.Recherche(bas, 260, function() end, "Nom du profil") e:SetPoint("TOPLEFT", 0, -34)
+  local function nom() local n = strtrim(e:GetText() or ""):gsub("[;=|]", "") return n ~= "" and n:sub(1, 40) or UnitName("player") end
+  bouton(bas, 200, 32, "Copier le profil actuel", function() B.AjouteProfil(nom(), B.CopieProfil(B.profil)) e:SetText("") change() end, true):SetPoint("TOPLEFT", 280, -34)
+  bouton(bas, 200, 32, "Partir de zéro", function() B.AjouteProfil(nom(), {}) e:SetText("") change() end):SetPoint("TOPLEFT", 490, -34)
+  texte(bas, 21, 0, -96, "Partager")
+  local z = CreateFrame("Frame", nil, bas) z:SetSize(LARGE, 96) z:SetPoint("TOPLEFT", 0, -128) B.Carte(z, 8, .01, .015, .02, .6) B.Bord(z, 8, 1, 1, 1, .12)
+  local s = CreateFrame("ScrollFrame", nil, z) s:SetPoint("TOPLEFT", 12, -10) s:SetSize(LARGE - 24, 76)
+  local x = CreateFrame("EditBox", nil, s) x:SetSize(LARGE - 24, 76) x:SetMultiLine(true) x:SetAutoFocus(false) x:SetFont(B.POLICE, 14 * B.CORPS, "") B.SuitTexte(x) s:SetScrollChild(x)
+  x:SetScript("OnEscapePressed", function() x:ClearFocus() end)
+  z:EnableMouse(true) z:SetScript("OnMouseDown", function() x:SetFocus() end)
+  local avis = texte(bas, 15, 440, -240, "", true)
+  bouton(bas, 200, 32, "Exporter ce profil", function() x:SetText(B.ExporteProfil()) x:SetFocus() x:HighlightText() avis:SetText("Ctrl + C copie le texte.") end):SetPoint("TOPLEFT", 0, -236)
+  bouton(bas, 200, 32, "Importer", function()
+    local q, n = B.ImporteProfil(x:GetText())
+    if not q then avis:SetText(n) return end
+    local c = B.AjouteProfil("Importé", q)
+    avis:SetText(n .. " réglages importés dans « " .. c .. " ».") change()
+  end):SetPoint("TOPLEFT", 212, -236)
+  B.champPartage = x
+  rafraichir[#rafraichir + 1] = maj
+  maj()
+  return p.haut
 end
-
-local function rapport(p)
-  texte(p, 16, 0, -2, "Événements relevés par BIGILUA depuis la connexion. Les erreurs sont en rouge.", true)
-  local t = texte(p, 14, 0, -36, "")
-  t:SetWidth(620)
-  t:SetSpacing(4)
+function speciales.rapport(p)
+  local t = texte(p, 14, 0, -4, "") t:SetWidth(LARGE - 10) t:SetSpacing(4)
   rafraichir[#rafraichir + 1] = function()
     local l = {}
-    for i = math.max(1, #B.db.journal - 19), #B.db.journal do
+    for i = math.max(1, #B.db.journal - 27), #B.db.journal do
       local x = B.db.journal[i]
       l[#l + 1] = (x:find("ERREUR") or x:find("BLOQUÉ")) and "|cffff7366" .. x .. "|r" or x
     end
     t:SetText(table.concat(l, "\n"))
   end
-  bouton(p, 300, 34, "Enregistrer pour Claude et recharger", function() if not InCombatLockdown() then C_UI.Reload() end end):SetPoint("BOTTOMLEFT")
+  return 560
 end
 
+-- Construction ----------------------------------------------------------------------
+local function bati(k)
+  if pages[k] then return pages[k] end
+  local def
+  for _, x in ipairs(B.Catalogue()) do if x.cle == k then def = x end end
+  local p = CreateFrame("Frame", nil, f)
+  p:SetPoint("TOPLEFT", GAUCHE + 40, -112) p:SetSize(LARGE + 20, H - 112 - 66)
+  p.def = def
+  local z = B.Zone(p, LARGE, H - 112 - 66) z:SetPoint("TOPLEFT")
+  p.z = z
+  local y = 0
+  if def.speciale then
+    local s = CreateFrame("Frame", nil, z.c) s:SetPoint("TOPLEFT") s:SetSize(LARGE, 10)
+    s.Haut = function(h) z.Hauteur(h + 20) end
+    local h
+    B.Garde("page " .. def.nom, function() h = speciales[def.speciale](s) end)()
+    y = (h or 0) + (#def > 0 and 8 or 0)
+    s:SetHeight(math.max(1, y))
+  end
+  p.debut = y
+  pages[k] = p
+  return p
+end
+local function pose(p) local y = empile(p.z.c, p.def, p.debut) p.z.Hauteur(y + 20) end
+
 local function construit()
+  local G = B.GLACE
   local r = B.Racine("BIGILUARacineFenetre")
   f = CreateFrame("Frame", "BIGILUAFenetre", r)
   f:SetSize(L, H)
@@ -224,35 +556,87 @@ local function construit()
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
   B.Ombre(f)
-  B.Carte(f, 14, B.FOND[1], B.FOND[2], B.FOND[3], .98)
-  local jour = B.Lumiere(f, "lueur", 900, 600, B.GLACE, .14, "BORDER") jour:SetPoint("CENTER", f, "TOPLEFT", 160, -60)
-  B.Bord(f, 14, 1, 1, 1, .09)
+  B.Carte(f, 14, B.FOND[1], B.FOND[2], B.FOND[3], .985)
+  local jour = B.Lumiere(f, "lueur", 1100, 760, G, .11, "BORDER") jour:SetPoint("CENTER", f, "TOPLEFT", 200, -60)
+  B.Bord(f, 14, 1, 1, 1, .1)
+  local rail = B.Aplat(f, 1, 1, 1, .07, "BORDER") rail:ClearAllPoints() rail:SetPoint("TOPLEFT", GAUCHE + 14, -24) rail:SetPoint("BOTTOMLEFT", GAUCHE + 14, 24) rail:SetWidth(1)
   f:SetScript("OnShow", function() f.o = 0 B.Anime(f, "o", 1, 16, function(_, v) f:SetAlpha(v) end) end)
+  f:SetScript("OnHide", function() if menu then menu:Hide() end if palette then palette:Hide() end end)
   B.fenetre = f
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAFenetre" -- Échap ferme la fenêtre
-  local nom = B.Texte(f, 34, "LEFT", "Light") nom:SetPoint("TOPLEFT", 28, -20) nom:SetText("BIGILUA")
+  local nom = B.Texte(f, 30, "LEFT", "Light") nom:SetPoint("TOPLEFT", 26, -18) nom:SetText("BigiUI")
+  local cherche = B.Recherche(f, GAUCHE - 40, function(m) f.Cherche(m) end, "Rechercher un réglage") cherche:SetPoint("TOPLEFT", 26, -60)
+  f.cherche = cherche
   local x = CreateFrame("Button", nil, f)
   x:SetSize(30, 30)
   x:SetPoint("TOPRIGHT", -14, -14)
   B.Image(x, "x", 22):SetPoint("CENTER")
   x:SetScript("OnClick", function() f:Hide() end)
-  for i, o in ipairs({ { "Découvrir", decouvrir }, { "Mes touches", touches }, { "Réglages", reglages }, { "Rapport", rapport } }) do
-    local b = CreateFrame("Button", nil, f)
-    b:SetSize(146, 36)
-    b:SetPoint("TOPLEFT", 18, -76 - (i - 1) * 42)
-    b.fond = B.Carte(b, 8, .557, .863, .91, 1)
-    B.Survol(b, 8, .1)
-    b.t = B.Texte(b, 18, "LEFT")
-    b.t:SetPoint("LEFT", 14, 0)
-    b.t:SetText(o[1])
-    b:SetScript("OnClick", function() B.Fenetre(i) end)
-    onglets[i] = b
-    local p = CreateFrame("Frame", nil, f)
-    p:SetPoint("TOPLEFT", 190, -70)
-    p:SetPoint("BOTTOMRIGHT", -30, 28)
-    pages[i] = p
-    B.Garde("page " .. o[1], o[2])(p)
+  -- Catégories.
+  local cat = B.Zone(f, GAUCHE - 22, H - 130) cat:SetPoint("TOPLEFT", 14, -104)
+  local y, groupe = 0, nil
+  for _, d in ipairs(B.Catalogue()) do
+    if d.groupe ~= groupe then
+      groupe = d.groupe
+      y = y + (y > 0 and 8 or 0)
+      local t = B.Texte(cat.c, 13, "LEFT", "SemiBold") t:SetPoint("TOPLEFT", 12, -y) t:SetText(groupe) t:SetTextColor(.56, .65, .7)
+      y = y + 21
+    end
+    local b = CreateFrame("Button", nil, cat.c)
+    b:SetSize(GAUCHE - 26, 27) b:SetPoint("TOPLEFT", 0, -y) y = y + 27
+    b.fond = B.Lamelle(b, G[1], G[2], G[3], 1) B.Survol(b, 8, .1)
+    b.i = B.Image(b, d.icone, 16) b.i:SetPoint("LEFT", 14, 0)
+    b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("LEFT", 40, 0) b.t:SetText(d.nom)
+    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) B.Fenetre(d.cle) end)
+    onglets[d.cle] = b
   end
+  cat.Hauteur(y)
+  -- En-tête de page.
+  f.titre = B.Texte(f, 32, "LEFT", "Light") f.titre:SetPoint("TOPLEFT", GAUCHE + 40, -22)
+  f.resume = B.Texte(f, 16, "LEFT") f.resume:SetPoint("TOPLEFT", GAUCHE + 41, -64) f.resume:SetSize(650, 22) f.resume:SetWordWrap(false) f.resume:SetTextColor(.72, .8, .85)
+  f.origine = bouton(f, 170, 30, "Valeurs d'origine", function()
+    if not f.origine.sur then f.origine.sur = true f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
+    f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine")
+    for _, o in ipairs(pages[courante].def) do if o.cle and o.t ~= "titre" and o.t ~= "action" and o.t ~= "touche" then B.EcritOption(o, B.DepartOption(o)) end end
+    if courante == "themes" then B.db.theme = B.DEFAUTS.theme end
+    change()
+  end) f.origine:SetPoint("TOPRIGHT", -54, -58)
+  -- Résultats de recherche.
+  f.trouve = CreateFrame("Frame", nil, f) f.trouve:SetPoint("TOPLEFT", GAUCHE + 40, -112) f.trouve:SetSize(LARGE + 20, H - 178) f.trouve:Hide()
+  local zt = B.Zone(f.trouve, LARGE, H - 178) zt:SetPoint("TOPLEFT")
+  local entetes = {}
+  local function plat(s) return (s or ""):lower():gsub("[éèêë]", "e"):gsub("É", "e"):gsub("[àâ]", "a"):gsub("[îï]", "i"):gsub("ô", "o"):gsub("[ûù]", "u"):gsub("ç", "c") end
+  function f.Cherche(m)
+    m = plat(strtrim(m or ""))
+    f.mot = m
+    if #m < 2 then if f.trouve:IsShown() then f.trouve:Hide() B.Fenetre(courante) end return end
+    for _, p in pairs(pages) do p:Hide() end
+    for _, d in ipairs(B.Catalogue()) do for _, o in ipairs(d) do if o.ligne then o.ligne:Hide() end end end
+    for _, e in ipairs(entetes) do e:Hide() end
+    local h, n, nb, vus = 0, 0, 0, {}
+    for _, d in ipairs(B.Catalogue()) do
+      local l, tout = {}, plat(d.nom):find(m, 1, true)
+      for _, o in ipairs(d) do
+        local id = (o.table or "") .. "/" .. (o.cle or o.nom)
+        if o.t ~= "titre" and not vus[id] and (tout or plat(o.nom .. " " .. (o.aide or "")):find(m, 1, true)) then vus[id] = true l[#l + 1] = o end
+      end
+      if #l > 0 or tout then
+        n = n + 1
+        local e = entetes[n]
+        if not e then e = CreateFrame("Button", nil, zt.c) e:SetSize(LARGE, 36) e.t = B.Texte(e, 19, "LEFT", "Light") e.t:SetPoint("BOTTOMLEFT", 0, 6) e.t:SetTextColor(G[1], G[2], G[3]) entetes[n] = e end
+        e:SetPoint("TOPLEFT", 0, -h) e.t:SetText(d.nom) e:SetScript("OnClick", function() cherche:SetText("") cherche:ClearFocus() B.Fenetre(d.cle) end) e:Show()
+        h = empile(zt.c, l, h + 38) + 8
+        nb = nb + #l
+      end
+    end
+    for _, b in pairs(onglets) do b.fond:SetAlpha(0) b.t:SetTextColor(.72, .79, .84) b.i:SetVertexColor(.6, .68, .73) end
+    f.titre:SetText("Recherche") f.resume:SetText(nb == 0 and n == 0 and "Aucun réglage ne correspond." or nb .. (nb > 1 and " réglages" or " réglage")) f.origine:Hide()
+    zt.Hauteur(h + 20) zt.Haut() f.trouve:Show()
+  end
+  -- Bas de fenêtre : ce qui attend un rechargement.
+  f.pied = CreateFrame("Frame", nil, f) f.pied:SetPoint("BOTTOMLEFT", GAUCHE + 40, 16) f.pied:SetSize(LARGE, 40)
+  f.pied.t = B.Texte(f.pied, 16, "LEFT") f.pied.t:SetPoint("LEFT", 14, 0)
+  f.pied.b = bouton(f.pied, 210, 34, "Recharger maintenant", recharge, true) f.pied.b:SetPoint("RIGHT", -10, 0)
 
   voile = CreateFrame("Frame", nil, r)
   voile:SetAllPoints(UIParent)
@@ -275,20 +659,39 @@ local function construit()
   voile:SetScript("OnEvent", function(_, e) if e == "PLAYER_REGEN_DISABLED" then voile:Hide() elseif f:IsShown() then B.FenetreMaj() end end)
   f:Hide()
 end
-function B.FenetreMaj() for _, m in ipairs(rafraichir) do m() end end
+function B.FenetreMaj()
+  if not f then return end
+  for _, m in ipairs(rafraichir) do m() end
+  for _, d in ipairs(B.Catalogue()) do for _, o in ipairs(d) do if o.ligne and o.ligne:IsShown() then o.ligne.Maj() end end end
+  local n = enAttente()
+  f.pied.t:SetText(n == 0 and "Clic droit sur un réglage : valeur d'origine." or n == 1 and "Un changement attend un rechargement de l'interface." or n .. " changements attendent un rechargement de l'interface.")
+  if n == 0 then f.pied.t:SetTextColor(.6, .68, .73) else f.pied.t:SetTextColor(1, 1, 1) end
+  f.pied.b:SetShown(n > 0)
+end
 
--- Sans numéro : ouvre ou ferme. Avec : ouvre cette page.
-function B.Fenetre(n)
+-- Sans nom : ouvre ou ferme. Avec : ouvre cette page.
+function B.Fenetre(k)
   if not f then construit() end
-  if not n and f:IsShown() then f:Hide() return end
-  n = n or B.pageFenetre or 1
-  B.pageFenetre = n
-  for i, p in ipairs(pages) do
-    p:SetShown(i == n)
-    onglets[i].fond:SetAlpha(i == n and .16 or 0)
-    if i == n then onglets[i].t:SetTextColor(.557, .863, .91) else onglets[i].t:SetTextColor(.6, .66, .7) end
+  if not k and f:IsShown() then f:Hide() return end
+  k = k or courante or "decouvrir"
+  if not onglets[k] then k = "decouvrir" end
+  local neuve = k ~= courante
+  courante, B.pageFenetre = k, k
+  if menu then menu:Hide() end if palette then palette:Hide() end
+  f.trouve:Hide()
+  local p = bati(k)
+  for c, q in pairs(pages) do q:SetShown(c == k) end
+  for c, b in pairs(onglets) do
+    b.fond:SetAlpha(c == k and .2 or 0)
+    if c == k then b.t:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) b.i:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else b.t:SetTextColor(.84, .89, .92) b.i:SetVertexColor(.66, .74, .79) end
   end
+  f.titre:SetText(p.def.nom) f.resume:SetText(p.def.resume)
+  local reglable = k == "themes"
+  for _, o in ipairs(p.def) do if o.cle and o.t ~= "touche" then reglable = true end end
+  f.origine:SetShown(reglable)
   f:Show()
+  pose(p)
+  if neuve then p.z.Haut() end
   B.FenetreMaj()
 end
 
@@ -300,7 +703,11 @@ function B.Camera()
 end
 B.modules[#B.modules + 1] = { "caméra", function() if B.db.camera then B.Camera() end end }
 B.modules[#B.modules + 1] = { "fenêtre", function()
+  -- Après un rechargement demandé depuis les réglages, la même page revient.
+  local page = BIGILUA_DB.rouvre
+  BIGILUA_DB.rouvre = nil
+  if page then C_Timer.After(1, B.Garde("retour aux réglages", function() if not InCombatLockdown() then B.Fenetre(page) end end)) end
   if B.db.vu then return end
   C_CVar.SetCVar("combinedBags", "1")
-  C_Timer.After(2, B.Garde("première ouverture", function() if not InCombatLockdown() then B.db.vu = true B.Fenetre(1) end end))
+  C_Timer.After(2, B.Garde("première ouverture", function() if not InCombatLockdown() then B.db.vu = true B.Fenetre("decouvrir") end end))
 end }

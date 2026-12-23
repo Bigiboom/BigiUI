@@ -27,9 +27,10 @@ function B.Portrait(c, u, l, h, o)
   p.voile:SetColorTexture(1, 1, 1)
   p.voile:SetGradient("VERTICAL", CreateColor(.02, .03, .04, o.raid and .75 or .9), CreateColor(.02, .03, .04, 0))
   B.Masque(v, false, p.voile)
+  B.Filet(v)
 
   local function anime()
-    if not B.db.visages then return false end
+    if B.db.cadrePortraits ~= "anime" then return false end
     if o.raid and vrai(GetNumGroupMembers(), 40) > RAID_ANIME then return false end
     return vrai(UnitIsVisible(u), true) and vrai(UnitIsConnected(u), true)
   end

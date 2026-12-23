@@ -1,0 +1,50 @@
+local _, B = ...
+-- Messages courts du jeu : une ligne pour les refus, une pour les progrès. Un message répété prolonge la ligne au lieu de s'empiler.
+B.modules[#B.modules + 1] = { "avis", function()
+  local mode = B.db.erreurs
+  local u = UIErrorsFrame
+  if u and u.SetFont then u:SetFont(B.POLICE, 16 * B.CORPS, "") end
+  if mode == "jeu" or not u then return end
+  local r = B.Racine("BIGILUAAvis", nil, "avis")
+  B.Poignee("avis", "Messages du jeu", r, "TOP", 0, -128, 520, 52)
+  local lignes = {}
+  for i, c in ipairs({ { 1, .5, .44 }, B.OR }) do
+    local f = CreateFrame("Frame", nil, r)
+    f:SetSize(620, 24) f:SetPoint("TOP", 0, -128 - (i - 1) * 26) f:SetFrameStrata("HIGH") f:SetAlpha(0)
+    local n = f:CreateTexture(nil, "BACKGROUND") n:SetTexture(B.IMG .. "lueur") n:SetVertexColor(0, 0, 0, .6) n:SetPoint("CENTER") n:SetSize(420, 46)
+    f.t = B.Texte(f, 17, "CENTER") f.t:SetPoint("CENTER") f.t:SetSize(600, 22) f.t:SetWordWrap(false) f.t:SetTextColor(c[1], c[2], c[3])
+    f.fin, f.o = -9, 0
+    lignes[i] = f
+  end
+  local function dit(f, s)
+    if s ~= f.s or f.o < .05 then f.s = s f.t:SetText(s) f.nait = GetTime() end
+    f.fin = GetTime() + 1.7
+    f:Show()
+  end
+  local function son(genre)
+    if not GetGameMessageInfo then return end
+    local bruit, voix = GetGameMessageInfo(genre)
+    if voix and C_Sound and C_Sound.PlayVocalErrorSound then C_Sound.PlayVocalErrorSound(voix) elseif voix and PlayVocalErrorSoundID then PlayVocalErrorSoundID(voix) elseif bruit then PlaySound(bruit) end
+  end
+  u:UnregisterEvent("UI_ERROR_MESSAGE") u:UnregisterEvent("UI_INFO_MESSAGE")
+  local e = CreateFrame("Frame")
+  e:RegisterEvent("UI_ERROR_MESSAGE") e:RegisterEvent("UI_INFO_MESSAGE")
+  e:SetScript("OnEvent", B.Garde("avis", function(_, n, genre, s)
+    if not B.Connu(s) or type(s) ~= "string" then return end
+    if n == "UI_INFO_MESSAGE" then dit(lignes[2], s) return end
+    if mode == "aucun" then return end
+    -- La voix du personnage ne répète pas la même plainte tant que la ligne est affichée.
+    if s ~= lignes[1].s or GetTime() > lignes[1].fin then son(genre) end
+    dit(lignes[1], s)
+  end))
+  e:SetScript("OnUpdate", function(_, dt)
+    for i, f in ipairs(lignes) do if f:IsShown() then
+      local v = GetTime() < f.fin and 1 or 0
+      f.o = B.Vers(f.o, v, dt, v == 1 and 16 or 5)
+      f:SetAlpha(f.o)
+      f:SetPoint("TOP", 0, -128 - (i - 1) * 26 - 6 * (1 - B.Sortie((GetTime() - (f.nait or 0)) / .25)))
+      if v == 0 and f.o < .01 then f.o = 0 f:Hide() end
+    end end
+  end)
+  B.Note("avis", "une ligne")
+end }

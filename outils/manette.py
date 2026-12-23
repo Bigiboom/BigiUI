@@ -27,9 +27,27 @@ for a in (0, 1, 2, 3): d.arc((10 * K, 10 * K, 54 * K, 54 * K), a * 90 + 18, a * 
 pose("m_agir", m)
 m, d = toile(); d.ellipse((8 * K, 8 * K, 56 * K, 56 * K), outline=255, width=4 * K); d.ellipse((19 * K, 19 * K, 45 * K, 45 * K), fill=255); pose("m_stick", m)
 # Anneau de visée, étiré en neuf parties (marges de 28) : trait net, deux coins coupés, lueur autour.
-n = 128; m, d = toile(n); a, b, c = 34, 94, 8
-f = [(a + c, a), (b, a), (b, b - c), (b - c, b), (a, b), (a, a + c), (a + c, a)]
-d.line([(x * K, y * K) for x, y in f], fill=255, width=round(2.4 * K), joint="curve")
-net = m.copy(); large = Image.new("L", m.size); ImageDraw.Draw(large).line([(x * K, y * K) for x, y in f], fill=255, width=6 * K, joint="curve")
-lueur = large.filter(ImageFilter.GaussianBlur(7 * K)).point(lambda v: min(255, int(v * 1.25)))
-pose("bord44", ImageChops.lighter(net, lueur.point(lambda v: int(v * .62))), n)
+# Une version par forme de thème : coins coupés, arrondis (r) ou droits (d).
+n = 128; a, b = 34, 94
+def anneau(nom, dessine):
+    m, d = toile(n); dessine(d, 2.4); large, e = toile(n); dessine(e, 6)
+    lueur = large.filter(ImageFilter.GaussianBlur(7 * K)).point(lambda v: min(255, int(v * 1.25)))
+    pose(nom, ImageChops.lighter(m, lueur.point(lambda v: int(v * .62))), n)
+def coupe(d, w, c=8): d.line([(x * K, y * K) for x, y in [(a + c, a), (b, a), (b, b - c), (b - c, b), (a, b), (a, a + c), (a + c, a)]], fill=255, width=round(w * K), joint="curve")
+anneau("bord44", coupe)
+anneau("rbord44", lambda d, w: d.rounded_rectangle(((a - w / 2) * K, (a - w / 2) * K, (b + w / 2) * K, (b + w / 2) * K), 11 * K, outline=255, width=round(w * K)))
+anneau("dbord44", lambda d, w: d.rectangle(((a - w / 2) * K, (a - w / 2) * K, (b + w / 2) * K, (b + w / 2) * K), outline=255, width=round(w * K)))
+# Silhouette de manette au trait, pour la page des réglages : contour adouci à partir de cercles et d'un corps.
+w, h, k = 1024, 512, 2
+def corps(marge):
+    m = Image.new("L", (w * k, h * k)); d = ImageDraw.Draw(m); g = marge * k
+    d.rounded_rectangle((250 * k + g, 62 * k + g, 774 * k - g, 318 * k - g), 90 * k, fill=255)
+    for s in (-1, 1):
+        for t in range(41):
+            u = t / 40; x, y, r = 512 + s * (192 + 88 * u), 170 + 236 * u ** 1.25, 112 - 50 * u
+            d.ellipse(((x - r) * k + g, (y - r) * k + g, (x + r) * k - g, (y + r) * k - g), fill=255)
+    m = m.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(11)).point(lambda v: max(0, min(255, (v - 128) * 12 + 128)))
+    return m
+plein = corps(0); creux = plein.filter(ImageFilter.GaussianBlur(4)).point(lambda v: max(0, min(255, (v - 205) * 14 + 128)))
+def garde(nom, m): im = Image.new("RGBA", m.size, (255, 255, 255, 0)); im.putalpha(m); im.save(D / (nom + ".tga"))
+garde("m_corps", plein); garde("m_contour", ImageChops.subtract(plein, creux))

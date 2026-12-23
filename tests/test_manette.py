@@ -1,0 +1,142 @@
+# Usage : python -B tests/test_manette.py [partie]. Mode manette dans le faux client. Sans argument, les parties tournent en même temps.
+import sys, os, pathlib, subprocess
+ici = pathlib.Path(__file__).resolve().parent
+PARTIES = ["croix", "mode", "nav", "nav2", "roue", "fenetres1", "fenetres2", "themes1", "themes2"]
+if len(sys.argv) < 2:
+    ps = [subprocess.Popen([sys.executable, "-B", __file__, p], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for p in PARTIES]
+    ko = 0
+    for x in ps: s = x.communicate()[0].decode("utf-8", "replace"); print(s, end=""); ko += x.returncode != 0
+    sys.exit(1 if ko else 0)
+sys.stdout.reconfigure(encoding="utf-8"); sys.path.insert(0, str(ici))
+partie, ko = sys.argv[1], 0
+MOCK = (ici / "simule_manette.lua").read_text(encoding="utf-8")
+def monte(reglages="", branche=True, avant=""):
+    os.environ["BIGILUA_REGLAGES"] = reglages
+    import client
+    rt = client.monte(avant=MOCK + avant); rt.execute((ici / "infobulle.lua").read_text(encoding="utf-8")); rt.execute("SOURIS = { -90, 700 } " + ("BRANCHE() AVANCE(1)" if branche else ""))
+    rt.execute("VISE = function() return (NS.Manette.Visee()) end CLE = function() local _, c = NS.Manette.Visee() return c end LIE = function() local _, _, l = NS.Manette.Visee() return l end REND = function() for k, l in pairs(PRISES) do for _, x in ipairs(l) do if x.o == BIGILUAPad then return k .. ' encore prise' end end end return true end")
+    return rt
+def ok(nom, v):
+    global ko
+    if v is not True: ko += 1
+    print("ok  " if v is True else "KO  ", nom, "" if v is True else v, flush=True)
+def erreurs(rt):
+    l = [x[9:300] for x in rt.eval("table.concat(BIGILUA_DB.journal, '\\n')").splitlines() if "ERREUR" in x or "BLOQU" in x]
+    return True if not l else " | ".join(l[:3])
+COMBAT = "COMBAT, CIBLE = true, true EV('PLAYER_REGEN_DISABLED') EV('PLAYER_TARGET_CHANGED') AVANCE(.5) "
+CALME = "COMBAT, CIBLE = false, false EV('PLAYER_REGEN_ENABLED') EV('PLAYER_TARGET_CHANGED') AVANCE(.5) "
+if partie == "croix":
+    rt = monte(); x = rt.execute
+    ok("le dessin du jeu est invisible, pas masqué", x("return GamepadMainActionBarFrame.shown and GamepadMainActionBarFrame.alpha == 0"))
+    ok("les lames du clavier s'effacent", x("return BIGILUAVue.alpha < .01 and not BIGILUASecurise.shown"))
+    ok("chaque groupe montre ses actions", x("local M = NS.Manette for k = 1, 4 do local l = M.CarteDevant(k) if l.slot ~= 180 + k then return k .. ' ' .. tostring(l.slot) end end return true"))
+    ok("emplacements fixes du jeu", x("local M = NS.Manette for k = 5, 8 do local l = M.CarteDevant(k) if not l.gele or l.vide or not l.fixe.shown then return k end end return true"))
+    ok("image d'interaction du jeu reprise", x("local t = GamepadMainActionBarFrame.PageUnit.actionBars.topBar.actionButtons[5].SpecialActionIcon t.shown = true t.texture = 'curseur' EV('PLAYER_SOFT_INTERACT_CHANGED') AVANCE(.2) local l = NS.Manette.CarteDevant(5) local a = l.icone.texture == 'curseur' and not l.fixe.shown t.shown = false AVANCE(.3) return a and l.fixe.shown"))
+    x(COMBAT)
+    ok("plein en combat", x("AVANCE(1) return NS.ouvertManette > .98"))
+    ok("LT : le groupe passe devant", x("PAD('PADLTRIGGER', true) AVANCE(.4) local l, g = NS.Manette.CarteDevant(1) return g == 'leftBar' and l.slot == 189 and l.echelle > .95"))
+    ok("LT + RT", x("PAD('PADRTRIGGER', true) AVANCE(.4) local l, g = NS.Manette.CarteDevant(1) PAD('PADLTRIGGER', false) PAD('PADRTRIGGER', false) AVANCE(.4) local _, h = NS.Manette.CarteDevant(1) return g == 'bottomBar' and l.slot == 205 and h == 'topBar'"))
+    ok("le sort part par le bouton du jeu", x("COUPS = {} TAPE('PADDUP') return COUPS[1] == 'natif:182' and #COUPS == 1 or table.concat(COUPS, ' ')"))
+    ok("éclat à l'appui", x("local l = NS.Manette.CarteDevant(3) PAD('PADDRIGHT', true) AVANCE(.1) local a = l.e PAD('PADDRIGHT', false) return a > .5 or a"))
+    ok("recharge dessinée par le jeu", x("FROID[181] = true EV('SPELL_UPDATE_COOLDOWN') AVANCE(.1) local l = NS.Manette.CarteDevant(1) local a = l.barre.duree == 'duree181' and l.reste.shown FROID[181] = nil AVANCE(.5) return a and not l.froid"))
+    ok("hors de portée", x("local f = C_ActionBar.IsActionInRange C_ActionBar.IsActionInRange = function(s) return s ~= 182 end AVANCE(.4) local a = NS.Manette.CarteDevant(2).icone.teinte[2] < .5 C_ActionBar.IsActionInRange = f AVANCE(.4) return a and NS.Manette.CarteDevant(2).icone.teinte[2] == 1"))
+    ok("ressource insuffisante", x("local f = C_ActionBar.IsUsableAction C_ActionBar.IsUsableAction = function() return false, true end EV('ACTIONBAR_UPDATE_USABLE') local t = NS.Manette.CarteDevant(2).icone.teinte C_ActionBar.IsUsableAction = f EV('ACTIONBAR_UPDATE_USABLE') return t[3] == 1 and t[1] < .5"))
+    ok("proc : la lame s'allume, vibration", x("local v = VIBRE NS.Signale(C_Spell.GetSpellName(select(2, GetActionInfo(183))), true) AVANCE(.2) local l = NS.Manette.CarteDevant(3) local a = l.proc and l.jet.alpha > .2 and VIBRE > v NS.Signale(C_Spell.GetSpellName(select(2, GetActionInfo(183))), false) return a and not l.proc"))
+    ok("page suivante", x("PAGEPAD(2) AVANCE(.2) local s = NS.Manette.CarteDevant(1).slot PAGEPAD(1) AVANCE(.2) return s == 213 or s"))
+    ok("barre remplaçante (visée d'un allié)", x("REMPLACE = { 'friendlyTargetingBar', 'topBar' } EV('UPDATE_BONUS_ACTIONBAR') local l = NS.Manette.CarteDevant(1) local a, b = l.slot, NS.Manette.CarteDevant(6).gele REMPLACE = nil EV('UPDATE_BONUS_ACTIONBAR') return a == 213 and not b"))
+    ok("créature contrôlée", x("REMPLACE = { 'possessBar', 'topBar' } EV('UPDATE_BONUS_ACTIONBAR') local l = NS.Manette.CarteDevant(1) local a = l.ordre == 1 and not l.vide REMPLACE = nil EV('UPDATE_BONUS_ACTIONBAR') return a"))
+    x(CALME)
+    ok("discrète au repos", x("AVANCE(5) return math.abs(NS.ouvertManette - .5) < .05 or NS.ouvertManette"))
+    ok("masquée au repos si demandé", x("NS.db.manetteRepos = 'masquee' AVANCE(2) local a = NS.ouvertManette NS.db.manetteRepos = 'discrete' return a == 0"))
+    ok("symboles PlayStation puis Nintendo", x("local function s(k) for _, f in ipairs(CADRES) do if f.k == k and f.Met then return f end end end NS.db.manetteSymboles = 'Shapes' NS.ManetteMaj() local a = s('PAD1').forme.shown and not s('PADLTRIGGER').forme.shown and s('PADLTRIGGER').lettre.texte == 'L2' NS.db.manetteSymboles = 'Reverse' NS.ManetteMaj() local b = s('PAD1').lettre.texte == 'B' NS.db.manetteSymboles = 'auto' NS.ManetteMaj() return a and b and s('PAD1').lettre.texte == 'A'"))
+    ok("rien au-dessus de la minicarte ni du coin haut droit", x("for _, f in ipairs(CADRES) do local p, la = f, false while p do la = la or p == BIGILUAManette p = p.parent end if la and f.genre == 'Texture' then local l, b, r, t = RECT(f) if r and t > 400 then return 'monte à ' .. t end end end return true"))
+    ok("points de combo", x("local f = UnitPowerType UnitPowerType = function() return 3, 'ENERGY' end EV('UNIT_DISPLAYPOWER', 'player') AVANCE(.2) UnitPowerType = f return NS.Manette.aCombo and NS.Manette.combo[1].alpha > 0"))
+    ok("aucune erreur", erreurs(rt))
+elif partie == "mode":
+    rt = monte(branche=False); x = rt.execute
+    ok("clavier au départ", x("return not NS.manette and not BIGILUAManette.shown and BIGILUAVue.alpha == 1 and CVARS.InputDeviceInterfaceStyle == '0'"))
+    ok("la manette active le mode", x("BRANCHE() return NS.manette and MODE == 'Gamepad'"))
+    ok("retour au clavier après le délai", x("EV('GAME_PAD_ACTIVE_CHANGED', false) AVANCE(2) local a = NS.manette AVANCE(3) return a and not NS.manette and BIGILUASecurise.shown"))
+    ok("disposition du joueur reprise", x("AVANCE(1) return DISPO == 3 and DISPOSEES[#DISPOSEES] == 3"))
+    ok("dessin du jeu rendu", x("return GamepadMainActionBarFrame.alpha == 1 and BIGILUAVue.alpha > .99 and not BIGILUAManette.shown"))
+    ok("une courte pause ne bascule pas", x("BRANCHE() EV('GAME_PAD_ACTIVE_CHANGED', false) AVANCE(1) EV('GAME_PAD_ACTIVE_CHANGED', true) AVANCE(6) return NS.manette"))
+    ok("jamais pendant un combat", x(COMBAT + "EV('GAME_PAD_ACTIVE_CHANGED', false) AVANCE(8) local a = NS.manette " + CALME + "AVANCE(5) return a and not NS.manette"))
+    ok("manette saisie en combat : mode à la fin", x(COMBAT + "EV('GAME_PAD_ACTIVE_CHANGED', true) AVANCE(1) local a = NS.manette " + CALME + "AVANCE(1) return not a and NS.manette"))
+    ok("mode changé par le jeu en combat : boutons remis après", x(COMBAT + "MODE = 'Mkb' EV('INPUT_DEVICE_INTERFACE_TRANSITION', 'Mkb', 'Gamepad') AVANCE(.5) local a = not NS.manette and not BIGILUASecurise.shown " + "NS.db.manetteMode = 'clavier' " + CALME + "AVANCE(.5) return a and BIGILUASecurise.shown"))
+    ok("manette débranchée", x("NS.db.manetteMode = 'auto' BRANCHE() local a = NS.manette EV('GAME_PAD_DISCONNECTED') AVANCE(.5) return a and not NS.manette"))
+    ok("toujours manette, toujours clavier", x("NS.db.manetteMode = 'manette' NS.ManetteMaj() AVANCE(.5) local a = NS.manette NS.db.manetteMode = 'clavier' NS.ManetteMaj() AVANCE(.5) return a and not NS.manette"))
+    ok("refus du jeu : noté, sans insister", x("REFUSMODE = true NS.db.manetteMode = 'manette' NS.ManetteMaj() AVANCE(3) return not NS.manette and NS.Manette.refus and table.concat(BIGILUA_DB.journal):find('garde son mode') ~= nil"))
+    ok("aucune erreur", erreurs(rt))
+    rt = monte("BIGILUA_DB.eteints = { manette = true }"); x = rt.execute
+    ok("module éteint : tout reste au jeu", x("OpenAllBags() AVANCE(1) return not NS.manette and BIGILUAManette == nil and BIGILUASecurise.shown"))
+    ok("module éteint : aucune erreur", erreurs(rt))
+    rt = monte("BIGILUA_DB.eteints = { lames = true, roue = true, ['postures et familier'] = true }"); x = rt.execute
+    ok("sans lames ni roue", x("OpenAllBags() AVANCE(1) TAPE('PADDRIGHT') TAPE('PAD2') AVANCE(.5) return NS.manette and LIE() == false"))
+    ok("sans lames ni roue : aucune erreur", erreurs(rt))
+elif partie == "nav":
+    rt = monte(); x = rt.execute
+    ok("sans fenêtre, aucune touche prise", x("return REND()"))
+    ok("sacs ouverts : anneau sur le premier objet", x("OpenAllBags() AVANCE(1) return CLE() == 'sacs' and VISE().genre == 'ItemButton' and TOUCHES.PAD1 == 'BIGILUAPad_PAD1' and BIGILUAAnneau.alpha > .9"))
+    ok("droite puis bas", x("local a = VISE() TAPE('PADDRIGHT') local b = VISE() TAPE('PADDDOWN') local c = VISE() local ax, ay = a:GetCenter() local bx, by = b:GetCenter() local cx, cy = c:GetCenter() return bx > ax and math.abs(by - ay) < 2 and cy < by - 10 and math.abs(cx - bx) < 30"))
+    ok("l'anneau rejoint l'élément", x("AVANCE(.5) local a, b = BIGILUAAnneau:GetCenter() local c, d = VISE():GetCenter() local e, f = BIGILUAAnneau:GetEffectiveScale(), VISE():GetEffectiveScale() return math.abs(a * e - c * f) < 3 and math.abs(b * e - d * f) < 3"))
+    ok("répétition quand on maintient", x("local a = VISE() TAPE('PADDLEFT') local x0 = VISE():GetCenter() PAD('PADDRIGHT', true) AVANCE(.9) PAD('PADDRIGHT', false) AVANCE(.05) local x1 = VISE():GetCenter() AVANCE(.5) return x1 - x0 > 150 and VISE():GetCenter() == x1 or x1 - x0"))
+    ok("bord : rien ne bouge, vibration", x("for i = 1, 12 do TAPE('PADDRIGHT') end local a, v = VISE(), VIBRE TAPE('PADDRIGHT') return VISE() == a and VIBRE > v"))
+    ok("A clique, X clique à droite", x("local b, v = VISE() b.scripts.OnClick = function(_, s) v = (v or '') .. s end TAPE('PAD1') TAPE('PAD3') b.scripts.OnClick = nil return v == 'LeftButtonRightButton' or tostring(v)"))
+    ok("B ferme et rend les touches", x("TAPE('PAD2') AVANCE(.6) return not BIGILUAFen_sacs.shown and REND() and TOUCHES.PAD1 == nil"))
+    ok("combat : tout est rendu aussitôt", x("OpenAllBags() AVANCE(.8) local a = LIE() EV('PLAYER_REGEN_DISABLED') local r = REND() COMBAT = true AVANCE(1) COUPS = {} TAPE('PADDUP') local b = COUPS[1] == 'natif:182' return a and r == true and b or tostring(r)"))
+    ok("combat fini : la navigation revient", x("COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(.5) local a = LIE() CloseAllBags() AVANCE(.5) return a and REND()"))
+    ok("bouton encore enfoncé à la fermeture", x("OpenAllBags() AVANCE(.8) PAD('PAD1', true) CloseAllBags() AVANCE(.5) local a = TOUCHES.PAD1 PAD('PAD1', false) AVANCE(.2) return a == 'BIGILUAPad_PAD1' and REND()"))
+    ok("sort du grimoire : bouton sécurisé", x("BIGILUAMenu_bookopen:Click() AVANCE(1.2) for i = 1, 4 do if VISE() and VISE().donnee and VISE().donnee.id then break end TAPE('PADDRIGHT') end COUPS = {} TAPE('PAD1') return COUPS[1] and COUPS[1]:find('^spell:') ~= nil or 'visé ' .. tostring(CLE()) .. ' ' .. tostring(COUPS[1])"))
+    ok("Y : poser le sort sur la croix", x("local id = VISE().donnee.i TAPE('PAD4') AVANCE(.3) local a = GetCursorInfo() PAD('PADLTRIGGER', true) AVANCE(.2) TAPE('PADDUP') PAD('PADLTRIGGER', false) AVANCE(.3) return a == 'spell' and ACTIONS[190] and ACTIONS[190][1] == 'spell' and ACTIONS[190][2] > 1000 and not GetCursorInfo() and LIE()"))
+    ok("B annule la pose", x("TAPE('PAD4') AVANCE(.3) local a = NS.Manette.pose TAPE('PAD2') AVANCE(.3) return a and not NS.Manette.pose and not GetCursorInfo() and NS.fenetres.grimoire.temoin.shown"))
+    ok("combat pendant la pose", x("TAPE('PAD4') AVANCE(.2) EV('PLAYER_REGEN_DISABLED') COMBAT = true AVANCE(.5) local a = not NS.Manette.pose and REND() COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(.3) return a"))
+    ok("retour au clavier fenêtre ouverte", x("AVANCE(.3) local a = LIE() NS.db.manetteMode = 'clavier' NS.ManetteMaj() AVANCE(.5) return a and REND() and BIGILUAAnneau.alpha == 0"))
+    ok("aucune erreur", erreurs(rt))
+elif partie == "nav2":
+    rt = monte(); x = rt.execute
+    ok("personnage : onglets LB et RB", x("BIGILUAMenu_user:Click() AVANCE(1) local s = NS.fenetres.perso.segments TAPE('PADRSHOULDER') local a = s.choisi TAPE('PADLSHOULDER') return a == 2 and s.choisi == 1"))
+    ok("équipement : clic droit sécurisé", x("AVANCE(.5) COUPS = {} TAPE('PAD3') return COUPS[1] and COUPS[1]:find('^item:') ~= nil or tostring(COUPS[1])"))
+    ok("longue liste : la ligne suivante arrive toujours", x("TAPE('PAD2') AVANCE(.5) PLEIN() BIGILUAMenu_pawprint:Click() AVANCE(1.2) for i = 1, 4 do if VISE() and VISE().donnee then break end TAPE('PADDDOWN') end local l = NS.fenetres.collections.liste local d0 for i, d in ipairs(l.donnees) do if d == VISE().donnee then d0 = i end end PAD('PADDDOWN', true) AVANCE(3) PAD('PADDDOWN', false) AVANCE(.5) local d1 for i, d in ipairs(l.donnees) do if d == VISE().donnee then d1 = i end end return d0 and d1 and d1 - d0 >= 18 or tostring(d0) .. ' ' .. tostring(d1)"))
+    ok("l'élément visé reste visible", x("local l = NS.fenetres.collections.liste local a, b = VISE():GetTop(), l:GetTop() return a <= b + 3 and VISE():GetBottom() >= l:GetBottom() - 3"))
+    ok("gâchette : défilement", x("local l = NS.fenetres.collections.liste local y = l.but TAPE('PADRTRIGGER') AVANCE(.4) return l.but > y + 100"))
+    ok("stick droit : défilement continu", x("local l = NS.fenetres.collections.liste local y = l.but STICK(0, -1) AVANCE(.3) STICK(0, 0) AVANCE(.3) return l.but > y + 100"))
+    ok("réglages : page suivante", x("TAPE('PAD2') AVANCE(.5) NS.Fenetre('lames') AVANCE(.6) TAPE('PADRSHOULDER') AVANCE(.3) return NS.pageFenetre == 'roue' or NS.pageFenetre"))
+    ok("réglages : une case", x("NS.Fenetre('manette') AVANCE(.5) local o for _, p in ipairs(NS.Catalogue()) do if p.cle == 'manette' then for _, q in ipairs(p) do if q.cle == 'manettePetits' then o = q end end end end for i = 1, 25 do if VISE() == o.ligne then break end TAPE(i == 1 and 'PADDRIGHT' or 'PADDDOWN') AVANCE(.25) end if VISE() ~= o.ligne then return 'jamais atteinte' end TAPE('PAD1') return NS.db.manettePetits == false"))
+    ok("réglages : un curseur", x("for i = 1, 25 do TAPE('PADDDOWN') AVANCE(.25) local n = VISE() if n.c and n.t and n.t.texte == 'Vibrations' then break end end TAPE('PADDRIGHT') if VISE().genre ~= 'Slider' then local l, b, r, t = RECT(VISE()) return VISE().genre .. ' ' .. tostring(VISE().t and VISE().t.texte) .. ' ' .. l .. ' ' .. b .. ' ' .. r end local v = NS.db.manetteVibre TAPE('PADDRIGHT') TAPE('PADDRIGHT') return NS.db.manetteVibre > v"))
+    ok("champ de saisie : A écrit, B quitte le champ", x("BIGILUAFenetre:Hide() AVANCE(.5) CHUCHOTE('Marchevent', 'Bonjour') AVANCE(1) local n = VISE() if n.genre ~= 'EditBox' then return n.genre end TAPE('PAD1') local a = GetCurrentKeyBoardFocus() == n TAPE('PAD2') return a and GetCurrentKeyBoardFocus() == nil and BIGILUAMessage1.shown"))
+    ok("carte : stick et gâchettes", x("TAPE('PAD2') AVANCE(.6) BIGILUAMenu_mappe:Click() AVANCE(1) local a = CLE STICK(1, 0) AVANCE(.3) STICK(0, 0) TAPE('PADRTRIGGER') AVANCE(.3) TAPE('PAD2') AVANCE(.6) return not BIGILUACarte.shown and REND()"))
+    ok("infobulles coupées", x("NS.db.manetteBulle = false OpenAllBags() AVANCE(.6) TAPE('PADDRIGHT') local a = GameTooltip.shown NS.db.manetteBulle = true CloseAllBags() AVANCE(.4) return not a"))
+    ok("colonne du lanceur", x("BIGILUAPadOutils:Click() AVANCE(1) local a = CLE() AVANCE(5) local b = CLE() TAPE('PAD2') AVANCE(1.5) return a == 'outils' and b == 'outils' and REND() or tostring(a) .. tostring(b)"))
+    ok("aucune erreur", erreurs(rt))
+elif partie == "roue":
+    rt = monte(); x = rt.execute
+    ok("bouton libre choisi seul", x("return NS.Manette.ToucheRoue() == 'PADPADDLE1' and TOUCHES.PADPADDLE1 == 'BIGILUARoue'"))
+    ok("aucune touche du jeu volée", x("NATIVES.PADPADDLE1 = 'JUMP' NATIVES.PADPADDLE2 = 'JUMP' NATIVES.PADPADDLE3 = 'JUMP' NATIVES.PADPADDLE4 = 'JUMP' ClearOverrideBindings(BIGILUATete or UIParent) for k in pairs(PRISES) do PRISES[k] = {} end local a = NS.Manette.ToucheRoue() NATIVES.PADPADDLE1 = nil NS.RoueTouche() return a == nil or a"))
+    ok("écrans dans la roue", x("local n = 0 for i = 1, BIGILUARoue.attrs.compte do if BIGILUARoue.attrs['c' .. i] then n = n + 1 end end return n >= 11 or n"))
+    ok("aucune icône ne se chevauche", x("local a = BIGILUARoue.attrs for i = 1, a.compte do for j = i + 1, a.compte do local d = ((a['x' .. i] - a['x' .. j]) ^ 2 + (a['y' .. i] - a['y' .. j]) ^ 2) ^ .5 if d < 41 then return i .. ' ' .. j .. ' ' .. d end end end return true"))
+    VERS = "VERS = function(i) local a = BIGILUARoue.attrs STICK(a['x' .. i] / a.rayon, a['y' .. i] / a.rayon) end RANG = function(q) for i = 1, BIGILUARoue.attrs.compte do if q(i, BIGILUARoue.attrs) then return i end end end "
+    x(VERS)
+    ok("stick visé : l'écran s'ouvre", x("local i = RANG(function(i, a) return a['c' .. i] and a['c' .. i]:find('_user') end) PAD('PADPADDLE1', true) AVANCE(.3) VERS(i) AVANCE(.1) local a = BIGILUACadreRoue.shown PAD('PADPADDLE1', false) STICK(0, 0) AVANCE(.8) local b = NS.fenetres.perso.temoin.shown TAPE('PAD2') AVANCE(.6) return a and b and not BIGILUACadreRoue.shown"))
+    ok("stick au centre : rien", x("AVANCE(1) COUPS = {} LANCE = nil PAD('PADPADDLE1', true) AVANCE(.3) PAD('PADPADDLE1', false) AVANCE(.2) return LANCE == nil and REND()"))
+    ok("stick relâché juste avant le bouton", x("LANCE = nil local i = RANG(function(i, a) return a['s' .. i] end) PAD('PADPADDLE1', true) AVANCE(.2) VERS(i) AVANCE(.2) STICK(0, 0) AVANCE(.1) PAD('PADPADDLE1', false) return LANCE == BIGILUARoue.attrs['s' .. i] or tostring(LANCE)"))
+    ok("en combat : une action part", x(COMBAT + "LANCE = nil local i = RANG(function(i, a) return a['s' .. i] end) PAD('PADPADDLE1', true) AVANCE(.2) VERS(i) AVANCE(.2) PAD('PADPADDLE1', false) STICK(0, 0) local v = LANCE == BIGILUARoue.attrs['s' .. i] " + CALME + "return v"))
+    ok("bouton réglable, ou aucun", x("NS.db.manetteRoue = 'PADLSTICK' NS.ManetteMaj() local a = TOUCHES.PADLSTICK NS.db.manetteRoue = 'aucun' NS.ManetteMaj() return a == 'BIGILUARoue' and TOUCHES.PADLSTICK == nil and TOUCHES.PADPADDLE1 == nil"))
+    ok("au clavier, la roue suit de nouveau la souris", x("NS.db.manetteMode = 'clavier' NS.ManetteMaj() AVANCE(.6) return BIGILUARoue.attrs.manette == nil and TOUCHES['T'] == 'BIGILUARoue'"))
+    x("NS.db.manetteMode = 'auto' BRANCHE() PNJ = 'Sorine' Q = { titre = 'Loups', recit = 'Suivez les traces.', objectif = '8 crocs', choix = 0, objets = 1, xp = 10, or_ = 20, cout = 0, requis = 0 } ")
+    ok("quête : A accepte", x("APPELS = {} EV('QUEST_DETAIL') AVANCE(1) local a = VISE() == BIGILUAQuete.oui TAPE('PAD1') return a and table.concat(APPELS, ' '):find('AcceptQuest') ~= nil or table.concat(APPELS, ' ')"))
+    ok("quête : récompense choisie, puis Terminer", x("BIGILUAQuete:Hide() AVANCE(.5) Q.choix = 3 APPELS = {} EV('QUEST_COMPLETE') AVANCE(1) TAPE('PADDRIGHT') TAPE('PAD1') AVANCE(.5) local a = VISE() == BIGILUAQuete.oui TAPE('PAD1') return a and table.concat(APPELS, ' '):find('GetQuestReward2') ~= nil or tostring(a) .. table.concat(APPELS, ' ')"))
+    ok("quête : B ferme", x("BIGILUAQuete:Hide() AVANCE(.5) Q.choix = 0 EV('QUEST_DETAIL') AVANCE(1) TAPE('PAD2') AVANCE(1) return REND()"))
+    ok("aucune erreur", erreurs(rt))
+elif partie.startswith("fenetres"):
+    F = [("personnage", "BIGILUAMenu_user:Click()"), ("grimoire", "BIGILUAMenu_bookopen:Click()"), ("talents", "BIGILUAMenu_sparkles:Click()"), ("journal", "BIGILUAMenu_scrolltext:Click()"), ("metiers", "METIER = 1 EV('TRADE_SKILL_SHOW')"), ("groupes", "BIGILUAMenu_castle:Click()"), ("social", "NS.Bascule('social', 1)"), ("collections", "BIGILUAMenu_pawprint:Click()"),
+        ("marchand", "PNJ = 'Kauth' EV('MERCHANT_SHOW')"), ("courrier", "EV('MAIL_SHOW')"), ("banque", "PNJ = 'Ondine' EV('BANKFRAME_OPENED')"), ("butin", "EV('LOOT_OPENED', false)"), ("pause", "GameMenuFrame:Show()"), ("réglages", "NS.Fenetre('themes')"), ("grande carte", "if NS.CarteBascule then NS.CarteOuvre() end"), ("déplacement", "NS.Deplacer()"), ("sacs", "OpenAllBags()")]
+    for nom, ouvre in F[int(partie[-1]) - 1::2]:
+        rt = monte(); rt.execute(ouvre + " AVANCE(1.2)")
+        ok(nom + " : parcourue sans clic perdu", rt.execute("if not LIE() then return 'touches non prises' end local vus, n = {}, 0 for i = 1, 36 do local k = ({ 'PADDDOWN', 'PADDDOWN', 'PADDRIGHT', 'PADDDOWN', 'PADDLEFT', 'PADDUP' })[i % 6 + 1] TAPE(k) AVANCE(.06) local v = VISE() if v and not vus[v] then vus[v] = true n = n + 1 end if v and not v:IsShown() then return 'élément masqué' end end NOMBRE = n return n >= 2 or CLE() == 'carte' or CLE() == nil or n .. ' éléments'"))
+        ok(nom + " : B rend la main", rt.execute("for i = 1, 5 do if LIE() then TAPE('PAD2') AVANCE(.7) end end return REND() and not LIE() or CLE()"))
+        ok(nom + " : aucune erreur", erreurs(rt))
+else:
+    for t in ("givre", "encre", "braise", "brume", "legende")[int(partie[-1]) - 1::2]:
+        rt = monte("BIGILUA_DB.theme = '%s'" % t); rt.execute(COMBAT + "PAD('PADLTRIGGER', true) AVANCE(.3) PAD('PADLTRIGGER', false) " + CALME + "OpenAllBags() AVANCE(.6) TAPE('PADDRIGHT') NS.Fenetre('manette') AVANCE(.6)")
+        ok("thème " + t, erreurs(rt))
+sys.exit(1 if ko else 0)

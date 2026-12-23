@@ -38,7 +38,7 @@ end
 
 -- isOnGCD n'est fiable que pendant SPELL_UPDATE_COOLDOWN : l'état est relevé à cet instant et réutilisé ailleurs.
 -- Sans cela, la recharge globale serait prise pour la recharge du sort.
-local recharge, releveA = {}, 0
+local recharge, releveA, depuis = {}, 0, {}
 local function releve()
   releveA = GetTime()
   for _, p in pairs(pages) do for _, e in pairs(p) do
@@ -48,10 +48,12 @@ local function releve()
 end
 local function enRecharge(s)
   local i = AB.GetActionCooldown(s)
-  if not (i and i.isActive) then recharge[s] = false return false end
+  if not (i and i.isActive) then recharge[s], depuis[s] = false, nil return false end
+  depuis[s] = depuis[s] or GetTime()
   if recharge[s] == nil then recharge[s] = not i.isOnGCD
   -- Toujours active alors que la recharge globale est terminée : vraie recharge (objets, dont l'événement peut manquer).
-  elseif not recharge[s] and GetTime() - releveA > 1.7 then recharge[s] = true end
+    -- La durée compte depuis le début de cette recharge : sinon la recharge globale ferait clignoter le décompte à chaque sort.
+  elseif not recharge[s] and GetTime() - releveA > 1.7 and GetTime() - depuis[s] > 1.7 then recharge[s] = true end
   return recharge[s]
 end
 
@@ -76,7 +78,7 @@ local function charge(l)
   local avant = l.froid
   l.froid = enRecharge(s)
   if l.froid and not avant then l.debut = GetTime() end
-  l.reste:SetShown(l.froid and true or false)
+  l.reste:SetShown(l.froid and B.db.lameDecompte or false)
   if l.froid then
     l.lien:SetDuration(AB.GetActionCooldownDuration(s, true))
     l.barre:SetTimerDuration(AB.GetActionCooldownDuration(s, true), Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
@@ -123,7 +125,8 @@ local function lame(i)
   coupe:SetPoint("TOPLEFT", t, "TOPLEFT")
   coupe:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT")
   l.icone = coupe:CreateTexture(nil, "ARTWORK")
-  l.icone:SetSize(66, 66)
+  local cote = math.max(PLEIN + 4, HAUT + 14)
+  l.icone:SetSize(cote, cote)
   l.icone:SetPoint("BOTTOM", l, "BOTTOM")
   l.icone:SetTexCoord(.07, .93, .07, .93)
   l.lueur = coupe:CreateTexture(nil, "OVERLAY")
@@ -134,6 +137,7 @@ local function lame(i)
   -- Coins arrondis, et l'emplacement en creux qui reste visible pendant la recharge.
   l.creux = B.Lamelle(l, .02, .03, .04, .72)
   B.Masque(l, false, l.icone, l.lueur)
+  B.Filet(l)
   -- Effet lumineux à l'appui.
   l.jet = B.Lumiere(l, "cone", 90, 150, B.GLACE, 1, "BACKGROUND", -1) l.jet:SetPoint("BOTTOM", l, "BOTTOM", 10, 0) l.jet:SetAlpha(0)
   l.touche = B.Texte(vue, 14, "CENTER")
@@ -263,13 +267,14 @@ local function dessine(_, dt)
   local tenu = TENU[GetCursorInfo() or ""] or false
   local demi = coeur * (LARGE + ECART) / 2
   local pres = mx > -demi - 50 and mx < (page == "" and coeur or nb) * (LARGE + ECART) - demi + 50 and my < BAS + 90
-  local veut = (combat or pres or tenu or page ~= "" or B.db.lamesFixes) and 1 or 0
+  local veut = B.Vise("lames", (combat or pres or tenu or page ~= "") and 1 or 0, pres or tenu or page ~= "")
+  local op = B.Opacite("lames")
   ouvert = B.Vers(ouvert, veut, dt, veut > ouvert and 11 or 4)
   if ouvert < .004 then ouvert = 0 end
   -- Trace : si les lames restent ouvertes au repos, le journal dit pourquoi.
   if veut == 1 and not combat then
     ligne.depuis = (ligne.depuis or 0) + dt
-    if ligne.depuis > 10 then B.Note("lames ouvertes au repos", "souris " .. tostring(pres) .. ", objet tenu " .. tostring(tenu) .. ", page « " .. page .. " », option " .. tostring(B.db.lamesFixes)) end
+    if ligne.depuis > 10 then B.Note("lames ouvertes au repos", "souris " .. tostring(pres) .. ", objet tenu " .. tostring(tenu) .. ", page « " .. page .. " », présence " .. (B.db.modes.lames or "auto")) end
   else ligne.depuis = 0 end
   local t, total = GetTime(), -ECART
   for i = 1, nb do
@@ -290,13 +295,13 @@ local function dessine(_, dt)
     l:SetSize(l.l, math.max(.1, (HAUT + math.max(14 * l.z, 5 * l.e)) * o))
     l:ClearAllPoints()
     l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
-    l:SetAlpha(l.vide and 0 or o)
+    l:SetAlpha(l.vide and 0 or o * op)
     l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
-    l.lueur:SetAlpha(math.max(l.e * .38, l.proc and .24 + .14 * math.sin(t * 5) or 0))
-    l.jet:SetAlpha(math.max(l.e, l.proc and .8 or 0) * .7) l.jet:SetSize(80, 150)
+    l.lueur:SetAlpha(math.max(B.db.lameEclat and l.e * .38 or 0, l.proc and .24 + .14 * math.sin(t * 5) or 0))
+    l.jet:SetAlpha(math.max(B.db.lameEclat and l.e or 0, l.proc and .8 or 0) * .7) l.jet:SetSize(80, 150)
     l.touche:ClearAllPoints()
     l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
-    l.touche:SetAlpha(l.vide and 0 or o * .9)
+    l.touche:SetAlpha((l.vide or not B.db.lameTouches) and 0 or o * .9 * op)
     x = x + l.l + ECART
   end
   local w = 190 + (math.max(total, 300) - 190) * ouvert
@@ -305,13 +310,15 @@ local function dessine(_, dt)
   ligne.mana:ClearAllPoints() ligne.mana:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS - 6)
   B.ouvert = ouvert
   -- Barres masquées au repos.
-  ligne.vie:SetAlpha(ouvert)
-  ligne.mana:SetAlpha(ouvert)
+  local barres = B.db.lameVie and ouvert * op or 0
+  ligne.vie:SetAlpha(barres)
+  ligne.mana:SetAlpha(barres)
   ligne.dock:SetSize(math.max(total, 200) + 24, 34 + HAUT * ouvert + 14)
-  ligne.dock:SetAlpha(ouvert)
+  ligne.dock:SetAlpha(ouvert * B.db.lameFond * 2 * op)
 end
 
 B.modules[#B.modules + 1] = { "lames", function()
+  LARGE, PLEIN, ECART, HAUT = B.db.lameLarge, math.max(B.db.lamePleine, B.db.lameLarge), B.db.lameEcart, B.db.lameHaut
   vue = B.Racine("BIGILUAVue", "tailleLames", "lames")
   sec = B.Racine("BIGILUASecurise", "tailleLames", "lames")
   B.Poignee("lames", "Les lames", vue, "BOTTOM", 0, BAS - 24, 600, 90)
@@ -321,8 +328,7 @@ B.modules[#B.modules + 1] = { "lames", function()
   tete.Posture = B.Garde("posture", function(_, p) bonus = tonumber(p) or 1 tout() end)
 
   for _, n in ipairs({ "MainActionBar", "MainMenuBar", "StatusTrackingBarManager" }) do B.Cacher(_G[n], true) end
-  for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar",
-    "PlayerFrame", "TargetFrame", "PlayerCastingBarFrame" }) do B.Cacher(_G[n]) end
+  for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar" }) do B.Cacher(_G[n]) end
 
   -- Fond des barres.
   ligne.dock = CreateFrame("Frame", nil, vue)
@@ -330,8 +336,8 @@ B.modules[#B.modules + 1] = { "lames", function()
   ligne.dock:SetFrameLevel(1)
   B.Ombre(ligne.dock, .4)
   B.Lamelle(ligne.dock, B.FOND[1], B.FOND[2], B.FOND[3], .5)
-  ligne.vie = B.BarreRonde(vue, B.VIE, 3, 30) ligne.vie:SetHeight(4)
-  ligne.mana = B.BarreRonde(vue, B.GLACE, 3) ligne.mana:SetHeight(4)
+  ligne.vie = B.BarreRonde(vue, B.Teinte("vie", B.VIE), 3, 30) ligne.vie:SetHeight(4)
+  ligne.mana = B.BarreRonde(vue, B.Teinte("mana", B.GLACE), 3) ligne.mana:SetHeight(4)
 
   construit()
   -- Aux commandes d'un véhicule ou d'une créature contrôlée, les lames montrent ses sorts.
@@ -372,7 +378,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       -- Trop loin de la cible : la touche passe au rouge.
       local p = nil
       if l.slot and not l.vide then p = AB.IsActionInRange(reel(l.slot), "target") end
-      local loin = B.Connu(p) and p == false
+      local loin = B.db.lamePortee and B.Connu(p) and p == false
       if loin ~= l.loin then
         l.loin = loin
         if loin then l.touche:SetTextColor(1, .3, .25) elseif page == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end

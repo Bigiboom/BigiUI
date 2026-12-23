@@ -21,8 +21,8 @@ def monte(film=False, avant=""):
     noms = set(NOMS)
     for f in pathlib.Path(DOC).glob("*.lua"): noms |= set(re.findall(r'Name = "(\w+)",\s*\n\s*Type = "Function"', f.read_text(encoding="utf-8", errors="replace")))
     g = rt.globals(); g.METHODES = rt.table_from({n: True for n in noms}); g.MESURE = dessin.mesure
-    for n in ("simule", "simule_fenetres", "simule_ecrans", "simule_messages", "charge"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
-    rt.execute(LIAISONS + avant + "\nBIGILUA_DB = { vu = true, version = 99 } NS = {}")
+    for n in ("simule", "simule_compteur", "simule_carte", "simule_fenetres", "simule_ecrans", "simule_messages", "charge"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
+    rt.execute(LIAISONS + avant + "\nBIGILUA_DB = { vu = true, version = 99 } NS = {}\n" + os.environ.get("BIGILUA_REGLAGES", ""))
     for f in (dessin.ADDON / "BIGILUA.toc").read_text(encoding="utf-8").splitlines():
         if f.strip().endswith(".lua"): rt.eval("function(s, n) assert(loadstring(s, n))('BIGILUA', NS) end")((dessin.ADDON / f.strip()).read_text(encoding="utf-8"), "@" + f.strip())
     rt.execute("SOURIS = { 960, 620 } EV('PLAYER_LOGIN') EV('PLAYER_ENTERING_WORLD') EV('UPDATE_BINDINGS') AVANCE(6) if BIGILUAFenetre then BIGILUAFenetre:Hide() end AVANCE(8)")

@@ -112,7 +112,7 @@ def source(nom):
 def taille(a, w, h):
     if a.shape[1] == w and a.shape[0] == h: return a
     return cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA if a.shape[1] >= w and a.shape[0] >= h else cv2.INTER_LINEAR)
-TRANCHE = re.compile(r"^(?:coin|bord|pan|filet)(\d+)$")
+TRANCHE = re.compile(r"^(?:[rd]?coin|[rd]?bord|pan|filet)(\d+)$")
 def pose(nom, w, h, e, tc):
     c, a = source(nom)
     m = TRANCHE.match(nom); marge = 30 if nom == "ombre" else int(m.group(1)) if m else 0

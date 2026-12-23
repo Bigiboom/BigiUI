@@ -1,0 +1,77 @@
+# Usage : python -B tests/test_reglages.py [partie]. Réglages : migration, profils, partage, thèmes, chaque option, chaque module éteint.
+# Sans argument, les parties tournent en même temps.
+import sys, os, pathlib, subprocess
+ici = pathlib.Path(__file__).resolve().parent
+PARTIES = ["base", "options", "themes", "eteints1", "eteints2", "eteints3"]
+if len(sys.argv) < 2:
+    ps = [(p, subprocess.Popen([sys.executable, "-B", __file__, p], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for p in PARTIES]
+    ko = 0
+    for p, x in ps: s = x.communicate()[0].decode("utf-8", "replace"); print(s, end=""); ko += x.returncode != 0
+    sys.exit(1 if ko else 0)
+sys.stdout.reconfigure(encoding="utf-8"); sys.path.insert(0, str(ici))
+partie, ko = sys.argv[1], 0
+def monte(reglages=""):
+    os.environ["BIGILUA_REGLAGES"] = reglages
+    import client
+    return client.monte()
+def ok(nom, v):
+    global ko
+    if v is not True: ko += 1
+    print("ok  " if v is True else "KO  ", nom, "" if v is True else v, flush=True)
+def erreurs(rt):
+    l = [x[9:300] for x in rt.eval("table.concat(BIGILUA_DB.journal, '\\n')").splitlines() if "ERREUR" in x or "BLOQU" in x]
+    return True if not l else " | ".join(l[:3])
+# Une vie courte : combat, cible, groupe, menu, puis retour au calme.
+VIE = """SOURIS = { 960, 90 } AVANCE(.6) GROUPE = { party1 = { 'Kharzog', 4800, 'WARRIOR' } } EV('GROUP_ROSTER_UPDATE')
+COMBAT, CIBLE = true, true INCANTE = 'Éclair de givre' EV('PLAYER_REGEN_DISABLED') EV('PLAYER_TARGET_CHANGED') EV('NAME_PLATE_UNIT_ADDED', 'target') EV('UNIT_SPELLCAST_START', 'player') EV('UNIT_SPELLCAST_START', 'target') EV('UNIT_HEALTH', 'player') EV('UNIT_HEALTH', 'target') EV('UI_ERROR_MESSAGE', 1, 'Pas encore prêt.') AVANCE(.8)
+COMBAT, CIBLE, INCANTE = false, false, nil EV('PLAYER_REGEN_ENABLED') EV('PLAYER_TARGET_CHANGED') SOURIS = { 1800, 60 } AVANCE(.8)"""
+if partie == "base":
+    rt = monte("BIGILUA_DB.version = 5 BIGILUA_DB.lamesFixes = true BIGILUA_DB.groupeFixe = false BIGILUA_DB.visages = false BIGILUA_DB.procs = false BIGILUA_DB.tailleLames = 1.2 BIGILUA_DB.roue = 'Y' BIGILUA_DB.places = { lames = { 4, 8 } } BIGILUA_DB.persos = { a = 1 }")
+    ok("migration des anciens réglages", rt.execute("local p = BIGILUA_DB.profils['Général'] return p.modes.lames == 'toujours' and p.modes.groupe == 'auto' and p.cadrePortraits == 'image' and p.eteints.procs == true and p.tailleLames == 1.2 and p.roue == 'Y' and p.places.lames[2] == 8 and BIGILUA_DB.tailleLames == nil and BIGILUA_DB.persos.a == 1 and NS.db.tailleLames == 1.2"))
+    ok("valeur de départ : rien n'est enregistré", rt.execute("NS.db.tailleLames = 1 return NS.profil.tailleLames == nil and NS.db.tailleLames == 1"))
+    ok("export puis import : même profil", rt.execute("NS.db.theme = 'encre' NS.db.couleurs.mana = { .1, .2, .3 } NS.db.eteints['plaques de nom'] = true local t = NS.ExporteProfil() local p, n = NS.ImporteProfil(t) return p and p.theme == 'encre' and p.couleurs.mana[3] == .3 and p.places.lames[1] == 4 and p.eteints['plaques de nom'] == true and p.modes.lames == 'toujours' and p.roue == 'Y' and n > 6 or t"))
+    ok("import : texte étranger refusé", rt.execute("local p, m = NS.ImporteProfil('bonjour') return p == nil and type(m) == 'string'"))
+    ok("import : valeur du mauvais type ignorée", rt.execute("local p = NS.ImporteProfil('BigiUI1;tailleLames=abc;inconnu=1;places.lames=oui;anims=false;messages=1') return p.tailleLames == nil and p.inconnu == nil and p.places == nil and p.messages == nil and p.anims == false"))
+    ok("profil par personnage", rt.execute("local n = NS.AjouteProfil('Raid', NS.CopieProfil(NS.profil)) local a = NS.ProfilChoisi() == 'Raid' and NS.nomProfil == 'Général' NS.SupprimeProfil('Raid') local b = BIGILUA_DB.profils.Raid ~= nil NS.ChoisitProfil('Général') NS.SupprimeProfil('Raid') return a and b and BIGILUA_DB.profils.Raid == nil and BIGILUA_DB.profils['Général'] ~= nil"))
+    ok("message répété : une seule ligne", rt.execute("local n = 0 for i = 1, 5 do EV('UI_ERROR_MESSAGE', 1, 'Pas encore prêt.') AVANCE(.1) end for _, f in ipairs(CADRES) do if f.texte == 'Pas encore prêt.' then n = n + 1 end end return n == 1 or n"))
+    ok("dispositions sans erreur", rt.execute("for _, d in ipairs(NS.DISPOSITIONS) do NS.PoseDisposition(d) AVANCE(.1) end NS.PoseDisposition(NS.DISPOSITIONS[1]) return next(NS.db.places) == nil"))
+    ok("aucune erreur", erreurs(rt))
+elif partie == "options":
+    rt = monte()
+    ok("chaque page s'ouvre", rt.execute("for _, p in ipairs(NS.Catalogue()) do NS.Fenetre(p.cle) AVANCE(.05) if not BIGILUAFenetre.shown then return p.cle end end return true"))
+    ok("chaque réglage : lu, changé, remis", rt.execute("""local n = 0
+      for _, p in ipairs(NS.Catalogue()) do for _, o in ipairs(p) do
+        if o.t == 'case' or o.t == 'curseur' or o.t == 'choix' or o.t == 'couleur' then
+          local d = NS.DepartOption(o)
+          if o.t ~= 'couleur' and not (o.t == 'case' and o.table) and d == nil then return p.cle .. '/' .. o.cle .. ' sans valeur de départ' end
+          local v
+          if o.t == 'case' then v = not NS.LitOption(o) elseif o.t == 'curseur' then v = o.maxi if d < o.mini or d > o.maxi then return o.cle .. ' hors bornes' end
+          elseif o.t == 'choix' then local la = false for _, x in ipairs(o.valeurs) do if x[1] == d then la = true elseif not v then v = x[1] end end if not la then return o.cle .. ' : départ absent des choix' end
+          else v = { .1, .2, .3 } end
+          NS.EcritOption(o, v) if NS.LitOption(o) ~= v then return p.cle .. '/' .. o.cle .. ' non écrit' end
+          NS.EcritOption(o, d) if NS.LitOption(o) ~= d and not (o.table and not NS.LitOption(o)) then return p.cle .. '/' .. o.cle .. ' non remis' end
+          n = n + 1
+        end end end NOMBRE = n return n > 120 or n .. ' réglages'"""))
+    print("     ", rt.eval("NOMBRE"), "réglages dans", rt.eval("#NS.Catalogue()"), "pages")
+    ok("remis à l'origine : profil vide", rt.execute("local r = {} for k, v in pairs(NS.profil) do if type(v) ~= 'table' and k ~= 'accent' then r[#r + 1] = k elseif type(v) == 'table' and next(v) then r[#r + 1] = k end end NS.db.accent = 'theme' return #r == 0 or table.concat(r, ' ')"))
+    ok("recherche", rt.execute("NS.Fenetre('themes') NS.fenetre.cherche:SetText('portrait') AVANCE(.2) local n = 0 for _, f in ipairs(CADRES) do if f.texte == 'Portraits' and f:IsVisible() then n = n + 1 end end NS.fenetre.cherche:SetText('') return n >= 2 or n"))
+    ok("changement en attente annoncé", rt.execute("NS.Fenetre('cadres') NS.db.cadreLarge = 400 NS.FenetreMaj() local a = NS.fenetre.pied.b.shown NS.db.cadreLarge = 330 NS.FenetreMaj() return a and not NS.fenetre.pied.b.shown"))
+    ok("clic sur une case", rt.execute("NS.Fenetre('lames') for _, o in ipairs(NS.Catalogue()[5]) do if o.cle == 'lameTouches' then o.ligne.scripts.OnClick(o.ligne, 'LeftButton') local a = NS.db.lameTouches o.ligne.scripts.OnClick(o.ligne, 'RightButton') return a == false and NS.db.lameTouches == true end end return 'absent'"))
+    ok("aucune erreur", erreurs(rt))
+elif partie == "themes":
+    for t in ("encre", "braise", "brume", "legende"):
+        rt = monte("BIGILUA_DB.theme = '%s'" % t); rt.execute(VIE); rt.execute("NS.Fenetre('themes') AVANCE(.3)")
+        ok("thème " + t, erreurs(rt))
+    # Toutes les options loin de leur départ, en une fois.
+    X = "BIGILUA_DB.%s = %s "
+    rt = monte("".join(X % k for k in {"accent": "'classe'", "forme": "'gelule'", "police": "'Figtree'", "tailleTextes": "1.2", "lueurs": "0", "decors": "'uni'", "lameLarge": "44", "lameHaut": "40", "cadreLarge": "260", "cadreVieHaut": "36", "cadreValeurs": "'actuel'", "cadreNombres": "'courts'", "cadrePortraits": "'aucun'", "cadreBuffs": "false", "cadreDebuffs": "false", "cadreIncante": "false", "cadreSortCible": "false", "cadreDanger": "false", "groupeSens": "'ligne'", "groupePortraits": "false", "groupeDebuffs": "0", "groupeBuffs": "0", "raidSens": "'lignes'", "raidPortraits": "false", "plaqueDebuffs": "0", "plaqueBuffs": "0", "compteurLignes": "12", "erreurs": "'aucun'", "anims": "false", "experience": "false", "discussionTaille": "18"}.items()))
+    rt.execute(VIE)
+    ok("options extrêmes ensemble", erreurs(rt))
+else:
+    M = ["lames", "roue", "cadres", "groupe et raid", "plaques de nom", "procs", "compteur", "postures et familier", "quêtes", "moments", "menu et sacs", "lanceur", "carte", "sacs", "personnage", "pause", "journal", "messages"]
+    k = int(partie[-1]) - 1
+    for m in M[k::3]:
+        rt = monte("BIGILUA_DB.eteints = { ['%s'] = true }" % m); rt.execute(VIE)
+        rt.execute("for _, k in ipairs({ 'C', 'N', 'L', 'B' }) do local b = _G[TOUCHES[k] or ''] if b and b.scripts.OnClick then b.scripts.OnClick(b) AVANCE(.2) end end NS.Fenetre('disposition') AVANCE(.2) BIGILUAFenetre:Hide() NS.Deplacer() AVANCE(.2)")
+        ok("module éteint : " + m, erreurs(rt))
+sys.exit(1 if ko else 0)

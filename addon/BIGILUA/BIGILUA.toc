@@ -7,6 +7,7 @@
 ## SavedVariables: BIGILUA_DB
 
 Socle.lua
+Themes.lua
 Kit.lua
 Decors.lua
 Lames.lua
@@ -38,9 +39,12 @@ Pause.lua
 Messages.lua
 Historique.lua
 Moments.lua
+Avis.lua
 Menu.lua
 Lanceur.lua
 Manette.lua
 ManetteNav.lua
+ManettePage.lua
+Options.lua
 Fenetre.lua
 Placer.lua

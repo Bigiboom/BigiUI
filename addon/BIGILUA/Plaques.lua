@@ -7,12 +7,14 @@ local function vie(c)
   B.Vie(c.vie, UnitHealth(c.unite), UnitHealthMax(c.unite))
   c.pct:SetFormattedText("%.0f %%", UnitHealthPercent(c.unite, true, CurveConstants.ScaleTo100))
 end
+local MENACE = { 1, .58, .15 }
+B.MENACE = MENACE
 local function identite(c)
   local u = c.unite
   local r, g, b = B.Couleur(u)
   -- En groupe : orange quand l'ennemi vise le joueur.
-  local m = IsInGroup() and UnitThreatSituation("player", u)
-  if m and B.Connu(m) and m >= 2 then r, g, b = 1, .58, .15 end
+  local m = B.db.plaqueMenace and IsInGroup() and UnitThreatSituation("player", u)
+  if m and B.Connu(m) and m >= 2 then r, g, b = unpack(B.Teinte("menace", MENACE)) end
   c.vie:SetStatusBarColor(r, g, b)
   c.nom:SetText(UnitName(u))
   local n, e = UnitLevel(u), UnitClassification(u)
@@ -25,7 +27,7 @@ local function identite(c)
 end
 local function presence(c, v) c.corps:SetAlpha(v) end
 local function anneau(c, v)
-  c.vise:SetAlpha(math.max(0, math.min(1, v))) c.corps:SetScale(1 + .14 * v)
+  c.vise:SetAlpha(math.max(0, math.min(1, v))) c.corps:SetScale(B.db.plaqueGrossit and 1 + .14 * v or 1)
   c.lames[1]:SetPoint("RIGHT", c.vise, "LEFT", -1 - 26 * (1 - v), 0) c.lames[2]:SetPoint("LEFT", c.vise, "RIGHT", 1 + 26 * (1 - v), 0)
 end
 local function cible(c)
@@ -33,7 +35,7 @@ local function cible(c)
   v = B.Connu(v) and v or false
   -- La cible grandit et s'entoure ; les autres s'effacent un peu.
   if v then B.Ressort(c, "m_c", 1, anneau, 380, 22) else B.Anime(c, "m_c", 0, 16, anneau) end
-  B.Anime(c, "m_a", (v or not UnitExists("target")) and 1 or .7, 12, presence)
+  B.Anime(c, "m_a", (v or not UnitExists("target")) and 1 or B.db.plaqueAutres, 12, presence)
 end
 
 local function cree(p)
@@ -61,6 +63,7 @@ local function cree(p)
   c.pct = B.Texte(t, 12, "CENTER") c.pct:SetPoint("CENTER", 0, 0)
   c.nom = B.Texte(t, 14, "LEFT") c.nom:SetHeight(16) c.nom:SetWordWrap(false)
   c.nom:SetPoint("BOTTOMLEFT", c.niv, "BOTTOMRIGHT", 5, 0) c.nom:SetPoint("BOTTOMRIGHT", t, "TOPRIGHT", -2, 2)
+  c.niv:SetShown(B.db.plaqueNiveau) c.nom:SetShown(B.db.plaqueNom) c.pct:SetShown(B.db.plaquePct)
   c.marque = t:CreateTexture(nil, "OVERLAY")
   c.marque:SetTexture([[Interface\TargetingFrame\UI-RaidTargetingIcons]])
   c.marque:SetSize(24, 24)
@@ -80,8 +83,9 @@ local function cree(p)
   anneau(c, 0)
   B.BarreSort(c, L, 18, 13, -5)
   B.Garde("effets sur les plaques", function()
-    B.Auras(c, "target", true, { { filtre = "HARMFUL|PLAYER", taille = 26, max = 6 } }, false, { "BOTTOMLEFT", "TOPLEFT", 0, 24, 190 })
-    B.Auras(c, "target", true, { { filtre = "HELPFUL", taille = 20, max = 4 } }, false, { "LEFT", "RIGHT", 20, 0, 100 })
+    local D = B.db
+    if D.plaqueDebuffs > 0 then B.Auras(c, "target", true, { { filtre = "HARMFUL|PLAYER", taille = D.plaqueTaille, max = D.plaqueDebuffs } }, false, { "BOTTOMLEFT", "TOPLEFT", 0, 24, math.max(L, D.plaqueTaille * 7) }) end
+    if D.plaqueBuffs > 0 then B.Auras(c, "target", true, { { filtre = "HELPFUL", taille = math.floor(D.plaqueTaille * .77), max = D.plaqueBuffs } }, false, { "LEFT", "RIGHT", 20, 0, D.plaqueTaille * 4 }) end
   end)()
   return c
 end
@@ -126,7 +130,8 @@ local function regle()
 end
 
 B.modules[#B.modules + 1] = { "plaques de nom", function()
-  if not B.db.plaques then return end
+  L, H = B.db.plaqueLarge, B.db.plaqueHaut
+  VOULU.nameplateMaxDistance = tostring(B.db.plaqueDistance)
   local regles = regle()
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end

@@ -6,31 +6,6 @@ local M = {}
 B.Manette = M
 B.manette = false
 
--- Réglages ------------------------------------------------------------------
--- Lus par le menu de paramètres. genre : « coche », « choix » (choix = { { valeur, nom }, … }) ou « curseur » (mini, maxi, pas, unite).
--- Après chaque changement : B.ManetteMaj().
-B.MANETTE_OPTIONS = {
-  { cle = "manetteMode", titre = "Mode d'affichage", detail = "Automatique : l'interface suit la manette ou le clavier dès que l'un des deux est utilisé, hors combat.", genre = "choix", depart = "auto",
-    choix = { { "auto", "Automatique" }, { "manette", "Toujours manette" }, { "clavier", "Toujours clavier" } } },
-  { cle = "manetteRetour", titre = "Délai avant le retour au clavier", detail = "Durée d'inactivité de la manette avant de retrouver les lames du clavier.", genre = "curseur", depart = 4, mini = 1, maxi = 15, pas = 1, unite = "s" },
-  { cle = "manetteSymboles", titre = "Symboles des boutons", detail = "Automatique : selon la manette branchée.", genre = "choix", depart = "auto",
-    choix = { { "auto", "Automatique" }, { "Letters", "Xbox" }, { "Shapes", "PlayStation" }, { "Reverse", "Nintendo" } } },
-  { cle = "manetteCouleurs", titre = "Symboles colorés", detail = "Une teinte par bouton. Décoché : tous de la couleur du thème.", genre = "coche", depart = true },
-  { cle = "manetteTaille", titre = "Taille de la croix", detail = "Échelle des lames affichées en mode manette.", genre = "curseur", depart = 1, mini = .7, maxi = 1.4, pas = .05, unite = "%" },
-  { cle = "manetteRepos", titre = "Croix hors combat", detail = "Discrète : atténuée. Elle revient au premier bouton, avec une cible ou en combat.", genre = "choix", depart = "discrete",
-    choix = { { "discrete", "Discrète" }, { "pleine", "Toujours visible" }, { "masquee", "Masquée" } } },
-  { cle = "manettePetits", titre = "Groupes des gâchettes", detail = "Montre en petit les sorts de LT, RT et LT + RT autour du groupe actif.", genre = "coche", depart = true },
-  { cle = "manetteVie", titre = "Vie et ressource sous la croix", detail = "Deux traits fins, comme sous les lames du clavier.", genre = "coche", depart = true },
-  { cle = "manetteRoue", titre = "Bouton de la roue", detail = "Maintenir, viser au stick droit, relâcher. Automatique : le premier bouton que le jeu n'utilise pas.", genre = "choix", depart = "auto",
-    choix = { { "auto", "Automatique" }, { "PADPADDLE1", "Palette 1" }, { "PADPADDLE2", "Palette 2" }, { "PADPADDLE3", "Palette 3" }, { "PADPADDLE4", "Palette 4" }, { "PADRSTICK", "Clic du stick droit" }, { "PADLSTICK", "Clic du stick gauche" },
-      { "PADSOCIAL", "Bouton de partage" }, { "PADBACK", "Bouton Vue" }, { "aucun", "Aucun" } } },
-  { cle = "manetteVibre", titre = "Vibrations", detail = "Retour léger : sort disponible, déplacement impossible, choix dans la roue. À zéro : aucune.", genre = "curseur", depart = .35, mini = 0, maxi = 1, pas = .05, unite = "%" },
-  { cle = "manetteVitesse", titre = "Vitesse de répétition", detail = "Déplacements par seconde quand la croix directionnelle reste enfoncée dans une fenêtre.", genre = "curseur", depart = 9, mini = 4, maxi = 18, pas = 1, unite = "/s" },
-  { cle = "manetteLegende", titre = "Légende des boutons", detail = "Rappelle en bas de l'écran ce que fait chaque bouton dans la fenêtre ouverte.", genre = "coche", depart = true },
-  { cle = "manetteBulle", titre = "Infobulles à la manette", detail = "Affiche la description de l'élément visé dans les fenêtres.", genre = "coche", depart = true },
-}
-local function departs() for _, o in ipairs(B.MANETTE_OPTIONS) do if B.db[o.cle] == nil then B.db[o.cle] = o.depart end end end
-
 -- Boutons et symboles ---------------------------------------------------------
 -- Rangs 1 à 8 du jeu : croix gauche, haut, droite, bas, puis boutons gauche, haut, droite, bas.
 local TOUCHES = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD3", "PAD4", "PAD2", "PAD1" }
@@ -65,9 +40,9 @@ function M.Symbole(p, taille, touche, nu)
   function s.Met(k)
     s.k = k
     local st = M.Style()
-    local court = k:find("SHOULDER") or k:find("TRIGGER")
+    local court = k:find("SHOULDER") or k:find("TRIGGER") or k == "PADBACK" or k == "PADSOCIAL"
     local image = st == "Shapes" and FORMES[k] or k:find("^PADD") and "m_dpad" or k:find("STICK") and "m_stick" or nil
-    local texte = not image and (LETTRES[st][k] or k:match("PADDLE(%d)") and "P" .. k:match("PADDLE(%d)") or k == "PADBACK" and "Vue" or k == "PADSOCIAL" and "…" or k) or ""
+    local texte = not image and (LETTRES[st][k] or k:match("PADDLE(%d)") and "P" .. k:match("PADDLE(%d)") or k == "PADBACK" and (st == "Reverse" and "−" or "Vue") or k == "PADSOCIAL" and "Part." or k) or ""
     s:SetSize(court and taille * 1.44 or taille, taille)
     s.plaque:SetShown(court and not nu or false) s.fondS:SetShown(not court) s.bordS:SetShown(not court)
     s.forme:SetShown(image ~= nil) if image then s.forme:SetTexture(B.IMG .. image) end
@@ -320,15 +295,16 @@ local function dessine(_, dt)
   -- Le jeu change de barre dès qu'une gâchette bouge : relu à chaque image.
   local signe = tostring(u.activeBar) .. pageDe(u) .. (visee() and "v" or "")
   if signe ~= M.signe then M.signe = signe tout() if ouvert > .5 then M.Vibre(.35, .02) end end
-  if n:GetAlpha() > 0 then n:SetAlpha(0) end
+  if B.manette and n:GetAlpha() > 0 then n:SetAlpha(0) end
   local t, combat = GetTime(), InCombatLockdown()
   local appui = false
   for k = 1, 8 do
     local bas = M.Enfoncee(M.touches[k])
     local l = cartes[actif][k]
-    if bas then appui = true if not l.basC then l.eclat = t end end
-    l.basC = bas
-    if grappes[k] then grappes[k].e = B.Vers(grappes[k].e, bas and 1 or 0, dt, bas and 34 or 10) end
+    -- Un bouton pressé dans une fenêtre ne compte pas pour la croix, même relâché après la fermeture.
+    if bas and not M.navigue and not M.pose and l.basC ~= "fenetre" then appui = true if not l.basC then l.eclat = t end end
+    if not bas then l.basC = false elseif M.navigue then l.basC = "fenetre" elseif not l.basC then l.basC = true end
+    if grappes[k] then grappes[k].e = B.Vers(grappes[k].e, bas and l.basC ~= "fenetre" and 1 or 0, dt, bas and 34 or 10) end
   end
   if appui or actif ~= "topBar" then dernier = t end
   local occupe = not M.pose and (B.Occupe() or M.navigue)
@@ -381,14 +357,19 @@ local function dessine(_, dt)
   end
   for i, p in ipairs(pions) do
     p.v = B.Vers(p.v or 0, i == pageVue and 1 or 0, dt, 14)
-    p:SetSize(12 + 14 * p.v, 4) p:SetAlpha(ouvert * (i > 3 and pageVue ~= 4 and 0 or .3 + .7 * p.v))
+    p:SetSize(12 + 14 * p.v, 4) p:SetAlpha(ouvert * (i > 3 and pageVue ~= 4 and 0 or M.pose and 0 or .3 + .7 * p.v))
     p:SetPoint("BOTTOM", vue, "BOTTOM", (i - 2) * 26, 51)
   end
   for i, l in ipairs(classe) do l:SetShown(l.montreC and ouvert > 0) l:SetAlpha(ouvert * .9) end
-  local w = B.db.manetteVie and ouvert or 0
+  local w = B.db.manetteVie and not M.pose and ouvert or 0
   vie:SetAlpha(w) mana:SetAlpha(w)
   for _, b in ipairs(M.combo) do b:SetAlpha(M.aCombo and ouvert or 0) end
   dock:SetAlpha(ouvert * (vif and 1 or .6))
+  dock.nuit_:SetVertexColor(0, 0, 0, M.pose and .95 or .5)
+  -- Le sort à ranger attend au-dessus de la croix.
+  local porte = M.pose and M.PoseImage and M.PoseImage()
+  dock.porte:SetShown(porte and true or false)
+  if porte then dock.porte.i:SetTexture(porte) dock.porte:SetPoint("BOTTOM", 10, 238 + 4 * math.sin(t * 3)) end
 end
 
 local function construit()
@@ -396,6 +377,11 @@ local function construit()
   B.Poignee("manette", "La croix (manette)", vue, "BOTTOM", 0, 30, 860, 212)
   dock = CreateFrame("Frame", nil, vue) dock:SetPoint("BOTTOM", 0, 22) dock:SetSize(860, 216) dock:SetFrameLevel(1)
   local o = dock:CreateTexture(nil, "BACKGROUND", nil, -8) o:SetTexture(B.IMG .. "nuit") o:SetPoint("TOPLEFT", -80, 30) o:SetPoint("BOTTOMRIGHT", 80, -40) o:SetVertexColor(0, 0, 0, .5)
+  dock.nuit_ = o
+  local q = CreateFrame("Frame", nil, dock) q:SetSize(56, 56) q:SetPoint("BOTTOM", 10, 238) q:SetFrameLevel(40) q:Hide()
+  B.Lumiere(q, "lueur", 150, 150, B.GLACE, .5, "BACKGROUND"):SetPoint("CENTER")
+  q.i = q:CreateTexture(nil, "ARTWORK") q.i:SetAllPoints() q.i:SetTexCoord(.08, .92, .08, .92) B.Masque(q, true, q.i) B.Bord(q, 8, B.GLACE[1], B.GLACE[2], B.GLACE[3], .9)
+  dock.porte = q
   for _, g in ipairs(GROUPES) do cartes[g] = {} for k = 1, 8 do cartes[g][k] = creeCarte(g, k) end end
   for i = 1, 2 do
     local l = creeCarte("classe", i) l:SetScale(.62) l:SetPoint("CENTER", vue, "BOTTOM", (i == 1 and -1 or 1) * 470 / .62, 112 / .62) l:Hide()
@@ -456,9 +442,10 @@ local function regle()
   end
 end
 local function mode() return C_InputInterfaceStyle and C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad end
-local function disposition() local ok, l = pcall(C_EditMode.GetLayouts) return ok and l and l.activeLayout end
+local function disposition() local ok, l = pcall(function() return C_EditMode.GetLayouts() end) return ok and l and l.activeLayout end
 -- Le jeu choisit la disposition « Moderne » en quittant son mode manette : celle du joueur est reprise, minicarte comprise.
-local function retient() if not mode() and GetTime() - (M.quitte or -9) > 3 then B.db.manetteDisposition = disposition() or B.db.manetteDisposition end end
+-- Retenue seulement au clavier, et jamais dans les secondes qui suivent un changement : le jeu vient alors d'écrire la sienne.
+local function retient() if not mode() and not B.manette and GetTime() - (M.quitte or -9) > 3 then B.db.manetteDisposition = disposition() or B.db.manetteDisposition end end
 local function rend()
   local d = B.db.manetteDisposition
   if d and not InCombatLockdown() and disposition() ~= d then C_EditMode.SetActiveLayout(d) B.Note("disposition", "reprise en quittant le mode manette") end
@@ -528,8 +515,9 @@ function M.Pris(vus)
   for i = 1, 300 do if sur(C_GamepadUI and C_GamepadUI.IsValidGamepadActionStorageSlotIndex, i) then local t, id = GetActionInfo(i) if t then vus[t .. ":" .. tostring(id)] = true end end end
 end
 
--- À appeler après un changement de réglage.
+-- Appelé par la page « Manette » après chaque changement.
 function B.ManetteMaj()
+  if not vue then return end
   symboles()
   B.Echelles()
   M.refus = nil
@@ -553,7 +541,6 @@ end
 
 M.touches = { unpack(TOUCHES) }
 B.modules[#B.modules + 1] = { "manette", function()
-  departs()
   M.rangStick = 2
   construit()
   local e = CreateFrame("Frame")

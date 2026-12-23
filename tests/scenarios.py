@@ -12,7 +12,14 @@ EV('GROUP_ROSTER_UPDATE') EV('ACTIONBAR_SLOT_CHANGED') AVANCE(1)
 FRAPPE = function(v) VIES.target = v EV('UNIT_HEALTH', 'target') end
 SUBIT = function(v) VIE = v EV('UNIT_HEALTH', 'player') end
 """
+OPTION = "(function(c, k) for _, p in ipairs(NS.Catalogue()) do if p.cle == c then for _, o in ipairs(p) do if o.cle == k then return o.ligne.c end end end end end)"
+ONGLET = "(function(n) for _, f in ipairs(CADRES) do if type(f.t) == 'table' and f.t.texte == n and f.i and f.fond and f:IsVisible() then return f end end end)"
+THEME = "(function(n) for _, f in ipairs(CADRES) do if f.theme == n and f:IsVisible() then return f end end end)"
+DISPO = "(function(n) for _, f in ipairs(CADRES) do if f.disposition == n and f:IsVisible() then return f end end end)"
 PLANS = {
+    "reglages": ("", [("", .2), ("NS.Fenetre('themes')", 1), ("SUR(" + THEME + "('encre'), .4)", .5), ("CLIQUE()", .5), ("SUR(" + THEME + "('braise'), .35)", .4), ("CLIQUE()", .5), ("SUR(" + THEME + "('brume'), .35)", .4), ("CLIQUE()", .5),
+        ("SUR(" + ONGLET + "('Disposition'), .4)", .5), ("CLIQUE()", .6), ("SUR(" + DISPO + "('classique'), .4)", .5), ("CLIQUE()", .5), ("SUR(" + DISPO + "('soigneur'), .4)", .5), ("CLIQUE()", .5),
+        ("SUR(" + ONGLET + "('Joueur et cible'), .4)", .5), ("CLIQUE()", 1), ("SUR(" + OPTION + "('cadres', 'cadrePortraits'), .4)", .6), ("NS.fenetre.cherche:SetText('ta') SUR(NS.fenetre.cherche, .3)", .3), ("NS.fenetre.cherche:SetText('taille')", 1.4)]),
     "personnage": ("", [("", .4), ("TOUCHE('C')", 1.6), ("GLISSE(880, 700, .5)", .8), ("GLISSE(840, 480, .8)", 1), ("GLISSE(1300, 760, .4) EV('PLAYER_EQUIPMENT_CHANGED', 5, false)", 1.2), ("NS.fenetres.perso.segments.Va(3)", 1.4), ("TOUCHE('P9')", 1.3), ("FERME('grimoire')", .6)]),
     "sacs": ("", [("", .3), ("OpenAllBags()", 1.5), ("GLISSE(1500, 470, .5)", .7), ("GLISSE(1720, 470, .7)", .9), ("GLISSE(1560, 330, .5)", .8), ("CloseAllBags()", .6)]),
     "plein_annexes": ("TOTEMS = { { GetTime(), 120, 5 }, { GetTime(), 90, 9 }, { GetTime(), 60, 7 }, { GetTime(), 60, 12 } } ARMES = { 1700, 40 } VOL, HUMEUR = 'vol', 1 GROUPE = GROUPE or {} GROUPE.pet = { 'Croc', 4200, 'HUNTER' } if BIGILUAUnite_pet then BIGILUAUnite_pet:Show() end", [("", .3), ("EV('PLAYER_TOTEM_UPDATE') EV('PLAYER_CONTROL_LOST') EV('UNIT_PET')", 2.2)]),
