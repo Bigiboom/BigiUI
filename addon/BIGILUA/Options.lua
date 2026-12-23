@@ -190,6 +190,21 @@ B.DISPOSITIONS = {
   { cle = "resserre", nom = "Resserré", texte = "Joueur, cible, incantation et groupe réunis près du personnage.", places = { joueur = { 100, 0 }, cible = { -100, 0 }, incantation = { 0, 150 }, groupe = { 380, -130 } }, echelles = {} },
   { cle = "soigneur", nom = "Soigneur", texte = "Le groupe se rapproche du centre et s'agrandit. Le raid reste à gauche.", places = { groupe = { 330, -96 } }, echelles = { groupe = 1.15 } },
 }
+local function copie(t) local c = {} for k, v in pairs(t or {}) do c[k] = { v[1], v[2] } end return c end
+-- Des places différentes de celles de la disposition active ont été choisies à la main : elles restent dans le profil.
+local function garde(p)
+  local d for _, x in ipairs(B.DISPOSITIONS) do if x.cle == (p.disposition or "centre") then d = x.places end end
+  local autre = false
+  for k, v in pairs(p.places or {}) do local o = d and d[k] or { 0, 0 } if o[1] ~= v[1] or o[2] ~= v[2] then autre = true end end
+  if autre then p.placesMain = copie(p.places) end
+end
+function B.PlacesMain()
+  local p = B.profil
+  if InCombatLockdown() or not next(p.placesMain or {}) then return end
+  B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
+  p.places = copie(p.placesMain)
+  B.Echelles()
+end
 -- La disposition remplacée est gardée, places choisies à la main comprises : un clic la rend.
 function B.RetourDisposition()
   local a, p = B.dispoAvant, B.profil
@@ -201,6 +216,7 @@ end
 function B.PoseDisposition(d)
   if InCombatLockdown() then return end
   local p, e = B.profil, {}
+  garde(p)
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
   p.places = {}
   for k, v in pairs(d.places) do p.places[k] = { v[1], v[2] } end

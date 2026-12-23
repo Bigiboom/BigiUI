@@ -193,7 +193,7 @@ local function identite(c)
   local nom = UnitName(u)
   c.nom:SetText(nom)
   -- Un nom long passe en plus petit avant d'être coupé.
-  if connu(nom) then c.nom:SetFont(B.POLICE, ((#nom > 24 and 15 or #nom > 18 and 17 or 19) + (u == "target" and 3 or 0)) * B.CORPS, B.CONTOUR) end
+  if connu(nom) then c.nom:SetFont(u == "target" and B.POLICE:gsub("Medium", "SemiBold") or B.POLICE, ((#nom > 24 and 15 or #nom > 18 and 17 or 19) + (u == "target" and 3 or 0)) * B.CORPS, B.CONTOUR) end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.rang_ = (n < 0 and "??" or n) .. (t and " " .. t or "")
   statut(c)
@@ -219,7 +219,8 @@ local function incante(c)
   c.isort:SetTexture(icone)
   -- Gris : sort non interruptible. Valeur secrète, appliquée par le jeu sans être lue.
   if bloque == nil then c.gris:SetAlpha(0) else c.gris:SetAlphaFromBoolean(bloque, 1, 0) end
-  for _, t in ipairs(c.filets_ or {}) do if bloque == nil then t:SetAlpha(1) else t:SetAlphaFromBoolean(bloque, 0, 1) end end
+  local allie = not UnitCanAttack("player", u) -- rien à interrompre chez un allié
+  for _, t in ipairs(c.filets_ or {}) do if allie then t:SetAlpha(0) elseif bloque == nil then t:SetAlpha(1) else t:SetAlphaFromBoolean(bloque, 0, 1) end end
 end
 B.Incante = incante
 B.SORT, B.SORTMOI = { .86, .56, .1 }, { .36, .74, .86 }
@@ -318,7 +319,7 @@ local function cadre(vue, sec, unite, cote)
   B.Bouclier(c, c.vie, 4, c.vie.masque)
   -- À l'autre bout de la barre : il ne touche jamais la vie, quelle que soit la longueur des nombres.
   c.abs = B.Texte(t, 17, dedans, "SemiBold") c.abs:SetPoint(dedans, c.vie, dedans, -sens * 12, 0) c.abs:SetShown(B.db.cadreBouclier) c.abs:SetTextColor(.72, .94, 1)
-  c.pct = B.Texte(t, 38, dedans, "Light")
+  c.pct = B.Texte(t, 32, dedans, "Light")
   c.pct:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 22, -3)
   local pc = B.Texte(t, 16, dedans) pc:SetPoint("BOTTOM" .. dedans, c.vie, "TOP" .. dedans, -sens * 2, 5) pc:SetText("%") pc:SetTextColor(.82, .88, .91)
   -- Côté cible, le nombre vient quand même avant son signe : 72 %.
@@ -421,7 +422,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   lance.tsort:ClearAllPoints() lance.tsort:SetPoint("LEFT", lance.isort, "RIGHT", 8, 0)
   lance.ttemps:ClearAllPoints() lance.ttemps:SetPoint("BOTTOMRIGHT", lance.sort, "TOPRIGHT", 0, 7)
   -- Fond doux derrière le nom du sort : lisible sur un sol clair.
-  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Ombre(sous, .7)
+  local sous = CreateFrame("Frame", nil, lance.sort) sous:SetPoint("BOTTOMLEFT", lance.sort) sous:SetPoint("TOPRIGHT", lance.sort, 0, 32) sous:SetFrameLevel(math.max(0, lance.sort:GetFrameLevel() - 1)) B.Ombre(sous, .5)
   B.Poignee("incantation", "Incantation", z, "BOTTOM", 0, BAS + 22, 280, 44)
   local m = CreateFrame("Frame")
   if B.db.cadreIncante then for _, n in ipairs(B.EV_SORT) do m:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "player") end end

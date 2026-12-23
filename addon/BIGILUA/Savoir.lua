@@ -327,7 +327,8 @@ B.ModuleFenetre("talents", function()
     for k, y in ipairs(etages) do vus[y] = k end
     local ouverts, attend = {}, {}
     for _, id in ipairs(C_Traits.GetStagedChanges and C_Traits.ConfigHasStagedChanges(config) and C_Traits.GetStagedChanges(config) or {}) do attend[id] = true end
-    local resume = {}
+    local resume, pris = {}, {}
+    for _, n in ipairs(l) do local g = de(n) if g and n.currentRank > 0 then pris[g[3]] = (pris[g[3]] or 0) + 1 end end
     for i, n in ipairs(l) do
       local b, g = noeud(i), de(n) or { n.posX, n.posX + 1, 1 }
       local A, large = g[3], not trois() and g[3] == ouvertA
@@ -336,8 +337,8 @@ B.ModuleFenetre("talents", function()
       local y = sommet(A) + haut(A) * .5 + colonne * (haut(A) - (large and 150 or 84)) - (large and 10 or 0)
       local x = X0 + 30 + (n.posY - y0) / math.max(1, y1 - y0) * (LARGE - 60)
       -- Un arbre résumé n'aligne que les talents pris.
-      local efface = not trois() and not large and (n.currentRank == 0 or (resume[A] or 0) > 10)
-      if not trois() and not large and not efface then resume[A] = (resume[A] or 0) + 1 x, y = X0 - 20 + (resume[A] - 1) * 98, sommet(A) + haut(A) * .5 end
+      local efface = not trois() and not large and n.currentRank == 0
+      if not trois() and not large and not efface then resume[A] = (resume[A] or 0) + 1 x, y = X0 - 20 + (resume[A] - 1) * math.min(98, 1090 / math.max(1, pris[A] - 1)), sommet(A) + haut(A) * .5 end
       b.efface = efface
       b.n, b.px, b.py, b.rangee, pose[n.ID] = n, x, y, g[3], b
       local nom = arbres[g[3]] and arbres[g[3]].displayName b.seuil = nom and "Demande " .. (vus[n.posY] - 1) * 5 .. " points en " .. nom .. "."

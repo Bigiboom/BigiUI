@@ -64,3 +64,24 @@ function B.Deplacer()
   if BIGILUAFenetre then BIGILUAFenetre:Hide() end
   voile:Show()
 end
+
+-- Première installation : la disposition se choisit d'un clic. La question ne revient pas.
+function B.Accueil()
+  if InCombatLockdown() or B.accueil_ then return end
+  local f = CreateFrame("Frame", "BIGILUAAccueil", UIParent) B.accueil_ = f
+  f:SetSize(640, 190) f:SetPoint("TOP", 0, -380) f:SetFrameStrata("DIALOG") f:EnableMouse(true)
+  B.Carte(f, 14, .035, .05, .065, .96)
+  local t = B.Texte(f, 22, "LEFT", "Light") t:SetPoint("TOPLEFT", 24, -18) t:SetText("Disposition de départ")
+  local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 24, -50) s:SetWidth(590) s:SetTextColor(.74, .82, .86) s:SetText("Centre : cadres de chaque côté du personnage. Resserré : tout près du personnage, le regard bouge moins. Soigneur : groupe agrandi, près du centre. Modifiable dans Réglages, Disposition.")
+  UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAAccueil"
+  for i, c in ipairs({ "centre", "resserre", "soigneur" }) do
+    for _, d in ipairs(B.DISPOSITIONS) do if d.cle == c then B.Bouton(f, 190, 36, d.nom, function() if InCombatLockdown() then return end B.PoseDisposition(d) f:Hide() end, i == 1):SetPoint("BOTTOMLEFT", 24 + (i - 1) * 201, 18) end end
+  end
+  f:SetScript("OnHide", function() if not f.combat_ then BIGILUA_DB.accueilVu = true end end)
+  -- En combat, la question se retire et revient ensuite.
+  f:RegisterEvent("PLAYER_REGEN_DISABLED") f:RegisterEvent("PLAYER_REGEN_ENABLED")
+  f:SetScript("OnEvent", function(_, e)
+    if e == "PLAYER_REGEN_DISABLED" then if f:IsShown() then f.combat_ = true f:Hide() end elseif f.combat_ then f.combat_ = nil f:Show() end
+  end)
+end
+B.modules[#B.modules + 1] = { "accueil", function() if B.neuve then C_Timer.After(4, B.Garde("accueil", B.Accueil)) end end }

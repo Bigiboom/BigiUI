@@ -80,7 +80,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 0.13.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
+Version 0.14.0, en développement. Les tests automatiques passent dans le simulateur. Les essais en jeu ont commencé et ne couvrent pas encore tous les écrans.
 
 ## Développement
 

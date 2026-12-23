@@ -103,8 +103,8 @@ function B.BulleAGauche(r, bord) local b, h = bord:GetTop(), r:GetTop() GameTool
 function B.Ombre(p, a)
   local t = p:CreateTexture(nil, "BACKGROUND", nil, -8)
   t:SetTexture(B.IMG .. "nuit")
-  t:SetPoint("TOPLEFT", -52, 40)
-  t:SetPoint("BOTTOMRIGHT", 52, -52)
+  t:SetPoint("TOPLEFT", -36, 26)
+  t:SetPoint("BOTTOMRIGHT", 36, -30)
   t:SetVertexColor(0, 0, 0, a or .7)
   return t
 end
@@ -475,6 +475,7 @@ function B.Zone(p, l, h)
   local curseur = B.Aplat(rail, B.GLACE[1], B.GLACE[2], B.GLACE[3], .5, "OVERLAY")
   local function place() local t = h * h / (h + z.max) rail:SetHeight(t) rail:ClearAllPoints() rail:SetPoint("TOPRIGHT", z, "TOPRIGHT", 12, -(h - t) * (z.max > 0 and z.y / z.max or 0)) end
   function z.Hauteur(v) z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) rail:SetShown(z.max > 1) if z.max < z.y then z.y, z.but = z.max, z.max z:SetVerticalScroll(z.max) end place() end
+  function z.Fenetre(l, v) h = v z:SetSize(l, v) z.c:SetWidth(l) end
   function z.Haut() z.y, z.but = 0, 0 z:SetVerticalScroll(0) place() end
   rail:Hide()
   z:SetScript("OnMouseWheel", function(_, s) z.but = math.max(0, math.min(z.max, z.but - s * 60)) B.Anime(z, "y", z.but, 14, function(_, v) z:SetVerticalScroll(v) place() end) end)

@@ -1,6 +1,6 @@
 local _, B = ...
 local AB = C_ActionBar
-local COTE, TAILLE = 720, 42
+local COTE, TAILLE = 720, 46
 local roue, bouton, tete, icones, textes, compte = nil, nil, nil, {}, {}, 0
 
 -- Une place de la roue : un emplacement de barre, ou un écran ({ clic, image, nom }) en mode manette.
@@ -202,6 +202,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     end
     roue:Hide()
   ]])
+  roue.pas_ = {} for k = 1, 5 do local p = B.Image(roue, "rond", 5 + k) p:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .35 + k * .12) p:Hide() roue.pas_[k] = p end
   roue:SetScript("OnShow", function(s) s.t = GetTime() for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
   roue:SetScript("OnUpdate", B.Garde("dessin de la roue", function(s, dt)
     local mx, my = B.Souris(s)
@@ -237,6 +238,16 @@ B.modules[#B.modules + 1] = { "roue", function()
       c.al = B.Vers(c.al or 1, (not vise or vise.f == c.f) and 1 or .6, dt, 14)
       c:SetAlpha(c.al)
       c.a:SetAlpha(c == vise and 1 or .22)
+    end
+    -- Un trajet de points relie le centre à l'action visée : la direction se lit sans chercher l'icône.
+    for k = 1, 5 do
+      local p = s.pas_[k]
+      if vise then
+        local d = math.sqrt(vise.x ^ 2 + vise.y ^ 2)
+        local t = (62 + (d - 104) * (k - 1) / 4) / math.max(1, d)
+        p:ClearAllPoints() p:SetPoint("CENTER", s, "CENTER", vise.x * t, vise.y * t)
+      end
+      p:SetShown(vise ~= nil)
     end
     for k in ipairs(B.familles) do textes[k]:SetAlpha((not vise or vise.f == k) and 1 or .3) end
     local n = ""

@@ -92,12 +92,14 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local f = CreateFrame("Frame", nil, r)
   K.petit = f
   f:SetSize(LP, 32 + NB * HL)
-  f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, 110)
+  -- Beaucoup de lames : le compteur monte d'un cran pour leur laisser la place.
+  function B.CaleCompteur() f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, (B.demiLames or 0) > 480 and 150 or 110) end
+  B.CaleCompteur()
   f:SetAlpha(0)
   B.Poignee("degats", "Compteur", r, "BOTTOMRIGHT", 0, 0, 0, 0)
   B.poignees[#B.poignees].sur = f
   local titre = CreateFrame("Button", nil, f) titre:SetSize(190, 24) titre:SetPoint("TOPLEFT") titre:RegisterForClicks("LeftButtonUp", "RightButtonUp") titre:EnableMouseWheel(true)
-  B.Ombre(titre, .7)
+  B.Ombre(titre, .5)
   titre.t = B.Texte(titre, 17, "LEFT", "SemiBold") titre.t:SetPoint("LEFT")
   titre.s = B.Texte(titre, 14, "LEFT") titre.s:SetPoint("LEFT", titre.t, "RIGHT", 9, -1) titre.s:SetTextColor(.7, .78, .83)
   local function change(sens) K.Mode(MODES[(K.mode.i - 1 + sens) % #MODES + 1]) end

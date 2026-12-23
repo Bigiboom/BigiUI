@@ -150,7 +150,7 @@ B.DEFAUTS = {
   cadreLarge = 330, cadreVieHaut = 26, cadreManaHaut = 9, cadreValeurs = "tout", cadreNombres = "entiers", cadrePct = true, cadreNiveau = true, cadreClasse = true, cadrePortraits = "anime", cadreBouclier = true,
   cadreBuffs = true, cadreDebuffs = true, cadreAutres = "survol", cadreTailleBuffs = 32, cadreTailleDebuffs = 30, cadreDurees = true, cadreVise = true, cadreChevron = true, cadreDanger = true, cadreIncante = true, cadreSortCible = true,
   -- Groupe et raid
-  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 3, groupeBuffs = 3, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
+  groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "entame", groupeClasse = false, groupePortraits = true, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
   raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = true, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
   plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 6, plaqueBuffs = 4, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true,
@@ -164,12 +164,12 @@ B.DEFAUTS = {
   contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }
 -- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
-local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true }
-local TABLES = { places = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
+local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true, queteTexte = true }
+local TABLES = { places = true, placesMain = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
 B.LIBRES, B.TABLES = LIBRES, TABLES
 -- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
 local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
-  places = "table", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
+  places = "table", placesMain = "table", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
 local function saine(k, v)
   if TABLES[k] then
     if type(v) ~= "table" then return false end
@@ -189,6 +189,7 @@ function B.Prepare()
   local d = BIGILUA_DB
   d.journal = B.attente or {}
   -- Avant la 0.4, le cadre et le menu restaient affichés hors combat.
+  B.neuve = d.version == nil and not d.accueilVu
   if type(d.version) ~= "number" then d.version = 0 end
   if d.version < 4 then d.cadreFixe, d.menu, d.tailleCarte, d.version = nil, nil, nil, 4 end
   -- Le groupe et le raid restent affichés : c'est le réglage de départ, y compris pour qui avait déjà l'addon.

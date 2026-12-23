@@ -51,8 +51,14 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
     if InCombatLockdown() then return end
     local d = B.demiLames or 0
     pr.x, pq.x = -math.max(510, d + 14 + 6 * PAS), math.max(380, d + 14)
-    for i, b in ipairs(postures) do b:SetPoint("BOTTOMLEFT", r, "BOTTOM", pr.x + (i - 1) * PAS, 70) end
-    for i, b in ipairs(ordres) do b:SetPoint("BOTTOMLEFT", q, "BOTTOM", pq.x + (i - 1) * PAS, 70) end
+    -- Au-delà d'une vingtaine de lames, deux rangées : sinon les derniers ordres sortiraient de l'écran.
+    local deux = d > 480
+    local np, no = deux and 3 or 10, deux and 5 or 10
+    if deux then pr.x = -(d + 14 + np * PAS) end
+    pr.l, pr.h, pq.l, pq.h = (deux and 3 or 6) * PAS, deux and T + PAS or T, no * PAS, deux and T + PAS or T
+    for i, b in ipairs(postures) do b:SetPoint("BOTTOMLEFT", r, "BOTTOM", pr.x + (i - 1) % np * PAS, 70 + math.floor((i - 1) / np) * PAS) end
+    for i, b in ipairs(ordres) do b:SetPoint("BOTTOMLEFT", q, "BOTTOM", pq.x + (i - 1) % no * PAS, 70 + math.floor((i - 1) / no) * PAS) end
+    if B.CaleCompteur then B.CaleCompteur() end
   end
   B.CalePostures()
   B.Effacer(PetActionBar)

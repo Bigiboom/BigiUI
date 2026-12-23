@@ -64,7 +64,8 @@ u, v = grille(256, 256); d = np.hypot(u - .5, v - .5) * 2; a = np.arctan2(v - .5
 champ("spirale", (.5 + .5 * np.sin(a * 3 + np.log(d + .03) * 6)) ** 3 * np.clip(1 - d, 0, 1) ** .7 * np.clip(d * 6, 0, 1))
 # Fond d'une fenêtre de message, et ombre douce pour lire sur un lieu.
 sauve("page", pan(256, 9))
-champ("nuit", np.clip(np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)) * 5.5, 0, 1) ** 1.3)
+def doux(v): v = np.clip(np.minimum(v, 1 - v) * 5, 0, 1); return v * v * (3 - 2 * v)
+champ("nuit", doux(x) * doux(y))
 # Ce qui traverse les lieux : lettre, page, oiseau. Le blanc porte l'ombre, l'addon porte la couleur.
 def dessine(nom, l, h, f):
     im = Image.new("RGBA", (l * 4, h * 4), (255, 255, 255, 0)); f(ImageDraw.Draw(im), l * 4, h * 4); im.resize((l, h), Image.LANCZOS).save(D / (nom + ".tga"))
