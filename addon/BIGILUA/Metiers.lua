@@ -206,7 +206,7 @@ B.ModuleFenetre("métiers", function()
     ouvre = function() f.atelier.vu, f.etabli.vu, f.agir.vu = 0, 0, 0 f.atelier.but, f.etabli.but, f.agir.but = false, false, false end, ferme = function() f.Quitte() end })
   f.barre = f.Bloc(470, 20, "TOPLEFT", 122, -186, { dx = -60, delai = .06 })
   f.barre.j = B.BarreRonde(f.barre, G, nil, 40) f.barre.j:SetSize(420, 7) f.barre.j:SetPoint("LEFT")
-  local bl = f.Bloc(480, 700, "TOPLEFT", 118, -214, { duree = .3, prof = -5 })
+  local bl = f.Bloc(480, 700, "TOPLEFT", 118, -214, { duree = .3 })
   f.liste_ = bl
   B.Recherche(bl, 420, function(t) filtre = B.Pli(t) maj(nil, true) end):SetPoint("TOPLEFT", 4, 0)
   f.liste = B.Liste(bl, 480, 636, 40, function(r)
@@ -231,7 +231,7 @@ B.ModuleFenetre("métiers", function()
   f.liste:SetPoint("TOPLEFT", 0, -50)
   f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -70) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.82, .88, .91)
   -- L'orbite
-  f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -152, { duree = .5, prof = -10 })
+  f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -152, { duree = .5 })
   f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10) f.ciel:SetScale(.84)
   -- Cadran de fond.
   local fer = f.ciel:CreateTexture(nil, "BACKGROUND", nil, -2) fer:SetTexture(B.IMG .. "cadran") fer:SetSize(500, 500) fer:SetPoint("CENTER") f.fer = fer
@@ -257,11 +257,11 @@ B.ModuleFenetre("métiers", function()
   f.gagne.t = B.Texte(f.gagne, 32, "CENTER", "SemiBold") f.gagne.t:SetPoint("CENTER")
   f.objet:SetFrameLevel(f.moule:GetFrameLevel() + 4)
   -- L'établi
-  f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1, prof = -14 })
+  f.etabli = f.Bloc(400, 640, "TOPLEFT", 1420, -250, { dx = 60, delai = .1 })
   local e = f.etabli
   B.Nuit(e, 580, 620, -90, 110, .84)
   -- Commandes de fabrication, sous l'objet.
-  f.agir = f.Bloc(640, 60, "TOPLEFT", 700, -884, { dy = -20, delai = .1, prof = -10 })
+  f.agir = f.Bloc(640, 60, "TOPLEFT", 700, -884, { dy = -20, delai = .1 })
   f.nom = B.Texte(e, 38, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(400)
   f.chance = B.Texte(e, 18, "LEFT") f.chance:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -10)
   -- Fiche de recette : composant, quantité en sac, quantité requise.
@@ -297,7 +297,7 @@ B.ModuleFenetre("métiers", function()
     f.onglets[k] = o
   end
   -- Accueil : liste des métiers appris.
-  f.accueil = f.Bloc(1500, 640, "TOPLEFT", 122, -270, { duree = .4, prof = -8 })
+  f.accueil = f.Bloc(1500, 640, "TOPLEFT", 122, -270, { duree = .4 })
   f.vide = B.Texte(f.accueil, 24, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, 0) f.vide:SetWidth(620) f.vide:SetTextColor(.86, .9, .93)
   f.vide:SetText("Les métiers s'apprennent auprès des maîtres, dans les villes et certains villages. Un garde indique leur place.")
   for k = 1, 7 do

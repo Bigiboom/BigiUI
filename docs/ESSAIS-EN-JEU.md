@@ -41,6 +41,9 @@ Ordre mesuré au rechargement en combat : `ADDON_LOADED`, `PLAYER_LOGIN`, `PLAYE
 - Statistique que le jeu laisse vide : son texte se relit `nil`, pas une chaîne vide.
 - Confirmations du jeu : bordure et boutons propres à Forever, restés rouges et dorés.
 - Message privé affiché par-dessus le menu Pause. La correction n'a été contrôlée que dans le simulateur.
+- Page plein écran qui glissait avec la souris : le jeu perdait l'élément survolé une image sur quelques-unes, et le clic tombait à côté. Les pages sont maintenant immobiles une fois ouvertes.
+- Police pas encore chargée juste après le lancement du jeu : sa lecture ne rend rien, et le grimoire s'ouvrait vide.
+- Menus de sorts du jeu (portails, auras, postures, pistage) : leur code n'accepte que les boutons d'origine. BigiUI ouvre le sien, essayé en jeu hors combat à la touche, à la souris, dans la roue et dans le grimoire. L'ouverture en combat n'a été contrôlée que dans le simulateur.
 
 Chaque cas a son test dans `tests/test_situations.py` ou `tests/test_parcours.py`, vérifié sur l'ancien code puis sur le nouveau.
 

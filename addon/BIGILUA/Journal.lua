@@ -141,7 +141,7 @@ B.ModuleFenetre("journal", function()
   end, 1, 3, "droit")
   f.liste:SetPoint("TOPLEFT")
   f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("LEFT", 700, 60) f.vide:SetText("Aucune quête en cours.") f.vide:SetTextColor(.82, .88, .91)
-  f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 40, delai = .08, prof = -6 })
+  f.fiche = f.Bloc(960, 760, "TOPLEFT", 690, -150, { dx = 40, delai = .08 })
   -- Fiche de la quête.
   B.Nuit(f.fiche, 1240, 1060, -130, 130, .75)
   local avis = f.fiche:CreateTexture(nil, "BACKGROUND", nil, 0) avis:SetTexture(B.IMG .. "feuillet") avis:SetPoint("TOPLEFT", -44, 36) avis:SetSize(1010, 700) avis:SetVertexColor(1, .955, .87)

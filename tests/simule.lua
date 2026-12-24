@@ -132,7 +132,14 @@ function M:IsProtected() return false end
 function M:GetFrameLevel() return self._niv or self.parent and self.parent ~= UIParent and M.GetFrameLevel(self.parent) + 1 or 1 end
 function M:SetFrameRef(k, f) self.refs[k] = f end
 function M:GetFrameRef(k) return self.refs[k] end
-function M:WrapScript(f, s, pre) f.pre = assert(loadstring("local self, button, down, owner = ... " .. pre)) f.tete = self end
+function M:WrapScript(f, s, pre, post) f.pre = assert(loadstring("local self, button, down, owner = ... " .. pre)) f.post = post and assert(loadstring("local self, message, button, down, owner = ... " .. post)) f.tete = self end
+function M:RegisterAutoHide() end function M:SetBindingClick() end function M:ClearBindings() end
+function M:Execute(code) assert(loadstring("local self, owner = ... " .. code))(self, self) end
+function M:GetEffectiveAttribute(k, b) local p = MAJ and "shift-" or "" local n = b == "RightButton" and "2" or "1" for _, x in ipairs({ p .. k .. n, p .. k, k .. n, k }) do if self.attrs[x] ~= nil then return self.attrs[x] end end end
+VOLETS = { [251] = { "Téléportation", { { 3567, true, "Téléportation : Orgrimmar" }, { 3566, true, "Téléportation : Thunder Bluff" }, { 1297659, false, "Téléportation : Dalaran" } } }, [270] = { "Auras", { { 643, true, "Aura de dévotion" }, { 10290, true, "Aura de dévotion" }, { 7294, true, "Aura de vindicte" } } }, [269] = { "Postures", {}, false } }
+function GetNumFlyouts() return 3 end function GetFlyoutID(i) return ({ 251, 270, 269 })[i] end
+function GetFlyoutInfo(id) local v = VOLETS[id] if v then return v[1], "", #v[2], v[3] ~= false end end
+function GetFlyoutSlotInfo(id, i) local s = VOLETS[id][2][i] return s[1], s[1], s[2], s[3], 0 end
 function M:GetMousePosition() local x, y = (SOURIS[1] - self.gauche) / self.w, (SOURIS[2] - self.bas) / self.h if x >= 0 and x <= 1 and y >= 0 and y <= 1 then return x, y end end
 UIParent = nouveau("Frame", "UIParent")
 for _, n in ipairs({ "MainActionBar", "StatusTrackingBarManager", "MultiBarBottomLeft", "MultiBarBottomRight", "PlayerFrame", "TargetFrame", "StanceBar", "PlayerCastingBarFrame", "BagsBar",
@@ -201,8 +208,8 @@ function CLIC(b, bas)
     local r = b.tete.refs.roue
     if bas then SOURIS0 = SOURIS end
     if bas and r then r.gauche, r.bas = SOURIS[1] - r.w / 2, SOURIS[2] - r.h / 2 end
-    b.pre(b, "LeftButton", bas, b.tete)
-    COMBAT = c
+    local arret = b.pre(b, "LeftButton", bas, b.tete)
+    COMBAT = c if arret == false then return end
   end
   local quand = b.attrs.useOnKeyDown == false and not bas or b.attrs.useOnKeyDown ~= false and bas
   if quand and b.attrs.type == "action" then LANCE = b.attrs.action end

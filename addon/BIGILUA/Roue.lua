@@ -4,9 +4,10 @@ local COTE, TAILLE = 720, 46
 local roue, bouton, tete, icones, disques, textes, compte = nil, nil, nil, {}, {}, {}, 0
 local bornes = {}
 
--- Une place de la roue : un emplacement de barre, ou un écran ({ clic, image, nom }) en mode manette.
+-- Une place de la roue : un emplacement de barre, un écran ({ clic, image, nom }) en mode manette, ou un sort tiré d'un menu ({ clic, icone, nom }).
 local function famille(slot)
   local t, id = GetActionInfo(slot)
+  if t == "flyout" then return id >= 248 and id <= 251 and "Portails" or "Sorts" end
   if t == "item" then return "Objets" elseif t == "macro" then return "Macros" elseif t == "summonmount" or t == "companion" then return "Montures" end
   local n = t == "spell" and C_Spell.GetSpellName(id) or ""
   if n:find("^Portail") or n:find("^Portal") or n:find("^Téléportation") or n:find("^Teleport") then return "Portails" end
@@ -45,14 +46,14 @@ end
 local function garnit(ic, contenu, base, glyphe)
   local ecran = type(contenu) == "table" and contenu or nil
   ic.slot, ic.ecran, ic.base, ic.s = contenu, ecran, base, base
-  ic.g:SetSize(glyphe, glyphe) ic.g:SetShown(ecran ~= nil) ic.t:SetShown(ecran == nil)
-  if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(B.IconeAction(contenu)) end
+  local dessin = ecran and ecran.image
+  ic.g:SetSize(glyphe, glyphe) ic.g:SetShown(dessin ~= nil) ic.t:SetShown(dessin == nil)
+  if dessin then ic.g:SetTexture(B.IMG .. dessin) else ic.t:SetTexture(ecran and ecran.icone or not ecran and B.IconeAction(contenu) or nil) end
   ic:Show()
 end
 local function nomDe(c)
   if c.ecran then return c.ecran.nom end
-  local t, id = GetActionInfo(c.slot)
-  return t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(c.slot) or ""
+  return B.NomAction(c.slot) or ""
 end
 -- À l'étape 2, chaque action porte son nom : rien à deviner à partir de l'icône.
 local function nomme(etage)
@@ -136,7 +137,13 @@ function B.RoueRemplit()
           vus[cle] = true
           local f = famille(s)
           if not fam[f] then fam[f] = {} ordre[#ordre + 1] = f end
-          table.insert(fam[f], s)
+          -- Un menu de sorts : chacun de ses sorts prend sa place dans la roue.
+          local l = t == "flyout" and B.SortsVolet and B.SortsVolet(id) or {}
+          if #l == 0 then table.insert(fam[f], s) end
+          for _, d in ipairs(l) do
+            local k = "spell:" .. d.sort
+            if not vus[k] then vus[k] = true table.insert(fam[f], { clic = "/cast " .. d.nom, icone = C_Spell.GetSpellTexture(d.vu), nom = d.nom, depuis = s }) end
+          end
         else doubles[s] = true end
       end
     end
@@ -155,8 +162,8 @@ function B.RoueRemplit()
   -- La fenêtre des réglages montre ce contenu et permet de le changer.
   B.roueContenu, B.roueDoubles = {}, doubles
   for _, f in ipairs(ordre) do
-    local l = {}
-    for _, s in ipairs(fam[f]) do if type(s) ~= "table" then l[#l + 1] = s end end
+    local l, mis = {}, {}
+    for _, s in ipairs(fam[f]) do if type(s) == "table" then s = s.depuis end if s and not mis[s] then mis[s] = true l[#l + 1] = s end end
     if #l > 0 then table.insert(B.roueContenu, { nom = f, l = l }) end
   end
   if B.RoueChange then B.RoueChange() end

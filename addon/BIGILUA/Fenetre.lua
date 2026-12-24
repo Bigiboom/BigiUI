@@ -445,8 +445,8 @@ local function versRoue()
   B.FenetreMaj()
 end
 local function nomAction(slot)
-  local t, id = GetActionInfo(slot)
-  return t == "spell" and C_Spell.GetSpellName(id) or t == "item" and C_Item.GetItemNameByID(id) or AB.GetActionText(slot) or "Action"
+  local n = B.NomAction(slot)
+  return n and n ~= "" and n or "Action"
 end
 local function commandeDe(slot) for _, b in ipairs(B.BARRES) do if slot >= b[2] and slot < b[2] + 12 then return b[1] .. slot - b[2] + 1 end end end
 local function editeurRoue(p, suite)

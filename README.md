@@ -18,7 +18,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
 | Groupe et raid | Vie, ressource, portée, effets et appel de raid |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
-| Grimoire | Sorts classés par école, recherche, glisser vers les barres |
+| Grimoire | Sorts classés par école, rang le plus haut ou tous les rangs, menus de sorts, recherche, glisser vers les barres |
 | Talents | Un arbre en grand ou les trois à la fois, talents à prendre signalés, condition du prochain palier, validation ou annulation avant application |
 | Quêtes | Journal, partage, dialogues et récompenses des PNJ |
 | Suivi des objectifs | Liste sous la minicarte : progression, distance, niveau, objets de quête cliquables |
@@ -93,7 +93,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.6. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
+Version 1.0.7. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 

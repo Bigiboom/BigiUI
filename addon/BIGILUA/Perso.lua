@@ -248,7 +248,7 @@ B.ModuleFenetre("personnage", function()
   f.segments:SetPoint("TOPLEFT")
   f.segments.Va(1, true)
   -- Le héros.
-  local bh = f.Bloc(760, 800, "TOPLEFT", 40, -230, { dx = -90, duree = .8, prof = 9 })
+  local bh = f.Bloc(760, 800, "TOPLEFT", 40, -230, { dx = -90, duree = .8 })
   f.halo = B.Lumiere(bh, "lueur", 1100, 1100, G, .3, "BACKGROUND") f.halo:SetPoint("CENTER", 0, 20)
   f.socle = B.Socle(bh, 560, G) f.socle:SetPoint("BOTTOM", 0, 14)
   f.heros = B.Modele(bh, 620, 760, "player") f.heros:SetPoint("BOTTOM", 0, 56)
@@ -269,7 +269,7 @@ B.ModuleFenetre("personnage", function()
     f.heros:SetAlpha(0)
   end
   -- L'équipement : une colonne droite, emplacement puis objet. Seules les tranches gardent la coupe.
-  f.pile = f.Bloc(560, 900, "TOPLEFT", 780, -138, { duree = .2, prof = -5 })
+  f.pile = f.Bloc(560, 900, "TOPLEFT", 780, -138, { duree = .2 })
   B.Nuit(f.pile, 700, 1020, -40, 60, .84)
   local y = 0
   for _, e in ipairs(EMPLACEMENTS) do
@@ -289,7 +289,7 @@ B.ModuleFenetre("personnage", function()
     end
   end
   -- Les chiffres.
-  f.chiffres = f.Bloc(400, 720, "TOPLEFT", 1420, -290, { dx = 70, delai = .16, prof = -8 })
+  f.chiffres = f.Bloc(400, 720, "TOPLEFT", 1420, -290, { dx = 70, delai = .16 })
   B.Nuit(f.chiffres, 600, 940, -90, 100, .92)
   f.grands = {}
   for i = 1, 2 do
@@ -317,7 +317,7 @@ B.ModuleFenetre("personnage", function()
     if d.titre then r.Label:SetTextColor(G[1], G[2], G[3]) else r.Label:SetTextColor(.7, .77, .81) end
   end)
   f.stats:SetPoint("TOPLEFT", 0, -106)
-  local bl = f.Bloc(900, 700, "TOPLEFT", 760, -270, { duree = .3, prof = -5 })
+  local bl = f.Bloc(900, 700, "TOPLEFT", 760, -270, { duree = .3 })
   f.liste = B.Liste(bl, 900, 690, 46, ligneJauge, poseJauge, 1, 7, true)
   f.liste:SetPoint("TOPLEFT")
   -- Le fil de lumière, au-dessus de tout.

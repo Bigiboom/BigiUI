@@ -440,7 +440,8 @@ B.ModuleFenetre("carte", function()
     local n, raid = 0, IsInRaid()
     for i = 1, raid and 40 or 4 do
       local u = (raid and "raid" or "party") .. i
-      if UnitExists(u) and not UnitIsUnit(u, "player") then
+      local meme = UnitIsUnit(u, "player")
+      if UnitExists(u) and not (B.Connu(meme) and meme) then
         local a, b, c = ou(u)
         if a then n = n + 1 local o = ami(n) o.x, o.y, o.m = a, b, c local _, code = UnitClass(u) o.r:SetVertexColor(B.Classe(code)) o.t:SetText(raid and "" or UnitName(u)) end
       end

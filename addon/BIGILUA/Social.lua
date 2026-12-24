@@ -180,7 +180,7 @@ B.ModuleFenetre("social", function()
     end,
     ferme = function() local id = C_Club.GetGuildClubId() if id then C_Club.UnfocusMembers(id) end end })
   function f.Choisit(d) if d.conv then B.Messages.Ouvre(d.conv, true) f.Rafraichit() return end if choisi and choisi.cle == d.cle then choisi = nil else choisi = d end sur = nil f.liste.Donne(f.liste.donnees) panneau() if choisi then B.Tween(f.fiche, "m_i", 0, 1, .4, function(_, v) f.fnom:SetPoint("TOPLEFT", 40 * (1 - v), -8) f.soleil:SetAlpha(.3 * v) end) local r, g, b = B.Classe(choisi.code) f.soleil:SetVertexColor(r, g, b) end end
-  f.ciel = f.Bloc(1120, 130, "TOPLEFT", 640, -76, { duree = .4, prof = -16 })
+  f.ciel = f.Bloc(1120, 130, "TOPLEFT", 640, -76, { duree = .4 })
   f.nomme = B.Texte(f, 18, "CENTER")
   local bs = f.Bloc(1100, 40, "TOPLEFT", 122, -186, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Amis", "Guilde", "Chercher un joueur", "Raid", "Ignorés", "Messages" }, function() choisi, filtre = nil, "" f.chercher:SetText("") maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
@@ -221,7 +221,7 @@ B.ModuleFenetre("social", function()
   f.lancer = B.Bouton(bc, 120, 36, "Valider", lance) f.lancer:SetPoint("LEFT", 346, 0)
   -- Fond assombri derrière les commandes et le tableau.
   B.Nuit(f, 1500, 940, 0, -130, .9)
-  local bl = f.Bloc(1150, 690, "TOPLEFT", 118, -254, { duree = .3, prof = -5 })
+  local bl = f.Bloc(1150, 690, "TOPLEFT", 118, -254, { duree = .3 })
   -- Un tableau : une ligne par joueur, des colonnes qui se lisent d'un trait et se trient d'un clic.
   local COLONNES = { { "nom", "Nom", 34, 250 }, { "niv", "Niveau", 296, 76 }, { "sous", "Lieu", 384, 230 }, { "rang", "Rang", 626, 126 }, { "info", "Métier et note", 764, 366 } }
   f.entete = CreateFrame("Frame", nil, bl) f.entete:SetSize(1150, 30) f.entete:SetPoint("TOPLEFT")
@@ -270,7 +270,7 @@ B.ModuleFenetre("social", function()
   f.liste:SetPoint("TOPLEFT", 0, -36)
   f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -20) f.vide:SetTextColor(.82, .88, .91)
   -- La fiche d'un joueur
-  f.fiche = f.Bloc(430, 700, "TOPLEFT", 1380, -260, { dx = 60, prof = -12 })
+  f.fiche = f.Bloc(430, 700, "TOPLEFT", 1380, -260, { dx = 60 })
   B.Nuit(f.fiche, 640, 860, -80, 80, .9)
   f.soleil = B.Lumiere(f.fiche, "lueur", 900, 700, G, .3, "BACKGROUND") f.soleil:SetPoint("CENTER", f.fiche, "TOPLEFT", 150, -30)
   f.fnom = B.Texte(f.fiche, 40, "LEFT", "Light") f.fnom:SetPoint("TOPLEFT", 0, -8) f.fnom:SetSize(430, 48) f.fnom:SetWordWrap(false)
@@ -280,7 +280,7 @@ B.ModuleFenetre("social", function()
   f.actions = {}
   for k = 1, 7 do local b b = B.Bouton(f.fiche, 290, 44, "", function() if b.agit then b.agit() end end, k == 1) b:SetPoint("TOPLEFT", 0, -256 - (k - 1) * 52) f.actions[k] = b end
   -- Le salon de guilde
-  f.salon = f.Bloc(440, 700, "TOPLEFT", 1380, -260, { dx = 60, delai = .1, prof = -12 })
+  f.salon = f.Bloc(440, 700, "TOPLEFT", 1380, -260, { dx = 60, delai = .1 })
   B.Nuit(f.salon, 640, 860, -80, 80, .9)
   local tm = B.Texte(f.salon, 19, "LEFT") tm:SetPoint("TOPLEFT") tm:SetText("Message du jour") tm:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
   f.mot = B.Texte(f.salon, 24, "LEFT", "Light") f.mot:SetPoint("TOPLEFT", 0, -32) f.mot:SetSize(440, 130) f.mot:SetSpacing(4) f.mot:SetJustifyV("TOP")

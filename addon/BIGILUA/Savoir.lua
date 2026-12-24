@@ -4,6 +4,13 @@ local JOUEUR, FAMILIER = Enum.SpellBookSpellBank.Player, Enum.SpellBookSpellBank
 B.ModuleFenetre("grimoire", function()
   local G = B.GLACE
   local f, choix, filtre = nil, 1, ""
+  -- Mêmes règles que le grimoire du jeu : rangs inférieurs masqués sur demande, une recherche montre tout.
+  -- Les menus de sorts restent toujours visibles, pour pouvoir les poser sur une barre.
+  local function montre(i, banque)
+    if filtre ~= "" then return true end
+    if not C_CVar.GetCVarBool("ShowAllSpellRanks") and C_SpellBook.IsSpellBookItemLowRank and C_SpellBook.IsSpellBookItemLowRank(i, banque) then return false end
+    return C_CVar.GetCVarBool("spellBookHideFlyouts") or not (C_SpellBook.IsSpellBookItemLooseFlyoutMember and C_SpellBook.IsSpellBookItemLooseFlyoutMember(i, banque))
+  end
   local function familles()
     local l = {}
     for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
@@ -12,6 +19,7 @@ B.ModuleFenetre("grimoire", function()
     end
     local n = C_SpellBook.HasPetSpells()
     if n and n > 0 then l[#l + 1] = { nom = "Familier", icone = "paw-print", de = 1, a = n, banque = FAMILIER } end
+    for _, k in ipairs(l) do k.n = 0 for i = k.de, k.a do if C_SpellBook.GetSpellBookItemInfo(i, k.banque) and montre(i, k.banque) then k.n = k.n + 1 end end end
     return l
   end
   local function sorts(fam)
@@ -19,9 +27,9 @@ B.ModuleFenetre("grimoire", function()
     for _, k in ipairs(filtre == "" and { fam[choix] } or fam) do
       for i = k.de, k.a do
         local s = C_SpellBook.GetSpellBookItemInfo(i, k.banque)
-        if s and s.name and (filtre == "" or B.Pli(s.name):find(filtre, 1, true)) then
+        if s and s.name and montre(i, k.banque) and (filtre == "" or B.Pli(s.name):find(filtre, 1, true)) then
           local futur = s.itemType == Enum.SpellBookItemType.FutureSpell
-          l[#l + 1] = { i = i, banque = k.banque, nom = s.name, icone = s.iconID, id = s.spellID, passif = s.isPassive, futur = futur, sous = futur and "Niveau " .. (C_SpellBook.GetSpellBookItemLevelLearned(i, k.banque) or "?") or s.isPassive and "Passif" or s.subName or "" }
+          l[#l + 1] = { i = i, banque = k.banque, nom = s.name, icone = s.iconID, id = s.spellID, menu = s.itemType == Enum.SpellBookItemType.Flyout and s.actionID or nil, passif = s.isPassive, futur = futur, sous = futur and "Niveau " .. (C_SpellBook.GetSpellBookItemLevelLearned(i, k.banque) or "?") or s.isPassive and "Passif" or s.itemType == Enum.SpellBookItemType.Flyout and "Menu de sorts" or s.subName or "" }
         end
       end
     end
@@ -40,9 +48,11 @@ B.ModuleFenetre("grimoire", function()
   f = B.Fen({ cle = "grimoire", titre = "Grimoire", scene = "plein", maj = B.Garde("grimoire", maj), evs = { "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" } })
   local br = f.Bloc(300, 34, "TOPLEFT", 1270, -196, { dx = 60, delai = .15 })
   local champ = B.Recherche(br, 300, function(t) filtre = B.Pli(t) maj(nil, true) end) champ:SetPoint("TOPLEFT")
+  local bg = f.Bloc(310, 34, "TOPLEFT", 118, -862, { dx = -80, delai = .1 })
+  f.rangs = B.Segments(bg, { "Rang le plus haut", "Tous les rangs" }, function(i) C_CVar.SetCVar("ShowAllSpellRanks", i == 2 and "1" or "0") maj(nil, true) end) f.rangs:SetPoint("TOPLEFT") f.rangs.Va(C_CVar.GetCVarBool("ShowAllSpellRanks") and 2 or 1, true)
   -- Les écoles : un sommaire en grandes lettres.
-  local bf = f.Bloc(300, 640, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
-  f.familles = B.Liste(bf, 300, 640, 64, function(r)
+  local bf = f.Bloc(300, 580, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
+  f.familles = B.Liste(bf, 300, 580, 64, function(r)
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 0, 0) r.lame:SetSize(8, 38) B.Lamelle(r.lame, G[1], G[2], G[3], 1) r.lame:SetAlpha(0)
     r.g = B.Lumiere(r, "fuite", 300, 46, G, .2, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0) r.g:SetAlpha(0)
     r.t = B.Texte(r, 36, "LEFT", "Light") r.t:SetSize(300, 44) r.t:SetWordWrap(false)
@@ -55,15 +65,17 @@ B.ModuleFenetre("grimoire", function()
   end, function(r, d, k)
     r.rang = k
     -- Nom d'école long : lettres réduites, son nombre de sorts reste visible.
-    local corps = 36 repeat r.t:SetFont(select(1, r.t:GetFont()), corps * B.CORPS, "") r.t:SetText(d.nom) corps = corps - 2 until corps < 22 or (r.t:GetUnboundedStringWidth() or 0) < 238
-    r.n:SetPoint("LEFT", r.t, "LEFT", (r.t:GetStringWidth() or 100) + 14, -8) r.n:SetText(d.a - d.de + 1)
+    -- Police nommée ici : juste après le lancement du jeu, elle n'est pas chargée et GetFont ne rend rien.
+    local police = B.POLICE:gsub("Medium", "Light")
+    local corps = 36 repeat r.t:SetFont(police, corps * B.CORPS, "") r.t:SetText(d.nom) corps = corps - 2 until corps < 22 or (r.t:GetUnboundedStringWidth() or 0) < 238
+    r.n:SetPoint("LEFT", r.t, "LEFT", (r.t:GetStringWidth() or 100) + 14, -8) r.n:SetText(d.n)
     B.Ressort(r, "m_s", k == choix and filtre == "" and 1 or 0, r.Choix)
   end, 1, 6)
   f.familles:SetPoint("TOPLEFT")
   local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) GameTooltip:Show() end
   -- Livre : deux pages, vingt-quatre sorts affichés.
   local LP, HP, PAR = 690, 730, 12
-  local livre = f.Bloc(LP * 2, HP, "TOPLEFT", 438, -254, { dy = -30, duree = .4, prof = -6, descend = 30 })
+  local livre = f.Bloc(LP * 2, HP, "TOPLEFT", 438, -254, { dy = -30, duree = .4, descend = 30 })
   B.Ombre(livre, .85)
   local function feuille(p, gauche, sous) local t = p:CreateTexture(nil, "BACKGROUND", nil, sous) t:SetTexture(B.IMG .. "feuille") if gauche then t:SetTexCoord(1, 0, 0, 1) end return t end
   local pg, pd = feuille(livre, true, 0), feuille(livre, false, 0)
@@ -158,14 +170,15 @@ B.ModuleFenetre("grimoire", function()
     r:RegisterForDrag("LeftButton")
     local function prend() local d = r.donnee if d and not d.futur and not d.passif and not InCombatLockdown() then C_SpellBook.PickupSpellBookItem(d.i, d.banque) end end
     r:SetScript("OnDragStart", prend)
+    r:SetScript("OnClick", function() local d = r.donnee if d and d.menu and B.VoletOuvre then B.VoletOuvre(d.menu, r) end end)
     r:SetScript("OnMouseWheel", f.sorts.Roule)
     r:SetScript("OnEnter", function()
       local d = r.donnee
       if not d then return end
-      if InCombatLockdown() or d.futur or d.passif then r.Vif(1) bulle(r) return end
+      if InCombatLockdown() or d.futur or d.passif or d.menu then r.Vif(1) bulle(r) return end
       B.Prise(r, { type1 = "spell", spell = d.id, juste = function() return r.donnee and r.donnee.id == d.id end, entre = function() r.Vif(1) bulle(r) end, sort = function() r.Vif(0) GameTooltip:Hide() end, glisse = prend, roule = f.sorts.Roule })
     end)
-    r:SetScript("OnLeave", function() local d = r.donnee if InCombatLockdown() or d and (d.futur or d.passif) then r.Vif(0) GameTooltip:Hide() end end)
+    r:SetScript("OnLeave", function() local d = r.donnee if InCombatLockdown() or d and (d.futur or d.passif or d.menu) then r.Vif(0) GameTooltip:Hide() end end)
   end
   -- Le coin de page se clique.
   local function coin(texte, sens, point, x)
@@ -459,7 +472,7 @@ B.ModuleFenetre("talents", function()
   f.segments = B.Segments(bs, { "Principale", "Secondaire" }, function(i) groupe = i maj(nil, true) end)
   f.segments:SetPoint("TOPLEFT")
   f.activer = B.Bouton(bs, 170, 34, "Activer celle-ci", function() if not InCombatLockdown() then C_SpecializationInfo.SetActiveSpecGroup(groupe) end end, true) f.activer:SetPoint("LEFT", f.segments, "RIGHT", 40, 0)
-  f.arbre = f.Bloc(1700, 780, "TOPLEFT", 0, -YN, { duree = .2, prof = -7 })
+  f.arbre = f.Bloc(1700, 780, "TOPLEFT", 0, -YN, { duree = .2 })
   f.paliers = {}
   local bvue bvue = B.Bouton(f.Bloc(170, 34, "TOPLEFT", 1570, -132, { dx = 50, delai = .06, coin = 0 }), 170, 34, "", function() B.db.talentsVue = not trois() and "trois" or nil bvue.Nomme() maj(nil, true) end) bvue:SetPoint("TOPLEFT")
   function bvue.Nomme() bvue.t:SetText(trois() and "Un arbre en grand" or "Les trois arbres") end bvue.Nomme()

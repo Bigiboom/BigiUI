@@ -89,7 +89,7 @@ B.ModuleFenetre("groupes", function()
   f = B.Fen({ cle = "groupes", titre = "Groupes", scene = "plein", maj = B.Garde("groupes", maj), evs = { "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "LFG_LIST_AVAILABILITY_UPDATE", "UPDATE_BATTLEFIELD_STATUS", "GROUP_ROSTER_UPDATE", "LFG_LIST_ROLE_UPDATE" },
     ouvre = function() L.RequestAvailableActivities() local r = C_LFGListRoles.GetRoles() if r then roles = { tank = r.tank, healer = r.healer, dps = r.dps } end end })
   -- Choix des rôles.
-  local br = f.Bloc(420, 190, "TOPLEFT", 1380, -84, { dx = 60, delai = .08, prof = -12, coin = 0 })
+  local br = f.Bloc(420, 190, "TOPLEFT", 1380, -84, { dx = 60, delai = .08, coin = 0 })
   f.roles = {}
   for k, x in ipairs(ROLES) do
     local b = CreateFrame("Button", nil, br) b:SetSize(120, 150) b:SetPoint("LEFT", (k - 1) * 134, 0)
@@ -105,7 +105,7 @@ B.ModuleFenetre("groupes", function()
   end
   local bc = f.Bloc(370, 560, "TOPLEFT", 118, -262, { dx = -80, delai = .05 })
   f.cats = B.Sommaire(bc, 370, 560, 62, 32, function(_, d) cat = d.id prises = {} message = "" maj(nil, true) end) f.cats:SetPoint("TOPLEFT")
-  local ba = f.Bloc(486, 620, "TOPLEFT", 480, -262, { duree = .3, prof = -5 })
+  local ba = f.Bloc(486, 620, "TOPLEFT", 480, -262, { duree = .3 })
   f.acts = B.Liste(ba, 486, 594, 44, function(r)
     r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)
     r.v = CreateFrame("Frame", nil, r) r.v:SetSize(14, 44) r.v:SetPoint("LEFT") B.Lamelle(r.v, G[1], G[2], G[3], 1)
@@ -119,7 +119,7 @@ B.ModuleFenetre("groupes", function()
   end, 1, 6, "droit")
   f.acts:SetPoint("TOPLEFT")
   -- Liste des groupes : une pastille par place, de la couleur du rôle.
-  local bl = f.Bloc(850, 620, "TOPLEFT", 960, -290, { duree = .3, prof = -8 })
+  local bl = f.Bloc(850, 620, "TOPLEFT", 960, -290, { duree = .3 })
   f.liste = B.Liste(bl, 850, 600, 88, function(r)
     r.titre_ = B.Texte(r, 26, "LEFT", "Light") r.titre_:SetPoint("BOTTOMLEFT", 26, 12) r.titre_:SetTextColor(.86, .91, .94)
     r.fond = B.Lamelle(r, .04, .055, .075, .7) B.Survol(r, nil, .28)

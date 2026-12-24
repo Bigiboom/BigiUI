@@ -715,14 +715,15 @@ function B.Fen(o)
   f:EnableMouse(not o.scene)
   f:SetAlpha(0)
   f:Hide()
-  f.t, f.p, f.px, f.py, f.gx, f.blocs, f.fin = 0, 0, 0, 0, 0, {}, .4
-  -- Bloc animé : décalage d'entrée et parallaxe propres.
+  f.t, f.p, f.blocs, f.fin = 0, 0, {}, .4
+  -- Bloc animé : décalage d'entrée propre, puis immobile. Un cadre déplacé à chaque image perd la souris un instant, et le clic avec :
+  -- la profondeur au passage de la souris est laissée au paysage.
   function f.Bloc(l, h, point, x, y, e)
     local b = CreateFrame("Frame", nil, f)
     b:SetSize(l, h)
     e = e or {}
     -- Contenu affiché en 0,25 s ; le décor s'anime plus longtemps.
-    b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.prof, b.vu = point, x, y, (e.dx or 0) * .5, (e.dy or 0) * .6, (e.delai or 0) * .25, math.min(.26, (e.duree or .55) * .5), e.prof or 0, 1
+    b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.vu = point, x, y, (e.dx or 0) * .5, (e.dy or 0) * .6, (e.delai or 0) * .25, math.min(.26, (e.duree or .55) * .5), 1
     b.x0, b.y0, b.coin, b.descend = x, y, e.coin, e.descend
     b:SetPoint(point, f, point, x, y)
     f.fin = math.max(f.fin, b.delai + b.duree)
@@ -794,12 +795,6 @@ function B.Fen(o)
     if ouvert then f.t = f.t + (vif and dt or 9) f.p = math.min(1, f.p + dt / .12) else f.p = math.max(0, f.p - dt / .09) end
     if not ouvert and f.p == 0 then f.t = 0 f:Hide() return end
     local bouge = f.t < f.fin + .05 or not ouvert or f.sale or f.p < 1
-    if o.scene and vif then
-      local x, y = GetCursorPosition()
-      x, y = x / math.max(1, UIParent:GetWidth() * UIParent:GetEffectiveScale()) * 2 - 1, y / math.max(1, UIParent:GetHeight() * UIParent:GetEffectiveScale()) * 2 - 1
-      local a, b = B.Vers(f.px, x, dt, 5), B.Vers(f.py, y, dt, 5)
-      if math.abs(a - f.px) + math.abs(b - f.py) > .0004 then bouge = true f.px, f.py = a, b end
-    end
     if not bouge then return end
     f.sale = false
     local q = ouvert and 0 or 1 - f.p
@@ -811,7 +806,8 @@ function B.Fen(o)
       local e = B.Sortie((f.t - b.delai) / b.duree)
       local k = 1 - e + q * .35
       b:SetAlpha(e * b.vu)
-      b:SetPoint(b.point, f, b.point, b.x + b.dx * k + glisse - f.px * b.prof, b.y + b.dy * k - f.py * b.prof * .6)
+      local x, y = b.x + b.dx * k + glisse, b.y + b.dy * k
+      if x ~= b.xa or y ~= b.ya then b.xa, b.ya = x, y b:SetPoint(b.point, f, b.point, x, y) end
     end
   end))
   f.temoin, f.o = j, o

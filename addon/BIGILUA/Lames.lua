@@ -34,6 +34,7 @@ local function bouton(slot)
   b:SetScript("PostClick", function(_, _, down)
     if down then for _, l in ipairs(lames) do if l.slot == slot then l.eclat = GetTime() end end end
   end)
+  if B.VoletPose then B.VoletPose(b, true) end
   slots[slot] = b
   return b
 end
@@ -194,6 +195,7 @@ local function lame(i)
     local s = l.slot and not l.vide and l.slot or IsModifiedClick("PICKUPACTION") and c:GetAttribute("base")
     if s and AB.HasAction(reel(s)) then PickupAction(reel(s)) end
   end)
+  if B.VoletPose then B.VoletPose(c) end
   l.clic = c
   return l
 end
@@ -277,11 +279,13 @@ local function construit()
     c:SetAttribute("base", e and e.slot or nil)
     c:SetAttribute("type", e and "action" or nil)
     c:SetAttribute("action", e and reel(e.slot) or nil)
+    if e then B.VoletLame(reel(e.slot), c) end
     for _, m in ipairs(MODS) do
       local p, x = pages[m][i], m:lower()
       c:SetAttribute(x .. "-type1", p and "action" or next(pages[m]) and "" or nil)
       c:SetAttribute("base-" .. x, p and p.slot or nil)
       c:SetAttribute(x .. "-action1", p and reel(p.slot) or nil)
+      if p then B.VoletLame(reel(p.slot), c) end
     end
   end
   B.pages = pages
@@ -319,7 +323,7 @@ local function dessine(_, dt)
   local pres = mx > -demi - 50 and mx < (page == "" and coeur or nb) * (LARGE + ECART) - demi + 50 and my < BAS + 90
   -- Cible attaquable, combat tout juste fini ou touche pressée : les lames restent là, elles servent encore.
   if combat then ligne.fin = GetTime() end
-  local utile = combat or B.db.lameCible and UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target")
+  local utile = combat or B.voletVu or B.db.lameCible and UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDeadOrGhost("target")
   if not utile and B.db.lameAttente > 0 then
     local d = ligne.fin or -99
     for i = 1, nb do d = math.max(d, lames[i].eclat) end

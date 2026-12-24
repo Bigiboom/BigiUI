@@ -552,7 +552,7 @@ B.modules[#B.modules + 1] = { "messages", function()
   -- Ce qui arrive ici n'a pas à encombrer la discussion.
   local filtre = function(_, n, texte, nom, _, _, _, drapeau, _, _, _, _, _, _, compte)
     if not mien(texte, nom, drapeau) then return false end
-    if n:find("BN_") and not (B.Connu(compte) and compte) then return false end
+    if n:find("BN_") and not (B.Connu(compte) and compte and duCompte(compte)) then return false end -- compte inconnu : le message reste dans la discussion
     if n:find("INFORM") and not ouvrable() then
       local cle if n:find("BN_") then cle = duCompte(compte) else cle = duJoueur(nom) end
       return cle ~= nil and ouverte_(cle)

@@ -134,6 +134,14 @@ function B.IconeAction(s)
   return t
 end
 
+-- Nom d'une action de barre, ou rien si le jeu ne le connaît pas encore.
+function B.NomAction(s)
+  local genre, id = GetActionInfo(s)
+  if not B.Connu(id) or not id then return C_ActionBar.GetActionText(s) end
+  return genre == "spell" and C_Spell.GetSpellName(id) or genre == "item" and C_Item.GetItemNameByID(id) or genre == "flyout" and GetFlyoutInfo and (GetFlyoutInfo(id))
+    or genre == "summonmount" and C_MountJournal and C_MountJournal.GetMountInfoByID and (C_MountJournal.GetMountInfoByID(id)) or C_ActionBar.GetActionText(s)
+end
+
 local cache = CreateFrame("Frame")
 cache:Hide()
 function B.Cacher(f, garderEvenements)

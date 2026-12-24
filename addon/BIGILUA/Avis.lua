@@ -34,6 +34,8 @@ B.modules[#B.modules + 1] = { "avis", function()
   e:SetScript("OnEvent", B.Garde("avis", function(_, n, genre, s)
     if not B.Connu(s) or type(s) ~= "string" then return end
     if n == "UI_INFO_MESSAGE" then dit(lignes[2], s) return end
+    -- Le jeu tait lui-même quelques erreurs, comme un sort pressé pendant une incantation.
+    if BLACK_LISTED_MESSAGE_TYPES and BLACK_LISTED_MESSAGE_TYPES[genre] then return end
     if mode == "aucun" then return end
     -- La voix du personnage ne répète pas la même plainte tant que la ligne est affichée.
     local neuf = s ~= lignes[1].s or GetTime() > lignes[1].fin
