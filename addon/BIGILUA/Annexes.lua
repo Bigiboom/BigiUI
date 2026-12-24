@@ -126,7 +126,7 @@ end
 
 B.modules[#B.modules + 1] = { "ressources de classe", function()
   local _, classe = UnitClass("player")
-  local Y = 150
+  local Y, TOTEMS = 146, 134 -- les totems reçoivent des clics : ils restent au-dessus de la zone des lames
   if classe == "ROGUE" or classe == "DRUID" then
     local r = B.Racine("BIGILUACombo", "tailleCombo", "combo")
     B.Poignee("combo", "Points de combo", r, "BOTTOM", 0, Y - 26, 230, 38)
@@ -175,13 +175,13 @@ B.modules[#B.modules + 1] = { "ressources de classe", function()
     -- La barre de totems du jeu est gardée telle quelle, ses boutons sont protégés. Elle est seulement placée au-dessus des lames.
     local f = MultiCastActionBarFrame
     local r = B.Racine("BIGILUATotems", "tailleCombo", "combo")
-    B.Poignee("combo", "Barre de totems", r, "BOTTOM", 0, Y - 26, 230, 38)
+    B.Poignee("combo", "Barre de totems", r, "BOTTOM", 0, TOTEMS, 230, 38)
     local pose = f.SetPointBase or f.SetPoint
     local vide = f.ClearAllPointsBase or f.ClearAllPoints
     local function place()
       if InCombatLockdown() then return end
       if f:GetParent() ~= r then f:SetParent(r) end
-      vide(f) pose(f, "BOTTOM", r, "BOTTOM", 0, Y - 26)
+      vide(f) pose(f, "BOTTOM", r, "BOTTOM", 0, TOTEMS)
     end
     local e = CreateFrame("Frame")
     for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED", "UPDATE_MULTI_CAST_ACTIONBAR" }) do pcall(e.RegisterEvent, e, n) end

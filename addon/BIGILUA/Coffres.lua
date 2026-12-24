@@ -277,7 +277,7 @@ B.ModuleFenetre("courrier", function()
   for k = 1, NB do
     local c = piece(bp, 60)
     c.bulle = function() local i = ici() if i then GameTooltip:SetOwner(c, "ANCHOR_RIGHT") GameTooltip:SetInboxItem(i, c.k) GameTooltip:Show() end end
-    c:SetScript("OnClick", function() local i = ici() local d = i and lettres()[i] if d and d.cr > 0 then prend() elseif d and c.image then B.Vol(c.image, c) TakeInboxItem(i, c.k) end end)
+    c:SetScript("OnClick", function() local i = ici() local d = i and lettres()[i] if d and d.cr > 0 then prend() elseif d and c.image and not occupe() then B.Vol(c.image, c) TakeInboxItem(i, c.k) end end)
     f.pieces[k] = c
   end
   -- Boutons hors de la zone découpée : utilisables dès l'ouverture.

@@ -42,7 +42,7 @@ B.ModuleFenetre("journal", function()
         b = CreateFrame("Frame", nil, f.zone.c) b:SetSize(880, 64)
         b.n = B.Texte(b, 42, "RIGHT", "Light") b.n:SetPoint("RIGHT", b, "LEFT", 118, 2)
         b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 146, 10) b.t:SetSize(700, 22) b.t:SetWordWrap(false)
-        b.j = B.BarreRonde(b, G, nil, 60) b.j:SetSize(700, 7) b.j:SetPoint("LEFT", 142, -16)
+        b.j = B.BarreRonde(b, G, nil, 60) b.j:SetSize(700, 5) b.j:SetPoint("LEFT", 142, -16)
         b.halo = B.Lumiere(b, "lueur", 260, 110, G, .22, "BACKGROUND") b.halo:SetPoint("CENTER", b, "LEFT", 80, 0)
         function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("TOPLEFT", 24 * (1 - v), -b.y) end
         f.buts[i] = b
@@ -154,7 +154,7 @@ B.ModuleFenetre("journal", function()
   local z = f.zone.c
   f.resume = B.Texte(z, 20, "LEFT") f.resume:SetPoint("TOPLEFT", 2, 0) f.resume:SetWidth(860) f.resume:SetSpacing(5) B.Encre(f.resume)
   f.gain = B.Texte(z, 24, "LEFT", "Light") B.Encre(f.gain, 1, { .48, .27, .04 })
-  f.recit = B.Texte(z, 18, "LEFT") f.recit:SetWidth(840) f.recit:SetSpacing(7) B.Encre(f.recit)
+  f.recit = B.Texte(z, 18, "LEFT") f.recit:SetWidth(790) f.recit:SetSpacing(8) B.Encre(f.recit)
   f.buts, f.prix = {}, {}
   f.actions = CreateFrame("Frame", nil, f.fiche) f.actions:SetPoint("BOTTOMLEFT", 0, 8) f.actions:SetSize(900, 40)
   f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")

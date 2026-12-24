@@ -423,7 +423,7 @@ end
 local function suit()
   local p = UnitExists("target") and C_NamePlate.GetNamePlateForUnit("target")
   marque:ClearAllPoints()
-  if p then marque:SetPoint("BOTTOM", p, "CENTER", 0, B.db.plaqueDebuffs > 0 and not B.Eteint("plaques de nom") and 50 + B.db.plaqueTaille or 46) end
+  if p then marque:SetPoint("BOTTOM", p, "CENTER", 0, B.db.plaqueDebuffs > 0 and not B.Eteint("plaques de nom") and 40 + B.db.plaqueTaille or 38) end
   marque:SetShown(p and B.db.cadreChevron or false)
 end
 

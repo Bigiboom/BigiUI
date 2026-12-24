@@ -73,6 +73,7 @@ module("discussion", function()
     if o then for _, t in ipairs({ o:GetRegions() }) do if t:GetObjectType() == "Texture" then efface(t) end end end
     local s = _G[nom .. "EditBox"]
     if s then
+      s:SetIgnoreParentAlpha(true) -- la saisie reste visible quand une page plein écran cache les messages
       for _, t in ipairs({ "Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight" }) do efface(_G[nom .. "EditBox" .. t]) end
       s:SetFont(B.POLICE, 15, "")
       B.Aplat(s, FOND[1], FOND[2], FOND[3], .85)

@@ -150,7 +150,7 @@ B.ModuleFenetre("carte", function()
     for _, p in ipairs(morceaux(z)) do
       local d = z.pieces[p[1]]
       if not d then d = images(z.haut, p[6], p[4], p[5], p[2], p[3], 0, z.masque, true) z.pieces[p[1]] = d end
-      if p[7] then teinte(d, .94, .97, 1, .06) else teinte(d, .4, .47, .55, .6) end
+      if p[7] then teinte(d, .94, .97, 1, .06) else teinte(d, .5, .55, .6, .45) end
       -- L'exploré passe au-dessus : ses bords fondus couvrent le bord droit des morceaux inconnus.
       for _, t in ipairs(d) do t:SetDrawLayer("ARTWORK", p[7] and 1 or 0) t:SetShown(p[7] or B.db.carteInconnu ~= false) end
     end
@@ -685,7 +685,7 @@ B.ModuleFenetre("carte", function()
       f = feuille(C.plan, { 0, 0, W, H }, lw, lh)
       local m = contour(f, "zbord")
       teinte(images(f, ids, 0, 0, lw, lh, 0, m), .84, .9, .96, .22)
-      for _, p in ipairs(morceaux({ id = id })) do local d = images(f, p[6], p[4], p[5], p[2], p[3], 1, m, true) if p[7] then teinte(d, .94, .97, 1, .06) else teinte(d, .4, .47, .55, .6) end end
+      for _, p in ipairs(morceaux({ id = id })) do local d = images(f, p[6], p[4], p[5], p[2], p[3], 1, m, true) if p[7] then teinte(d, .94, .97, 1, .06) else teinte(d, .5, .55, .6, .45) end end
       plans[id] = f
     end
     retientVue()
