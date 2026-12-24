@@ -1,5 +1,5 @@
 local _, B = ...
--- Esprit guide : une petite lumière vole devant le personnage, sur le chemin de la prochaine étape, suivie de lucioles.
+-- Ligne au sol : elle part du personnage et suit le chemin de la prochaine étape, le plus loin possible.
 -- Le jeu ne donne pas la caméra aux addons, mais il dit où un repère de carte apparaît à l'écran. L'addon pose donc son propre repère
 -- devant la caméra et en déduit l'orientation et l'inclinaison de la vue. Quand le repère sort de l'écran, la dernière vue connue sert de relais.
 local connu = B.Connu
@@ -79,6 +79,7 @@ local function pose(c, x, y)
     -- L'ancienne place ne sert que si elle était à l'écran : sinon, un repère qui y apparaît est forcément le nouveau.
     local avant = pin and pin.c == c and pin.x and (vue.muet or 9) < .05 and { x = pin.x, y = pin.y } or nil
     pin = { carte = carte, a = a, b = b, c = c, depuis = GetTime(), avant = avant }
+    vue.hors = 0
     pin.x, pin.y = monde(carte, a, b)
     if not pin.x then pin.x, pin.y = x, y end
     BIGILUA_DB.repereAuto = { carte = carte, a = a, b = b }
@@ -91,21 +92,23 @@ local PIVOT = { Tauren = 2.35, Orc = 1.85, Troll = 2, Scourge = 1.65, NightElf =
 -- Le champ de vision du jeu est mesuré en diagonale d'un écran 16:9.
 local function focale(h) return h / 2 / (tan((cvar("cameraFov") or 90) * pi / 360) * 9 / sqrt(337)) end
 -- Vue qui place le point (gx, gy, gz), compté depuis les pieds, à l'écart (a, b) du centre de l'écran, en focales. Rend lacet, inclinaison.
-local function resout(gx, gy, gz, a, b, d, pivot)
+-- Un point plus proche que la caméra a deux solutions : signe = -1 donne la seconde. dos : le point est derrière le personnage, visible quand la caméra regarde vers le sol.
+local function resout(gx, gy, gz, a, b, d, pivot, signe, dos)
   local z = gz - pivot
   local q2, m = gx * gx + gy * gy + z * z, 1 + a * a + b * b
   local r = d * d - m * (d * d - q2)
   if r < 0 then return nil end
-  local p = (d + sqrt(r)) / m
+  local p = (d + sqrt(r) * (signe or 1)) / m
+  if p <= 0 then return nil end
   local devant, droite, haut = p - d, a * p, b * p
   local n = sqrt(devant * devant + haut * haut)
   if n < 1 or abs(z / n) > 1 then return nil end
-  local incl = atan2(haut, devant) - asin(z / n)
+  local incl = dos and (atan2(haut, devant) + asin(z / n)) % (2 * pi) - pi or atan2(haut, devant) - asin(z / n)
   return atan2(gy, gx) + atan2(droite, cos(incl) * devant + sin(incl) * haut), incl
 end
 local function tour(a) return (a + pi) % (2 * pi) - pi end
 -- Lit la vue sur le repère : lacet et inclinaison ; ou faux, et vrai si le repère est hors de l'écran. x, y : le personnage.
-local function lecture(f, x, y, c, zoom, pivot, pin)
+local function lecture(f, x, y, c, zoom, pivot, pin, regard)
   if not C_Navigation or lu(C_SuperTrack.IsSuperTrackingUserWaypoint) ~= true then return false end
   local n = lu(C_Navigation.GetFrame)
   if not n then return false end
@@ -117,20 +120,27 @@ local function lecture(f, x, y, c, zoom, pivot, pin)
   local a, b = (sx * e - f:GetWidth() / 2) / k, (sy * e - f:GetHeight() / 2) / k
   local gx, gy = pin.x - x, pin.y - y
   local plat = sqrt(gx * gx + gy * gy)
-  if plat < 8 then return false end
+  if plat < 4 then return false end
   local s1, s2 = hauteur(c, x, y), hauteur(c, pin.x, pin.y)
-  local lacet, incl
-  if s1 and s2 then lacet, incl = resout(gx, gy, s2 - s1, a, b, zoom, pivot)
+  -- Toutes les vues possibles ; la bonne prolonge la dernière connue.
+  local lacet, incl, ecart
+  local function essaie(h)
+    for cas = 1, plat < zoom + 2 and 4 or 1 do
+      local l, i = resout(gx, gy, h, a, b, zoom, pivot, cas % 2 == 1 and 1 or -1, cas > 2)
+      if i and i < 1.56 and i > -.8 then
+        local e = vue.mesuree and abs(i - vue.incl) + (vue.droit and 3 or .5) * abs(tour(l - regard)) or abs(tour(l - regard)) + abs(i - .5) * .2
+        if not ecart or e < ecart then lacet, incl, ecart = l, i, e end
+      end
+    end
+  end
+  if s1 and s2 then essaie(s2 - s1)
   else
-    -- Sans relief connu : la distance du jeu donne la différence de hauteur, l'inclinaison déjà connue donne son sens.
+    -- Sans relief connu : la distance du jeu donne la différence de hauteur, sans son sens.
     local d = lu(C_Navigation.GetDistance) or 0
     local h = d > plat and sqrt(d * d - plat * plat) or 0
     if h > plat * .7 then return false end
-    lacet, incl = resout(gx, gy, h, a, b, zoom, pivot)
-    if h > 1 then
-      local l2, i2 = resout(gx, gy, -h, a, b, zoom, pivot)
-      if i2 and (not incl or abs(i2 - (vue.incl or .35)) < abs(incl - (vue.incl or .35))) then lacet, incl = l2, i2 end
-    end
+    essaie(h)
+    if h > 1 then essaie(-h) end
   end
   if not incl or incl > 1.56 or incl < -.8 then return false end
   return lacet, incl
@@ -144,22 +154,23 @@ end
 -- Clic droit tenu, la caméra regarde toujours devant le personnage : l'orientation est connue même sans repère.
 local function estime(f, dt, x, y, c, facing, zoom, pivot)
   local age = GetTime() - pin.depuis
-  local lacet, incl = lecture(f, x, y, c, zoom, pivot, pin)
+  local lacet, incl = lecture(f, x, y, c, zoom, pivot, pin, facing + vue.ecart)
   vue.muet = lacet and 0 or (vue.muet or 9) + dt
   -- Le jeu déplace le repère un peu après la pose : entre l'ancienne et la nouvelle place, la bonne est celle qui prolonge la vue connue.
   if pin.avant and age < .8 and lacet and vue.sur then
-    local l2, i2 = lecture(f, x, y, c, zoom, pivot, pin.avant)
+    local l2, i2 = lecture(f, x, y, c, zoom, pivot, pin.avant, facing + vue.ecart)
     local function loin(a, b) return abs(tour(a - facing - vue.ecart)) + abs(b - vue.incl) end
     if l2 and loin(l2, i2) < loin(lacet, incl) then lacet, incl = l2, i2 pin.ancien = true
-    elseif pin.ancien then vue.delai = min(.6, age) pin.avant = nil end
+    elseif pin.ancien then vue.delai = min(.4, age) pin.avant = nil end
   elseif lacet and age < max(.15, vue.delai or 0) then lacet, incl = nil, nil
   end
-  if not lacet and age < max(.12, (vue.delai or 0) * 1.2) then incl = nil end
+  -- Le bord de l'écran ne renseigne qu'une fois le repère vraiment déplacé.
+  if not lacet and age < (vue.delai and vue.delai * 1.2 + .03 or .4) then incl = nil end
   local droit = visee_souris()
   -- Au clic droit, le jeu aligne le personnage et la caméra.
   if droit and not vue.droit then vue.ecart = 0 end
   vue.droit = droit
-  vue.hors = not lacet and incl and (vue.hors or 0) + dt or 0
+  vue.hors = lacet and 0 or (vue.hors or 0) + (incl and dt or 0)
   if lacet then
     local e = tour(lacet - facing)
     if droit and abs(e) < .15 then e = 0 end
@@ -168,11 +179,11 @@ local function estime(f, dt, x, y, c, facing, zoom, pivot)
     if vue.sur and saut > .35 and (vue.rejet or 0) < .12 then vue.rejet = (vue.rejet or 0) + dt return end
     local k = (vue.sur and saut < .35) and 1 - math.exp(-dt * 28) or 1
     vue.ecart, vue.incl = tour(vue.ecart + tour(e - vue.ecart) * k), (vue.incl or incl) + (incl - (vue.incl or incl)) * k
-    vue.rejet, vue.perdue, vue.sur, vue.essais = 0, 0, true, 0
+    vue.rejet, vue.perdue, vue.sur, vue.essais, vue.mesuree = 0, 0, true, 0, true
     return
   end
   -- Repère hors de l'écran : le jeu le colle au bord, du côté où il est sorti. La vue a donc tourné au moins jusque-là.
-  if vue.hors > .08 and vue.incl then
+  if incl and not lacet and vue.hors > .03 and vue.incl then
     local n = lu(C_Navigation.GetFrame)
     local sx, sy = n:GetCenter()
     if connu(sx) and connu(sy) and sx then
@@ -194,8 +205,10 @@ local function estime(f, dt, x, y, c, facing, zoom, pivot)
     vue.ecart = 0
     vue.incl = vue.incl or .42
     vue.perdue = pin and pin.joueur and 0 or min(vue.perdue or 9, 1) + dt * .12
+  elseif not vue.mesuree then vue.perdue = 9
   elseif bouge() then vue.perdue = (vue.perdue or 9) + dt end
-  vue.sur = vue.incl ~= nil and (vue.perdue or 9) < 1.3
+  -- Tant que rien n'a été mesuré, l'inclinaison est inconnue : rien n'est dessiné.
+  vue.sur = vue.mesuree and vue.incl ~= nil and (vue.perdue or 9) < 1.3
 end
 -- Prépare la projection : le personnage est l'origine, x vers le nord, y vers l'ouest, z vers le haut.
 local cam = {}
@@ -284,16 +297,21 @@ B.CheminAvance = avanceCalcul
 function B.CheminLoin(p) if travail and travail.pts == p then travail.loin = true end end
 
 -- Dessin -----------------------------------------------------------------------------
-local LUCIOLES, TRAINE, PAS = 18, 16, 1.7
+local N = 84
 B.modules[#B.modules + 1] = { "traînée", function()
   -- Reste d'une partie interrompue : le repère posé par l'addon s'enlève avant tout.
   local m, a, b = repereActuel()
   if m and BIGILUA_DB.repereAuto and estNotre(m, a, b) then C_Map.ClearUserWaypoint() end
   BIGILUA_DB.repereAuto = nil
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "SUPER_TRACKING_CHANGED", "PLAYER_LOGOUT", "USER_WAYPOINT_UPDATED", "PLAYER_ENTERING_WORLD" }) do pcall(e.RegisterEvent, e, n) end
+  for _, n in ipairs({ "SUPER_TRACKING_CHANGED", "PLAYER_LOGOUT", "USER_WAYPOINT_UPDATED", "PLAYER_ENTERING_WORLD", "NAVIGATION_DESTINATION_REACHED" }) do pcall(e.RegisterEvent, e, n) end
   e:SetScript("OnEvent", B.Garde("repère de la traînée", function(_, n)
     if n == "PLAYER_LOGOUT" then B.traineeBilan() retire() return end
+    if n == "NAVIGATION_DESTINATION_REACHED" then
+      local x, y = UnitPosition("player")
+      if pin and not pin.joueur and connu(x) then BIGILUA_DB.repereMini = min(24, max(BIGILUA_DB.repereMini or 7, sqrt((pin.x - x) ^ 2 + (pin.y - y) ^ 2) + 2)) end
+      return
+    end
     if n == "PLAYER_ENTERING_WORLD" then
       local _, _, _, c = UnitPosition("player")
       if BigiToolsNav and BigiToolsNav.ensure and (B.db.trainee and B.db.traineeQuete or BIGILUA_DB.guides and BIGILUA_DB.guides[B.CleProfil()] and BIGILUA_DB.guides[B.CleProfil()].guideCurrent) and connu(c) and c and not InCombatLockdown() then pcall(BigiToolsNav.ensure, c) end
@@ -307,30 +325,26 @@ B.modules[#B.modules + 1] = { "traînée", function()
   end))
   local f = CreateFrame("Frame", nil, UIParent) f:SetAllPoints() f:SetFrameStrata("BACKGROUND") f:SetFrameLevel(0)
   B.trainee = f
-  local function lumiere(image, couche) local x = f:CreateTexture(nil, couche or "BORDER") x:SetTexture(B.IMG .. image) x:SetBlendMode("ADD") x:Hide() return x end
-  -- Un voile sombre derrière le cœur le garde lisible sur la neige et en plein jour.
-  local voile = f:CreateTexture(nil, "BACKGROUND") voile:SetTexture(B.IMG .. "lueur") voile:SetVertexColor(0, 0, 0) voile:Hide()
-  local flaque, halo, ailes, contre, coeur = lumiere("lueur"), lumiere("lueur"), lumiere("esprit", "ARTWORK"), lumiere("esprit", "ARTWORK"), lumiere("point", "OVERLAY")
-  local formes = { voile, flaque, halo, ailes, contre, coeur }
-  local traine, lucioles = {}, {}
-  for i = 1, TRAINE do traine[i] = lumiere("lueur") end
-  for i = 1, LUCIOLES do lucioles[i] = { p = lumiere("point", "ARTWORK"), l = lumiere("lueur") } end
-  -- esprit : sa place dans le monde. passe : ses dernières places, pour la traîne.
-  local esprit, passe, releve = nil, {}, 0
+  -- Chaque tronçon : un bord sombre, lisible sur la neige et en plein jour, et un cœur clair.
+  local fils = {}
+  for i = 1, N do
+    local s = { bord = f:CreateLine(nil, "BACKGROUND"), fil = f:CreateLine(nil, "BORDER") }
+    s.bord:SetTexture(B.IMG .. "fil") s.fil:SetTexture(B.IMG .. "fil") s.bord:SetVertexColor(0, 0, 0) s.bord:Hide() s.fil:Hide()
+    fils[i] = s
+  end
+  local but_ = f:CreateTexture(nil, "BORDER") but_:SetTexture(B.IMG .. "orbite") but_:Hide()
   local n = 0
   local function vide()
     if n == 0 then return end
-    for _, x in ipairs(formes) do x:Hide() end
-    for _, x in ipairs(traine) do x:Hide() end
-    for _, x in ipairs(lucioles) do x.p:Hide() x.l:Hide() end
-    n = 0
+    for i = 1, N do fils[i].bord:Hide() fils[i].fil:Hide() end
+    but_:Hide() n = 0
   end
   -- Un glisser commencé sur le décor tourne la vue ; commencé sur une fenêtre, non.
   WorldFrame:HookScript("OnMouseDown", function(_, b) if b == "LeftButton" then vue.prise = true end end)
   WorldFrame:HookScript("OnMouseUp", function(_, b) if b == "LeftButton" then vue.prise = false end end)
   -- Une vue enregistrée ou les touches de caméra changent l'inclinaison sans la dire.
   for _, k in ipairs({ "SetView", "ResetView", "NextView", "PrevView", "MoveViewUpStart", "MoveViewDownStart", "MoveViewLeftStart", "MoveViewRightStart" }) do
-    if _G[k] then hooksecurefunc(k, function() vue.sur, vue.perdue = false, 9 end) end
+    if _G[k] then hooksecurefunc(k, function() vue.sur, vue.perdue, vue.mesuree = false, 9, nil end) end
   end
 
   local pivot, o, tic, but, t = 1.8, 0, 9, nil, 0
@@ -366,7 +380,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
       but = { pts = p, x = bx, y = by, c = C_QuestLog.IsComplete(id) and B.OR or B.GLACE, attend = attend }
     end
   end
-  -- Le chemin restant : du personnage au point le plus proche de l'itinéraire, puis la suite. Compté depuis l'arrivée, pour que les lucioles gardent leur place.
+  -- Le chemin restant : du personnage au point le plus proche de l'itinéraire, puis la suite. Compté depuis l'arrivée, pour que la lumière glisse sans à-coup.
   local route = {}
   -- Longueur entre chaque point et l'arrivée, comptée une fois par itinéraire.
   local restes = setmetatable({}, { __mode = "k" })
@@ -379,7 +393,6 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     return r
   end
-  local VUS = 90
   local function reste(x, y)
     local p = but.pts
     route = {}
@@ -409,7 +422,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
             -- Seule la partie proche est recopiée ; la suite ne compte que pour sa longueur.
             for j = i, #p do
               route[#route + 1] = p[j] apres = r[j]
-              if r[i] - r[j] > VUS then break end
+              if r[i] - r[j] > B.db.traineeLong + 30 then break end
             end
             break
           end
@@ -426,7 +439,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
         local a, m, z = route[i - 1], route[i], route[i + 1]
         local l1, l2 = sqrt((m[1] - a[1]) ^ 2 + (m[2] - a[2]) ^ 2), sqrt((z[1] - m[1]) ^ 2 + (z[2] - m[2]) ^ 2)
         vus = vus + l1
-        if vus > 70 or l1 < .5 or l2 < .5 then r[#r + 1] = m
+        if vus > 140 or l1 < .5 or l2 < .5 then r[#r + 1] = m
         else
           local k1, k2 = min(.32, 5 / l1), min(.32, 5 / l2)
           r[#r + 1] = { m[1] + (a[1] - m[1]) * k1, m[2] + (a[2] - m[2]) * k1 }
@@ -442,7 +455,9 @@ B.modules[#B.modules + 1] = { "traînée", function()
 
   -- Le repère se tient devant la caméra, là où il reste à l'écran le plus longtemps. Le repère du joueur sert tel quel.
   -- Sa place ne sert qu'à mesurer : elle ne dépend ni du chemin ni de la destination.
-  local RECHERCHE = { { 32, 0 }, { 45, 0 }, { 30, .8 }, { 30, -.8 }, { 32, pi } }
+  local RECHERCHE = { { 32, 0 }, { 13, 0 }, { 48, 0 }, { 13, pi }, { 30, .8 }, { 30, -.8 } }
+  -- Le jeu annonce l'arrivée à un repère trop proche : la distance où cela arrive est retenue, et n'est plus approchée.
+  local function mini() return BIGILUA_DB.repereMini or 7 end
   local function place(x, y, c, facing, zoom)
     local m, a, b = repereActuel()
     if m and not estNotre(m, a, b) then
@@ -452,22 +467,22 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     if not facing then return end
     local age = pin and GetTime() - pin.depuis or 9
-    local pause = 1.4 * (vue.delai or 0)
+    local pause = 1.2 * (vue.delai or 0)
     if pin and pin.c == c then
       -- Le jeu cesse de suivre un repère atteint, ou quand il vise lui-même une quête.
       local suivi = lu(C_SuperTrack.GetSuperTrackedQuestID)
       local autre = C_SuperTrack.IsSuperTrackingAnything and lu(C_SuperTrack.IsSuperTrackingAnything) and not (suivi and suivi > 0) -- un point de carte choisi ailleurs reste suivi
       if lu(C_SuperTrack.IsSuperTrackingUserWaypoint) == false and not autre then nous = true pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) nous = false if age > .5 then pin.depuis = GetTime() end end
-      if age < max(pause, (vue.hors or 0) > .08 and .3 or .45) then return end
+      if (vue.hors or 0) < .12 and age < max(pause, .45) then return end
     end
-    local incl = vue.incl or .42
+    local incl, perdu = vue.incl or .42, (vue.hors or 0) > .1
     if vue.incl and vue.perdue and vue.perdue < 5 and (vue.essais or 0) < 14 then
-      if (vue.hors or 0) > .03 then vue.essais = (vue.essais or 0) + 1 end
+      if perdu then vue.essais = (vue.essais or 0) + 1 end
       -- Vue connue : le repère est remplacé avant de quitter l'écran.
       if pin and pin.c == c then
         local gx, gy = pin.x - x, pin.y - y
         local d = sqrt(gx * gx + gy * gy)
-        if d > 15 and d < 90 and (vue.hors or 0) < .03 then
+        if d > (incl < .8 and max(mini(), 13) or mini()) and d < 90 and not perdu then
           prepare(facing + vue.ecart, incl, zoom, f:GetWidth(), f:GetHeight(), pivot)
           local s1, s2 = hauteur(c, x, y), hauteur(c, pin.x, pin.y)
           local px, py = projette(gx, gy, s1 and s2 and s2 - s1 or 0)
@@ -475,10 +490,14 @@ B.modules[#B.modules + 1] = { "traînée", function()
         end
       end
       -- La distance dont le sol apparaît au quart haut de l'écran.
-      local rayon = incl - .2
-      local d = rayon > .05 and (pivot + zoom * sin(incl)) / tan(rayon) - zoom * cos(incl) or 48
+      local function vers(marge) local a = incl - marge return a > .05 and (pivot + zoom * sin(incl)) / tan(a) - zoom * cos(incl) or 48 end
+      local d = vers(.2)
+      -- Caméra presque à la verticale : le haut de l'écran n'est qu'à quelques mètres.
+      if d < 18 then d = min(18, vers(.36)) end
       local v = facing + vue.ecart
-      d = max(19, min(48, d))
+      -- Toujours hors de l'écran : l'inclinaison supposée est fausse, d'autres distances sont essayées.
+      if perdu and vue.essais > 1 then d = ({ 13, 30, d, 20 })[vue.essais % 4 + 1] end
+      d = max(mini() + 2.5, min(48, d))
       pose(c, x + cos(v) * d, y + sin(v) * d)
     elseif not pin or pin.c ~= c or age > max(pause, .45) then
       -- Vue perdue : devant le personnage d'abord, puis sur les côtés.
@@ -489,19 +508,50 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
   end
 
-  local corps, refait, suivi, avance, bilan = {}, 0, 0, 7, { vus = 0, but = 0, coupes = 0 }
-  -- Point du chemin à d mètres du personnage, et sa direction.
-  local function sur(d)
-    for s = 2, #route do
-      local ax, ay, bx, by = route[s - 1][1], route[s - 1][2], route[s][1], route[s][2]
-      local l = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
-      if d <= l or s == #route then
-        local a = l > 0 and max(0, min(1, d / l)) or 0
-        return ax + (bx - ax) * a, ay + (by - ay) * a, l > 0 and (bx - ax) / l or 1, l > 0 and (by - ay) / l or 0
-      end
-      d = d - l
+  local corps, refait, suivi, doute, bilan = {}, 0, 0, 1, { vus = 0, but = 0, coupes = 0 }
+  -- Points de la ligne dans le monde, relevés huit fois par seconde : place, hauteur, distance, part cachée par le relief.
+  local pts, np, releve, solVu = {}, 0, 9, nil
+  local function trace(c, x, y, total, zoom, facing)
+    local sol = hauteur(c, x, y) or solVu
+    solVu = sol
+    -- Sans relief connu, le lointain serait faux.
+    local loin = min(sol and B.db.traineeLong or 45, total)
+    local d, s, fait = 0, 2, 0
+    local l = sqrt((route[2][1] - route[1][1]) ^ 2 + (route[2][2] - route[1][2]) ^ 2)
+    np = 0
+    local z = sol
+    while np <= N do
+      while d > fait + l and s < #route do fait, s = fait + l, s + 1 l = sqrt((route[s][1] - route[s - 1][1]) ^ 2 + (route[s][2] - route[s - 1][2]) ^ 2) end
+      local a = l > 0 and max(0, min(1, (d - fait) / l)) or 0
+      local wx, wy = route[s - 1][1] + (route[s][1] - route[s - 1][1]) * a, route[s - 1][2] + (route[s][2] - route[s - 1][2]) * a
+      np = np + 1
+      local p = pts[np] or {} pts[np] = p
+      local pas = max(.9, d * .052)
+      local h = sol and hauteur(c, wx, wy)
+      -- Pont, toit ou trou de la carte : la pente entre deux points reste celle d'un sol où l'on marche.
+      if h and z then h = max(z - pas * 1.1, min(z + pas * 1.1, h)) end
+      z = h or z
+      p[1], p[2], p[3], p[4], p[5] = wx, wy, z or 0, d, 1
+      if d >= loin then break end
+      d = min(loin, d + pas)
     end
-    return route[1][1], route[1][2], 1, 0
+    for i = 2, np - 1 do pts[i][6] = (pts[i - 1][3] + pts[i][3] * 2 + pts[i + 1][3]) / 4 end
+    for i = 2, np - 1 do pts[i][3] = pts[i][6] end
+    -- Une colline entre la caméra et le point le cache.
+    if sol then
+      local v = facing + vue.ecart
+      local cx, cy, cz = x - cos(v) * zoom * cos(vue.incl), y - sin(v) * zoom * cos(vue.incl), sol + pivot + zoom * sin(vue.incl)
+      for i = 1, np do
+        local p = pts[i]
+        if p[4] > 14 then
+          for k = 1, 4 do
+            local a = .3 + k * .15
+            local h = hauteur(c, cx + (p[1] - cx) * a, cy + (p[2] - cy) * a)
+            if h and h > cz + (p[3] + .5 - cz) * a + .8 then p[5] = .08 break end
+          end
+        end
+      end
+    end
   end
   -- Passe derrière le personnage : la lumière s'efface là où elle le cacherait.
   local function cache(px, py, p)
@@ -513,7 +563,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     t = t + dt
     if not B.db.trainee then if pin then retire() end vide() return end
     local dehors = not IsInInstance() and not UnitOnTaxi("player") and not UnitIsDeadOrGhost("player")
-    if not dehors then if pin then retire() end vide() o, esprit = 0, nil return end
+    if not dehors then if pin then retire() end vide() o = 0 return end
     local facing = lu(GetPlayerFacing)
     local x, y, _, c = UnitPosition("player")
     if not connu(x) or not connu(y) then vide() return end
@@ -547,108 +597,63 @@ B.modules[#B.modules + 1] = { "traînée", function()
     if o < .02 or not but or not facing or not vue.incl then vide() return end
     local l, h = f:GetWidth(), f:GetHeight()
     prepare(facing + vue.ecart, vue.incl, zoom, l, h, pivot)
-    local sol = hauteur(c, x, y)
-    local function relief(wx, wy, d)
-      local z = sol and (hauteur(c, wx, wy) or sol) - sol or 0
-      return abs(z) > max(2, d * .8) and 0 or z
-    end
     do
       local ax, ay, p = projette(0, 0, 0)
       local bx, by = projette(0, 0, pivot * 1.2)
       corps[1] = nil
       if ax and bx then corps[1], corps[2], corps[3], corps[4], corps[5] = (ax + bx) / 2, (ay + by) / 2, .62 * cam.k / p, max(8, (by - ay) * .6), p + .3 end
     end
-
-    -- L'esprit se tient quelques mètres devant, plus loin quand le personnage va vite. Le chemin part derrière la caméra : il reste près du personnage.
-    local vite = lu(GetUnitSpeed, "player") or 0
-    local voulu = min(5.5 + vite * .45, total)
-    -- Vue incertaine : tout près du personnage, une erreur d'angle ne se voit pas.
-    if not vue.droit then voulu = min(voulu, max(2.4, voulu * (1.25 - (vue.perdue or 0)))) end
-    for _ = 1, 4 do
-      local wx, wy = sur(voulu)
-      local px, py = projette(wx - x, wy - y, relief(wx, wy, voulu) + 1)
-      if voulu <= 2.4 or px and px > l * .1 and px < l * .9 and py > h * .16 and py < h * .9 then break end
-      voulu = max(2.4, voulu * .68)
-    end
-    avance = B.Vers(avance, voulu, dt, 3)
-    local wx, wy = sur(avance)
-    local mouvement = B.db.anims and 1 or 0
-    -- Arrivé, il tourne autour du but ; à l'arrêt, il attend en flottant.
-    local arrive = total < 10
-    local rayon, tours = arrive and 1 or .22, arrive and 2.2 or 1.5
-    wx, wy = wx + cos(t * tours) * rayon * mouvement, wy + sin(t * tours) * rayon * mouvement
-    if not esprit or (esprit[1] - wx) ^ 2 + (esprit[2] - wy) ^ 2 > 900 then esprit, passe = { wx, wy, relief(wx, wy, avance) }, {} end
-    local k = 1 - math.exp(-dt * 6)
-    esprit[1], esprit[2] = esprit[1] + (wx - esprit[1]) * k, esprit[2] + (wy - esprit[2]) * k
-    esprit[3] = B.Vers(esprit[3], relief(esprit[1], esprit[2], avance), dt, 7)
-    local monte = 1.15 + (sin(t * 2.1) * .14 + sin(t * 3.7) * .05) * mouvement
     releve = releve + dt
-    if releve > .045 then releve = 0 table.insert(passe, 1, { esprit[1], esprit[2], (sol or 0) + esprit[3] + monte }) passe[TRAINE + 1] = nil end
-
-    local r, force = but.c, o * B.db.traineeForce
-    n = 1
-    local px, py, p = projette(esprit[1] - x, esprit[2] - y, esprit[3] + monte)
-    if px then
-      local g, a = cam.k / p, force * cache(px, py, p)
-      g = max(g, 26)
-      local souffle = 1 + sin(t * 2.7) * .07 * mouvement
-      local function pose_(u, largeur, haut, alpha, cr, cv, cb)
-        u:SetSize(largeur, haut) u:SetPoint("CENTER", f, "BOTTOMLEFT", px, py) u:SetAlpha(max(0, min(1, alpha))) if cr then u:SetVertexColor(cr, cv, cb) end u:Show()
-      end
-      pose_(voile, g * 1.5, g * 1.5, a * .34)
-      pose_(halo, g * 2.5 * souffle, g * 2.5 * souffle, a * .5, r[1], r[2], r[3])
-      pose_(ailes, g * 1.05 * souffle, g * 1.05 * souffle, a * .9, r[1] * .7 + .3, r[2] * .7 + .3, r[3] * .7 + .3)
-      pose_(contre, g * .78, g * .78, a * .6, r[1], r[2], r[3])
-      ailes:SetRotation(t * 1.1 * mouvement) contre:SetRotation(-t * 1.7 * mouvement)
-      pose_(coeur, g * .62, g * .62, a, 1, 1, .97)
-      local sx, sy = projette(esprit[1] - x, esprit[2] - y, esprit[3] + .04)
-      if sx then
-        flaque:SetSize(g * 1.9, g * 1.9 * max(.2, sin(vue.incl))) flaque:SetPoint("CENTER", f, "BOTTOMLEFT", sx, sy)
-        flaque:SetVertexColor(r[1], r[2], r[3]) flaque:SetAlpha(min(1, a * .3)) flaque:Show()
-      else flaque:Hide() end
-    else for _, u in ipairs(formes) do u:Hide() end end
-    for i, u in ipairs(traine) do
-      local m = passe[i]
-      local qx, qy, q
-      if m then qx, qy, q = projette(m[1] - x, m[2] - y, m[3] - (sol or 0) - i * .028) end
-      if qx then
-        local v, g = 1 - i / (TRAINE + 1), cam.k / q
-        u:SetSize(g * (.12 + .42 * v), g * (.12 + .42 * v)) u:SetPoint("CENTER", f, "BOTTOMLEFT", qx, qy)
-        u:SetVertexColor(r[1], r[2], r[3]) u:SetAlpha(min(1, force * cache(qx, qy, q) * v * v * .6)) u:Show()
-      else u:Hide() end
-    end
-
-    -- Les lucioles ont leur place le long du chemin, comptée depuis l'arrivée : elles s'allument à l'approche de l'esprit et montrent le virage suivant.
-    local i, d = 0, total % PAS
-    local fin = min(avance + 11, total)
-    while i < LUCIOLES and d < fin do
-      if d > 1.2 then
-        local rang = floor((total - d) / PAS + .5)
-        local h1, h2, h3 = (rang * 37 % 101) / 101, (rang * 61 % 89) / 89, (rang * 17 % 71) / 71
-        local ax, ay, dx, dy = sur(d)
-        local cote = (h1 - .5) * 1.3 + sin(t * (.5 + h2 * .5) + h3 * 6.3) * .16 * mouvement
-        ax, ay = ax - dy * cote, ay + dx * cote
-        local z = relief(ax, ay, d) + .25 + h2 * .75 + sin(t * (.8 + h1 * .6) + h2 * 6.3) * .1 * mouvement
-        local qx, qy, q = projette(ax - x, ay - y, z)
-        if qx and qx > -20 and qx < l + 20 and qy > -20 then
-          i = i + 1
-          local u, g = lucioles[i], cam.k / q
-          local pres = math.exp(-((d - avance) / 4.5) ^ 2)
-          local bords = min(1, (d - 1.2) / 1.6) * min(1, max(0, (fin - d) / 5))
-          local scintille = .72 + .28 * sin(t * (1.6 + h3 * 1.5) + h1 * 6.3) * mouvement
-          local a = force * bords * scintille * (.42 + .58 * pres) * cache(qx, qy, q)
-          local taille = max(5, g * (.13 + .07 * h3))
-          u.p:SetSize(taille, taille) u.p:SetPoint("CENTER", f, "BOTTOMLEFT", qx, qy) u.p:SetVertexColor(r[1] * .5 + .5, r[2] * .5 + .5, r[3] * .5 + .5) u.p:SetAlpha(min(1, a)) u.p:Show()
-          u.l:SetSize(taille * 3.4, taille * 3.4) u.l:SetPoint("CENTER", f, "BOTTOMLEFT", qx, qy) u.l:SetVertexColor(r[1], r[2], r[3]) u.l:SetAlpha(min(1, a * .42)) u.l:Show()
+    if releve > .12 or np == 0 then releve = 0 trace(c, x, y, total, zoom, facing) end
+    local sol = hauteur(c, x, y) or solVu or 0
+    -- Vue incertaine, caméra lancée au clic gauche : la ligne s'efface plutôt que de viser à côté.
+    doute = B.Vers(doute, vue.droit and 1 or max(0, min(1, 1.7 - (vue.perdue or 0) * 3)), dt, 9)
+    local r, force, large = but.c, o * B.db.traineeForce * doute, B.db.traineeLarge
+    local bout = pts[np] and pts[np][4] or 0
+    local fini = bout >= total - 1
+    local plat = max(.18, sin(vue.incl))
+    local k = 0
+    local ax, ay, ap = nil, nil, nil
+    for i = 1, np do
+      local m = pts[i]
+      local bx, by, bp = projette(m[1] - x, m[2] - y, m[3] - sol + .06)
+      if ax and bx and k < N and not (ax < -40 and bx < -40 or ax > l + 40 and bx > l + 40 or ay < -40 and by < -40 or ay > h + 40 and by > h + 40) then
+        local d = m[4]
+        -- Le début s'efface sous le personnage, même entre deux relevés.
+        local pres = sqrt((m[1] - x) ^ 2 + (m[2] - y) ^ 2)
+        local a = force * min(1, max(0, (pres - .8) / 1.6)) * m[5] * cache((ax + bx) / 2, (ay + by) / 2, bp)
+        if not fini then a = a * min(1, max(0, (bout - d) / (bout * .22))) end
+        local dx, dy = bx - ax, by - ay
+        local e = sqrt(dx * dx + dy * dy)
+        if a > .02 and e > .2 then
+          k = k + 1
+          local s, g = fils[k], cam.k * 2 / (ap + bp)
+          -- Couchée au sol, la ligne paraît plus mince quand elle traverse l'écran que quand elle s'éloigne.
+          -- Un demi-pixel de recouvrement : aucun jour entre deux tronçons.
+          local jx, jy = dx / e * .5, dy / e * .5
+          local w = g * sqrt(dy * dy + dx * dx * plat * plat) / e * large
+          local epais = max(2.2, min(30, w * .42))
+          -- Des vagues de lumière partent vers le but ; au loin elles se confondent, la ligne reste pleine.
+          local vague = B.db.anims and (.5 + .5 * cos((d - t * 9) * 2 * pi / 20)) ^ 3 * max(0, 1 - d / 90) or 0
+          s.fil:SetStartPoint("BOTTOMLEFT", f, ax - jx, ay - jy) s.fil:SetEndPoint("BOTTOMLEFT", f, bx + jx, by + jy) s.fil:SetThickness(epais)
+          s.fil:SetVertexColor(r[1] + (1 - r[1]) * vague * .55, r[2] + (1 - r[2]) * vague * .55, r[3] + (1 - r[3]) * vague * .55)
+          s.fil:SetAlpha(min(1, a * (.8 + .2 * vague))) s.fil:Show()
+          s.bord:SetStartPoint("BOTTOMLEFT", f, ax - jx, ay - jy) s.bord:SetEndPoint("BOTTOMLEFT", f, bx + jx, by + jy) s.bord:SetThickness(epais * 2.1)
+          s.bord:SetAlpha(min(.5, a * .38)) s.bord:Show()
         end
       end
-      d = d + PAS
+      ax, ay, ap = bx, by, bp
     end
-    for j = i + 1, LUCIOLES do lucioles[j].p:Hide() lucioles[j].l:Hide() end
-    n = 1 + i
+    for i = k + 1, n do if fils[i] then fils[i].fil:Hide() fils[i].bord:Hide() end end
+    -- Le but, entouré quand la ligne l'atteint.
+    if fini and ax and pts[np][5] == 1 then
+      local g = max(14, min(120, cam.k / ap * 2.4)) * (1 + .06 * sin(t * 2.4) * (B.db.anims and 1 or 0))
+      but_:SetSize(g, g * plat) but_:SetPoint("CENTER", f, "BOTTOMLEFT", ax, ay) but_:SetVertexColor(r[1], r[2], r[3]) but_:SetAlpha(min(1, force * .8)) but_:Show()
+    else but_:Hide() end
+    n = max(k, 1)
   end
   f:SetScript("OnUpdate", B.Garde("traînée", image))
-  B.traineeEtat = function() return but, vue, n, esprit end
+  B.traineeEtat = function() return but, vue, n, pts, np end
   B.traineeBilan = function()
     if bilan.but < 20 then return end
     B.Note("traînée", ("visible %d %% de %d s, %d coupures"):format(bilan.vus / bilan.but * 100, bilan.but, bilan.coupes))

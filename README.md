@@ -18,7 +18,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
 | Groupe et raid | Vie en couleur de classe, ressource, portée, effets et appel de raid |
 | Guides | Montée en niveau, métiers (avec la liste des achats), classe, donjons, réputations, collections : choix dans une page, étape et direction à l'écran. Aucune application nécessaire |
-| Esprit guide | Lumière et lucioles qui mènent à la prochaine étape par les routes : guide suivi, repère posé sur la carte ou quête suivie |
+| Ligne au sol | Elle mène à la prochaine étape par les routes : guide suivi, repère posé sur la carte ou quête suivie |
 | Objets du décor | Aura au sol autour des objets de quête, des coffres, et des plantes ou filons selon le métier |
 | Dégâts à venir | Part de vie que les effets déjà posés vont encore enlever, sur la cible et les barres de nom ; crâne quand ils suffisent à tuer |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
@@ -78,7 +78,7 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 
 ## Compatibilité
 
-- La minicarte n'est pas modifiée. L'esprit guide utilise le repère de carte du jeu : il apparaît sur la minicarte, devant le personnage. Un repère posé par le joueur est toujours respecté.
+- La minicarte n'est pas modifiée. La ligne au sol utilise le repère de carte du jeu : il apparaît sur la minicarte, devant le personnage. Un repère posé par le joueur est toujours respecté.
 - BigiTools : son itinéraire peut s'afficher sur la carte, et le bouton de la minicarte donne accès à ses fonctions. Le raccord est décrit dans [docs/CONTRAT-BIGITOOLS.md](docs/CONTRAT-BIGITOOLS.md).
 - DBM fonctionne en parallèle. Pendant un boss, la liste d'objectifs s'efface pour laisser la place à ses barres.
 - La carte n'a besoin d'aucun autre addon. OpenMap peut rester installé, la touche de la carte ouvre celle de BIGILUA.

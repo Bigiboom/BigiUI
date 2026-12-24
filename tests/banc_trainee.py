@@ -1,6 +1,6 @@
 # Banc de la traînée : une course de deux minutes sur les vraies cartes de marche, caméra tenue comme par un joueur.
 # Usage : python tests/banc_trainee.py <pylua> <doc API> <dossier AddOns qui contient BigiTools et BigiTools_Nav_Kalimdor> [graine]
-# Graine à partir de 10 : grands écarts hors de la route et jeu lent à déplacer le repère.
+# Graine à partir de 10 : grands écarts hors de la route et jeu lent à déplacer le repère. À partir de 20 : caméra presque à la verticale.
 # Mesure la part du temps où la traînée est visible, les coupures, l'erreur de visée et la part dessinée hors du chemin.
 import pathlib, sys, zlib
 ADDONS, GRAINE = pathlib.Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1
@@ -46,6 +46,7 @@ local pose = C_Map.SetUserWaypoint
 C_Map.SetUserWaypoint = function(p) nouvelle, prise = { 6000 - p.position.y * S, 3000 - p.position.x * S }, T + (GRAINE > 9 and .3 or .1) poses = poses + 1 return pose(p) end
 local ex, ey, borne = 0, 0, true
 local function repere()
+  if place and REPERE and (place[1] - MOI_[1]) ^ 2 + (place[2] - MOI_[2]) ^ 2 < 25 and not nouvelle then arrivees_ = (arrivees_ or 0) + 1 EV('NAVIGATION_DESTINATION_REACHED', false) end
   if nouvelle and T >= prise then place, nouvelle = nouvelle, nil end
   if not place or not REPERE then borne = true return end
   local P, l, g = NS.Projection, UIParent:GetWidth(), UIParent:GetHeight()
@@ -76,7 +77,7 @@ local function dansChemin(x, y)
   return math.sqrt(m)
 end
 local k, cap, ecart, but_ecart, incl_v, detour, fin_detour, phase, fin_phase = 2, 1, 0, 0, .45, 0, 0, "droit", 0
-VUE_.incl, VUE_.zoom = .45, 16
+VUE_.incl, VUE_.zoom = GRAINE > 19 and 1.2 or .45, GRAINE > 19 and 25 or 16 local arrivees = 0
 local images, vus, coupes, avant, somme, pire, droite, loin, cumul, sauts, dernier = 0, 0, 0, false, 0, 0, 0, 0, 0, 0, nil
 local grave, temps, pointe = 0, 0, 0
 for i = 1, 60 * 124 do
@@ -91,7 +92,7 @@ for i = 1, 60 * 124 do
   if t > 1 then MOI_[1], MOI_[2] = MOI_[1] + math.cos(cap) * 7 / 60, MOI_[2] + math.sin(cap) * 7 / 60 end
   if t > fin_phase then
     local r = alea() phase = r < .55 and "droit" or r < .8 and "gauche" or "libre" fin_phase = t + 1.5 + alea() * 4
-    but_ecart = phase == "gauche" and (alea() - .5) * 3.4 or 0 incl_v = .12 + alea() * .75
+    but_ecart = phase == "gauche" and (alea() - .5) * 3.4 or 0 incl_v = GRAINE > 19 and .95 + alea() * .45 or .12 + alea() * .75
   end
   droit, gauche = phase == "droit", phase == "gauche"
   WorldFrame.scripts = WorldFrame.scripts or {}
@@ -103,14 +104,14 @@ for i = 1, 60 * 124 do
   local c0 = os.clock() AVANCE(1 / 60) local c1 = (os.clock() - c0) * 1000 temps, pointe = temps + c1, math.max(pointe, c1)
   if t > 4 then
     images = images + 1
-    local b, v, n, ou = NS.traineeEtat()
+    local b, v, n, ps, np = NS.traineeEtat() local ou = nil
     local oui = n > 0
     if oui then
       vus = vus + 1
       local d = math.abs((MOI_.face + v.ecart - VUE_.lacet + math.pi) % (2 * math.pi) - math.pi) + math.abs((v.incl or 0) - VUE_.incl)
       somme, pire = somme + d, math.max(pire, d) if d > .2 then grave = grave + 1 local q = phase .. (math.abs((MOI_.face + v.ecart - VUE_.lacet + math.pi) % (2 * math.pi) - math.pi) > .1 and ' lacet' or ' incl') ou_ = ou_ or {} ou_[q] = (ou_[q] or 0) + 1 end
       if b and not b.pts then droite = droite + 1 end
-      if ou then loin = math.max(loin, dansChemin(ou[1], ou[2])) cumul = cumul + dansChemin(ou[1], ou[2]) end
+      if np and np > 0 and i % 30 == 0 then longs_, nl_ = (longs_ or 0) + ps[np][4], (nl_ or 0) + 1 for j = 1, np, 6 do if ps[j][4] > 25 then local q = dansChemin(ps[j][1], ps[j][2]) loin, cumul, nq_ = math.max(loin, q), cumul + q, (nq_ or 0) + 1 end end end if ou then loin = math.max(loin, dansChemin(ou[1], ou[2])) cumul = cumul + dansChemin(ou[1], ou[2]) end
     elseif avant then coupes = coupes + 1 quand = (quand or '') .. string.format(' [%.0f s, %s, à %.0f m du but]', t, phase, math.sqrt((ARR[1] - MOI_[1]) ^ 2 + (ARR[2] - MOI_[2]) ^ 2)) end
     if b and dernier and (math.abs(b.x - dernier[1]) + math.abs(b.y - dernier[2])) > 5 then sauts = sauts + 1 end
     if b then dernier = { b.x, b.y } end
@@ -119,6 +120,6 @@ for i = 1, 60 * 124 do
 end
 local det = "" for q, x in pairs(ou_ or {}) do det = det .. " " .. q .. " " .. x end
 local r = math.deg(somme / math.max(1, vus))
-return string.format("visible %d %% | coupures %d | erreur de visée moyenne %.1f°, pire %.0f°, au-delà de 11° %d %% | en ligne droite %d %% | destination changée %d fois | %d poses | guide à %.1f m du chemin en moyenne, %.0f au pire | %.2f ms par image, pointe %.0f |%s",
-  vus / images * 100, coupes, r, math.deg(pire), grave / math.max(1, vus) * 100, droite / math.max(1, vus) * 100, sauts, poses, cumul / math.max(1, vus), loin, temps / (60 * 124), pointe, det .. (quand or ''))
+return string.format("visible %d %% | coupures %d | erreur de visée moyenne %.1f°, pire %.0f°, au-delà de 11° %d %% | en ligne droite %d %% | destination changée %d fois | %d poses | ligne à %.1f m de la route en moyenne, %.0f au pire, longue de %.0f m | arrivées annoncées %d | %.2f ms par image, pointe %.0f |%s",
+  vus / images * 100, coupes, r, math.deg(pire), grave / math.max(1, vus) * 100, droite / math.max(1, vus) * 100, sauts, poses, cumul / math.max(1, nq_ or 0), loin, (longs_ or 0) / math.max(1, nl_ or 0), arrivees_ or 0, temps / (60 * 124), pointe, det .. (quand or ''))
 """))
