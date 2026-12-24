@@ -55,5 +55,35 @@ ok("nouvelle cible : aucune traînée de l'ancienne", """local lui, guid, G = ni
   EV('UNIT_HEALTH', 'target') VIES.target, G = 1000, 'Creature-B' EV('PLAYER_TARGET_CHANGED') local a = k() AVANCE(.6) local b = k() VIES.target = 900 EV('UNIT_HEALTH', 'target') local c = k() AVANCE(.6) local d = k() VIES.target, CIBLE = nil, false EV('PLAYER_TARGET_CHANGED') t.SetValue, UnitGUID = nil, guid
   return a == 1000 and b == 1000 and c == 1000 and d == 900 or tostring(a) .. ' ' .. tostring(b) .. ' ' .. tostring(c) .. ' ' .. tostring(d)""")
 ok("recherche de joueurs sans réponse : elle se termine", """local f = NS.fenetres.social f.temoin:Show() AVANCE(1.5) f.segments.Va(3) AVANCE(1) f.chercher:SetText('zone') f.chercher.scripts.OnEnterPressed(f.chercher) AVANCE(1) local a = f.vide.texte AVANCE(6) local b = f.vide.texte f.temoin:Hide() AVANCE(.5) return a:find('en cours') ~= nil and not b:find('en cours') or a .. ' / ' .. b""")
+# Chaque bouton visible reçoit bien la souris : rien d'invisible ne le recouvre (onglets du personnage, 24/12/2026).
+rt.execute("""COUVERTS = {}
+local function dans(e, p) while e do if e == p then return true end e = e.parent end return false end
+local function nomme(e) local n = e.nom or type(e.t) == 'table' and e.t.texte if n then return tostring(n) end return ('%s %.0fx%.0f'):format(e.genre, e:GetWidth() or 0, e:GetHeight() or 0) end
+function COUVRE(page, onglet)
+  local f, vieux, n = NS.fenetres[page], SOURIS, 0
+  for _, b in ipairs(CADRES) do
+    if (b.genre == 'Button' or b.genre == 'EditBox') and b.souris ~= false and VISIBLE(b) and dans(b, f) and (b.scripts.OnClick or b.genre == 'EditBox') then
+      local e, l, bas, r, t = ECHELLE(b), RECT(b)
+      if l and r - l > 4 and t - bas > 4 then
+        n = n + 1
+        local pris, par = 0, nil
+        for _, p in ipairs({ { .5, .5 }, { .2, .5 }, { .8, .5 }, { .5, .2 }, { .5, .8 } }) do
+          SOURIS = { l + (r - l) * p[1], bas + (t - bas) * p[2] }
+          local d = DESSOUS()
+          if d and not dans(d, b) and not dans(b, d) and dans(d, f) then pris, par = pris + 1, d end
+        end
+        if pris > 0 then COUVERTS[#COUVERTS + 1] = ('%s/%s : %s sous %s (%d/5)'):format(page, onglet, nomme(b), nomme(par), pris) end
+      end
+    end
+  end
+  SOURIS = vieux return n
+end""")
+ok("aucun bouton recouvert, sur chaque page et chaque onglet", """local vus = 0
+  for _, p in ipairs({ 'perso', 'grimoire', 'talents', 'journal', 'carte', 'metiers', 'groupes', 'social', 'collections', 'pause', 'sacs', 'historique', 'compteur', 'courrier', 'banque', 'marchand', 'maitre' }) do
+    local f = NS.fenetres[p]
+    if f then f.temoin:Show() AVANCE(2) local s = f.segments local k = s and s.boutons and #s.boutons or 1
+      for i = 1, k do if s then s.Va(i) AVANCE(1.5) end vus = vus + COUVRE(p, i) end f.temoin:Hide() AVANCE(1) end
+  end
+  return vus > 150 and #COUVERTS == 0 or vus .. ' boutons, ' .. #COUVERTS .. ' recouverts : ' .. table.concat(COUVERTS, ' | ')""")
 ok("aucune erreur", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') or l:find('BLOQU') then return l end end return true")
 sys.exit(1 if ko else 0)

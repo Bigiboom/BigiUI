@@ -261,6 +261,7 @@ B.ModuleFenetre("personnage", function()
   f.socle = B.Socle(bh, 520, G) f.socle:SetPoint("BOTTOM", 0, 48) f.socle.force = .85
   f.heros = B.Modele(bh, 682, 836, "player", 68) f.heros:SetPoint("BOTTOM", 0, 56)
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
+  bs:SetFrameLevel(f.heros:GetFrameLevel() + 12) -- le personnage déborde sur les onglets : ils passent devant et gardent leurs clics
   f.heros.x, f.heros.y = 110, -214
   -- Animation d'apparition du modèle.
   local jour = CreateFrame("Frame", nil, bh) jour:SetAllPoints(f.heros) jour:SetFrameLevel(f.heros:GetFrameLevel() + 6)

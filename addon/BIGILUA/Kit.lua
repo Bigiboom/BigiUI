@@ -319,6 +319,7 @@ function B.Segments(p, noms, action, taille, ecart)
   local halo = B.Lumiere(s, "lueur", 40, 40, B.GLACE, .34, "BACKGROUND")
   halo:SetPoint("CENTER", lame, "CENTER")
   local bs, x = {}, 0
+  s.boutons = bs
   for i, n in ipairs(noms) do
     local b = CreateFrame("Button", nil, s)
     b.t = B.Texte(b, taille, "CENTER")
