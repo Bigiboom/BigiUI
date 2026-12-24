@@ -61,14 +61,17 @@ local function pose()
   end
   return true
 end
-local function rend()
+local function rend(manette)
   local d = BIGILUA_DB
   if type(d) ~= "table" or type(d.interaction) ~= "table" then return end
   for k, a in pairs(d.interaction) do
+    -- À la manette, le jeu choisit l'objet lui-même ; l'aura garde seulement de quoi le retrouver à l'écran.
+    if not (manette and (k == "SoftTargetIconGameObject" or k == "nameplateGameObjectMaxDistance")) then
     -- Un réglage changé entre-temps par le joueur ou un autre addon lui appartient.
     if VOULU[k] and tonumber(lit(k)) == tonumber(VOULU[k]) then pcall(C_CVar.SetCVar, k, a) end
     -- Le jeu refuse parfois sans erreur, en combat surtout : la valeur reste alors gardée pour la prochaine fois.
     if not VOULU[k] or tonumber(a) == tonumber(VOULU[k]) or tonumber(lit(k)) ~= tonumber(VOULU[k]) then d.interaction[k] = nil end
+    end
   end
   if not next(d.interaction) then d.interaction = nil end
 end
@@ -219,14 +222,14 @@ B.modules[#B.modules + 1] = { "objets", function()
   local prevu
   e:SetScript("OnEvent", B.Garde("objets", function(_, n, u)
     if n == "PLAYER_LOGOUT" then rend() return end
-    if n == "PLAYER_REGEN_ENABLED" or n == "PLAYER_ENTERING_WORLD" then if not pose_ or n == "PLAYER_ENTERING_WORLD" then pose_ = pose() end return end
+    if n == "PLAYER_REGEN_ENABLED" or n == "PLAYER_ENTERING_WORLD" then if not B.manette and (not pose_ or n == "PLAYER_ENTERING_WORLD") then pose_ = pose() end return end
     if n == "NAME_PLATE_UNIT_REMOVED" and plaque and C_NamePlate.GetNamePlateForUnit(u) == plaque then plaque, nature, f.but, f.o = nil, nil, 0, 0 f:Hide() return end
     if n == "QUEST_LOG_UPDATE" then if not prevu then prevu = true C_Timer.After(.3, B.Garde("objets", function() prevu = false regarde(true) end)) end return end
     regarde(n == "PLAYER_SOFT_INTERACT_CHANGED")
   end))
   C_Timer.NewTicker(.15, B.Garde("objets", function()
     -- Passage à la manette, puis retour : les réglages du jeu suivent.
-    if B.manette and pose_ and not InCombatLockdown() then rend() pose_ = false elseif not B.manette and not pose_ then pose_ = pose() end
+    if B.manette and pose_ and not InCombatLockdown() then rend(true) pose_ = false elseif not B.manette and not pose_ then pose_ = pose() end
     if plaque then regarde() end
   end))
   B.Note("objets", "aura prête")

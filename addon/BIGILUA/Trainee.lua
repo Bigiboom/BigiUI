@@ -298,7 +298,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
       local r = longueurs(p)
       for i = 2, #p do
         -- Le chemin est retrouvé : inutile de chercher deux cents mètres plus loin.
-        if m < 900 and r[k] - r[i] > 200 then break end
+        if m < 25 and r[k] - r[i] > 200 then break end
         local ax, ay, dx, dy = p[i - 1][1], p[i - 1][2], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]
         local l = dx * dx + dy * dy
         local s = l > 0 and max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / l)) or 0
@@ -360,11 +360,17 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     if pin and pin.c == c then
       -- Le jeu cesse de suivre un repère atteint, ou quand il vise lui-même une quête.
-      if lu(C_SuperTrack.IsSuperTrackingUserWaypoint) == false then nous = true pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) nous = false pin.depuis = GetTime() end
+      local suivi = lu(C_SuperTrack.GetSuperTrackedQuestID)
+      local autre = C_SuperTrack.IsSuperTrackingAnything and lu(C_SuperTrack.IsSuperTrackingAnything) and not (suivi and suivi > 0) -- un point de carte choisi ailleurs reste suivi
+      if lu(C_SuperTrack.IsSuperTrackingUserWaypoint) == false and not autre then nous = true pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) nous = false pin.depuis = GetTime() end
       -- La caméra l'a perdu de vue : il se repose devant le personnage, puis sur les côtés. Sa place ne sert qu'à mesurer.
-      if not vue.sur and facing and GetTime() - pin.depuis > .3 and (vue.essais or 0) < 8 then
-        local a = facing + ({ 0, .8, -.8, pi })[(vue.essais or 0) % 4 + 1]
-        vue.essais = (vue.essais or 0) + 1
+      -- Après huit essais il retourne sur le chemin, et la recherche reprend cinq secondes plus tard.
+      local essais, age = vue.essais or 0, GetTime() - pin.depuis
+      if not vue.sur and essais == 8 then vue.essais, pin.vers = 9, nil
+      elseif not vue.sur and essais > 8 and age > 5 then vue.essais = 0
+      elseif not vue.sur and facing and age > .3 and essais < 8 then
+        local a = facing + ({ 0, .8, -.8, pi })[essais % 4 + 1]
+        vue.essais = essais + 1
         pose(c, x + cos(a) * 50, y + sin(a) * 50)
         if pin then pin.vers = but.x + but.y end
         return
@@ -415,7 +421,11 @@ B.modules[#B.modules + 1] = { "traînée", function()
       total = route.suite + sqrt((route[2][1] - x) ^ 2 + (route[2][2] - y) ^ 2)
     end
     if but and tic == 0 then place(x, y, c, facing) end
-    if facing and pin and not mesure(f, x, y, c, facing, zoom, pivot) and bouge() then vue.sur, vue.essais = false, 0 end
+    if facing and pin then
+      if mesure(f, x, y, c, facing, zoom, pivot) then vue.essais = 0
+      -- Juste après une pose, le jeu n'a pas encore placé le repère : cela ne dit rien de la vue.
+      elseif GetTime() - pin.depuis > .15 and bouge() then if vue.sur then vue.essais = 0 end vue.sur = false end
+    end
     local bon = but and facing and total > 9 and vue.sur and vue.incl > .05 and zoom > 2.5 and not InCombatLockdown() and not IsIndoors() and not IsSwimming()
       and not (IsFlying and IsFlying()) and not B.Occupe() and (B.dialogueVu or 0) < .5
     o = B.Vers(o, bon and 1 or 0, dt, bon and 3 or 8)
