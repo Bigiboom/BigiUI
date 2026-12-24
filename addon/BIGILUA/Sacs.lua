@@ -30,12 +30,12 @@ local function case(sac, i)
   b.combien = B.Texte(b, 15, "RIGHT", "SemiBold") b.combien:SetPoint("RIGHT", -8, 0) b.combien:SetTextColor(.82, .88, .91) b.combien:Hide()
   -- Fond neutre et trait de rareté.
   b.vue.fond:SetVertexColor(.09, .14, .17, .95) b.vue.g:SetTexture(nil) b.vue.calme = .34
-  b.trait = B.Bord(b.vue, 8, .82, .94, 1, 1) b.trait:SetAlpha(0)
+  b.trait = B.Bord(b.vue, 8, .82, .94, 1, 1) b.trait:SetAlpha(.13)
   b.halo = B.Lumiere(b, "lueur", 110, 110, B.GLACE, 1, "BACKGROUND") b.halo:SetPoint("CENTER") b.halo:SetAlpha(0)
   b.neuf = B.Carte(b.vue, 8, 1, 1, 1, 1, "OVERLAY", 4) b.neuf:SetAlpha(0)
   b.libre = B.Texte(b.vue, 14, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
   -- La tuile se soulève sous la souris.
-  local function leve(_, v) if b.enListe then local e = .58 * (1 + .08 * v) b.vue:SetScale(e) b.vue:SetPoint("CENTER", b, "LEFT", 21 / e, 0) else b.vue:SetScale(1 + .13 * v) b.vue:SetPoint("CENTER", 0, 5 * v) end b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.vue.Eveil(v) end
+  local function leve(_, v) if b.enListe then local e = .58 * (1 + .08 * v) b.vue:SetScale(e) b.vue:SetPoint("CENTER", b, "LEFT", 21 / e, 0) else b.vue:SetScale(1 + .13 * v) b.vue:SetPoint("CENTER", 0, 5 * v) end b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(.13, math.min(1, v))) b.vue.Eveil(v) end
   b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle]) end)
   b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) B.Jumeaux() end)
   b.Leve = leve
@@ -65,12 +65,12 @@ local function bande(k)
   b:SetScript("OnClick", function() B.db.sacsPlies["f" .. k] = not B.db.sacsPlies["f" .. k] or nil f.Rafraichit() end)
   b.t = B.Texte(b, 18, "LEFT", "SemiBold") b.t:SetPoint("LEFT", 20, 0) b.t:SetText(FAMILLES[k])
   b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.78, .85, .89, .7)
-  b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .3) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
+  b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .45) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
   function b.Entre(_, v) b:SetAlpha(v) b.l:SetWidth(math.max(1, (LARGEUR - 190) * v)) end
   bandes[k] = b
   return b
 end
-B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsMouseOver() then local v = id and connus and connus[cle] == id b.halo:SetAlpha(v and .8 or 0) b.trait:SetAlpha(v and 1 or 0) b.vue.Eveil(v and 1 or 0) end end end)
+B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsMouseOver() then local v = id and connus and connus[cle] == id b.halo:SetAlpha(v and .8 or 0) b.trait:SetAlpha(v and 1 or .13) b.vue.Eveil(v and 1 or 0) end end end)
 local function brille(b) B.Tween(b.vue, "m_n", .9, 0, .9, function(_, v) b.neuf:SetAlpha(v) b.halo:SetAlpha(v) end) end
 local function maj(_, neuf)
   local vues, libres, total, vide, reserves, pleins = {}, 0, 0, nil, 0, 0
@@ -212,7 +212,7 @@ B.ModuleFenetre("sacs", function()
   -- Voile propre à la fenêtre : l'en-tête se lit sur n'importe quel décor.
   local nuit = f:CreateTexture(nil, "BACKGROUND", nil, -7) nuit:SetTexture(B.IMG .. "nuit") nuit:SetPoint("TOPLEFT", -120, 90) nuit:SetPoint("BOTTOMRIGHT", 90, -80) nuit:SetVertexColor(.014, .02, .03, .62)
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c
-  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge.fond:SetVertexColor(1, 1, 1, .16) f.jauge:SetSize(150, 6) f.jauge:SetPoint("TOPLEFT", 104, -23)
+  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge.fond:SetVertexColor(1, 1, 1, .16) f.jauge:SetSize(120, 6) f.jauge:SetPoint("TOPLEFT", 104, -21)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
   f.chercher = B.Recherche(f, 264, function(t) filtre = B.Pli(t) ordre = nil f.zone.Haut() f.Rafraichit() end) f.chercher:SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)

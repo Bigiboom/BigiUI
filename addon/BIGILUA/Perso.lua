@@ -77,9 +77,9 @@ local function equipement()
     b.c.i:SetAlpha(t and 1 or .22)
     local id = t and GetInventoryItemID("player", b.id)
     b.t:SetText(t and (lien and lien:match("%[(.-)%]") or id and C_Item.GetItemNameByID(id)) or "Vide")
-    if t then if q == 2 then b.t:SetTextColor(.55, .86, .5) else b.t:SetTextColor(B.Qualite(q)) end elseif b.compte_ then b.t:SetTextColor(.78, .74, .68) else b.t:SetTextColor(.5, .56, .6) end
+    if t then if q == 2 then b.t:SetTextColor(.57, .85, .53) else b.t:SetTextColor(B.Qualite(q)) end elseif b.compte_ then b.t:SetTextColor(.78, .74, .68) else b.t:SetTextColor(.5, .56, .6) end
     b.n:SetText(t and (lien or id) and niveauObjet(lien or id) or "")
-    b.fond:SetAlpha(t and .36 or .2)
+    b.fond:SetAlpha(t and .2 or .08)
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
@@ -253,8 +253,8 @@ B.ModuleFenetre("personnage", function()
   -- Le héros.
   local bh = f.Bloc(760, 800, "TOPLEFT", 40, -230, { dx = -90, duree = .8 })
   f.halo = B.Lumiere(bh, "lueur", 1100, 1100, G, .3, "BACKGROUND") f.halo:SetPoint("CENTER", 0, 20)
-  f.socle = B.Socle(bh, 560, G) f.socle:SetPoint("BOTTOM", 0, 14)
-  f.heros = B.Modele(bh, 682, 836, "player", 30) f.heros:SetPoint("BOTTOM", 0, 56)
+  f.socle = B.Socle(bh, 520, G) f.socle:SetPoint("BOTTOM", 0, 48) f.socle:SetAlpha(.85)
+  f.heros = B.Modele(bh, 682, 836, "player", 68) f.heros:SetPoint("BOTTOM", 0, 56)
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
   f.heros.x, f.heros.y = 110, -214
   -- Animation d'apparition du modèle.
@@ -293,7 +293,7 @@ B.ModuleFenetre("personnage", function()
   end
   -- Les chiffres.
   f.chiffres = f.Bloc(400, 720, "TOPLEFT", 1420, -290, { dx = 70, delai = .16 })
-  B.Nuit(f.chiffres, 600, 940, -90, 100, .72)
+  B.Nuit(f.chiffres, 660, 980, -120, 110, .86)
   f.grands = {}
   for i = 1, 2 do
     local g = { t = B.Texte(f.chiffres, 18, "LEFT"), v = B.Texte(f.chiffres, 52, "LEFT", "Light") }

@@ -293,8 +293,8 @@ function B.Bouton(p, l, h, s, action, principal)
       fond:SetVertexColor(G[1], G[2], G[3], .96)
       b.t:SetTextColor(.02, .06, .08, 1) b.t:SetShadowColor(0, 0, 0, 0)
     else
-      fond:SetVertexColor(.6, .75, .85, b.eteint and .06 or .16)
-      b.t:SetTextColor(1, 1, 1, b.eteint and .4 or 1) b.t:SetShadowColor(0, 0, 0, .6)
+      fond:SetVertexColor(.15, .2, .24, b.eteint and .5 or .74) -- fond sombre : le bouton reste lisible sur un décor clair
+      b.t:SetTextColor(1, 1, 1, b.eteint and .55 or 1) b.t:SetShadowColor(0, 0, 0, .6)
     end
   end
   local function lueur(_, x) v:SetAlpha(x) end
@@ -919,15 +919,15 @@ end
 function B.Socle(p, l, c)
   local s = CreateFrame("Frame", nil, p)
   s:SetSize(l, l * .24)
-  s.a = B.Lumiere(s, "socle", l, l * .24, c, .4, "BACKGROUND") s.a:SetPoint("CENTER")
-  s.b = B.Lumiere(s, "lueur", l * 1.5, l * .5, c, .24, "BACKGROUND") s.b:SetPoint("CENTER")
-  s.c = B.Lumiere(s, "cone", l * .95, l * 1.1, c, .22, "BACKGROUND") s.c:SetPoint("BOTTOM", 0, l * .1)
+  s.a = B.Lumiere(s, "socle", l, l * .24, c, .3, "BACKGROUND") s.a:SetPoint("CENTER")
+  s.b = B.Lumiere(s, "lueur", l * 1.5, l * .5, c, .17, "BACKGROUND") s.b:SetPoint("CENTER")
+  s.c = B.Lumiere(s, "cone", l * .95, l * 1.1, c, .16, "BACKGROUND") s.c:SetPoint("BOTTOM", 0, l * .1)
   -- Ombre au sol, sous les pieds.
-  local o = s:CreateTexture(nil, "ARTWORK") o:SetTexture(B.IMG .. "lueur") o:SetSize(l * .5, l * .1) o:SetPoint("CENTER", 0, l * .01) o:SetVertexColor(0, 0, 0, .6)
-  function s.Teinte(r, g, b) s.a:SetVertexColor(r, g, b, .4) s.b:SetVertexColor(r, g, b, .24) s.c:SetVertexColor(r, g, b, .2) end
+  local o = s:CreateTexture(nil, "ARTWORK") o:SetTexture(B.IMG .. "lueur") o:SetSize(l * .56, l * .13) o:SetPoint("CENTER", 0, l * .01) o:SetVertexColor(0, 0, 0, .8)
+  function s.Teinte(r, g, b) s.a:SetVertexColor(r, g, b, .3) s.b:SetVertexColor(r, g, b, .17) s.c:SetVertexColor(r, g, b, .15) end
   function s.Nait() B.Tween(s, "m_s", 0, 1, .9, function(_, v) s.a:SetSize(math.max(1, l * (.4 + .6 * v)), math.max(1, l * .24 * (.4 + .6 * v))) s:SetAlpha(v) end, .1) end
   local t = 0
-  s:SetScript("OnUpdate", function(_, dt) t = t + dt s.c:SetAlpha(.18 + .04 * math.sin(t * 1.3)) end)
+  s:SetScript("OnUpdate", function(_, dt) t = t + dt s.c:SetAlpha(.13 + .03 * math.sin(t * 1.3)) end)
   return s
 end
 -- Une icône quitte sa place et rejoint le sac, en arc.

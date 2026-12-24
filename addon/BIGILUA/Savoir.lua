@@ -46,8 +46,8 @@ B.ModuleFenetre("grimoire", function()
     f.sorts.Donne(sorts(fam), neuf, filtre == "" and fam[choix].nom or "Recherche")
   end
   f = B.Fen({ cle = "grimoire", titre = "Grimoire", scene = "plein", maj = B.Garde("grimoire", maj), evs = { "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" } })
-  local br = f.Bloc(300, 34, "TOPLEFT", 1270, -196, { dx = 60, delai = .15 })
-  local champ = B.Recherche(br, 300, function(t) filtre = B.Pli(t) maj(nil, true) end) champ:SetPoint("TOPLEFT")
+  local br = f.Bloc(340, 34, "TOPLEFT", 1230, -206, { dx = 60, delai = .15 })
+  local champ = B.Recherche(br, 340, function(t) filtre = B.Pli(t) maj(nil, true) end) champ:SetPoint("TOPLEFT")
   local bg = f.Bloc(310, 34, "TOPLEFT", 118, -862, { dx = -80, delai = .1 })
   f.rangs = B.Segments(bg, { "Rang le plus haut", "Tous les rangs" }, function(i) C_CVar.SetCVar("ShowAllSpellRanks", i == 2 and "1" or "0") maj(nil, true) end) f.rangs:SetPoint("TOPLEFT") f.rangs.Va(C_CVar.GetCVarBool("ShowAllSpellRanks") and 2 or 1, true)
   -- Les écoles : un sommaire en grandes lettres.
@@ -98,7 +98,7 @@ B.ModuleFenetre("grimoire", function()
         if k <= PAR then d = k <= g and tous[(page - 1) * PAR * 2 + k] or nil else d = tous[(page - 1) * PAR * 2 + g + k - PAR] end
         r.donnee = d r:SetShown(d ~= nil)
         -- Page peu remplie : les lignes s'écartent.
-        local n = (k - 1) % PAR r:SetPoint("TOPLEFT", (k > PAR and LP + 66 or 56) + (n % 2) * 284, (g <= 8 and #tous <= 16 and -118 or -104) - math.floor(n / 2) * (g <= 8 and #tous <= 16 and 132 or g <= 10 and #tous <= 20 and 108 or 92))
+        local n = (k - 1) % PAR r:SetPoint("TOPLEFT", (k > PAR and LP + 66 or 56) + (n % 2) * 284, (g <= 8 and #tous <= 16 and -124 or -104) - math.floor(n / 2) * (g <= 8 and #tous <= 16 and 126 or g <= 10 and #tous <= 20 and 108 or 92))
         if d then r.c.Met(d.icone) r.c.i:SetDesaturated(d.futur) r.t:SetText(d.nom) r.s:SetText(d.sous) r:SetAlpha(d.futur and .66 or 1) end
       end
     end
@@ -169,7 +169,7 @@ B.ModuleFenetre("grimoire", function()
     r.or_ = B.Lumiere(r, "lueur", 330, 130, { 1, .72, .3 }, 1, "BACKGROUND") r.or_:SetPoint("CENTER", -20, 0) r.or_:SetAlpha(0)
     r.c = B.Case(r, 60) r.c:SetPoint("LEFT", 2, 0)
     r.t = B.Encre(B.Texte(r, 18, "LEFT")) r.t:SetPoint("TOPLEFT", 72, -19) r.t:SetSize(208, 23) r.t:SetWordWrap(false)
-    r.s = B.Encre(B.Texte(r, 17, "LEFT"), .78) r.s:SetPoint("TOPLEFT", 72, -44)
+    r.s = B.Encre(B.Texte(r, 15, "LEFT"), .66) r.s:SetPoint("TOPLEFT", 72, -44)
     local function leve(_, v) r.or_:SetAlpha(.42 * math.max(0, v)) r.c:SetScale(1 + .1 * v) end
     function r.Vif(v) B.Ressort(r, "m_i", v, leve, 420, 22) end
     r:RegisterForDrag("LeftButton")
@@ -298,13 +298,14 @@ B.ModuleFenetre("talents", function()
     t = f.Bloc(1500, HAUT, "TOPLEFT", 0, -YN - (i - 1) * HAUT, { dx = -60, delai = .06 + i * .07 })
     t.c = COULEURS[(i - 1) % 3 + 1]
     -- Fond de l'arbre.
-    local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(.02, .027, .037, .4)
+    local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(1, 1, 1)
+    local function sombre(petit) tf:SetGradient("HORIZONTAL", CreateColor(.02, .027, .037, .4), CreateColor(.02, .027, .037, petit and .04 or .4)) end
     -- Les étages : un filet entre deux.
     t.filets = {}
     for k = 1, 9 do local x = terre:CreateTexture(nil, "ARTWORK") x:SetColorTexture(1, 1, 1, .04) x:SetSize(1, HAUT - 18) x:Hide() t.filets[k] = x end
     -- Étages accessibles éclairés, avec le nombre de points manquants pour le suivant.
     t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .09, .035 + t.c[2] * .09, .045 + t.c[3] * .09, .7)
-    t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(2, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3], .7)
+    t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(1, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3], .5)
     t.manque = B.Texte(t, 16, "LEFT", "SemiBold") t.manque:SetPoint("TOPLEFT", t, "LEFT", 122, -52) t.manque:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)
     -- Clic sur le nom de l'arbre : change le décor.
     local nomme = CreateFrame("Button", nil, t) nomme:SetPoint("LEFT", 100, 0) nomme:SetSize(180, 130)
@@ -317,7 +318,7 @@ B.ModuleFenetre("talents", function()
       t.y = -YN - sommet(i) t:SetHeight(h) f.sale = true
       for _, x in ipairs({ terre, t.ouvert, t.bord }) do x:SetHeight(h - 18) end
       for _, x in ipairs(t.filets) do x:SetHeight(h - 18) end
-      t.petit = petit nomme:SetSize(petit and 1560 or 180, petit and h - 18 or 130)
+      t.petit = petit sombre(petit) nomme:SetSize(petit and 1560 or 180, petit and h - 18 or 130)
       t.n:SetFont(B.POLICE:gsub("Medium", "Light"), (petit and 52 or 74) * B.CORPS, "") t.n:SetPoint("LEFT", 118, petit and 16 or 44) t.t:SetPoint("LEFT", 122, petit and -24 or -10)
       t.aide:SetShown(petit) t.manque:SetAlpha(petit and 0 or 1) t.ouvert:SetAlpha(petit and .7 or 1) t.bord:SetAlpha(petit and 0 or 1)
     end
@@ -425,7 +426,7 @@ B.ModuleFenetre("talents", function()
         t.long = 0
         for q, l in ipairs(t.l) do
           l:SetThickness(e.isActive and 2 or 1)
-          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.72, .8, .85, .62) end
+          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.72, .8, .85, .5) end
           l:SetStartPoint("TOPLEFT", f.arbre, X[q], -Y[q]) l:SetEndPoint("TOPLEFT", f.arbre, X[q + 1], -Y[q + 1])
           local d = math.sqrt((X[q + 1] - X[q]) ^ 2 + (Y[q + 1] - Y[q]) ^ 2) t[q] = d t.long = t.long + d l:SetShown(d > 1)
         end

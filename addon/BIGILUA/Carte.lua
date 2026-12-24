@@ -151,7 +151,8 @@ B.ModuleFenetre("carte", function()
       local d = z.pieces[p[1]]
       if not d then d = images(z.haut, p[6], p[4], p[5], p[2], p[3], 0, z.masque, true) z.pieces[p[1]] = d end
       if p[7] then teinte(d, .94, .97, 1, .06) else teinte(d, .4, .47, .55, .6) end
-      for _, t in ipairs(d) do t:SetShown(p[7] or B.db.carteInconnu ~= false) end
+      -- L'exploré passe au-dessus : ses bords fondus couvrent le bord droit des morceaux inconnus.
+      for _, t in ipairs(d) do t:SetDrawLayer("ARTWORK", p[7] and 1 or 0) t:SetShown(p[7] or B.db.carteInconnu ~= false) end
     end
   end
   local function dessineZone(z)
@@ -854,18 +855,18 @@ B.ModuleFenetre("carte", function()
   f:HookScript("OnHide", function() f.hote:Hide() if vue:GetParent() == f.hote then vue:Hide() end end)
   local flanc = CreateFrame("Frame", nil, f.hote) flanc:SetAllPoints() flanc:SetFrameLevel(58) flanc:EnableMouse(false)
   local cote = flanc:CreateTexture(nil, "BACKGROUND") cote:SetTexture(B.BLANC) cote:SetPoint("TOPLEFT") cote:SetPoint("BOTTOMLEFT") cote:SetWidth(330)
-  cote:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .94), CreateColor(.02, .03, .042, .78))
+  cote:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .96), CreateColor(.02, .03, .042, .86))
   local fuite = flanc:CreateTexture(nil, "BACKGROUND") fuite:SetTexture(B.BLANC) fuite:SetPoint("TOPLEFT", 330, 0) fuite:SetPoint("BOTTOMLEFT", 330, 0) fuite:SetWidth(390)
-  fuite:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .78), CreateColor(.02, .03, .042, 0))
+  fuite:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .86), CreateColor(.02, .03, .042, 0))
   local haut = flanc:CreateTexture(nil, "BACKGROUND") haut:SetTexture(B.BLANC) haut:SetPoint("TOPLEFT") haut:SetPoint("TOPRIGHT") haut:SetHeight(170)
   haut:SetGradient("VERTICAL", CreateColor(.02, .03, .042, 0), CreateColor(.02, .03, .042, .92))
   local pied_ = flanc:CreateTexture(nil, "BACKGROUND") pied_:SetTexture(B.BLANC) pied_:SetPoint("BOTTOMLEFT") pied_:SetPoint("BOTTOMRIGHT") pied_:SetHeight(170)
-  pied_:SetGradient("VERTICAL", CreateColor(.02, .03, .042, .9), CreateColor(.02, .03, .042, 0))
+  pied_:SetGradient("VERTICAL", CreateColor(.02, .03, .042, .95), CreateColor(.02, .03, .042, 0))
   local bl = f.Bloc(440, 720, "TOPLEFT", 120, -206, { dx = -60 })
   bl:EnableMouse(true) bl:EnableMouseWheel(true)
   chercher = B.Recherche(bl, 400, function(t) mot = t if panneau then panneau(true) end end, "Chercher un lieu ou une quête")
   chercher:SetPoint("TOPLEFT")
-  liste = B.Liste(bl, 430, 590, 58, function(r)
+  liste = B.Liste(bl, 430, 648, 58, function(r)
     r.g = B.Lumiere(r, "fuite", 400, 54, G, .22, "BACKGROUND") r.g:SetPoint("LEFT") r.g:SetAlpha(0)
     r.r = B.Image(r, "rond", 30, "BORDER") r.r:SetPoint("LEFT", 2, 0) r.r:SetVertexColor(.03, .045, .062)
     r.o = B.Image(r, "orbite", 33, "ARTWORK") r.o:SetPoint("CENTER", r.r)
@@ -936,9 +937,9 @@ B.ModuleFenetre("carte", function()
   end
   local bg = f.Bloc(120, 240, "TOPRIGHT", -40, -120, { dx = 30 })
   local function bouton(i, nom, titre, action)
-    local b = icone(bg, nom, 20, titre, action) b:SetSize(44, 44) b:SetPoint("TOPRIGHT", 0, -(i - 1) * 52)
-    local n = B.Image(b, "rond", 42, "BACKGROUND") n:SetPoint("CENTER") n:SetVertexColor(.03, .045, .062, .9)
-    local o = B.Image(b, "orbite", 44, "BORDER") o:SetPoint("CENTER") o:SetVertexColor(.6, .75, .82) o:SetAlpha(.4)
+    local b = icone(bg, nom, 20, titre, action) b:SetSize(44, 44) b:SetPoint("TOPRIGHT", 0, -(i - 1) * 48)
+    local n = B.Image(b, "rond", 36, "BACKGROUND") n:SetPoint("CENTER") n:SetVertexColor(.03, .045, .062, .9)
+    local o = B.Image(b, "orbite", 38, "BORDER") o:SetPoint("CENTER") o:SetVertexColor(.6, .75, .82) o:SetAlpha(.4)
     return b
   end
   local suisG = bouton(1, "viseur", "Suivre le personnage", function() V.Suis() V.be = max(V.be, 12.5) end)

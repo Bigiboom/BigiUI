@@ -484,7 +484,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       local loin = B.db.lamePortee and B.Connu(p) and p == false
       if loin ~= l.loin then
         l.loin = loin
-        if loin then l.touche:SetTextColor(1, .3, .25) elseif page == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end
+        if loin then l.touche:SetTextColor(1, .42, .36) elseif page == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end
       end
       if not l.froid and l.slot and not l.vide and enRecharge(reel(l.slot)) then charge(l) teinte(l)
       elseif l.froid and not l.vide then

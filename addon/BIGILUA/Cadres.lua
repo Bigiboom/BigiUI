@@ -459,7 +459,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   local TB, TD = B.db.cadreTailleBuffs, B.db.cadreTailleDebuffs
   B.Garde("buffs du joueur", function()
     if B.db.cadreDebuffs then auras(moi, "player", true, { { filtre = "HARMFUL", taille = TD, max = 16 } }) B.Cacher(DebuffFrame) end
-    if B.db.cadreBuffs then auras(repli(moi, -9), "player", false, { { filtre = "HELPFUL", taille = TB, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L }) B.Cacher(BuffFrame) end
+    if B.db.cadreBuffs then auras(repli(moi, -13), "player", false, { { filtre = "HELPFUL", taille = TB, max = 40, annule = true } }, true, { "TOPLEFT", "TOPLEFT", 4, -5, L }) B.Cacher(BuffFrame) end
     B.Note("buffs du joueur", "en place")
   end)()
   local autres

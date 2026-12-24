@@ -304,17 +304,17 @@ B.ModuleFenetre("métiers", function()
     local o = CreateFrame("Button", nil, f.accueil) 
     -- Les deux métiers principaux dominent, les autres suivent dessous.
     local grand = k <= 2
-    local l, h = 742, grand and 172 or 116
-    local cote, bord = grand and 96 or 64, 40 -- les images du jeu font 64 pixels : au-delà, elles deviennent floues
+    local l, h = 742, grand and 156 or 108
+    local cote, bord = grand and 80 or 60, 40 -- les images du jeu font 64 pixels : au-delà, elles deviennent floues
     local xt = 170
     o:SetSize(l, h)
-    o:SetPoint("TOPLEFT", ((k - 1) % 2) * 770, grand and 0 or -200 - math.floor((k - 3) / 2) * 138)
-    B.Lamelle(o, .07, .045, .035, .6) B.Survol(o, nil, .3)
-    local lisere = CreateFrame("Frame", nil, o) lisere:SetSize(8, h) lisere:SetPoint("LEFT", 0, 0) B.Lamelle(lisere, G[1], G[2], G[3], grand and .9 or .5)
+    o:SetPoint("TOPLEFT", ((k - 1) % 2) * 770, grand and 0 or -184 - math.floor((k - 3) / 2) * 130)
+    B.Lamelle(o, .07, .045, .035, .5) B.Survol(o, nil, .3)
+    local lisere = CreateFrame("Frame", nil, o) lisere:SetSize(grand and 5 or 4, h) lisere:SetPoint("LEFT", 0, 0) B.Lamelle(lisere, G[1], G[2], G[3], grand and .9 or .5)
     o.c = B.Case(o, cote) o.c:SetPoint("CENTER", o, "LEFT", bord + 48, 0)
-    o.t = B.Texte(o, grand and 50 or 30, "LEFT", "Light") o.t:SetPoint("TOPLEFT", xt, grand and -24 or -18)
-    o.n = B.Texte(o, grand and 23 or 19, "RIGHT") o.n:SetPoint("TOPRIGHT", -64, grand and -40 or -26) o.n:SetTextColor(.82, .88, .91)
-    o.j = B.BarreRonde(o, G, nil, 18) o.j:SetSize(l - xt - 60, grand and 9 or 6) o.j:SetPoint("BOTTOMLEFT", xt, grand and 40 or 28) o.j.fond:SetVertexColor(1, .9, .8, .14)
+    o.t = B.Texte(o, grand and 50 or 30, "LEFT", "Light") o.t:SetPoint("TOPLEFT", xt, grand and -20 or -16)
+    o.n = B.Texte(o, grand and 23 or 19, "RIGHT") o.n:SetPoint("TOPRIGHT", -64, grand and -36 or -24) o.n:SetTextColor(.82, .88, .91)
+    o.j = B.BarreRonde(o, G, nil, 18) o.j:SetSize(l - xt - 60, grand and 6 or 4) o.j:SetPoint("BOTTOMLEFT", xt, grand and 36 or 26) o.j.fond:SetVertexColor(1, .9, .8, .14)
     o:HookScript("OnEnter", function() if o.d then ouvrable(o, o.d, nil, function() B.Allume(o, 0) end) end end)
     f.cartes[k] = o
   end

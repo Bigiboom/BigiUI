@@ -18,19 +18,19 @@ def page(n=1024):
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
     p = papier(n, (.80, .725, .61))
     # La reliure creuse la page à gauche, le bord s'assombrit à droite.
-    o = 1 - .30 * np.exp(-x / .042) - .13 * np.exp(-x / .15) + .07 * np.exp(-((x - .2) / .1) ** 2); o *= 1 - .26 * lisse(.62, .97, x) - .16 * lisse(.7, 1, y) - .10 * lisse(.2, 0, y); p *= o[..., None]
+    o = 1 - .30 * np.exp(-x / .026) - .08 * np.exp(-x / .10) + .07 * np.exp(-((x - .2) / .1) ** 2); o *= 1 - .26 * lisse(.62, .97, x) - .16 * lisse(.7, 1, y) - .10 * lisse(.2, 0, y); p *= o[..., None]
     bx, bh, bb = .966 + .0015 * nuage(n, 60)[:, :1], .013, .982
     dedans = (x < bx) & (y > bh) & (y < bb)
     # La tranche : les pages de dessous dépassent d'un rien.
     t = (x < bx + .014) & (y > bh + .003) & (y < bb + .008); s = np.float32((.62, .55, .45))[None, None] * (.62 + .3 * (np.sin(x * n * 1.9) * .5 + .5))[..., None]
     cuir = np.float32((.17, .105, .12))[None, None] * (1 + .25 * nuage(n, 90) + .12 * r.normal(0, 1, (n, n)))[..., None]
-    fil = (np.abs(x - .991) < .0013) & (y > .0065) & (y < .9935) | (np.abs(y - .0065) < .0013) & (x < .991) | (np.abs(y - .9935) < .0013) & (x < .991)
+    fil = (np.abs(x - .991) < .001) & (y > .0065) & (y < .9935) | (np.abs(y - .0065) < .001) & (x < .991) | (np.abs(y - .9935) < .001) & (x < .991)
     im = np.where(dedans[..., None], p, np.where(t[..., None], s, np.where(fil[..., None], np.float32((.72, .56, .30))[None, None], cuir)))
     a = lisse(0, .003, 1 - x) * lisse(0, .003, y) * lisse(0, .003, 1 - y); ecrit("feuille", im, a)
 def lettre(n=1024):
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
     p = papier(n, (.84, .775, .68)); o = 1 - .14 * lisse(.6, 1, y) - .1 * lisse(.7, 1, x)
-    for q in (.34, .67): o *= 1 - .10 * np.exp(-np.abs(y - q) / .004) + .05 * np.exp(-np.abs(y - q - .008) / .01)  # deux plis
+    for q in (.34, .67): o *= 1 - .05 * np.exp(-np.abs(y - q) / .004) + .025 * np.exp(-np.abs(y - q - .008) / .01)  # deux plis
     b = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)) + .0025 * nuage(n, 70) + .002 * nuage(n, 160); o *= 1 - .3 * np.exp(-b / .008); ecrit("feuillet", p * o[..., None], lisse(.004, .0075, b))
 def bois(n, c):  # veines couchées, un peu noueuses
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n; v = y * 95 + .7 * nuage(n, 4) + .25 * nuage(n, 14)

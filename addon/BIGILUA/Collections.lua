@@ -85,14 +85,14 @@ B.ModuleFenetre("collections", function()
     r.c.Met(d.image, d.q) r.c.i:SetDesaturation(d.utile and 0 or .55) r.t:SetText(d.nom) r.t:ClearAllPoints() r.t:SetPoint("LEFT", 78, 0) r.s:SetText("")
     r.o:SetAlpha(d.favori and .9 or 0)
     local vif = d.id == choix[f.segments.choisi] local k = vif and 1 or .74 r.t:SetTextColor(k, k, k)
-    if vif then r.fond:SetVertexColor(G[1], G[2], G[3], .58) else r.fond:SetVertexColor(.03, .045, .06, .8) end
+    if vif then r.fond:SetVertexColor(G[1], G[2], G[3], .7) else r.fond:SetVertexColor(.03, .045, .06, .8) end
   end, 1, 5, "droit")
   f.liste:SetPoint("TOPLEFT", 0, -50)
   f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -76) f.vide:SetTextColor(.82, .88, .91)
   local s = f.Bloc(840, 860, "TOPLEFT", 600, -110, { duree = .8 })
   f.scene = s
   local g = B.Lumiere(s, "lueur", 1300, 1100, G, .18, "BACKGROUND") g:SetPoint("CENTER")
-  f.socle = B.Socle(s, 680, G) f.socle:SetPoint("BOTTOM", 0, 10)
+  f.socle = B.Socle(s, 620, G) f.socle:SetPoint("BOTTOM", 0, 10)
   f.bete = B.Bete(s, 820, 780, 74) f.bete:SetPoint("BOTTOM", 0, 0) f.bete:SetFrameLevel(s:GetFrameLevel() + 3) f.bete.repos = -.5
   local ombre = B.Image(s, "rond", 10, "BORDER") ombre:SetSize(300, 54) ombre:SetPoint("CENTER", f.socle, "CENTER", 0, 6) ombre:SetVertexColor(.01, .03, .02, .42)
   f.boite = CreateFrame("Frame", nil, s) f.boite:SetSize(150, 150) f.boite:SetPoint("CENTER", 0, -90) f.boite.c = B.Case(f.boite, 150) f.boite.c:SetPoint("CENTER")
