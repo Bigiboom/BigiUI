@@ -144,24 +144,24 @@ local function chiffres(t, v, m)
 end
 local function vie(c)
   local u = c.unite
-  local v, m = UnitHealth(u), UnitHealthMax(u)
+  local v, m, refus = B.Sante(u)
   c.blesse = blesse(v, m)
   B.MajBouclier(c, u, UnitIsDeadOrGhost(u))
   B.Vie(c.vie, v, m, u)
   -- Mort : plus rien à sauver, aucune alerte.
-  local danger = UnitIsDeadOrGhost(u) and 0 or UnitHealthPercent(u, true, B.CRITIQUE)
+  local danger = UnitIsDeadOrGhost(u) and 0 or B.Part(u, B.CRITIQUE, 0)
   c.alerte:SetAlpha(danger)
   if c.urgence_ then c.urgence_:SetAlpha(danger) end
   if c.danger then c.danger:SetAlpha(danger) end
   if UnitIsDeadOrGhost(u) then c.pv:SetText("Mort") c.pct:SetText("") c.signe:Hide() return end
-  c.signe:Show()
-  chiffres(c.pv, v, m)
-  c.pct:SetFormattedText("%.0f", UnitHealthPercent(u, true, CurveConstants.ScaleTo100))
+  c.signe:SetShown(not refus)
+  if refus then c.pv:SetText("") else chiffres(c.pv, v, m) end
+  B.EcritPart(c.pct, "%.0f", u)
 end
 local function energie(c)
   local u = c.unite
   local v, m = UnitPower(u), UnitPowerMax(u)
-  local sans = connu(m) and m <= 0
+  local sans = not B.Rendu(v) or not B.Rendu(m) or connu(m) and m <= 0
   c.energie:SetAlpha(sans and 0 or 1)
   if sans then return end
   local _, type = UnitPowerType(u)
@@ -276,11 +276,12 @@ function B.BarreSort(c, l, h, taille, y)
   c.sort:Hide()
 end
 B.EV_SORT = { "START", "STOP", "FAILED", "INTERRUPTED", "DELAYED", "CHANNEL_START", "CHANNEL_STOP", "CHANNEL_UPDATE", "INTERRUPTIBLE", "NOT_INTERRUPTIBLE" }
+local etapes = { B.Garde("cadre : nom", identite), B.Garde("cadre : vie", vie), B.Garde("cadre : ressource", energie), B.Garde("cadre : portrait", function(c) c.portrait.Maj() end),
+  B.Garde("cadre : incantation", function(c) if c.sort then incante(c) end end) }
 local function tout(c)
   if not UnitExists(c.unite) then return end
-  identite(c) vie(c) energie(c)
-  c.portrait.Maj()
-  if c.sort then incante(c) end
+  -- Étapes séparées : une valeur inattendue dans l'une n'arrête pas les autres.
+  for _, f in ipairs(etapes) do f(c) end
 end
 
 local function cadre(vue, sec, unite, cote)
@@ -508,8 +509,8 @@ B.modules[#B.modules + 1] = { "cadres", function()
   C_Timer.NewTicker(.2, B.Garde("cible de la cible", function()
     if UnitExists("targettarget") then 
       lui.vise:SetText(B.NomComplet("targettarget"))
-      lui.visep:SetFormattedText("%.0f %%", UnitHealthPercent("targettarget", true, CurveConstants.ScaleTo100))
-      lui.viseb:SetMinMaxValues(0, UnitHealthMax("targettarget")) lui.viseb:SetValue(UnitHealth("targettarget"))
+      B.EcritPart(lui.visep, "%.0f %%", "targettarget")
+      local v, m = B.Sante("targettarget") lui.viseb:SetMinMaxValues(0, m) lui.viseb:SetValue(v)
       local r, g, b = couleur("targettarget") lui.viseb:SetStatusBarColor(r, g, b)
     end
     lui.tdt:SetShown(B.db.cadreVise and UnitExists("targettarget") and true or false)

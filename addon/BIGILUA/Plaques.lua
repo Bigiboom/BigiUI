@@ -4,8 +4,9 @@ local L, H = 168, 14
 local plaques, actives = setmetatable({}, { __mode = "k" }), {}
 
 local function vie(c)
-  B.Vie(c.vie, UnitHealth(c.unite), UnitHealthMax(c.unite), c.unite)
-  c.pct:SetFormattedText("%.0f %%", UnitHealthPercent(c.unite, true, CurveConstants.ScaleTo100))
+  local v, m = B.Sante(c.unite)
+  B.Vie(c.vie, v, m, c.unite)
+  B.EcritPart(c.pct, "%.0f %%", c.unite)
 end
 local MENACE = { 1, .58, .15 }
 B.MENACE = MENACE

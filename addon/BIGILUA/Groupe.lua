@@ -7,10 +7,12 @@ local MANQUE, GRIS = { .34, .08, .09 }, { .2, .27, .33 }
 B.MANQUE = MANQUE
 local function vie(c)
   local u = c.u
-  local v, m = UnitHealth(u), UnitHealthMax(u)
+  local v, m = B.Sante(u)
   B.Vie(c.vie, v, m, u)
   c.soin:SetMinMaxValues(0, m)
-  c.soin:SetValue(UnitGetIncomingHeals(u) or 0)
+  local soins = UnitGetIncomingHeals(u)
+  if not B.Rendu(soins) then soins = 0 end -- peut être secret : jamais testé avec « or »
+  c.soin:SetValue(soins)
   c.blesse = B.Blesse(v, m)
   local etat = not UnitIsConnected(u) and "Déconnecté" or UnitIsDeadOrGhost(u) and "Mort"
   B.MajBouclier(c, u, etat)
@@ -20,16 +22,17 @@ local function vie(c)
   c.fond:SetVertexColor(etat and .08 or q[1], etat and .09 or q[2], etat and .1 or q[3], .88)
   if c.energie then c.energie:SetAlpha(etat and 0 or 1) end
   for _, a in ipairs(c.auras) do a:SetAlpha(etat and 0 or 1) end
-  c.alerte:SetAlpha(etat and 0 or UnitHealthPercent(u, true, B.CRITIQUE))
+  c.alerte:SetAlpha(etat and 0 or B.Part(u, B.CRITIQUE, 0))
   local g = B.db.groupePct
-  c.pct:SetAlpha((etat or g == "toujours") and 1 or g == "jamais" and 0 or UnitHealthPercent(u, true, B.ENTAME))
-  if etat then c.pct:SetText(etat) else c.pct:SetFormattedText("%.0f %%", UnitHealthPercent(u, true, CurveConstants.ScaleTo100)) end
+  c.pct:SetAlpha((etat or g == "toujours") and 1 or g == "jamais" and 0 or B.Part(u, B.ENTAME, 0))
+  if etat then c.pct:SetText(etat) else B.EcritPart(c.pct, "%.0f %%", u) end
 end
 local function energie(c)
   if not c.energie then return end
-  local m = UnitPowerMax(c.u)
+  local v, m = UnitPower(c.u), UnitPowerMax(c.u)
+  if not B.Rendu(v) or not B.Rendu(m) then v, m = 0, 1 end
   c.energie:SetMinMaxValues(0, m)
-  c.energie:SetValue(UnitPower(c.u), Enum.StatusBarInterpolation.ExponentialEaseOut)
+  c.energie:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
 end
 local function identite(c)
   local u = c.u

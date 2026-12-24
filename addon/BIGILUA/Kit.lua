@@ -141,9 +141,16 @@ function B.Bouclier(c, barre, h, masque)
   if masque then B.Decoupe(l, masque) end
   c.bouclier = b
 end
+-- Joueur adverse en champ de bataille : le jeu peut ne rien rendre à un addon. Barre pleine et textes vides plutôt que les valeurs de la cible d'avant.
+local function rendu(v) return issecretvalue(v) or v ~= nil end
+B.Rendu = rendu
+function B.Sante(u) local v, m = UnitHealth(u), UnitHealthMax(u) if rendu(v) and rendu(m) then return v, m end return 1, 1, true end
+function B.Part(u, courbe, defaut) local p = UnitHealthPercent(u, true, courbe) if rendu(p) then return p end return defaut end
+function B.EcritPart(t, forme, u) local p = UnitHealthPercent(u, true, CurveConstants.ScaleTo100) if rendu(p) then t:SetFormattedText(forme, p) else t:SetText("") end end
 function B.MajBouclier(c, u, mort)
-  local v = UnitGetTotalAbsorbs(u)
-  c.bouclier:SetMinMaxValues(0, UnitHealthMax(u))
+  local v, _, m = UnitGetTotalAbsorbs(u), B.Sante(u)
+  if not rendu(v) then v = 0 end
+  c.bouclier:SetMinMaxValues(0, m)
   c.bouclier:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
   c.bouclier:SetAlpha(mort and 0 or 1)
   -- Zéro donne un texte vide : le nombre n'apparaît qu'avec un bouclier, sans que l'addon lise la valeur.

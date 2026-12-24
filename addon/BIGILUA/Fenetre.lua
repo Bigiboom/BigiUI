@@ -614,7 +614,10 @@ function speciales.profils(p)
         r = CreateFrame("Button", nil, zone) r:SetSize(LARGE, 46) r:SetPoint("TOPLEFT", 0, -(i - 1) * 50)
         r.fond = B.Lamelle(r, .7, .82, .9, .08) B.Survol(r, 8, .1)
         r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("LEFT", 18, 0) r.s = B.Texte(r, 14, "LEFT") r.s:SetPoint("LEFT", 260, 0) r.s:SetTextColor(.7, .78, .83)
-        r.x = bouton(r, 110, 30, "Supprimer", function() if not r.sur then r.sur = true B.Arme() elseif B.Double() then return else B.SupprimeProfil(r.profil) r.sur = nil end change() end) r.x:SetPoint("RIGHT", -10, 0)
+        r.x = bouton(r, 110, 30, "Supprimer", function() if not r.sur then
+            local ici = {} r.sur = ici B.Arme()
+            C_Timer.After(4, function() if r.sur == ici then r.sur = nil change() end end)
+          elseif B.Double() then return else B.SupprimeProfil(r.profil) r.sur = nil end change() end) r.x:SetPoint("RIGHT", -10, 0)
         r:SetScript("OnClick", function() B.ChoisitProfil(r.profil) change() end)
         rangs[i] = r
       end
