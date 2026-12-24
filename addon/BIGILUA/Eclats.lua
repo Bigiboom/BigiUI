@@ -143,24 +143,32 @@ local function teinte(f, g)
   for _, t in ipairs({ f.lueur, f.a1, f.a2, f.colonne }) do t:SetVertexColor(c[1], c[2], c[3]) end
   for _, x in ipairs(f.grains) do x:SetVertexColor(c[1] * .4 + .6, c[2] * .4 + .6, c[3] * .4 + .6) end
 end
+local max, min = math.max, math.min
 local function anime(f, dt)
   f.t = f.t + dt
   f.o = B.Vers(f.o, f.but, dt, f.but > 0 and 7 or 12)
   if f.but == 0 and f.o < .02 then f.o = 0 f:Hide() return end
   f.vif = B.Vers(f.vif, f.pres and 1 or 0, dt, 6)
   local n, souffle = math.min(1, B.LUEUR), .5 + .5 * math.sin(f.t * 2.1)
-  f:SetScale((.82 + .18 * B.Sortie(f.o)) * B.db.objetsTaille * (UIParent:GetHeight() / 1080))
+  -- Un mètre à l'écran, à la distance de l'objet : l'aura garde sa taille dans le décor, et descend de la plaque vers le sol.
+  local h, zoom = UIParent:GetHeight(), GetCameraZoom and GetCameraZoom()
+  local m = B.Projection and connu(zoom) and B.Projection.focale(h) / (zoom + 4) or h / 24
+  local e = max(.4, min(2.2, m * 2.5 / 118)) * B.db.objetsTaille
+  f:SetScale((.82 + .18 * B.Sortie(f.o)) * e)
+  if f.plaque then f:SetPoint("CENTER", f.plaque, "CENTER", 0, (B.db.objetsHaut - m * .8) / e) end
+  local v = B.vueMonde
+  local plat = v and v.sur and max(.3, min(.85, math.sin(v.incl))) or .45
   f:SetAlpha(f.o * (f.refus and .45 or 1))
   f.lueur:SetAlpha((.2 + .22 * f.vif + .08 * souffle) * n)
-  f.a1:SetAlpha((.26 + .34 * f.vif) * n)
+  f.a1:SetSize(118, 118 * plat) f.a1:SetAlpha((.26 + .34 * f.vif) * n)
   local onde = (f.t * .55) % 1
   local l = 50 + 104 * B.Sortie(onde)
-  f.a2:SetSize(l, l * .42) f.a2:SetAlpha((1 - onde) * (.12 + .6 * f.vif) * n)
+  f.a2:SetSize(l, l * plat) f.a2:SetAlpha((1 - onde) * (.12 + .6 * f.vif) * n)
   f.colonne:SetAlpha((.05 + .16 * f.vif + .05 * souffle) * n)
   for _, g in ipairs(f.grains) do
-    local v = (f.t * g.v + g.d) % 1
+    local v = (f.t * g.v + g.d) % 1 -- hauteur du grain, de 0 à 1
     local a = g.a + f.t * .35
-    g:SetPoint("CENTER", f, "CENTER", math.cos(a) * 48 * (1 - .35 * v), -20 + math.sin(a) * 17 + v * 72)
+    g:SetPoint("CENTER", f, "CENTER", math.cos(a) * 48 * (1 - .35 * v), -20 + math.sin(a) * 40 * plat + v * 72)
     g:SetAlpha(math.sin(v * math.pi) * (.3 + .6 * f.vif) * n)
   end
 end
@@ -193,7 +201,7 @@ B.modules[#B.modules + 1] = { "objets", function()
         teinte(f, nature)
         if not f:IsShown() or f.plaque ~= p then f.o = 0 end
         f.plaque = p
-        f:SetParent(p) f:ClearAllPoints() f:SetPoint("CENTER", p, "CENTER", 0, B.db.objetsHaut) f:SetFrameStrata("BACKGROUND") f:Show()
+        f:SetParent(p) f:ClearAllPoints() f:SetFrameStrata("BACKGROUND") f:Show()
       end
     end
     f.but = nature and 1 or 0

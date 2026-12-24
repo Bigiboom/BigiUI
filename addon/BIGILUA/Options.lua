@@ -173,8 +173,11 @@ function B.Catalogue()
     module("suivi de quêtes", "Utiliser cette liste", "Désactivé : la liste du jeu revient."), presence("suivi"), opacite("suivi"), curseur("suiviCombat", "Opacité pendant le combat", "La souris sur la liste la ramène entière.", 0, 1, .05, "%", true), taille("tailleSuivi", "Taille"),
     curseur("suiviLarge", "Largeur", nil, 220, 440, 10, "px"), curseur("suiviMax", "Quêtes affichées", "Les autres défilent à la molette.", 1, 15, 1, nil, true),
     choix("suiviTri", "Ordre", nil, { { "ordre", "Celui du jeu" }, { "proche", "La plus proche" } }, true), case("suiviMasque", "Objectifs remplis masqués", nil, true), case("suiviDistance", "Distance", nil, true), case("suiviNiveau", "Niveau", nil, true) })
+  page("Monde", "trainee", "Traînée de quête", "navigation", "Une brume au sol, vers la prochaine étape.", {
+    case("trainee", "Traînée au sol", "Elle suit le guide de BigiTools, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
+    curseur("traineeForce", "Intensité", nil, .3, 1.8, .05, "%", true) })
   page("Monde", "objets", "Objets du décor", "sparkles", "Une aura au sol autour de ce qui se ramasse.", {
-    module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main. Active la touche d'interaction du jeu, rendue à la déconnexion."),
+    module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main."),
     titre("Ce qui s'allume"),
     case("objetsQuete", "Objets de quête", nil, true), case("objetsRecolte", "Plantes et filons", "Seulement avec le métier correspondant.", true), case("objetsCoffres", "Coffres", nil, true),
     titre("Apparence"),
@@ -191,7 +194,7 @@ function B.Catalogue()
     module("rangs", "Nouveaux rangs sur les barres", "Un rang appris remplace le précédent. Un rang plus bas gardé exprès ne bouge pas."),
     module("durée des vols", "Durée des vols", "Apprise au premier trajet, affichée aux suivants."),
     module("munitions", "Munitions basses", "Chasseur : une ligne à 200, puis à 50."),
-    module("appels", "Appels dans la barre des tâches", "Invocation, résurrection, groupe ou champ de bataille : l'icône du jeu clignote quand sa fenêtre n'est pas devant.") })
+    module("appels", "Appels dans la barre des tâches", "Invocation, résurrection, groupe : l'icône de Windows clignote si le jeu est caché.") })
   page("Monde", "camera", "Caméra", "camera", "Le recul de la vue.", { case("camera", "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", true, function() B.Camera() end) })
 
   page("Échanges", "discussion", "Discussion", "bulle", "La fenêtre de discussion et les bulles.", {

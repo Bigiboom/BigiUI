@@ -142,7 +142,7 @@ function GetNumFlyouts() return 3 end function GetFlyoutID(i) return ({ 251, 270
 function GetFlyoutInfo(id) local v = VOLETS[id] if v then return v[1], "", #v[2], v[3] ~= false end end
 function GetFlyoutSlotInfo(id, i) local s = VOLETS[id][2][i] return s[1], s[1], s[2], s[3], 0 end
 function M:GetMousePosition() local x, y = (SOURIS[1] - self.gauche) / self.w, (SOURIS[2] - self.bas) / self.h if x >= 0 and x <= 1 and y >= 0 and y <= 1 then return x, y end end
-UIParent = nouveau("Frame", "UIParent")
+WorldFrame = nouveau("Frame", "WorldFrame") function UnitRace() return "Orc", "Orc" end function UnitPosition() end UIParent = nouveau("Frame", "UIParent")
 for _, n in ipairs({ "MainActionBar", "StatusTrackingBarManager", "MultiBarBottomLeft", "MultiBarBottomRight", "PlayerFrame", "TargetFrame", "StanceBar", "PlayerCastingBarFrame", "BagsBar",
   "MicroMenuContainer", "MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot", "KeyRingButton", "MinimapCluster", "MinimapBackdrop", "MinimapCompassTexture", "GameTooltip" }) do nouveau("Frame", n, UIParent) end
 MinimapCluster.BorderTop = nouveau("Frame")

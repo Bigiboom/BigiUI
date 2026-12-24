@@ -71,6 +71,7 @@ end
 -- Survol -----------------------------------------------------------------------
 -- o : { genre, id, icone, prend } ; « prend » met l'action sur la souris.
 local function consigne()
+  if B.roueSurvol and B.roueSurvol.bulle then B.roueSurvol.bulle() end
   local o = B.roueSurvol
   if not o then return end
   local ou = B.RoueOu(o.genre, o.id)
@@ -95,11 +96,13 @@ local function bascule()
   if ou == "roue" then
     PickupAction(s) ClearCursor() B.RoueRemplit()
     B.RoueDit("Retiré de la roue", o.icone, ROUGE)
+    consigne()
     return
   end
   o.prend()
   local ok, raison = B.RoueDepose()
   if not ok then ClearCursor() end
+  if ok then consigne() end
   B.RoueDit(ok and "Dans la roue" or raison or "Ne se place pas dans la roue", o.icone, not ok and ROUGE or nil)
 end
 

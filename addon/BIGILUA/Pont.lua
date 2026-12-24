@@ -26,6 +26,11 @@ function BigiUI.Trace(cle, t)
   if V and V.Traces and V.cadre:IsVisible() then V.Traces() end
   return true
 end
+-- La traînée au sol suit le même itinéraire : elle le demande aussi carte fermée.
+function BigiUI.VeutTrace() return B.db ~= nil and B.db.trainee == true end
+-- La quête visée par le joueur, même quand la traînée occupe le repère du jeu.
+function BigiUI.QueteVisee() return B.QueteVisee and B.QueteVisee() or nil end
+function B.TraceBigiTools() return traces.bigitools end
 function BigiUI.MenuBigiTools(liste) menu = type(liste) == "table" and liste or nil return true end
 
 -- Le menu BigiTools. Chaque ligne : text, func, et coche() si elle s'allume et s'éteint.

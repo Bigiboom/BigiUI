@@ -32,6 +32,7 @@ CarteDonnees.lua
 Carte.lua
 Pont.lua
 Fleche.lua
+Trainee.lua
 Quetes.lua
 Suivi.lua
 Habillage.lua

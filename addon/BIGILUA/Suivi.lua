@@ -66,7 +66,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
         -- Donjon, raid, groupe, JcJ : le nom vient du jeu.
         local g = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(id)
         q[#q + 1] = { genre_ = g and B.Connu(g.tagName) and g.tagName ~= "" and g.tagName or nil, cle = "q" .. id, id = id, index = n, rang = i, titre = info.title, niveau = info.difficultyLevel or info.level, finie = finie, auto = info.isAutoComplete and finie,
-          suivie = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID() == id,
+          suivie = B.QueteVisee() == id,
           loin = ici and B.Connu(d2) and math.sqrt(d2) or nil, objet = objet and (not finie or garde) and { _, objet, charges } or nil, lignes = lignesQuete(id, n, finie, info) }
       end
     end
@@ -114,7 +114,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     if not q.index then if q.module and q.module.OnBlockHeaderClick then q.module:OnBlockHeaderClick(q.bloc, "RightButton") end return end
     MenuUtil.CreateContextMenu(b, function(_, m)
       m:CreateTitle(q.titre)
-      m:CreateButton(q.suivie and "Ne plus viser cette quête" or "Viser cette quête", function() C_SuperTrack.SetSuperTrackedQuestID(q.suivie and 0 or q.id) end)
+      m:CreateButton(q.suivie and "Ne plus viser cette quête" or "Viser cette quête", function() B.ViseQuete(q.suivie and 0 or q.id) end)
       m:CreateButton("Voir sur la carte", function() B.QueteCarte(q.id) end)
       m:CreateButton("Lire dans le journal", function() if B.JournalQuete then B.JournalQuete(q.id) end end)
       if C_QuestLog.IsPushableQuest(q.id) and IsInGroup() then m:CreateButton("Partager avec le groupe", function() C_QuestLog.SetSelectedQuest(q.id) QuestLogPushQuest() end) end

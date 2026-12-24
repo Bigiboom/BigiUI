@@ -18,6 +18,24 @@ C_Spell.GetSpellDescription = function(id) return DESCRIPTIONS and DESCRIPTIONS[
 local nom = C_Spell.GetSpellName C_Spell.GetSpellName = function(id) return NOMS_SORTS and NOMS_SORTS[id] or nom(id) end
 C_Spell.GetSpellSubtext = function(id) return RANGS and RANGS[id] end
 C_Spell.PickupSpell = function(id) CURSEUR = { "spell", id } end
+-- Un monde plat de mille mètres, une caméra et le repère du jeu à l'écran.
+WorldFrame = WorldFrame or CreateFrame("Frame", "WorldFrame")
+MOI_, VUE_ = { 500, 500 }, { lacet = .4, incl = .5, zoom = 15 }
+function UnitPosition() return MOI_[1], MOI_[2], 0, 1 end function GetPlayerFacing() return MOI_.face or .4 end function GetCameraZoom() return VUE_.zoom end
+function IsIndoors() return false end function IsSwimming() return false end function IsInInstance() return false end function UnitRace() return "Orc", "Orc" end
+function CreateVector2D(x, y) return { x = x, y = y, GetXY = function(s) return s.x, s.y end } end
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, position = { x = x, y = y } } end }
+C_Map.GetBestMapForUnit = function() return 10 end C_Map.CanSetUserWaypointOnMap = function() return true end
+C_Map.GetWorldPosFromMapPos = function(_, v) return 1, CreateVector2D(1000 - v.y * 1000, 1000 - v.x * 1000) end
+C_Map.GetMapPosFromWorldPos = function(_, v, m) return m, CreateVector2D((1000 - v.y) / 1000, (1000 - v.x) / 1000) end
+C_Map.HasUserWaypoint = function() return REPERE ~= nil end C_Map.GetUserWaypoint = function() return REPERE end
+C_Map.SetUserWaypoint = function(p) REPERE = p EV("USER_WAYPOINT_UPDATED") end C_Map.ClearUserWaypoint = function() REPERE, SUIVI = nil, SUIVI ~= true and SUIVI or nil EV("USER_WAYPOINT_UPDATED") end
+C_SuperTrack.SetSuperTrackedUserWaypoint = function(v) SUIVI = v or nil EV("SUPER_TRACKING_CHANGED") end C_SuperTrack.IsSuperTrackingUserWaypoint = function() return SUIVI == true end
+C_SuperTrack.SetSuperTrackedQuestID = function(q) SUIVI = q ~= 0 and q or nil EV("SUPER_TRACKING_CHANGED") end C_SuperTrack.GetSuperTrackedQuestID = function() return SUIVI ~= true and SUIVI or 0 end
+C_Navigation = { GetFrame = function() return NAVIG end, WasClampedToScreen = function() return BORNE or false end, GetDistance = function() return 50 end }
+NAVIG = { GetEffectiveScale = function() return UIParent:GetEffectiveScale() end, GetCenter = function()
+  local P = NS.Projection local x, y = 1000 - REPERE.position.y * 1000, 1000 - REPERE.position.x * 1000
+  P.prepare(VUE_.lacet, VUE_.incl, VUE_.zoom, UIParent:GetWidth(), UIParent:GetHeight(), 1.85) return P.projette(x - MOI_[1], y - MOI_[2], 0) end }
 """)
 '''
 amorce = (pathlib.Path(__file__).resolve().parent / "test_addon.py").read_text(encoding="utf-8").split("# --- fin de l'amorce")[0]
@@ -76,6 +94,22 @@ ok("rangs : appris en combat, posé à la fin", """RANGS[504] = 'Rang 4' NOMS_SO
 ok("vols : durée apprise au premier trajet, compte à rebours au suivant", """local t, n, k = TaxiNodeGetType, TaxiNodeName, NumTaxiNodes NumTaxiNodes = function() return 2 end TaxiNodeGetType = function(i) return i == 1 and 'CURRENT' or 'REACHABLE' end TaxiNodeName = function(i) return i == 1 and 'Fossoyeuse, Tirisfal' or 'Tarides, Plaines' end
   TakeTaxiNode(2) VOL = 'vol' AVANCE(1) local x = NS.trajet.shown AVANCE(60) VOL = nil AVANCE(1) local d = BIGILUA_DB.vols['Fossoyeuse, Tirisfal|Tarides, Plaines'] local y = NS.trajet.shown TakeTaxiNode(2) VOL = 'vol' AVANCE(21) local s = NS.trajet.temps.texte
   VOL = nil AVANCE(1) TaxiNodeGetType, TaxiNodeName, NumTaxiNodes = t, n, k return x and not y and d and d > 55 and d < 65 and s:find('^0:[34]') ~= nil or tostring(x) .. tostring(y) .. ' ' .. tostring(d) .. ' ' .. tostring(s)""")
+# --- Traînée
+rt.execute("""BUT = { 700, 640 } C_QuestLog.GetNumQuestWatches = function() return 1 end C_QuestLog.GetQuestIDForQuestWatchIndex = function() return 77 end C_QuestLog.GetLogIndexForQuestID = function(q) return (q == 77 or q == 78) and 1 or nil end
+C_QuestLog.GetDistanceSqToQuest = function() return 60000, true end C_QuestLog.GetQuestTagInfo = function() end C_QuestLog.IsComplete = function() return false end
+C_QuestLog.GetQuestsOnMap = function() return { { questID = 77, x = (1000 - BUT[2]) / 1000, y = (1000 - BUT[1]) / 1000 }, { questID = 78, x = .8, y = .5 } } end
+BigiUI.Trace("bigitools") SUIVI, REPERE = nil, nil OUBLIEE = function() local n = 0 for _, t in ipairs({ NS.trainee:GetRegions() }) do if t.shown and (t.texture or ""):find("fumee") then n = n + 1 end end return n end""")
+ok("traînée : son repère se pose cinquante mètres devant, la vue est retrouvée", "AVANCE(3) local b, v, n = NS.traineeEtat() if not REPERE then return 'pas de repère' end local x, y = 1000 - REPERE.position.y * 1000, 1000 - REPERE.position.x * 1000 local d = math.sqrt((x - 500) ^ 2 + (y - 500) ^ 2) return math.abs(d - 50) < 1 and v.sur and math.abs(v.incl - .5) < .01 and math.abs(v.ecart) < .01 and n > 8 or d .. ' ' .. tostring(v.sur) .. ' ' .. tostring(v.incl) .. ' ' .. v.ecart .. ' ' .. n")
+if len(sys.argv) > 3: image("trainee")
+ok("traînée : la vue tournée au clic gauche est mesurée aussi", "VUE_.lacet, VUE_.incl = .75, .8 AVANCE(.5) local _, v, n = NS.traineeEtat() VUE_.lacet, VUE_.incl = .4, .5 return math.abs(v.ecart - .35) < .01 and math.abs(v.incl - .8) < .01 and n > 8 or v.ecart .. ' ' .. v.incl .. ' ' .. n")
+ok("traînée : repère hors de l'écran et caméra en mouvement, rien n'est dessiné", "AVANCE(.5) BORNE = true local m = IsMouselooking IsMouselooking = function() return true end AVANCE(1.5) local _, v, n = NS.traineeEtat() IsMouselooking = m BORNE = false AVANCE(1.5) local _, w, k = NS.traineeEtat() return not v.sur or n == 0 and w.sur and k > 8 or n .. ' ' .. k")
+ok("traînée : la carte n'affiche pas son repère", "return NS.RepereAuto() == true")
+ok("traînée : viser une quête garde le repère et change la route", "NS.ViseQuete(78) AVANCE(1.5) local b = NS.traineeEtat() local a = NS.QueteVisee() == 78 and SUIVI == true and math.abs(b.y - 200) < 1 NS.ViseQuete(0) AVANCE(1) return a and NS.QueteVisee() == nil and SUIVI == true or tostring(SUIVI)")
+ok("traînée : le repère du joueur n'est jamais remplacé, il devient la destination", "C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(10, .45, .42)) SUIVI = true AVANCE(2) local b, v, n = NS.traineeEtat() local a = REPERE.position.x == .45 and math.abs(b.y - 550) < 1 and math.abs(b.x - 580) < 1 and n > 8 and not NS.RepereAuto() C_Map.ClearUserWaypoint() AVANCE(1.5) return a and NS.RepereAuto() or tostring(a) .. ' ' .. n")
+ok("traînée : l'itinéraire de BigiTools passe avant tout", "BigiUI.Trace('bigitools', { c = 1, pts = { { 500, 500 }, { 540, 500 }, { 540, 600 } } }) AVANCE(2) local b, v, n = NS.traineeEtat() BigiUI.Trace('bigitools') return b.x == 540 and b.y == 600 and n > 8 or b.x .. ' ' .. b.y .. ' ' .. n")
+ok("traînée : en combat elle s'efface", "COMBAT = true AVANCE(2) local _, _, n = NS.traineeEtat() COMBAT = false AVANCE(2) return n == 0 or n")
+ok("traînée : coupée, elle rend le repère et la quête visée", "NS.ViseQuete(78) AVANCE(1) NS.db.trainee = false AVANCE(1) local a = REPERE == nil and SUIVI == 78 and BIGILUA_DB.repereAuto == nil NS.db.trainee = true AVANCE(2) return a and NS.RepereAuto() or tostring(SUIVI)")
+ok("traînée : à la déconnexion tout est rendu", "EV('PLAYER_LOGOUT') return REPERE == nil and SUIVI == 78 and BIGILUA_DB.repereAuto == nil or tostring(SUIVI)")
 ok("déconnexion : les réglages du jeu sont rendus, sauf ceux changés entre-temps", "CVARS.SoftTargetInteractRange = '20' EV('PLAYER_LOGOUT') return CVARS.SoftTargetInteract == '1' and CVARS.nameplateGameObjectMaxDistance == '30' and CVARS.SoftTargetInteractRange == '20' and BIGILUA_DB.interaction == nil or tostring(CVARS.SoftTargetInteract)")
 if len(sys.argv) > 3:
     rt.execute("for _, b in ipairs(CADRES) do if type(b.t) == 'table' and b.t.texte == 'Garder cette disposition' then b.scripts.OnClick(b, 'LeftButton') end end AVANCE(2) NS.fenetres.grimoire.temoin:Show() AVANCE(1.5) L.scripts.OnEnter(L) BIGILUAPrise.scripts.OnEnter(BIGILUAPrise) TOUCHE() AVANCE(.35)"); image("roue-ajout")

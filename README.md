@@ -16,7 +16,10 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Compteur | Dégâts, DPS, soins, HPS, menace, absorptions, dégâts subis et évitables, interruptions, dissipations, morts ; détail par sort et par cible, combats précédents, envoi au groupe |
 | Carte | Zoom continu du monde à la vue du ciel, zones inexplorées, grottes, donjons, transports, quêtes, recherche ; petit format déplaçable pendant le jeu ou plein écran |
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
-| Groupe et raid | Vie, ressource, portée, effets et appel de raid |
+| Groupe et raid | Vie en couleur de classe, ressource, portée, effets et appel de raid |
+| Traînée de quête | Brume au sol qui mène à la prochaine étape : guide de BigiTools, repère posé sur la carte ou quête suivie |
+| Objets du décor | Aura au sol autour des objets de quête, des coffres, et des plantes ou filons selon le métier |
+| Dégâts à venir | Part de vie que les effets déjà posés vont encore enlever, sur la cible et les barres de nom ; crâne quand ils suffisent à tuer |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
 | Grimoire | Sorts classés par école, rang le plus haut ou tous les rangs, menus de sorts, recherche, glisser vers les barres |
 | Talents | Un arbre en grand ou les trois à la fois, talents à prendre signalés, condition du prochain palier, validation ou annulation avant application |
@@ -35,6 +38,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Vols | Liste des destinations à côté de la carte du maître de vol, avec prix, escales et recherche |
 | Absence | Bandeau avec le personnage, l'heure et la durée quand le jeu signale une absence |
 | Classes | Points de combo du voleur et du druide, mana du druide en forme animale, barre de totems du chaman, expérience du familier du chasseur |
+| Petites aides | Nouveaux rangs de sorts placés sur les barres, durée des vols, récompense de quête la plus chère à la revente, munitions basses, clignotement dans la barre des tâches |
 | Rappels | Totems, enchantements d'arme temporaires, humeur du familier, sortie de vol ou de véhicule |
 
 ## Thèmes et réglages
@@ -45,7 +49,7 @@ Cinq thèmes : Givre, Encre, Braise, Brume et Légende. La couleur, la forme, la
 
 ![Les cinq thèmes en combat](docs/themes.jpg)
 
-Plus de 210 réglages sont répartis en 26 pages, avec recherche, aperçu, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
+Plus de 220 réglages sont répartis en 29 pages, avec recherche, aperçu, annulation et retour aux valeurs d'origine. Chaque module se désactive et laisse alors la place à l'interface du jeu. Les profils se copient d'un personnage à l'autre et se partagent sous forme de texte.
 
 ## Manette
 
@@ -73,7 +77,7 @@ Les réglages sont accessibles depuis le menu en bas à droite de l'écran. L'op
 
 ## Compatibilité
 
-- La minicarte n'est pas modifiée.
+- La minicarte n'est pas modifiée. La traînée de quête utilise le repère de carte du jeu : il apparaît sur la minicarte, à sa place sur le chemin. Un repère posé par le joueur est toujours respecté.
 - BigiTools : son itinéraire peut s'afficher sur la carte, et le bouton de la minicarte donne accès à ses fonctions. Le raccord est décrit dans [docs/CONTRAT-BIGITOOLS.md](docs/CONTRAT-BIGITOOLS.md).
 - DBM fonctionne en parallèle. Pendant un boss, la liste d'objectifs s'efface pour laisser la place à ses barres.
 - La carte n'a besoin d'aucun autre addon. OpenMap peut rester installé, la touche de la carte ouvre celle de BIGILUA.
@@ -112,6 +116,7 @@ python tests/test_manette.py                 # tests du mode manette
 python tests/test_bigitools.py               # tests du raccord avec BigiTools
 python tests/test_abime.py                   # reprise de réglages anciens ou abîmés
 python tests/test_situations.py              # raid en combat, sorts glissés, postures, double clic, écran étroit
+python tests/test_confort.py <pylua> <doc API> # traînée, aura des objets, dégâts à venir, ajout à la roue, petites aides
 python tests/test_protege.py                 # pages ouvertes et fermées en combat, aucun cadre rendu intouchable par ancrage
 ```
 
@@ -119,6 +124,6 @@ Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. L
 
 ## Licence
 
-GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC), données de carte issues d'OpenMap (MIT, voir `addon/BIGILUA/LICENCES.txt`), décors peints générés en local avec le modèle d'images Z-Image Turbo (Apache 2.0).
+GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC), données de carte issues d'OpenMap (MIT, voir `addon/BIGILUA/LICENCES.txt`), idées reprises, sans code ni image, de Lueur, DoesItDie et Polestar Ground Trail, décors peints générés en local avec le modèle d'images Z-Image Turbo (Apache 2.0).
 
 BigiUI n'est ni affilié à Blizzard Entertainment ni approuvé par lui. World of Warcraft est une marque de Blizzard Entertainment.

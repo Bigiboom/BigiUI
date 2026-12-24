@@ -323,7 +323,7 @@ B.ModuleFenetre("carte", function()
   local function objectifs(q) local l = {} for _, o in ipairs(C_QuestLog.GetQuestObjectives(q.id) or {}) do l[#l + 1] = (o.finished and "|cff8edc9a" or "") .. (o.text or "") .. (o.finished and "|r" or "") end if q.prete and #l == 0 then l[1] = "À rendre" end return l end
   local function choisit(q, va)
     choisie = q.id
-    sur(C_SuperTrack.SetSuperTrackedQuestID, q.id)
+    B.ViseQuete(q.id)
     if va and q.p and V.plan then V.Plan() end
     if va and q.p then V.Va(q.p[1], q.p[2], max(V.e, 14)) end
     rebatit()
@@ -397,7 +397,7 @@ B.ModuleFenetre("carte", function()
       end
     end
     if filtre("Grottes") then for _, g in ipairs(grottes) do if g.nom then pose({ x = (g.r[1] + g.r[3]) / 2, y = (g.r[2] + g.r[4]) / 2, nom = g.nom, icone = "grotte", c = { .84, .76, .62 }, mini = 9, maxi = 90 / (g.r[3] - g.r[1]), lignes = { "Grotte" }, clic = function() V.Va((g.r[1] + g.r[3]) / 2, (g.r[2] + g.r[4]) / 2, min(EMAX, 700 / (g.r[3] - g.r[1]))) end }) end end end
-    local w = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint()
+    local w = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and not B.RepereAuto() and C_Map.GetUserWaypoint()
     if w then
       local a, b = w.position:GetXY() local x, y = placeCarte(w.uiMapID, a, b)
       if x then pose({ x = x, y = y, nom = "Repère", icone = "epingle", c = { .4, .9, 1 }, plein = true, vif = true, rang = 4, aide = "Clic : l'enlever", clic = function() C_Map.ClearUserWaypoint() end, droit = function() C_Map.ClearUserWaypoint() end }) end

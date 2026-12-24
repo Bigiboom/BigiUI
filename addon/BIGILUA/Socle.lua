@@ -227,9 +227,9 @@ B.DEFAUTS = {
   groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "toujours", groupeClasse = true, groupePortraits = false, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
   raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = false, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
-  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true, plaqueDegats = true, plaqueQuete = true,
+  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true, plaqueDegats = true, trainee = true, traineeQuete = true, traineeForce = 1, plaqueQuete = true,
   -- Objets du décor
-  objetsQuete = true, objetsRecolte = true, objetsCoffres = true, objetsTaille = 1, objetsHaut = -12,
+  objetsQuete = true, objetsRecolte = true, objetsCoffres = true, objetsTaille = 1, objetsHaut = 0,
   -- Compteur, discussion, suivi, annonces
   degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .6, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = .9, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, usureSeuil = 25, veilleCamera = true, repareAuto = false, venteAuto = false, decors = "theme", decorForce = 1, experience = true,

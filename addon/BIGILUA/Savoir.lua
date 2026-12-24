@@ -181,7 +181,7 @@ B.ModuleFenetre("grimoire", function()
       local d = r.donnee
       if not d then return end
       if InCombatLockdown() or d.futur or d.passif or d.menu then r.Vif(1) bulle(r) return end
-      B.Prise(r, { type1 = "spell", spell = d.id, juste = function() return r.donnee and r.donnee.id == d.id end, entre = function() r.Vif(1) bulle(r) B.RoueSurvol({ genre = "spell", id = d.id, icone = d.icone, prend = prend }) end, sort = function() r.Vif(0) B.RoueSurvol(nil) GameTooltip:Hide() end, glisse = prend, roule = f.sorts.Roule })
+      B.Prise(r, { type1 = "spell", spell = d.id, juste = function() return r.donnee and r.donnee.id == d.id end, entre = function() r.Vif(1) bulle(r) B.RoueSurvol({ genre = "spell", id = d.id, icone = d.icone, prend = prend, bulle = function() bulle(r) end }) end, sort = function() r.Vif(0) B.RoueSurvol(nil) GameTooltip:Hide() end, glisse = prend, roule = f.sorts.Roule })
     end)
     r:SetScript("OnLeave", function() local d = r.donnee if InCombatLockdown() or d and (d.futur or d.passif or d.menu) then r.Vif(0) GameTooltip:Hide() end end)
   end
