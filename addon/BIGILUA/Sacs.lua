@@ -36,8 +36,11 @@ local function case(sac, i)
   b.libre = B.Texte(b.vue, 14, "CENTER", "SemiBold") b.libre:SetPoint("CENTER") b.libre:SetTextColor(.82, .88, .91)
   -- La tuile se soulève sous la souris.
   local function leve(_, v) if b.enListe then local e = .58 * (1 + .08 * v) b.vue:SetScale(e) b.vue:SetPoint("CENTER", b, "LEFT", 21 / e, 0) else b.vue:SetScale(1 + .13 * v) b.vue:SetPoint("CENTER", 0, 5 * v) end b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(.13, math.min(1, v))) b.vue.Eveil(v) end
-  b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle]) end)
-  b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) B.Jumeaux() end)
+  b:HookScript("OnEnter", function() b:SetFrameLevel(60) B.Ressort(b.vue, "m_z", 1, leve, 420, 20) B.Jumeaux(connus and connus[cle])
+    local id = connus and connus[cle]
+    if id and C_Item.GetItemSpell(id) then B.RoueSurvol({ genre = "item", id = id, icone = C_Item.GetItemIconByID(id), prend = function() C_Item.PickupItem(id) end }) end
+  end)
+  b:HookScript("OnLeave", function() b:SetFrameLevel(20) B.Ressort(b.vue, "m_z", 0, leve, 300, 26) B.Jumeaux() B.RoueSurvol(nil) end)
   b.Leve = leve
   function b.Entre(_, v) b.oe = v b:SetAlpha(v * (b.op or 1)) if b.bx then b:SetPoint("TOPLEFT", f.corps, "TOPLEFT", b.bx + 60 * (1 - v), b.by) end end
   cases[cle] = b

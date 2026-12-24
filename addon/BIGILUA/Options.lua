@@ -70,7 +70,7 @@ function B.Catalogue()
     taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc"), taille("manetteTaille", "Croix de la manette") })
   page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu, hors classes et raretés.", {
     titre("Vie et ressources"),
-    couleur("vie", "Vie du joueur", "Sans choix : la couleur de la classe.", B.VIE), couleur("mana", "Mana", nil, { .15, .34, .64 }), couleur("manque", "Vie manquante du groupe", "Fond des cadres de groupe et de raid.", { .34, .08, .09 }),
+    couleur("vie", "Vie du joueur", "Sans choix : la couleur de la classe.", B.VIE), couleur("mana", "Mana", nil, { .15, .34, .64 }), couleur("manque", "Vie manquante du groupe", "Fond des cadres de groupe et de raid.", B.MANQUE),
     titre("Cibles"),
     couleur("hostile", "Ennemi", "Cadre de cible et barre de nom.", { .86, .27, .24 }), couleur("neutre", "Neutre", nil, { .9, .75, .25 }), couleur("ami", "Allié", nil, { .3, .72, .4 }), couleur("menace", "Ennemi qui vise le joueur", "En groupe, sur la barre de nom.", { 1, .58, .15 }),
     titre("Incantations"),
@@ -114,7 +114,7 @@ function B.Catalogue()
     titre("Raid"),
     curseur("raidLarge", "Largeur d'une case", nil, 60, 180, 2, "px"), curseur("raidHaut", "Hauteur d'une case", nil, 24, 60, 1, "px"), curseur("raidEcart", "Écart", nil, 0, 20, 1, "px"), choix("raidSens", "Groupes de raid", nil, { { "colonnes", "En colonnes" }, { "lignes", "En lignes" } }), case("raidPortraits", "Portraits"), curseur("raidDebuffs", "Effets négatifs par case", nil, 0, 4, 1, ""), choix("raidFiltre", "Effets négatifs montrés", "Importants : ceux que le jeu réserve aux cadres de raid, dont les effets à dissiper.", { { "dissipables", "Importants" }, { "tous", "Tous" } }),
     titre("Informations"),
-    choix("groupePct", "Pourcentage de vie", nil, { { "entame", "Si blessé" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }, true), case("groupeClasse", "Vie en couleur de classe", "Sinon la vie est grise et la couleur de classe reste sur le bord.", true), curseur("groupeLoin", "Opacité hors de portée", nil, .1, 1, .05, "%", true),
+    choix("groupePct", "Pourcentage de vie", nil, { { "entame", "Si blessé" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }, true), case("groupeClasse", "Vie en couleur de classe", "Sinon la vie est grise pour tous.", true), curseur("groupeLoin", "Opacité hors de portée", nil, .1, 1, .05, "%", true),
     titre("Effets sur le groupe"),
     case("groupeDissipe", "Effets dissipables en avant", "Ceux que le joueur peut retirer passent devant, en plus grand."), curseur("groupeDebuffs", "Effets négatifs affichés", nil, 0, 8, 1, ""), curseur("groupeTailleDebuffs", "Taille des effets négatifs", nil, 14, 40, 1, "px"), curseur("groupeBuffs", "Améliorations du joueur affichées", "Seulement celles lancées par le joueur.", 0, 8, 1, ""), curseur("groupeTailleBuffs", "Taille des améliorations", nil, 12, 36, 1, "px") })
   page("Combat", "plaques", "Barres de nom", "viseur", "Les barres au-dessus des ennemis.", {

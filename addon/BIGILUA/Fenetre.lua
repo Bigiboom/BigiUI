@@ -428,20 +428,8 @@ local function poseEn(slot)
 end
 local function versRoue()
   if InCombatLockdown() then voile.combat() return end
-  if not GetCursorInfo() then return end
-  local libre
-  -- La barre principale change avec les postures : elle ne sert pas de réserve.
-  for b = 2, #B.BARRES do for i = 1, 12 do
-    local s = B.BARRES[b][2] + i - 1
-    if not libre and not AB.HasAction(s) and estSansTouche(B.BARRES[b], i) then libre = s end
-  end end
-  if not libre then UIErrorsFrame:AddMessage("BigiUI : aucune case libre. Retirez une action de la roue ou d'une barre.", 1, .5, .4) return end
-  PlaceAction(libre) depuis = nil
-  if B.RoueRemplit then B.RoueRemplit() end
-  if B.roueDoubles and B.roueDoubles[libre] then
-    PickupAction(libre) ClearCursor()
-    UIErrorsFrame:AddMessage("BigiUI : cette action a déjà une touche ou se trouve déjà dans la roue.", 1, .8, .4)
-  end
+  local ok, raison = B.RoueDepose()
+  if ok then depuis = nil elseif raison then UIErrorsFrame:AddMessage("BigiUI : " .. raison, 1, .8, .4) end
   B.FenetreMaj()
 end
 local function nomAction(slot)
@@ -457,13 +445,15 @@ local function editeurRoue(p, suite)
   local titre_ = texte(z, 21, 54, -16, "")
   local aide = texte(z, 15, 18, -50, "", true) aide:SetWidth(LARGE - 36) aide:SetSpacing(4)
   local change_ = bouton(z, 190, 32, "Changer la touche", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k B.RoueTouche() end) end) change_:SetPoint("TOPRIGHT", -14, -12)
-  local depot = CreateFrame("Button", nil, z) depot:SetSize(LARGE - 36, 44)
+  local depot = CreateFrame("Button", nil, z) depot:SetSize(LARGE - 408, 44)
   B.Carte(depot, 8, 1, 1, 1, .06)
   local clair_ = depot:CreateTexture(nil, "ARTWORK") clair_:SetAllPoints() B.Arrondi(clair_, 8):SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .3) clair_:Hide()
   local plus = B.Texte(depot, 15, "CENTER") plus:SetPoint("CENTER")
   depot:SetScript("OnReceiveDrag", versRoue) depot:SetScript("OnClick", versRoue)
-  depot:SetScript("OnUpdate", function() local la = GetCursorInfo() and true or false if la ~= clair_.la_ then clair_.la_ = la clair_:SetShown(la) plus:SetText(la and "Déposer ici : l'action entre dans la roue" or "Pour ajouter : glisser ici un sort, un objet ou une macro") end end)
+  depot:SetScript("OnUpdate", function() local la = GetCursorInfo() and true or false if la ~= clair_.la_ then clair_.la_ = la clair_:SetShown(la) plus:SetText(la and "Déposer ici : l'action entre dans la roue" or "Ou glisser ici un sort, un objet ou une macro") end end)
   B.roueDepot = depot
+  local livre = bouton(depot, 178, 44, "Ouvrir le grimoire", function() f:Hide() B.Bascule("grimoire") end) livre:SetPoint("LEFT", depot, "RIGHT", 8, 0)
+  local sac = bouton(depot, 178, 44, "Ouvrir les sacs", function() f:Hide() OpenAllBags() end) sac:SetPoint("LEFT", livre, "RIGHT", 8, 0)
   local function icone(n)
     local c = icones_[n]
     if c then return c end
@@ -494,7 +484,7 @@ local function editeurRoue(p, suite)
     titre_:SetText("Dans la roue, touche " .. touche)
     aide:SetText(not contenu and "La roue est désactivée. Elle s'active dans la page « Roue »."
       or B.manette and "À la manette, la roue reçoit les écrans et ce que la croix ne montre pas."
-      or "Maintenir " .. touche .. " ouvre la roue sous la souris. Toute action posée sur une barre sans touche s'y trouve. Avec une touche, elle va sur la barre de sorts.")
+      or "Maintenir " .. touche .. " ouvre la roue sous la souris. Pour la remplir : survoler un sort du grimoire ou un objet des sacs, puis appuyer sur " .. touche .. ". Le même geste le retire.")
     local y, n = 100, 0
     for k, g in ipairs(contenu or {}) do
       local t = noms_[k] or B.Texte(z, 15, "LEFT") noms_[k] = t

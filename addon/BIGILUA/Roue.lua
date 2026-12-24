@@ -259,7 +259,8 @@ function B.RoueTouche()
   if not roue or InCombatLockdown() then return end
   roue:Hide()
   ClearOverrideBindings(tete)
-  SetOverrideBindingClick(tete, true, B.db.roue, "BIGILUARoue", "LeftButton")
+  -- Un sort ou un objet est survolé : la touche l'ajoute à la roue au lieu de l'ouvrir.
+  SetOverrideBindingClick(tete, true, B.db.roue, B.roueSurvol and "BIGILUARoueAjout" or "BIGILUARoue", "LeftButton")
   local pad = B.manette and B.Manette.ToucheRoue()
   B.roueBouton = pad
   if pad then SetOverrideBindingClick(tete, true, pad, "BIGILUARoue", "LeftButton") end

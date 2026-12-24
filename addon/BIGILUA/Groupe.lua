@@ -3,7 +3,8 @@ local _, B = ...
 local connu = B.Connu
 local tous = {}
 
-local MANQUE, GRIS = { .34, .08, .09 }, { .2, .27, .33 }
+-- Vie manquante : presque noire, pour que la vie restante se lise d'un coup d'œil.
+local MANQUE, GRIS = { .13, .035, .045 }, { .4, .52, .6 }
 B.MANQUE = MANQUE
 local function vie(c)
   local u = c.u
@@ -37,10 +38,10 @@ end
 local function identite(c)
   local u = c.u
   local r, g, b = B.Couleur(u)
-  -- Vie en gris, vie manquante en rouge sombre. Couleur de classe sur le liseré et le nom.
-  c.classe:SetVertexColor(r, g, b, 1)
-  if B.db.groupeClasse then c.vie:SetStatusBarColor(r * .62, g * .62, b * .62) else c.vie:SetStatusBarColor(B.Ton(GRIS[1], GRIS[2], GRIS[3])) end
-  c.nom:SetTextColor(.72 + r * .28, .72 + g * .28, .72 + b * .28)
+  -- Toute la barre porte la couleur de la classe ; les classes très claires sont assombries pour garder le nom lisible.
+  local k = .86 - .2 * math.max(0, (r + g + b) / 3 - .5) * 2
+  if B.db.groupeClasse then c.vie:SetStatusBarColor(r * k, g * k, b * k) else c.vie:SetStatusBarColor(B.Ton(GRIS[1], GRIS[2], GRIS[3])) end
+  c.nom:SetTextColor(1, 1, 1)
   c.nom:SetText(B.NomComplet(u))
   if c.energie then
     local _, t = UnitPowerType(u)
@@ -72,20 +73,20 @@ local function unite(parent, u, l, h, petit, sans)
   c:SetAttribute("unit", u)
   c:SetAttribute("type1", "target")
   c:SetAttribute("type2", "togglemenu")
-  c.fond = B.Lamelle(c, .34, .08, .09, .88)
+  c.fond = B.Lamelle(c, MANQUE[1], MANQUE[2], MANQUE[3], .88)
   if petit then
     c.portrait = B.Portrait(c, u, PR, h, { sens = -1, raid = true })
     c.portrait:SetPoint("RIGHT")
     c.portrait:SetFrameLevel(c:GetFrameLevel() + 2)
   else
     c.portrait = B.Portrait(c, u, PL, h + 12, { sens = 1 })
-    c.portrait:SetPoint("BOTTOMRIGHT", c, "BOTTOMLEFT", 7, 0)
-    c:SetHitRectInsets(-PL + 7, 0, 0, 0)
+    c.portrait:SetPoint("BOTTOMRIGHT", c, "BOTTOMLEFT", -5, 0)
+    c:SetHitRectInsets(-PL - 5, 0, 0, 0)
   end
   if sans then c.portrait:Hide() c.portrait:SetScript("OnShow", function(s) s:Hide() end) c.portrait.absent = true if not petit then c:SetHitRectInsets(0, 0, 0, 0) end end
-  local e = petit and 0 or 4
+  local e = petit and 3 or 7
   local lv = petit and not sans and l - PR + 6 or l
-  c.vie = B.Barre(c, { .2, .27, .33 })
+  c.vie = B.Barre(c, GRIS)
   c.vie:SetPoint("TOPLEFT")
   c.vie:SetSize(lv, h - e)
   c.alerte = c.vie:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -93,6 +94,17 @@ local function unite(parent, u, l, h, petit, sans)
   c.alerte:SetColorTexture(.9, .2, .16, 1)
   local decoupe = B.Masque(c, false, c.vie:GetStatusBarTexture(), c.alerte)
   B.Bouclier(c, c.vie, 3, decoupe)
+  -- Relief léger : une lumière en haut, une ombre en bas. Le bout de la vie brille.
+  for _, x in ipairs({ { "TOP", 1, 1, 1, .2, 0 }, { "BOTTOM", 0, 0, 0, 0, .3 } }) do
+    local o = c.vie:CreateTexture(nil, "ARTWORK", nil, 2)
+    o:SetPoint(x[1] .. "LEFT") o:SetPoint(x[1] .. "RIGHT") o:SetHeight((h - e) / 2) o:SetColorTexture(1, 1, 1)
+    o:SetGradient("VERTICAL", CreateColor(x[2], x[3], x[4], x[1] == "TOP" and 0 or .3), CreateColor(x[2], x[3], x[4], x[1] == "TOP" and .2 or 0))
+    B.Decoupe(o, decoupe)
+  end
+  local fin = c.vie:CreateTexture(nil, "ARTWORK", nil, 3)
+  fin:SetTexture(B.IMG .. "eclat") fin:SetBlendMode("ADD") fin:SetVertexColor(1, 1, 1, .5 * math.min(1, B.LUEUR))
+  fin:SetPoint("TOPRIGHT", c.vie:GetStatusBarTexture(), "TOPRIGHT") fin:SetPoint("BOTTOMRIGHT", c.vie:GetStatusBarTexture(), "BOTTOMRIGHT") fin:SetWidth(petit and 12 or 22)
+  B.Decoupe(fin, decoupe)
   -- Soins en route : la suite de la vie, en plus clair.
   local bord = CreateFrame("Frame", nil, c)
   bord:SetAllPoints(c.vie)
@@ -102,24 +114,18 @@ local function unite(parent, u, l, h, petit, sans)
   B.Decoupe(c.soin:GetStatusBarTexture(), decoupe)
   c.soin:SetPoint("LEFT", c.vie:GetStatusBarTexture(), "RIGHT")
   c:SetClipsChildren(false)
-  if e > 0 then
-    c.energie = B.Barre(c, B.GLACE)
-    c.energie:SetPoint("BOTTOMLEFT", 8, 2)
-    c.energie:SetSize(l - 16, 3)
-  end
+  c.energie = B.Barre(c, B.GLACE)
+  c.energie:SetPoint("BOTTOMLEFT", 0, petit and 0 or 1)
+  c.energie:SetSize(lv, petit and 2 or 4)
   local t = CreateFrame("Frame", nil, c)
   t:SetAllPoints()
   t:SetFrameLevel(c:GetFrameLevel() + 6)
-  local lc = CreateFrame("Frame", nil, t)
-  lc:SetPoint("LEFT", 3, 0)
-  lc:SetSize(math.max(7, h * .26), h - 10)
-  c.classe = B.Lamelle(lc, 1, 1, 1, 1, "OVERLAY")
-  c.nom = B.Texte(t, petit and 12 or 14, "LEFT")
-  c.nom:SetPoint(petit and "TOPLEFT" or "LEFT", 13, petit and -3 or 1)
-  c.nom:SetSize(l - (petit and 38 or 100), 16)
+  c.nom = B.Texte(t, petit and 13 or 16, "LEFT", "SemiBold")
+  c.nom:SetPoint(petit and "TOPLEFT" or "LEFT", petit and 9 or 13, petit and -3 or 3)
+  c.nom:SetSize(l - (petit and 16 or 78), petit and 16 or 20)
   c.nom:SetWordWrap(false)
-  c.pct = B.Texte(t, petit and 12 or 14, "RIGHT")
-  c.pct:SetPoint(petit and "BOTTOMRIGHT" or "RIGHT", -6, petit and 2 or 1)
+  c.pct = B.Texte(t, petit and 13 or 17, "RIGHT", "SemiBold")
+  c.pct:SetPoint(petit and "BOTTOMRIGHT" or "RIGHT", petit and -7 or -10, petit and 4 or 3)
   c.marque = t:CreateTexture(nil, "OVERLAY")
   c.marque:SetTexture([[Interface\TargetingFrame\UI-RaidTargetingIcons]])
   c.marque:SetSize(16, 16)
@@ -127,13 +133,24 @@ local function unite(parent, u, l, h, petit, sans)
   -- Chef de groupe et jeu contre joueurs, au bord haut du cadre.
   c.chef = B.Texte(t, petit and 10 or 11, "RIGHT", "SemiBold")
   c.chef:SetPoint("RIGHT", c, "TOPRIGHT", -8, 0)
-  c.pret = B.Texte(t, 14, "CENTER")
-  c.pret:SetPoint("CENTER")
-  c.vise = CreateFrame("Frame", nil, t)
-  c.vise:SetSize(h * .26, h + 8)
-  c.vise:SetPoint("RIGHT", c, "LEFT", petit and 6 or sans and 0 or 9 - PL, 0)
-  B.Lamelle(c.vise, .557, .863, .91, 1)
-  B.Lumiere(c.vise, "lueur", h * 1.6, h * 2, B.GLACE, .8, "BACKGROUND"):SetPoint("CENTER")
+  -- Réponse à l'appel : un signe dans une pastille, à côté du nom, jamais par-dessus.
+  c.pret = CreateFrame("Frame", nil, t)
+  c.pret:SetSize(petit and 16 or 22, petit and 16 or 22)
+  c.pret:SetPoint(petit and "TOPRIGHT" or "RIGHT", petit and -5 or -66, petit and -2 or 3)
+  local rond = B.Image(c.pret, "rond", nil, "BACKGROUND") rond:SetAllPoints() rond:SetVertexColor(.02, .03, .04, .85)
+  c.pret.i = B.Image(c.pret, "check", petit and 12 or 16, "OVERLAY") c.pret.i:SetPoint("CENTER")
+  function c.pret.Met(s)
+    c.pret.etat = s
+    c.pret:SetShown(s ~= nil)
+    if s then c.pret.i:SetTexture(B.IMG .. s[1]) c.pret.i:SetVertexColor(s[2], s[3], s[4]) end
+  end
+  c.pret.Met(nil)
+  -- Membre visé : un contour clair derrière tout le cadre. Rien ne passe devant la vie.
+  c.vise = CreateFrame("Frame", nil, c)
+  c.vise:SetPoint("TOPLEFT", -3, 3) c.vise:SetPoint("BOTTOMRIGHT", 3, -3)
+  c.vise:SetFrameLevel(math.max(0, c:GetFrameLevel() - 1))
+  B.Lamelle(c.vise, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
+  B.Lumiere(c.vise, "lueur", l * 1.3, h * 2.6, B.GLACE, .5, "BACKGROUND", -1):SetPoint("CENTER")
   c.vise:Hide()
   c:SetScript("OnEnter", function(s) c.survol = true GameTooltip_SetDefaultAnchor(GameTooltip, s) GameTooltip:SetUnit(u) end)
   c:SetScript("OnLeave", function() c.survol = false GameTooltip:Hide() end)
@@ -165,11 +182,11 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   local g = bloc("BIGILUAGroupe", "[group:raid]hide;[group:party]show;hide")
   local D = B.db
   local GL, GH, ligne = D.groupeLarge, D.groupeHaut, D.groupeSens == "ligne"
-  local pas = ligne and GL + PL + D.groupeEcart + 12 or GH + D.groupeEcart
+  local pas = ligne and GL + (D.groupePortraits and PL + 12 or 0) + D.groupeEcart + 12 or GH + D.groupeEcart
   g:SetSize(ligne and pas * 4 or GL + 10, ligne and GH + 60 or pas * 4)
   for i = 1, 4 do
     local c = unite(g, "party" .. i, GL, GH, false, not D.groupePortraits)
-    c:SetPoint("TOPLEFT", PL - 4 + (ligne and (i - 1) * pas or 0), ligne and 0 or -(i - 1) * pas)
+    c:SetPoint("TOPLEFT", (D.groupePortraits and PL + 5 or 4) + (ligne and (i - 1) * pas or 0), ligne and 0 or -(i - 1) * pas)
     g.l[i] = c
     -- À droite : effets négatifs, puis effets lancés par le joueur.
     B.Garde("effets du groupe", function()
@@ -185,7 +202,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
       if #l > 0 then B.Auras(c, c.u, false, l, false, ligne and { "TOPLEFT", "BOTTOMLEFT", 0, -4, GL } or { "TOPLEFT", "TOPRIGHT", 6, -4, 260 }) end
     end)()
   end
-  for _, c in ipairs(g.l) do B.Garde("effets privés du groupe", function() B.EffetsPrives(c, c.u, 1, 34, "CENTER", "LEFT", 7 - PL / 2, 6, 1) end)() end
+  for _, c in ipairs(g.l) do B.Garde("effets privés du groupe", function() B.EffetsPrives(c, c.u, 1, 30, "RIGHT", "LEFT", D.groupePortraits and -PL - 10 or -6, 0, 1) end)() end
   local d = bloc("BIGILUARaid", "[group:raid]show;hide", rr)
   local RL, RH = D.raidLarge, D.raidHaut
   local pl, ph, lignes = RL + D.raidEcart, RH + D.raidEcart, D.raidSens == "lignes"
@@ -198,9 +215,9 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     c:SetPoint("TOPLEFT", a * pl, -b * ph)
     d.l[i] = c
     B.Garde("effets du raid", function()
-      local l = { { filtre = "HELPFUL|PLAYER", taille = 14, max = 1 } }
-      if D.raidDebuffs > 0 then table.insert(l, 1, { filtre = D.raidFiltre == "tous" and "HARMFUL" or "HARMFUL|RAID", taille = 18, max = D.raidDebuffs }) end
-      B.Auras(c, c.u, true, l, false, { "BOTTOMLEFT", "BOTTOMLEFT", 7, 1, 90 })
+      local l = { { filtre = "HELPFUL|PLAYER", taille = 13, max = 1 } }
+      if D.raidDebuffs > 0 then table.insert(l, 1, { filtre = D.raidFiltre == "tous" and "HARMFUL" or "HARMFUL|RAID", taille = 16, max = D.raidDebuffs }) end
+      B.Auras(c, c.u, true, l, false, { "BOTTOMLEFT", "BOTTOMLEFT", 7, 4, 90 })
     end)()
   end
 
@@ -249,7 +266,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
 
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_FOCUS_CHANGED", "UNIT_PET", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "PARTY_LEADER_CHANGED", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end
-  local PRET = { ready = { "Prêt", .5, 1, .6 }, notready = { "Pas prêt", 1, .4, .35 }, waiting = { "?", 1, .85, .4 } }
+  local PRET = { ready = { "check", .5, 1, .6 }, notready = { "x", 1, .4, .35 }, waiting = { "circle-dot-dashed", 1, .85, .4 } }
   local appel = 0 -- un nouvel appel garde ses réponses quand le délai du précédent expire
   -- Les réponses suivent les joueurs : un départ décale les numéros du raid.
   local reponses, enCours, fini = {}, false, false
@@ -257,9 +274,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     local qui, s = UnitExists(c.u) and B.NomComplet(c.u), UnitExists(c.u) and GetReadyCheckStatus(c.u) or nil
     if not connu(s) then s = nil end
     if connu(qui) and qui then reponses[qui] = s or reponses[qui] s = reponses[qui] end
-    local t = s and PRET[fini and s == "waiting" and "notready" or s]
-    c.pret:SetText(t and t[1] or "")
-    if t then c.pret:SetTextColor(t[2], t[3], t[4]) end
+    c.pret.Met(s and PRET[fini and s == "waiting" and "notready" or s] or nil)
   end end
   local function vises() for _, c in ipairs(tous) do local m = UnitExists("target") and UnitExists(c.u) and UnitIsUnit(c.u, "target") if connu(m) then c.vise:SetShown(m) else c.vise:Hide() end end end
   e:SetScript("OnEvent", B.Garde("groupe", function(_, n)
@@ -267,7 +282,7 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     if n == "GROUP_ROSTER_UPDATE" or n == "PLAYER_ENTERING_WORLD" then range() vises() if enCours then pret() end end
     if n == "PLAYER_FOCUS_CHANGED" or n == "UNIT_PET" then vises() end
     if n == "PLAYER_TARGET_CHANGED" then vises()
-    elseif n:find("^READY") then if n == "READY_CHECK" then appel, reponses, enCours = appel + 1, {}, true end fini = n == "READY_CHECK_FINISHED" pret() if n == "READY_CHECK_FINISHED" then local la = appel C_Timer.After(6, function() if la ~= appel then return end enCours = false for _, c in ipairs(tous) do c.pret:SetText("") end end) end
+    elseif n:find("^READY") then if n == "READY_CHECK" then appel, reponses, enCours = appel + 1, {}, true end fini = n == "READY_CHECK_FINISHED" pret() if n == "READY_CHECK_FINISHED" then local la = appel C_Timer.After(6, function() if la ~= appel then return end enCours = false for _, c in ipairs(tous) do c.pret.Met(nil) end end) end
     else for _, c in ipairs(tous) do tout(c) if n == "PLAYER_FOCUS_CHANGED" and c == focus or n == "GROUP_ROSTER_UPDATE" then for _, a in ipairs(c.auras) do a:UpdateAllAuras() end end end end
   end))
   C_Timer.NewTicker(.3, B.Garde("portée", function()

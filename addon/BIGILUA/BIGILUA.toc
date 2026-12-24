@@ -16,6 +16,7 @@ Lames.lua
 Cadres.lua
 Portraits.lua
 Roue.lua
+RoueAjout.lua
 Barres.lua
 Procs.lua
 Groupe.lua
