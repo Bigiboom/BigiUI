@@ -102,7 +102,16 @@ end
 
 -- Suivi ----------------------------------------------------------------------------
 -- Une cible se reconnaît à son identifiant quand le jeu le donne, sinon à sa barre de nom, sinon c'est « la cible ».
-local function cleDe(u)
+-- Ennemi portant ce nom, quand le sort est parti ailleurs que sur la cible (macro au survol ou sur le focus). Rend false s'il n'a pas de barre.
+local cleDe
+local function cleDuNom(nom)
+  local function porte(u) local s = UnitName(u) return not connu(s) or s == nom or type(s) == "string" and s ~= "" and nom:sub(1, #s + 1) == s .. "-" end
+  if not connu(nom) or type(nom) ~= "string" or nom == "" then return UnitExists("target") and cleDe("target") or false end
+  if UnitExists("target") and porte("target") then return cleDe("target") end
+  for u in pairs(B.plaquesActives or {}) do local s = UnitName(u) if connu(s) and s == nom then return cleDe(u) end end
+  return false
+end
+function cleDe(u)
   local g = UnitGUID(u)
   if connu(g) then return g end
   if u ~= "target" then return u end
@@ -141,13 +150,16 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
   -- Raté, résisté ou insensible dans la foulée du lancer : l'effet n'a pas pris.
   local RATES = { RESIST = 1, IMMUNE = 1, REFLECT = 1, EVADE = 1, MISS = 1, DODGE = 0, PARRY = 0 }
   local function coup(u, action, ecole)
-    if not connu(action) or RATES[action] == nil then return end
+    -- L'événement ne dit pas qui a lancé : en raid, l'échec d'un autre joueur effacerait un effet bien posé.
+    if not connu(action) or RATES[action] == nil or IsInRaid() then return end
     local l = actifs[cleDe(u)]
     if not l then return end
     for nom, d in pairs(l) do
       local physique = d.ecole == 1
+      if not physique or not IsInGroup() then
       -- Un coup blanc esquivé arrive au même moment qu'un saignement : la fenêtre est plus courte.
       if GetTime() - d.debut < (physique and .15 or .9) and (physique or RATES[action] == 1 and (not connu(ecole) or ecole ~= 1)) then l[nom] = nil end
+      end
     end
   end
   e:Hide()
@@ -170,14 +182,14 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
   x:SetScript("OnEvent", B.Garde("dégâts à venir", function(_, n, u, a, b, c, ecole)
     if n == "UNIT_SPELLCAST_SENT" then
       -- La cible peut changer avant la fin de l'incantation : elle est retenue dès le départ.
-      if connu(b) and connu(c) and B.DUREES[c] and UnitExists("target") then
+      if connu(b) and connu(c) and B.DUREES[c] then
         local p = GetComboPoints and GetComboPoints("player", "target")
-        visees[b] = { cle = cleDe("target"), points = connu(p) and p or 5, t = GetTime() }
+        visees[b] = { cle = cleDuNom(a), points = connu(p) and p or 5, t = GetTime() }
       end
     elseif n == "UNIT_SPELLCAST_SUCCEEDED" then
       if not connu(a) or not connu(b) or not B.DUREES[b] then return end
       local v = visees[a] visees[a] = nil
-      if v then pose(b, v.cle, v.points) elseif UnitExists("target") and UnitCanAttack("player", "target") then pose(b, cleDe("target"), 5) end
+      if v then if v.cle then pose(b, v.cle, v.points) end elseif UnitExists("target") and UnitCanAttack("player", "target") then pose(b, cleDe("target"), 5) end
       for k, o in pairs(visees) do if GetTime() - o.t > 15 then visees[k] = nil end end
     elseif n == "UNIT_SPELLCAST_CHANNEL_STOP" then
       -- Canalisation interrompue ou finie : plus rien à venir d'elle.

@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 1.0.10 et BigiTools 1.0.10. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 1.0.11 et BigiTools 1.0.11. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -21,6 +21,8 @@ La table globale `BigiUI` existe dès le chargement de l'addon. BigiTools se cha
 | `BigiUI.api` | Numéro du contrat : `1`. |
 | `BigiUI.CarteVisible()` | `"petite"`, `"grande"`, ou `nil` si la carte de BigiUI est fermée. |
 | `BigiUI.Trace(cle, trace)` | Dessine un itinéraire sur la carte de BigiUI. `BigiUI.Trace(cle)` l'enlève. Renvoie `false` si les données sont mal formées. |
+| `BigiUI.VeutTrace()` | `true` si la traînée au sol est active : l'itinéraire est alors envoyé même carte fermée. Si le chemin est coupé sur la carte, `cache = true` dans la trace le réserve au sol. |
+| `BigiUI.QueteVisee()` | Quête visée par le joueur, ou `nil`. La traînée occupe le repère du jeu, donc `C_SuperTrack` ne la donne plus. |
 | `BigiUI.MenuBigiTools(liste)` | Remplace la liste ouverte par le bouton « BigiTools » de la minicarte. |
 
 ### Itinéraire
@@ -69,6 +71,8 @@ Cadres dont BigiUI reprend seulement l'apparence : `BigiToolsOptionsFrame`, `Big
 | `back`, `done` | Boutons « Retour » et « Fait » |
 
 Sans BigiUI, BigiTools garde son propre dessin.
+
+`BigiToolsNav.ground(continent, nord, ouest)` : hauteur du sol en yards, ou `nil`. La traînée s'en sert pour suivre le relief. `BigiToolsNav.job` et `.ensure` donnent le chemin à pied vers une quête.
 
 ## 4. Place à l'écran
 

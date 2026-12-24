@@ -16,12 +16,12 @@ function BigiUI.CarteVisible()
   return B.CartePetite:IsShown() and "petite" or "grande"
 end
 -- trace = { c = continent, pts = { { nord, ouest }, … }, points = { nord, ouest, nord, ouest, … }, but = { nord, ouest, nom }, couleur = { r, v, b } }
--- Coordonnées du monde en yards, comme UnitPosition. « points », « but » et « couleur » sont facultatifs.
+-- Coordonnées du monde en yards, comme UnitPosition. « points », « but » et « couleur » sont facultatifs. cache = true : au sol seulement, pas sur la carte.
 -- Renvoie true si l'itinéraire est accepté. Peut être appelée carte fermée : le tracé attend l'ouverture.
 function BigiUI.Trace(cle, t)
   if cle == nil then return false end
   if t ~= nil and (type(t) ~= "table" or not nombre(t.c) or type(t.pts) ~= "table") then return false end
-  traces[cle] = t and { c = t.c, pts = t.pts, points = t.points, but = t.but, couleur = t.couleur } or nil
+  traces[cle] = t and { c = t.c, pts = t.pts, points = t.points, but = t.but, couleur = t.couleur, cache = t.cache } or nil
   local V = B.VueCarte
   if V and V.Traces and V.cadre:IsVisible() then V.Traces() end
   return true
@@ -105,7 +105,7 @@ B.modules[#B.modules + 1] = { "itinéraires", function()
     local n, k, total = 0, 0, 0
     if not V.plan and V.unite and B.db.carteChemin ~= false then
       local w, h, e = V.cadre:GetWidth() / 2 + 10, V.cadre:GetHeight() / 2 + 10, V.e
-      for _, t in pairs(traces) do
+      for _, t in pairs(traces) do if not t.cache then
         if not t.v then etale(t) end
         local c, ax, ay = t.couleur or B.OR, nil, nil
         for i, p in ipairs(t.v) do
@@ -133,21 +133,21 @@ B.modules[#B.modules + 1] = { "itinéraires", function()
             d:SetPoint("CENTER", couche, "CENTER", x, y) d:Show()
           end
         end
-      end
+      end end
     end
     for i = n + 1, #lignes do lignes[i][1]:Hide() lignes[i][2]:Hide() end
     for i = k + 1, #points do points[i]:Hide() end
     chemin.n, chemin.total = n, total
     -- La destination est un point de la carte comme les autres : il n'est refait que si elle change.
     local l = {}
-    for cle, t in pairs(traces) do if t.but then l[#l + 1] = tostring(cle) .. tostring(t.but[1]) .. tostring(t.but[2]) .. tostring(t.but[3]) end end
+    for cle, t in pairs(traces) do if t.but and not t.cache then l[#l + 1] = tostring(cle) .. tostring(t.but[1]) .. tostring(t.but[2]) .. tostring(t.but[3]) end end
     l = table.concat(l, "|")
     if l ~= lieux then lieux = l V.Rebatit() end
   end)
   function V.Destinations()
     local l = {}
     for _, t in pairs(B.db.carteChemin ~= false and traces or {}) do
-      local b = t.but
+      local b = not t.cache and t.but
       if type(b) == "table" and nombre(b[1]) and nombre(b[2]) then
         local x, y = V.Metres(t.c, b[1], b[2])
         if x then l[#l + 1] = { x = x, y = y, nom = b[3] or "Destination", icone = "epingle", c = t.couleur or B.OR, plein = true, vif = true, rang = 4, lignes = { "Étape du guide" } } end

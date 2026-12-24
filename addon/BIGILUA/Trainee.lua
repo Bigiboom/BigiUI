@@ -37,9 +37,15 @@ function B.ViseQuete(id)
   visee = id and id > 0 and id or nil
   if not pin or pin.joueur then C_SuperTrack.SetSuperTrackedQuestID(id or 0) end
   if B.SuiviMaj then B.SuiviMaj() end
+  if visee and B.db.trainee and B.Avis then
+    local m, a, b = repereActuel()
+    if m and not estNotre(m, a, b) then B.Avis("Un repère est posé sur la carte : la traînée attend qu'il soit retiré") end
+  end
 end
 local function retire()
   if not pin then return end
+  -- Le repère du joueur n'a servi que de mesure : rien à défaire.
+  if pin.joueur then pin = nil return end
   local m, a, b = repereActuel()
   nous = true
   if m and estNotre(m, a, b) then C_Map.ClearUserWaypoint() end
@@ -185,7 +191,8 @@ local function chemin(x, y, c, bx, by)
   local ici = GetTime()
   if ici < t.essai or (x - bx) ^ 2 + (y - by) ^ 2 < 400 or (x - bx) ^ 2 + (y - by) ^ 2 > 9e6 then return nil end
   t.essai = ici + 20
-  if not N.ensure(c) then return nil end
+  -- Les cartes se chargent pendant l'écran de chargement, jamais en pleine partie : quinze mégaoctets figent l'image.
+  if not BigiToolsNavData or not BigiToolsNavData[c] then return nil end
   local ok, j = pcall(N.job, c, x, y, bx, by, { horde = UnitFactionGroup("player") == "Horde", mapFrom = lu(C_Map.GetBestMapForUnit, "player") })
   t.job = ok and j or nil
   return nil
@@ -208,9 +215,14 @@ B.modules[#B.modules + 1] = { "traînée", function()
   if m and BIGILUA_DB.repereAuto and estNotre(m, a, b) then C_Map.ClearUserWaypoint() end
   BIGILUA_DB.repereAuto = nil
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "SUPER_TRACKING_CHANGED", "PLAYER_LOGOUT", "USER_WAYPOINT_UPDATED" }) do pcall(e.RegisterEvent, e, n) end
+  for _, n in ipairs({ "SUPER_TRACKING_CHANGED", "PLAYER_LOGOUT", "USER_WAYPOINT_UPDATED", "PLAYER_ENTERING_WORLD" }) do pcall(e.RegisterEvent, e, n) end
   e:SetScript("OnEvent", B.Garde("repère de la traînée", function(_, n)
     if n == "PLAYER_LOGOUT" then retire() return end
+    if n == "PLAYER_ENTERING_WORLD" then
+      local _, _, _, c = UnitPosition("player")
+      if BigiToolsNav and BigiToolsNav.ensure and B.db.trainee and B.db.traineeQuete and connu(c) and c and not InCombatLockdown() then pcall(BigiToolsNav.ensure, c) end
+      return
+    end
     if nous then return end
     -- Le joueur ou le jeu vise une quête, ou pose son repère : la traînée cède la place.
     local q = lu(C_SuperTrack.GetSuperTrackedQuestID)
@@ -248,9 +260,10 @@ B.modules[#B.modules + 1] = { "traînée", function()
       but = { pts = r.pts, x = z[1], y = z[2], loin = 36, c = r.couleur or B.OR }
       return
     end
-    -- Un repère posé par le joueur passe avant les quêtes.
+    -- Un repère posé par le joueur passe avant les quêtes. S'il ne le suit plus, la vue n'est pas mesurable et il n'est jamais remplacé : pas de traînée.
     local m, a, b = repereActuel()
     if m and not estNotre(m, a, b) then
+      if lu(C_SuperTrack.IsSuperTrackingUserWaypoint) ~= true then return end
       local bx, by, bc = monde(m, a, b)
       if bx and bc == c then local p = chemin(x, y, c, bx, by) but = { pts = p, x = bx, y = by, loin = p and 36 or 18, c = { .4, .9, 1 } } end
     elseif B.db.traineeQuete then
@@ -264,12 +277,28 @@ B.modules[#B.modules + 1] = { "traînée", function()
   end
   -- Le chemin restant : du personnage au point le plus proche de l'itinéraire, puis la suite. Compté depuis l'arrivée, pour que la brume tienne au sol.
   local route = {}
+  -- Longueur entre chaque point et l'arrivée, comptée une fois par itinéraire.
+  local restes = setmetatable({}, { __mode = "k" })
+  local function longueurs(p)
+    local r = restes[p]
+    if not r then
+      r = { [#p] = 0 }
+      for i = #p - 1, 1, -1 do r[i] = r[i + 1] + sqrt((p[i][1] - p[i + 1][1]) ^ 2 + (p[i][2] - p[i + 1][2]) ^ 2) end
+      restes[p] = r
+    end
+    return r
+  end
+  local VUS = 90
   local function reste(x, y)
     local p = but.pts
-    for i = #route, 1, -1 do route[i] = nil end
+    route = {}
+    local apres = 0
     if p then
       local k, m, px, py = nil, math.huge, nil, nil
+      local r = longueurs(p)
       for i = 2, #p do
+        -- Le chemin est retrouvé : inutile de chercher deux cents mètres plus loin.
+        if m < 900 and r[k] - r[i] > 200 then break end
         local ax, ay, dx, dy = p[i - 1][1], p[i - 1][2], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]
         local l = dx * dx + dy * dy
         local s = l > 0 and max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / l)) or 0
@@ -285,7 +314,11 @@ B.modules[#B.modules + 1] = { "traînée", function()
           if avance <= l then
             local s = l > 0 and avance / l or 0
             route[2] = { px + (p[i][1] - px) * s, py + (p[i][2] - py) * s }
-            for j = i, #p do route[#route + 1] = p[j] end
+            -- Seule la partie proche est recopiée ; la suite ne compte que pour sa longueur.
+            for j = i, #p do
+              route[#route + 1] = p[j] apres = r[j]
+              if r[i] - r[j] > VUS then break end
+            end
             break
           end
           avance, px, py = avance - l, p[i][1], p[i][2]
@@ -313,12 +346,12 @@ B.modules[#B.modules + 1] = { "traînée", function()
       r[#r + 1] = route[#route]
       route = r
     end
-    route.suite = 0
+    route.suite = apres
     for i = 3, #route do route.suite = route.suite + sqrt((route[i][1] - route[i - 1][1]) ^ 2 + (route[i][2] - route[i - 1][2]) ^ 2) end
   end
 
   -- Le repère se tient sur le chemin, cinquante mètres devant, et n'avance que par bonds. Le repère du joueur sert tel quel.
-  local function place(x, y, c, total)
+  local function place(x, y, c, facing)
     local m, a, b = repereActuel()
     if m and not estNotre(m, a, b) then
       local jx, jy, jc = monde(m, a, b)
@@ -326,15 +359,32 @@ B.modules[#B.modules + 1] = { "traînée", function()
       return
     end
     if pin and pin.c == c then
+      -- Le jeu cesse de suivre un repère atteint, ou quand il vise lui-même une quête.
+      if lu(C_SuperTrack.IsSuperTrackingUserWaypoint) == false then nous = true pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) nous = false pin.depuis = GetTime() end
+      -- La caméra l'a perdu de vue : il se repose devant le personnage, puis sur les côtés. Sa place ne sert qu'à mesurer.
+      if not vue.sur and facing and GetTime() - pin.depuis > .3 and (vue.essais or 0) < 8 then
+        local a = facing + ({ 0, .8, -.8, pi })[(vue.essais or 0) % 4 + 1]
+        vue.essais = (vue.essais or 0) + 1
+        pose(c, x + cos(a) * 50, y + sin(a) * 50)
+        if pin then pin.vers = but.x + but.y end
+        return
+      end
       local d = sqrt((pin.x - x) ^ 2 + (pin.y - y) ^ 2)
       if d > 24 and d < 75 and pin.vers == but.x + but.y then return end
     end
-    local voulu, px, py = min(50, total), x, y
+    local voulu, px, py = 50, x, y
     for i = 2, #route do
       local dx, dy = route[i][1] - route[i - 1][1], route[i][2] - route[i - 1][2]
       local l = sqrt(dx * dx + dy * dy)
       if voulu <= l then px, py = route[i - 1][1] + dx * voulu / l, route[i - 1][2] + dy * voulu / l break end
       voulu, px, py = voulu - l, route[i][1], route[i][2]
+      -- Près du but, le repère se pose au-delà : atteint, il afficherait le message d'arrivée du jeu.
+      if i == #route then
+        local ux, uy = px - x, py - y
+        local u = sqrt(ux * ux + uy * uy)
+        if u < 1 then ux, uy, u = cos(facing or 0), sin(facing or 0), 1 end
+        px, py = px + ux / u * voulu, py + uy / u * voulu
+      end
     end
     pose(c, px, py)
     if pin then pin.vers = but.x + but.y end
@@ -344,27 +394,29 @@ B.modules[#B.modules + 1] = { "traînée", function()
   local function image(_, dt)
     t = t + dt
     if not B.db.trainee then if pin then retire() end vide() return end
+    local dehors = not IsInInstance() and not UnitOnTaxi("player") and not UnitIsDeadOrGhost("player")
+    if not dehors then if pin then retire() end vide() o = 0 return end
     local facing = lu(GetPlayerFacing)
     local x, y, _, c = UnitPosition("player")
     if not connu(x) or not connu(y) then vide() return end
     tic = tic + dt
-    local dehors = not IsInInstance() and not UnitOnTaxi("player") and not UnitIsDeadOrGhost("player")
     if tic > .4 then
       tic = 0 vise(x, y, c)
-      if not but or not dehors then if pin then retire() end end
+      if not but then if pin then retire() end end
     end
     avanceCalcul()
     local zoom = lu(GetCameraZoom) or 0
     -- L'itinéraire est refait dix fois par seconde ; entre deux, seul son départ suit le personnage.
     refait = refait + dt
     local total = 0
+    if but and InCombatLockdown() and o < .02 then vide() return end
     if but then
-      if refait > .1 or tic == 0 then refait = 0 reste(x, y) else route[1][1], route[1][2] = x, y end
+      if refait > .1 or tic == 0 or #route < 2 then refait = 0 reste(x, y) else route[1][1], route[1][2] = x, y end
       total = route.suite + sqrt((route[2][1] - x) ^ 2 + (route[2][2] - y) ^ 2)
     end
-    if but and dehors and tic == 0 then place(x, y, c, total) end
-    if facing and pin and not mesure(f, x, y, c, facing, zoom, pivot) and bouge() then vue.sur = false end
-    local bon = but and facing and dehors and total > 9 and vue.sur and vue.incl > .05 and zoom > 2.5 and not InCombatLockdown() and not IsIndoors() and not IsSwimming()
+    if but and tic == 0 then place(x, y, c, facing) end
+    if facing and pin and not mesure(f, x, y, c, facing, zoom, pivot) and bouge() then vue.sur, vue.essais = false, 0 end
+    local bon = but and facing and total > 9 and vue.sur and vue.incl > .05 and zoom > 2.5 and not InCombatLockdown() and not IsIndoors() and not IsSwimming()
       and not (IsFlying and IsFlying()) and not B.Occupe() and (B.dialogueVu or 0) < .5
     o = B.Vers(o, bon and 1 or 0, dt, bon and 3 or 8)
     if o < .02 or not but or not facing or not vue.incl then vide() return end

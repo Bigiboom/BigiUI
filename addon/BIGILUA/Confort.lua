@@ -17,12 +17,17 @@ local function rangDe(id)
 end
 B.modules[#B.modules + 1] = { "rangs", function()
   local appris, prevu = {}, false
-  local function pose()
+  local pose
+  local function demande() if not prevu and next(appris) then prevu = true C_Timer.After(1, B.Garde("rangs", pose)) end end
+  function pose()
     prevu = false
     if InCombatLockdown() or GetCursorInfo() then return end -- la fin du combat ou du geste relance
     local l = {}
     for id in pairs(appris) do l[#l + 1] = { id = id, nom = C_Spell.GetSpellName(id), rang = rangDe(id) } end
-    appris = {}
+    -- Le texte du rang arrive parfois après le sort : quelques essais de plus.
+    local suite = {}
+    for _, n in ipairs(l) do if not n.rang and appris[n.id] < 5 then suite[n.id] = appris[n.id] + 1 if C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(n.id) end end end
+    appris = suite
     table.sort(l, function(a, b) return (a.rang or 0) < (b.rang or 0) end)
     local faits, dernier = {}, nil
     for _, n in ipairs(l) do
@@ -42,10 +47,10 @@ B.modules[#B.modules + 1] = { "rangs", function()
     for _ in pairs(faits) do n = n + 1 end
     if n == 1 then avis(dernier .. " passe au rang " .. faits[dernier] .. " sur les barres")
     elseif n > 1 then avis(n .. " sorts passent au nouveau rang sur les barres") end
+    demande()
   end
-  local function demande() if not prevu and next(appris) then prevu = true C_Timer.After(1, B.Garde("rangs", pose)) end end
   ecoute({ "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_REGEN_ENABLED", "CURSOR_CHANGED" }, "rangs", function(_, n, id)
-    if n == "LEARNED_SPELL_IN_SKILL_LINE" and connu(id) then appris[id] = true end
+    if n == "LEARNED_SPELL_IN_SKILL_LINE" and connu(id) then appris[id] = 0 end
     demande()
   end)
 end }
@@ -80,6 +85,8 @@ B.modules[#B.modules + 1] = { "durée des vols", function()
   f.temps = B.Texte(f, 18, "RIGHT", "SemiBold") f.temps:SetPoint("TOPRIGHT", -4, -2)
   f.b = B.BarreRonde(f, B.GLACE, 3, 30) f.b:SetPoint("BOTTOM", 0, 4) f.b:SetSize(252, 7)
   local vol
+  -- Le chronomètre vit hors de l'interface : la cacher pendant un vol ne l'arrête pas.
+  local h = CreateFrame("Frame") h:Hide()
   local function court(s) return (s:match("^(.-), ") or s) end
   hooksecurefunc("TakeTaxiNode", function(i)
     local ici
@@ -88,22 +95,22 @@ B.modules[#B.modules + 1] = { "durée des vols", function()
     if not connu(ici) or not connu(la) then return end
     local sur, retour = d.vols[ici .. "|" .. la], d.vols[la .. "|" .. ici]
     vol = { cle = ici .. "|" .. la, nom = court(la), total = sur or retour, environ = not sur and retour ~= nil, demande = GetTime() }
-    f.o = 0 f:SetAlpha(0) f:Show()
+    f.o = 0 f:SetAlpha(0) f:Show() h:Show()
   end)
   -- Se poser avant la fin : ce trajet ne donne pas une durée juste.
   if TaxiRequestEarlyLanding then hooksecurefunc("TaxiRequestEarlyLanding", function() if vol then vol.ecourte = true end end) end
-  f:SetScript("OnUpdate", B.Garde("durée du vol", function(_, dt)
-    if not vol then f:Hide() return end
+  h:SetScript("OnUpdate", B.Garde("durée du vol", function(_, dt)
+    if not vol then f:Hide() h:Hide() return end
     local t, en_vol = GetTime(), UnitOnTaxi("player")
     if not vol.debut then
-      if en_vol then vol.debut = t elseif t - vol.demande > 12 then vol = nil f:Hide() end
+      if en_vol then vol.debut = t elseif t - vol.demande > 12 then vol = nil f:Hide() h:Hide() end
       return
     end
     local e = t - vol.debut
     if not en_vol then
       if not vol.ecourte and e > 5 then d.vols[vol.cle] = math.floor(e + .5) end
       if not vol.ecourte and FlashClientIcon then FlashClientIcon(true) end
-      vol = nil f:Hide()
+      vol = nil f:Hide() h:Hide()
       return
     end
     f.o = B.Vers(f.o, B.Occupe() and 0 or 1, dt, 6) f:SetAlpha(f.o)

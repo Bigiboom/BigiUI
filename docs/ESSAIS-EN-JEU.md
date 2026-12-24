@@ -49,7 +49,18 @@ Ordre mesuré au rechargement en combat : `ADDON_LOADED`, `PLAYER_LOGIN`, `PLAYE
 
 Chaque cas a son test dans `tests/test_situations.py` ou `tests/test_parcours.py`, vérifié sur l'ancien code puis sur le nouveau.
 
+## Traînée, aura et ajout à la roue (24 décembre 2026)
+
+- Traînée au sol : posée sur la route, elle contourne un bâtiment et garde sa place quand la vue tourne. Quête visée depuis la liste, carte ouverte, arrêt du jeu : le repère est rendu.
+- Le jeu donne la place d'un repère à l'écran (`C_Navigation.GetFrame`), et cette mesure n'est pas secrète hors combat. L'inclinaison enregistrée (`cameraSavedPitch`) n'est écrite qu'au rechargement, et `GetCursorDelta` ne bouge pas pendant la visée au clic droit.
+- But dans le dos : le repère de mesure se repose devant la caméra, et la traînée reste visible dans les quatre directions essayées.
+- Caméra plaquée contre un mur : la distance de vue rendue par le jeu reste celle demandée, la traînée se décale tant que l'obstacle est là.
+- Aura d'un objet : place et taille contrôlées sur une boîte aux lettres, forcée pour l'essai. Une boîte aux lettres reste éteinte en temps normal.
+- Sort ajouté à la roue puis retiré, par la touche, depuis le grimoire.
+
 ## Pas encore essayé en jeu
+
+- Dégâts à venir et crâne sur une vraie cible, repère de quête sur les monstres, durée des vols, passage à un nouveau rang.
 
 - Donjon, raid, champ de bataille et cadres de groupe avec d'autres joueurs. Le calcul de distance de ces cadres a été contrôlé seul, en combat.
 - Boss, avec ou sans DBM.

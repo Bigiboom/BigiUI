@@ -11,7 +11,7 @@ local function vie(c)
 end
 local MENACE = { 1, .58, .15 }
 B.MENACE = MENACE
-local function identite(c)
+local function identite(c, sansQuete)
   local u = c.unite
   local r, g, b = B.Couleur(u)
   -- En groupe : orange quand l'ennemi vise le joueur.
@@ -25,8 +25,9 @@ local function identite(c)
   c.niv:SetTextColor(d.r, d.g, d.b)
   B.Marque(c.marque, u)
   -- Monstre d'une quête en cours : un losange doré, et ce qu'il reste à faire.
-  local lie, compte
-  if B.db.plaqueQuete then lie, compte = B.QueteUnite(u) end
+  -- L'infobulle du jeu donne l'avancement : elle n'est relue que si la quête ou l'ennemi change.
+  if not sansQuete then c.lie, c.compte = false, nil if B.db.plaqueQuete then c.lie, c.compte = B.QueteUnite(u) end end
+  local lie, compte = c.lie, c.compte
   c.quete:SetShown(lie and true or false)
   if lie then
     c.quete.t:SetText(compte or "")
@@ -123,6 +124,7 @@ local function ajoute(u)
     for _, k in ipairs({ "WidgetContainer", "SoftTargetFrame" }) do if d[k] then d[k]:SetIgnoreParentAlpha(true) end end
     d:SetAlpha(0)
   end
+  if c.repere then c.repere.Met() end -- la barre sert à un nouvel ennemi : rien ne reste des dégâts à venir du précédent
   c.m_a = 0
   presence(c, 0)
   c:Show()
@@ -216,7 +218,7 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
     if n == "NAME_PLATE_UNIT_ADDED" then ajoute(u) return end
     if n == "PLAYER_REGEN_ENABLED" then if not regles then regles = regle() end return end
     if n == "PLAYER_TARGET_CHANGED" then for _, c in pairs(actives) do cible(c) end return end
-    if n == "RAID_TARGET_UPDATE" then for _, c in pairs(actives) do identite(c) end return end
+    if n == "RAID_TARGET_UPDATE" then for _, c in pairs(actives) do identite(c, true) end return end
     -- Une unité amicale devenue hostile (duel, garde) n'a pas encore de barre.
     if n == "UNIT_FACTION" then if B.Connu(u) and type(u) == "string" and u:find("^nameplate") then ajoute(u) end return end
     local c = actives[u]
@@ -227,7 +229,7 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
       if c.origine then c.origine:SetAlpha(1) end
     elseif n:find("SPELLCAST") then B.Incante(c)
     elseif n:find("HEALTH") then vie(c)
-    else identite(c) end
+    else identite(c, n ~= "UNIT_NAME_UPDATE") end
   end))
   -- Blizzard remet parfois la sienne : on la réefface.
   local function reglage()

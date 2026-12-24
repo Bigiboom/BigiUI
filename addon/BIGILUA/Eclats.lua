@@ -67,8 +67,10 @@ local function rend()
   for k, a in pairs(d.interaction) do
     -- Un réglage changé entre-temps par le joueur ou un autre addon lui appartient.
     if VOULU[k] and tonumber(lit(k)) == tonumber(VOULU[k]) then pcall(C_CVar.SetCVar, k, a) end
+    -- Le jeu refuse parfois sans erreur, en combat surtout : la valeur reste alors gardée pour la prochaine fois.
+    if not VOULU[k] or tonumber(a) == tonumber(VOULU[k]) or tonumber(lit(k)) ~= tonumber(VOULU[k]) then d.interaction[k] = nil end
   end
-  d.interaction = nil
+  if not next(d.interaction) then d.interaction = nil end
 end
 
 -- Reconnaissance --------------------------------------------------------------------
@@ -222,7 +224,11 @@ B.modules[#B.modules + 1] = { "objets", function()
     if n == "QUEST_LOG_UPDATE" then if not prevu then prevu = true C_Timer.After(.3, B.Garde("objets", function() prevu = false regarde(true) end)) end return end
     regarde(n == "PLAYER_SOFT_INTERACT_CHANGED")
   end))
-  C_Timer.NewTicker(.15, B.Garde("objets", function() if plaque then regarde() end end))
+  C_Timer.NewTicker(.15, B.Garde("objets", function()
+    -- Passage à la manette, puis retour : les réglages du jeu suivent.
+    if B.manette and pose_ and not InCombatLockdown() then rend() pose_ = false elseif not B.manette and not pose_ then pose_ = pose() end
+    if plaque then regarde() end
+  end))
   B.Note("objets", "aura prête")
 end }
 
