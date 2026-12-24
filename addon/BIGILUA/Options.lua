@@ -178,9 +178,9 @@ function B.Catalogue()
     module("guides", "Utiliser les guides", "Désactivé : ni page, ni flèche, ni étape à l'écran."),
     titre("Étape à l'écran"), presence("guide"), opacite("guide"), curseur("guideCombat", "Opacité pendant le combat", "La souris dessus la ramène entière.", 0, 1, .05, "%", true), taille("tailleGuide", "Taille"),
     titre("Destination"),
-    { t = "case", cle = "trainee", nom = "Traînée au sol", direct = true }, { t = "case", cle = "carteChemin", depart = true, nom = "Sur la carte" } })
-  page("Monde", "trainee", "Traînée de quête", "navigation", "Une brume au sol, vers la prochaine étape.", {
-    case("trainee", "Traînée au sol", "Elle suit le guide, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
+    { t = "case", cle = "trainee", nom = "Esprit guide", direct = true }, { t = "case", cle = "carteChemin", depart = true, nom = "Sur la carte" } })
+  page("Monde", "trainee", "Esprit guide", "navigation", "Une lumière vole devant, sur le chemin de la prochaine étape.", {
+    case("trainee", "Esprit guide et lucioles", "Il suit le guide, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
     curseur("traineeForce", "Intensité", nil, .3, 1.8, .05, "%", true) })
   page("Monde", "objets", "Objets du décor", "sparkles", "Une aura au sol autour de ce qui se ramasse.", {
     module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main."),

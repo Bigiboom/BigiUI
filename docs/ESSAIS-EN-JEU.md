@@ -77,3 +77,7 @@ Chaque cas a son test dans `tests/test_situations.py` ou `tests/test_parcours.py
 - Mac.
 
 Pour ces cas, seuls les tests du simulateur existent.
+
+## Esprit guide (25 décembre 2026)
+
+Il remplace la brume au sol. Banc `tests/banc_trainee.py` : onze courses de deux minutes sur les vraies cartes des Tarides, une seule coupure en tout ; l'ancienne version en faisait 14 à 21 par course. À voir en jeu : tenue en course et à monture, distance minimale du repère (15 m), lisibilité en plein jour et sur la neige.

@@ -299,7 +299,7 @@ local function ici()
   if connu(x) and connu(y) and connu(c) and x and y and c then return x, y, c end
 end
 -- Point à viser : l'étape, ou la première étape du trajet le plus rapide quand elle est loin.
-local viaCle, viaA
+local viaCle, viaA, viaPour, viaDoute
 local function vise(x, y, c)
   local t = etat and etat.target
   but = nil
@@ -309,7 +309,11 @@ local function vise(x, y, c)
     if viaCle ~= cle or not viaA or GetTime() - viaA > 3 then
       viaCle, viaA = cle, GetTime()
       local ok, v = pcall(D.moteur.Via, { c = c, X = x, Y = y }, t)
-      via = ok and v or nil
+      v = ok and v or nil
+      -- Même trajet demandé : une autre première étape doit sortir deux fois de suite, sinon la direction oscille en marchant.
+      local autre = v and via and viaPour == cle and (v.c ~= via.c or (v.X or 0) ~= (via.X or 0) or (v.Y or 0) ~= (via.Y or 0))
+      if autre and not viaDoute and (via.X or 0) ~= 0 and (x - via.X) ^ 2 + (y - via.Y) ^ 2 > 900 then viaDoute = true
+      else via, viaPour, viaDoute = v, cle, nil end
     end
   else via, viaCle = nil, nil end
   if via and via.now then return end

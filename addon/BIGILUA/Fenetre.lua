@@ -310,7 +310,7 @@ function speciales.decouvrir(p)
     { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent les touches déjà choisies dans le jeu." },
     { "Maj, Ctrl, Alt", "Une de ces touches maintenue : les lames montrent ce qu'elle lance." },
     { "La roue", "Maintenir sa touche, viser une icône, relâcher : l'action part. Sur un sort du grimoire ou un objet des sacs, la même touche l'ajoute." },
-    { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. La brume au sol mène à la prochaine étape." },
+    { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. L'esprit guide mène à la prochaine étape." },
     { "Guides", "Page « Guides », à côté des quêtes : montée en niveau et métiers. L'étape s'affiche en haut de l'écran." },
     { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran, avec les onglets en haut." },
     { "Compteur", "Au-dessus du menu, pendant et après le combat. La souris à cet endroit le fait revenir." },

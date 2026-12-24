@@ -1,0 +1,124 @@
+# Banc de la traînée : une course de deux minutes sur les vraies cartes de marche, caméra tenue comme par un joueur.
+# Usage : python tests/banc_trainee.py <pylua> <doc API> <dossier AddOns qui contient BigiTools et BigiTools_Nav_Kalimdor> [graine]
+# Graine à partir de 10 : grands écarts hors de la route et jeu lent à déplacer le repère.
+# Mesure la part du temps où la traînée est visible, les coupures, l'erreur de visée et la part dessinée hors du chemin.
+import pathlib, sys, zlib
+ADDONS, GRAINE = pathlib.Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1
+sys.argv = sys.argv[:3]
+src = (pathlib.Path(__file__).resolve().parent / "test_confort.py").read_text(encoding="utf-8").split("# --- La roue")[0]
+
+exec(src)
+rt.globals().ZINFLATE = lambda s: zlib.decompress(s if isinstance(s, bytes) else s.encode("latin-1")).decode("latin-1")
+def charge(f): rt.execute(f.read_bytes().decode("latin-1"))
+charge(ADDONS / "BigiTools" / "Nav.lua")
+rt.execute("BigiToolsNav.inflate = function(s) return ZINFLATE(s) end")
+d = ADDONS / "BigiTools_Nav_Kalimdor"
+for l in (d / "BigiTools_Nav_Kalimdor.toc").read_text(encoding="utf-8").splitlines():
+    if l.strip().endswith(".lua"): charge(d / l.strip())
+rt.execute("GRAINE = %d" % GRAINE)
+print(rt.execute(r"""
+local N, S = BigiToolsNav, 14000
+local DEP, ARR = { -450, -2650 }, { -960, -3680 }
+local AUTRE = { -1100, -2500 }                       -- une deuxième quête suivie, dans une autre direction
+local vrai = N.walk(1, DEP[1], DEP[2], ARR[1], ARR[2], { horde = true }).pts
+local h = GRAINE * 7919 % 2147483647
+local function alea() h = h * 16807 % 2147483647 return h / 2147483647 end
+-- Trou dans la carte (marche, falaise) : le sol le plus proche.
+local function sol(x, y)
+  for r = 0, 40, 4 do for a = 0, r > 0 and 7 or 0 do local z = N.ground(1, x + r * math.cos(a * .785), y + r * math.sin(a * .785)) if z then return z end end end
+  return 0
+end
+MOI_[1], MOI_[2] = DEP[1], DEP[2]
+C_Map.GetWorldPosFromMapPos = function(_, v) return 1, CreateVector2D(6000 - v.y * S, 3000 - v.x * S) end
+C_Map.GetMapPosFromWorldPos = function(_, v, m) return m, CreateVector2D((3000 - v.y) / S, (6000 - v.x) / S) end
+C_QuestLog.GetNumQuestWatches = function() return 2 end C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return 76 + i end
+C_QuestLog.GetLogIndexForQuestID = function() return 1 end C_QuestLog.GetQuestTagInfo = function() end C_QuestLog.IsComplete = function() return false end
+local function pos(q) return q == 77 and ARR or AUTRE end
+C_QuestLog.GetDistanceSqToQuest = function(q) local p = pos(q) return (p[1] - MOI_[1]) ^ 2 + (p[2] - MOI_[2]) ^ 2, true end
+C_QuestLog.GetQuestsOnMap = function() local r = {} for q = 77, 78 do local p = pos(q) r[#r + 1] = { questID = q, x = (3000 - p[2]) / S, y = (6000 - p[1]) / S } end return r end
+NS.db.trainee = false AVANCE(.1) REPERE, SUIVI, BIGILUA_DB.repereAuto = nil, nil, nil NS.db.trainee = true
+NS.ViseQuete(77)
+function UnitFactionGroup() return "Horde" end
+function GetUnitSpeed() return 7 end
+-- Repère du jeu : nouvelle place prise en compte un dixième de seconde après la pose, borné au bord de l'écran.
+local place, prise, nouvelle, poses = nil, 0, nil, 0
+local pose = C_Map.SetUserWaypoint
+C_Map.SetUserWaypoint = function(p) nouvelle, prise = { 6000 - p.position.y * S, 3000 - p.position.x * S }, T + (GRAINE > 9 and .3 or .1) poses = poses + 1 return pose(p) end
+local ex, ey, borne = 0, 0, true
+local function repere()
+  if nouvelle and T >= prise then place, nouvelle = nouvelle, nil end
+  if not place or not REPERE then borne = true return end
+  local P, l, g = NS.Projection, UIParent:GetWidth(), UIParent:GetHeight()
+  P.prepare(VUE_.lacet, VUE_.incl, VUE_.zoom, l, g, 1.85)
+  local a, b = P.projette(place[1] - MOI_[1], place[2] - MOI_[2], sol(place[1], place[2]) - sol(MOI_[1], MOI_[2]))
+  borne = not a or a < 20 or a > l - 20 or b < 20 or b > g - 20
+  -- Hors de l'écran, le jeu colle le repère au bord, dans la direction où il est.
+  local g_, lx = math.atan2(place[2] - MOI_[2], place[1] - MOI_[1]), 0
+  local de = (VUE_.lacet - g_ + math.pi) % (2 * math.pi) - math.pi
+  if not a then a, b = de > 0 and l * 9 or -l * 9, g / 2 end
+  if borne then
+    local ux, uy = a - l / 2, b - g / 2
+    local s = math.min((l / 2 - 20) / math.max(1, math.abs(ux)), (g / 2 - 20) / math.max(1, math.abs(uy)))
+    a, b = l / 2 + ux * s, g / 2 + uy * s
+  end
+  ex, ey = a, b
+end
+C_Navigation.WasClampedToScreen = function() return borne end
+C_Navigation.GetDistance = function() return place and math.sqrt((place[1] - MOI_[1]) ^ 2 + (place[2] - MOI_[2]) ^ 2 + (sol(place[1], place[2]) - sol(MOI_[1], MOI_[2])) ^ 2) or 0 end
+NAVIG.GetCenter = function() return ex, ey end
+local droit, gauche = false, false
+function IsMouselooking() return droit end function IsMouseButtonDown(b) return b == "LeftButton" and gauche end
+local function dansChemin(x, y)
+  local m = 1e9
+  for i = 2, #vrai do local a, b = vrai[i - 1], vrai[i] local dx, dy = b[1] - a[1], b[2] - a[2] local q = dx * dx + dy * dy
+    local s = q > 0 and math.max(0, math.min(1, ((x - a[1]) * dx + (y - a[2]) * dy) / q)) or 0
+    m = math.min(m, (a[1] + dx * s - x) ^ 2 + (a[2] + dy * s - y) ^ 2) end
+  return math.sqrt(m)
+end
+local k, cap, ecart, but_ecart, incl_v, detour, fin_detour, phase, fin_phase = 2, 1, 0, 0, .45, 0, 0, "droit", 0
+VUE_.incl, VUE_.zoom = .45, 16
+local images, vus, coupes, avant, somme, pire, droite, loin, cumul, sauts, dernier = 0, 0, 0, false, 0, 0, 0, 0, 0, 0, nil
+local grave, temps, pointe = 0, 0, 0
+for i = 1, 60 * 124 do
+  local t = i / 60
+  -- Le joueur court vers un point du chemin huit mètres plus loin, flâne, fait des écarts francs.
+  while k < #vrai and (vrai[k][1] - MOI_[1]) ^ 2 + (vrai[k][2] - MOI_[2]) ^ 2 < 64 do k = k + 1 end
+  if t > fin_detour then if detour == 0 then detour, fin_detour = (alea() - .5) * 2.6, t + (GRAINE > 9 and 7 or 1) + alea() * 3 else detour, fin_detour = 0, t + 4 + alea() * 6 end end
+  local veut = math.atan2(vrai[k][2] - MOI_[2], vrai[k][1] - MOI_[1]) + detour + math.sin(t * .9) * .15
+  local e = (veut - cap + math.pi) % (2 * math.pi) - math.pi
+  if i == 1 then cap = veut else cap = cap + e * .07 end
+  MOI_.face = cap % (2 * math.pi)
+  if t > 1 then MOI_[1], MOI_[2] = MOI_[1] + math.cos(cap) * 7 / 60, MOI_[2] + math.sin(cap) * 7 / 60 end
+  if t > fin_phase then
+    local r = alea() phase = r < .55 and "droit" or r < .8 and "gauche" or "libre" fin_phase = t + 1.5 + alea() * 4
+    but_ecart = phase == "gauche" and (alea() - .5) * 3.4 or 0 incl_v = .12 + alea() * .75
+  end
+  droit, gauche = phase == "droit", phase == "gauche"
+  WorldFrame.scripts = WorldFrame.scripts or {}
+  if NS.vueMonde then NS.vueMonde.prise = gauche end
+  if droit then ecart = 0 elseif gauche then ecart = ecart + (but_ecart - ecart) * .06 end
+  if phase ~= "libre" then VUE_.incl = VUE_.incl + (incl_v - VUE_.incl) * .04 end
+  VUE_.lacet = cap + ecart
+  repere()
+  local c0 = os.clock() AVANCE(1 / 60) local c1 = (os.clock() - c0) * 1000 temps, pointe = temps + c1, math.max(pointe, c1)
+  if t > 4 then
+    images = images + 1
+    local b, v, n, ou = NS.traineeEtat()
+    local oui = n > 0
+    if oui then
+      vus = vus + 1
+      local d = math.abs((MOI_.face + v.ecart - VUE_.lacet + math.pi) % (2 * math.pi) - math.pi) + math.abs((v.incl or 0) - VUE_.incl)
+      somme, pire = somme + d, math.max(pire, d) if d > .2 then grave = grave + 1 local q = phase .. (math.abs((MOI_.face + v.ecart - VUE_.lacet + math.pi) % (2 * math.pi) - math.pi) > .1 and ' lacet' or ' incl') ou_ = ou_ or {} ou_[q] = (ou_[q] or 0) + 1 end
+      if b and not b.pts then droite = droite + 1 end
+      if ou then loin = math.max(loin, dansChemin(ou[1], ou[2])) cumul = cumul + dansChemin(ou[1], ou[2]) end
+    elseif avant then coupes = coupes + 1 quand = (quand or '') .. string.format(' [%.0f s, %s, à %.0f m du but]', t, phase, math.sqrt((ARR[1] - MOI_[1]) ^ 2 + (ARR[2] - MOI_[2]) ^ 2)) end
+    if b and dernier and (math.abs(b.x - dernier[1]) + math.abs(b.y - dernier[2])) > 5 then sauts = sauts + 1 end
+    if b then dernier = { b.x, b.y } end
+    avant = oui
+  end
+end
+local det = "" for q, x in pairs(ou_ or {}) do det = det .. " " .. q .. " " .. x end
+local r = math.deg(somme / math.max(1, vus))
+return string.format("visible %d %% | coupures %d | erreur de visée moyenne %.1f°, pire %.0f°, au-delà de 11° %d %% | en ligne droite %d %% | destination changée %d fois | %d poses | guide à %.1f m du chemin en moyenne, %.0f au pire | %.2f ms par image, pointe %.0f |%s",
+  vus / images * 100, coupes, r, math.deg(pire), grave / math.max(1, vus) * 100, droite / math.max(1, vus) * 100, sauts, poses, cumul / math.max(1, vus), loin, temps / (60 * 124), pointe, det .. (quand or ''))
+"""))
