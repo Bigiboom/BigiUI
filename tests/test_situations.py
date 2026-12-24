@@ -21,11 +21,11 @@ ok("lames : le sort part au relâchement", "return BIGILUALame1.attrs.useOnKeyDo
 ok("lames : Maj suit la posture, comme la touche seule", """
 for k in pairs(LIAISONS) do if k:find('BUTTON') then LIAISONS[k] = nil end end LIAISONS.ACTIONBUTTON1 = 'A' LIAISONS.ACTIONBUTTON2 = 'SHIFT-A'
 for _, s in ipairs { 1, 2, 73, 74 } do ACTIONS[s] = { 'spell', s } end EV('UPDATE_BINDINGS') AVANCE(2) local c = BIGILUALame1
-local a = c.attrs.action .. ' ' .. tostring(c.attrs['shift-action1']) BIGILUATete.Posture(BIGILUATete, 7) EV('UPDATE_BINDINGS') AVANCE(2)
-local b = c.attrs.action .. ' ' .. tostring(c.attrs['shift-action1']) return a == '1 2' and b == '73 74' or a .. ' puis ' .. b""")
+local a = c.attrs.action .. ' ' .. tostring(c.attrs['shift-action*']) BIGILUATete.Posture(BIGILUATete, 7) EV('UPDATE_BINDINGS') AVANCE(2)
+local b = c.attrs.action .. ' ' .. tostring(c.attrs['shift-action*']) return a == '1 2' and b == '73 74' or a .. ' puis ' .. b""")
 ok("lames : retrait avec Maj quand cette page est vide", """CVARS.lockActionBars = '1' IsModifiedClick = function(a) return a == 'PICKUPACTION' and MAJ end
 local vus = 0 for i = 1, 24 do local c = _G['BIGILUALame' .. i] if c and c.shown and c.attrs.base then local pris PickupAction = function(x) pris = x end
-MAJ = true EV('MODIFIER_STATE_CHANGED') AVANCE(.05) c.scripts.OnDragStart(c) MAJ = false EV('MODIFIER_STATE_CHANGED') AVANCE(.05) if not pris then return 'lame ' .. i .. ' : rien de pris' end if pris ~= c.attrs.action and pris ~= c.attrs['shift-action1'] then return 'lame ' .. i .. ' : ' .. pris end vus = vus + 1 end end return vus > 0""")
+MAJ = true EV('MODIFIER_STATE_CHANGED') AVANCE(.05) c.scripts.OnDragStart(c) MAJ = false EV('MODIFIER_STATE_CHANGED') AVANCE(.05) if not pris then return 'lame ' .. i .. ' : rien de pris' end if pris ~= c.attrs.action and pris ~= c.attrs['shift-action*'] then return 'lame ' .. i .. ' : ' .. pris end vus = vus + 1 end end return vus > 0""")
 ok("lames : barres libres, Maj sur une page vide ne retire pas un sort invisible", """CVARS.lockActionBars = '0' IsModifiedClick = function() return false end
 for k in pairs(LIAISONS) do if k:find('BUTTON') then LIAISONS[k] = nil end end LIAISONS.ACTIONBUTTON1 = 'A' LIAISONS.ACTIONBUTTON3 = 'B' LIAISONS.ACTIONBUTTON2 = 'SHIFT-A' for _, i in ipairs { 1, 2, 3 } do ACTIONS[i] = { 'spell', i } end EV('UPDATE_BINDINGS') AVANCE(2)
 local pris PickupAction = function(x) pris = x end local c = BIGILUALame2 c.scripts.OnDragStart(c) if pris ~= 3 then return 'sans Maj : ' .. tostring(pris) end pris = nil
@@ -327,4 +327,30 @@ local n = tonumber(f.familles.rangs[1].n:GetText()) f.rangs.Va(2) AVANCE(.5) loc
 ok("menu de sorts : ouvert du grimoire, il se ferme avec la page", """local c = CreateFrame('Frame') c:SetSize(300, 60) c:SetPoint('CENTER', UIParent) c:Show() NS.VoletOuvre(251, c) local v = BIGILUAVolet251 if not v.shown then return 'fermé' end c:Hide() if v.shown then return 'resté' end NS.VoletOuvre(251, c) NS.VoletOuvre(270, c) if v.shown then return 'deux' end COMBAT = true NS.VoletOuvre(251, c) return not v.shown""")
 ok("menu de sorts : après un changement de posture, il s'ouvre toujours au-dessus de sa lame", MENU + """for s = 73, 96 do ACTIONS[s] = nil end ACTIONS[73] = { 'flyout', 251 } ACTIONS[85] = { 'flyout', 251 }
 BIGILUATete.Posture(BIGILUATete, '7') EV('UPDATE_BINDINGS') AVANCE(2) BIGILUATete.Posture(BIGILUATete, '8') e.attrs.action = 85 AVANCE(3) clic(e, true) return v.shown and v.points[1][2] == c""")
+# Relecture de la 1.0.8.
+ok("lames : clic droit avec Maj, le sort affiché part, pas celui d'à côté", """for k in pairs(LIAISONS) do if k:find('BUTTON') then LIAISONS[k] = nil end end LIAISONS.ACTIONBUTTON1 = 'A' LIAISONS.ACTIONBUTTON2 = 'SHIFT-A'
+for _, s in ipairs { 1, 2 } do ACTIONS[s] = { 'spell', s } end EV('UPDATE_BINDINGS') AVANCE(2) local c = BIGILUALame1 local function lance(b) return c:GetEffectiveAttribute('type', b) == 'action' and c:GetEffectiveAttribute('action', b) end
+MAJ = true local a, b = lance('LeftButton'), lance('RightButton') MAJ = false return a == 2 and b == 2 and lance('RightButton') == 1 or tostring(a) .. ' ' .. tostring(b)""")
+os.environ["BIGILUA_REGLAGES"] = "BIGILUA_DB = {}"
+ok("roue : première connexion, une touche T déjà choisie par le joueur lui reste", """return NS.db.roue ~= 'T' and GetBindingAction(NS.db.roue) == '' and TOUCHES[NS.db.roue] == 'BIGILUARoue' and TOUCHES.T == nil or tostring(NS.db.roue)""", avant="LIAISONS.JUMP = 'T'")
+ok("roue : première connexion, « Attaquer la cible » cède T comme avant", "return NS.db.roue == 'T' and TOUCHES.T == 'BIGILUARoue'", avant="LIAISONS.ATTACKTARGET = 'T'")
+del os.environ["BIGILUA_REGLAGES"]
+ok("marchand : liste changée juste avant le clic, rien n'est acheté", """local f, g = NS.fenetres.marchand, C_MerchantFrame.GetItemInfo EV('MERCHANT_SHOW') AVANCE(1) local r, n = f.liste.rangs[2], #APPELS
+C_MerchantFrame.GetItemInfo = function(i) local o = g(i) if i == 2 then o.name, o.price = 'Autre article', 100000 end return o end r.scripts.OnClick(r, 'LeftButton') local a = #APPELS == n
+C_MerchantFrame.GetItemInfo = g AVANCE(1) r = f.liste.rangs[2] r.scripts.OnClick(r, 'LeftButton') return a and tostring(APPELS[#APPELS]):find('achat') ~= nil or tostring(a) .. tostring(APPELS[#APPELS])""")
+ok("courrier : réponse très tardive, une seule lettre en route et le nouveau brouillon reste", ENVOIS + """f.a:SetText('Rokhan') f.suj:SetText('un') envoie() AVANCE(12) f.a:SetText('Brakk') f.suj:SetText('deux') envoie() AVANCE(1) local n = #envois
+EV('MAIL_SEND_SUCCESS') AVANCE(1) if n ~= 1 or f.suj:GetText() ~= 'deux' then return n .. ' ' .. f.suj:GetText() end envoie() return #envois == 2""")
+ok("courrier : lettre refusée, elle peut repartir", ENVOIS + "f.a:SetText('Rokhan') f.suj:SetText('un') envoie() AVANCE(1) EV('MAIL_FAILED') AVANCE(1) envoie() return #envois == 2 or #envois")
+ok("suivi : combat déjà verrouillé, l'objet de quête retrouve la souris ensuite", """local l = {} for _, c in ipairs(CADRES) do if tostring(c.nom):find('ObjetQuete') then l[#l + 1] = c end end local refus = 0
+for _, c in ipairs(l) do local v = c.EnableMouse rawset(c, 'EnableMouse', function(s, x) if COMBAT then refus = refus + 1 return end return v(s, x) end) end
+COMBAT = true EV('PLAYER_REGEN_DISABLED') AVANCE(1) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(1) return #l > 0 and refus == 0 or #l .. ' boutons, ' .. refus .. ' refus'""")
+ok("compteur : joueur choisi avant le combat, il le reste quand le jeu cache son nom", """local vrai, cache = C_DamageMeter.GetCombatSessionFromType, false C_DamageMeter.GetCombatSessionFromType = function(...) local s = vrai(...) if cache and s then for _, x in ipairs(s.combatSources) do if not x.isLocalPlayer and not issecretvalue(x.sourceGUID) then x.sourceGUID = secret(x.sourceGUID) end end end return s end
+NS.Compteur.Ouvre() AVANCE(1) local g = NS.fenetres.compteur g.joueurs.rangs[2].scripts.OnClick(g.joueurs.rangs[2]) AVANCE(.5) local a = g.d.nom.texte
+COMBAT, cache = true, true NS.Compteur.Grand() AVANCE(1.5) COMBAT, cache = false, false NS.Compteur.Grand() AVANCE(1) local b = g.d.nom.texte return a ~= 'Elyan' and a == b or tostring(a) .. ' puis ' .. tostring(b)""")
+ok("sacs : dernier objet gris vendu, la famille compte zéro", """local o = { itemID = 1, iconFileID = 1, quality = 0, stackCount = 1, itemName = 'Chiffon' } C_Container.GetContainerNumSlots = function(s) return s == 0 and 4 or 0 end
+C_Container.GetContainerItemInfo = function(s, i) return s == 0 and i == 1 and o or nil end NS.fenetres.sacs.temoin:Show() AVANCE(1.5) local function nb() for _, c in ipairs(CADRES) do if rawget(c, 'pli_') and c.shown and c.t and c.t.texte == 'À vendre' then return tostring(c.n.texte) end end end
+local a = nb() o = nil EV('BAG_UPDATE_DELAYED') AVANCE(.3) local b = nb() return a == '1' and (b == '0' or b == nil) or tostring(a) .. ' puis ' .. tostring(b)""")
+os.environ["BIGILUA_REGLAGES"] = "BIGILUA_DB.eteints = { carte = true }"
+ok("quêtes : carte de BigiUI désactivée, celle du jeu s'ouvre", "local vu ToggleWorldMap = function() vu = 'carte' end QuestMapFrame_OpenToQuestDetails = function(id) vu = id end NS.QueteCarte(12) return vu == 12 or tostring(vu)")
+del os.environ["BIGILUA_REGLAGES"]
 sys.exit(1 if ko else 0)

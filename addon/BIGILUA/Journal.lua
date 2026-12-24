@@ -166,5 +166,5 @@ B.ModuleFenetre("journal", function()
     sur = false
     C_QuestLog.AbandonQuest()
   end) f.lacher:SetPoint("LEFT", 322, 0)
-  B.Bouton(f.actions, 110, 40, "Carte", function() if B.CarteQuete then B.CarteQuete(choisie) end end):SetPoint("LEFT", 508, 0)
+  B.Bouton(f.actions, 110, 40, "Carte", function() B.QueteCarte(choisie) end):SetPoint("LEFT", 508, 0)
 end)

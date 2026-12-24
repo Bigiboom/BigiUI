@@ -372,13 +372,16 @@ B.modules[#B.modules + 1] = { "compteur", function()
       for i = #h, 1, -1 do c[#c + 1] = { nom = h[i].name and h[i].name ~= "" and h[i].name or "Combat " .. i, s = h[i].sessionID, d = chrono(h[i].durationSeconds) } end
       g.sessions.Donne(c)
     end
-    local trouve = false
+    local trouve, masque = false, false
+    for _, x in ipairs(l) do if issecretvalue(x.sourceGUID) then masque = true end end
     for _, x in ipairs(l) do if memeLigne(x) then trouve = true if m.mort then choix.mort = x.deathRecapID end choix.nom = x.name end end
     if not trouve then for _, x in ipairs(l) do if memeJoueur(x) then trouve = true if m.mort then choix.mort = x.deathRecapID end choix.nom = x.name end end end
     -- Identité cachée pendant le combat : après, le joueur est à choisir de nouveau, aucun autre ne prend sa place.
     if choix and choix.cache and not InCombatLockdown() then choix, perdu = nil, true end
     g.choisir:SetShown(perdu and not choix and #l > 0)
-    if perdu and not choix then
+    -- Joueur choisi avant le combat et masqué depuis : il reste choisi, sa ligne revient à la fin.
+    local attend = not trouve and masque and choix and choix.guid and true
+    if perdu and not choix or attend then
     elseif not trouve and not choix or not trouve and not choix.cache then
       local q for _, x in ipairs(l) do if x.isLocalPlayer and not m.ennemi then q = x end end
       choisit(q or l[1])

@@ -27,19 +27,19 @@ local function nomme(r, nom, q) r.t:SetText(nom or "") r.t:SetTextColor(B.Qualit
 B.ModuleFenetre("marchand", function()
   local f, sur, nombre = nil, nil, 1
   local maj
+  local function article(i)
+    local o = C_MerchantFrame.GetItemInfo(i)
+    if not o or not o.name then return end
+    o.i, o.prix = i, {}
+    local lien = GetMerchantItemLink(i)
+    o.q = lien and C_Item.GetItemQualityByID(lien)
+    if o.price > 0 then o.prix[1] = B.Argent(o.price) end
+    if o.hasExtendedCost then for k = 1, GetMerchantItemCostInfo(i) do local t, n = GetMerchantItemCostItem(i, k) if t then o.prix[#o.prix + 1] = n .. " |T" .. t .. ":14|t" end end end
+    return o
+  end
   local function achats()
     local l = {}
-    for i = 1, GetMerchantNumItems() do
-      local o = C_MerchantFrame.GetItemInfo(i)
-      if o and o.name then
-        o.i, o.prix = i, {}
-        local lien = GetMerchantItemLink(i)
-        o.q = lien and C_Item.GetItemQualityByID(lien)
-        if o.price > 0 then o.prix[1] = B.Argent(o.price) end
-        if o.hasExtendedCost then for k = 1, GetMerchantItemCostInfo(i) do local t, n = GetMerchantItemCostItem(i, k) if t then o.prix[#o.prix + 1] = n .. " |T" .. t .. ":14|t" end end end
-        l[#l + 1] = o
-      end
-    end
+    for i = 1, GetMerchantNumItems() do l[#l + 1] = article(i) end
     return l
   end
   local function rachats()
@@ -66,11 +66,14 @@ B.ModuleFenetre("marchand", function()
     v.passe(.7)
   end
   -- Deux articles peuvent porter le même nom : la confirmation vaut pour une ligne, un prix et une quantité.
-  local function signe(o) return table.concat({ o.i, o.name, table.concat(o.prix, "/"), "" }, "|") end
+  local function signe(o) return table.concat({ o.i, o.name, table.concat(o.prix, "/"), o.stackCount or 1, "" }, "|") end
   local rachete = 0 -- la liste des rachats glisse après chaque achat : un double clic viserait l'objet suivant
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
     if o.rachat then if GetTime() - rachete < .5 or GetBuybackItemInfo(o.i) ~= o.name then return end rachete = GetTime() BuybackItem(o.i) return end
+    -- Le marchand a pu changer sa liste depuis l'affichage : jamais un autre article ni un autre prix que ceux montrés.
+    local la = article(o.i)
+    if not la or signe(la) ~= signe(o) then sur = nil f.Rafraichit() return end
     -- Un objet contre des jetons, ou plus de cinq pièces d'or au total : un second clic confirme. Le prix affiché vaut pour un lot, un lot entamé compte entier.
     local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
     local total = (o.price or 0) * (n and math.ceil(n / math.max(1, o.stackCount or 1)) or 1)

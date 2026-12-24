@@ -370,7 +370,7 @@ B.ModuleFenetre("courrier", function()
     if cr then SetSendMailCOD(n) elseif n > 0 then SetSendMailMoney(n) end
     parti_ = a envoi = { strtrim(f.a:GetText() or ""), f.mot:GetText() or "", f.suj:GetText() or "", n, f.sorte.choisi }
     local cette = envoi -- chaque lettre a son propre délai, même vers la même personne
-    C_Timer.After(8, function() if envoi == cette then parti_ = nil end end)
+    C_Timer.After(8, function() if envoi == cette then f.avis:SetText("Le jeu n'a pas encore confirmé l'envoi. Sans réponse, rouvrir la boîte aux lettres.") end end)
     SendMail(a, s, f.mot:GetText() or "")
   end, true) f.envoyer:SetPoint("TOPLEFT", 0, -488)
   -- Animation d'envoi.
@@ -389,7 +389,7 @@ B.ModuleFenetre("courrier", function()
       if envoi then parti() solde() f.avis:SetText("|cff9fe8b0Lettre envoyée.|r") end f.Rafraichit()
       -- La fenêtre du jeu, invisible, reprend le clavier après un envoi : on le lui retire.
       C_Timer.After(0, function() if SendMailNameEditBox then SendMailNameEditBox:ClearFocus() end end)
-    elseif n == "MAIL_FAILED" then parti_ = nil if not id then envoi = nil end if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
+    elseif n == "MAIL_FAILED" then if not id or f.segments.choisi == 2 then parti_, envoi = nil, nil end if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
     else arrete() end
   end))
 end)

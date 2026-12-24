@@ -45,6 +45,7 @@ Ordre mesuré au rechargement en combat : `ADDON_LOADED`, `PLAYER_LOGIN`, `PLAYE
 - Police pas encore chargée juste après le lancement du jeu : sa lecture ne rend rien, et le grimoire s'ouvrait vide.
 - Menus de sorts du jeu (portails, auras, postures, pistage) : leur code n'accepte que les boutons d'origine. BigiUI ouvre le sien, essayé en jeu hors combat à la touche, à la souris, dans la roue et dans le grimoire. L'ouverture en combat n'a été contrôlée que dans le simulateur.
 - Bouton sécurisé accroché à une page : le jeu protège aussi la page, qui ne s'ouvre plus en combat. Mesuré dans le client avec `IsProtected`. `tests/test_protege.py` reproduit cette règle sur toutes les pages.
+- Début du combat : `InCombatLockdown()` est encore faux pendant `PLAYER_REGEN_DISABLED`, mesuré au premier coup reçu. Le grimoire s'ouvre et se ferme ensuite en plein combat.
 
 Chaque cas a son test dans `tests/test_situations.py` ou `tests/test_parcours.py`, vérifié sur l'ancien code puis sur le nouveau.
 

@@ -115,7 +115,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     MenuUtil.CreateContextMenu(b, function(_, m)
       m:CreateTitle(q.titre)
       m:CreateButton(q.suivie and "Ne plus viser cette quête" or "Viser cette quête", function() C_SuperTrack.SetSuperTrackedQuestID(q.suivie and 0 or q.id) end)
-      m:CreateButton("Voir sur la carte", function() if B.CarteQuete then B.CarteQuete(q.id) end end)
+      m:CreateButton("Voir sur la carte", function() B.QueteCarte(q.id) end)
       m:CreateButton("Lire dans le journal", function() if B.JournalQuete then B.JournalQuete(q.id) end end)
       if C_QuestLog.IsPushableQuest(q.id) and IsInGroup() then m:CreateButton("Partager avec le groupe", function() C_QuestLog.SetSelectedQuest(q.id) QuestLogPushQuest() end) end
       if not C_QuestLog.CanAbandonQuest or C_QuestLog.CanAbandonQuest(q.id) then
@@ -328,7 +328,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   e:SetScript("OnEvent", B.Garde("suivi", function(_, n)
     if n == "ENCOUNTER_START" or n == "ENCOUNTER_END" then boss = n == "ENCOUNTER_START" and DBM ~= nil return end
     -- Le combat commence : les objets reprennent la souris tant que le jeu le permet encore.
-    if n == "PLAYER_REGEN_DISABLED" then e.sourd = false for _, o in ipairs(objets) do o:EnableMouse(true) end return end
+    if n == "PLAYER_REGEN_DISABLED" then if InCombatLockdown() then return end e.sourd = false for _, o in ipairs(objets) do o:EnableMouse(true) end return end
     if n == "PLAYER_ENTERING_WORLD" then boss = false local _, t = IsInInstance() coupe = t == "arena" end
     if n == "BAG_UPDATE_COOLDOWN" then
       for _, o in ipairs(objets) do if o.index and o:IsVisible() and GetQuestLogSpecialItemCooldown then local a, d = GetQuestLogSpecialItemCooldown(o.index) if B.Connu(a) and B.Connu(d) then o.cd:SetCooldown(a, d) end end end

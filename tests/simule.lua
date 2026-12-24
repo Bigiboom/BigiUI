@@ -131,11 +131,12 @@ function M:IsProtected() return false end
 -- Comme en jeu : un enfant naît un cran au-dessus de son parent, et le suit s'il bouge.
 function M:GetFrameLevel() return self._niv or self.parent and self.parent ~= UIParent and M.GetFrameLevel(self.parent) + 1 or 1 end
 function M:SetFrameRef(k, f) self.refs[k] = f end
+function PlayerInCombat() return ENLUTTE or COMBAT end -- code sécurisé : combat du joueur ou de son familier
 function M:GetFrameRef(k) return self.refs[k] end
 function M:WrapScript(f, s, pre, post) f.pre = assert(loadstring("local self, button, down, owner = ... " .. pre)) f.post = post and assert(loadstring("local self, message, button, down, owner = ... " .. post)) f.tete = self end
 function M:RegisterAutoHide() end function M:SetBindingClick() end function M:ClearBindings() end
 function M:Execute(code) assert(loadstring("local self, owner = ... " .. code))(self, self) end
-function M:GetEffectiveAttribute(k, b) local p = MAJ and "shift-" or "" local n = b == "RightButton" and "2" or "1" for _, x in ipairs({ p .. k .. n, p .. k, k .. n, k }) do if self.attrs[x] ~= nil then return self.attrs[x] end end end
+function M:GetEffectiveAttribute(k, b) local p = MAJ and "shift-" or "" local n = b == "RightButton" and "2" or "1" for _, x in ipairs({ p .. k .. n, "*" .. k .. n, p .. k .. "*", "*" .. k .. "*", k }) do if self.attrs[x] ~= nil then return self.attrs[x] end end end
 VOLETS = { [251] = { "Téléportation", { { 3567, true, "Téléportation : Orgrimmar" }, { 3566, true, "Téléportation : Thunder Bluff" }, { 1297659, false, "Téléportation : Dalaran" } } }, [270] = { "Auras", { { 643, true, "Aura de dévotion" }, { 10290, true, "Aura de dévotion" }, { 7294, true, "Aura de vindicte" } } }, [269] = { "Postures", {}, false } }
 function GetNumFlyouts() return 3 end function GetFlyoutID(i) return ({ 251, 270, 269 })[i] end
 function GetFlyoutInfo(id) local v = VOLETS[id] if v then return v[1], "", #v[2], v[3] ~= false end end

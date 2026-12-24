@@ -244,6 +244,12 @@ function B.RoueRemplit()
   B.Note("roue", compte .. " actions, " .. #ordre .. " familles, " .. couronnes .. " couronnes")
 end
 
+-- Première connexion : une touche déjà choisie par le joueur pour autre chose n'est pas prise. T n'a que « Attaquer la cible » au départ.
+local function touchePrise(k) local a = GetBindingAction(k) or "" return a ~= "" and a ~= "ATTACKTARGET" and not a:find("BIGILUARoue", 1, true) end
+local function premiereTouche()
+  if B.db.vu or B.db.roue ~= B.DEFAUTS.roue or not touchePrise(B.db.roue) then return end
+  for _, k in ipairs({ "H", "G", "Y", "SHIFT-T", "CTRL-T", "ALT-T" }) do if not touchePrise(k) then B.db.roue = k B.Note("roue", "T est déjà prise : touche " .. k) return end end
+end
 function B.RoueTouche()
   if not roue or InCombatLockdown() then return end
   roue:Hide()
@@ -298,7 +304,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     if self:GetAttribute("manette") then
       local e = GetGamePadState()
       local b = e and e.sticks and e.sticks[self:GetAttribute("stick") or 2]
-      if b and b.len > .35 then mx, my, large = b.x * self:GetAttribute("rayon"), b.y * self:GetAttribute("rayon"), 1000000 else garde = self:GetAttribute("garde") end
+      if b and b.len > .35 then mx, my, large = b.x * self:GetAttribute("rayon"), b.y * self:GetAttribute("rayon"), 1000000 elseif not PlayerInCombat() then garde = self:GetAttribute("garde") end
     else
       mx, my = roue:GetMousePosition()
       if mx then mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[ end
@@ -411,8 +417,9 @@ B.modules[#B.modules + 1] = { "roue", function()
     local n = ""
     if et == 0 then n = vise and B.familles[vise.f] or "" elseif vise then n = nomDe(vise) end
     s.nom:SetText(n)
-    -- Combat : l'action placée dans la direction de la famille demande une confirmation.
-    local deux = vise and et and et > 0 and bouton:GetAttribute("neuf") and vise.x * bouton:GetAttribute("vx") + vise.y * bouton:GetAttribute("vy") > .87 * s.rayon * (vise.x ^ 2 + vise.y ^ 2) ^ .5
+    -- Combat : l'action placée dans la direction de la famille demande une confirmation. Même calcul que le bouton sécurisé : le stick, pas l'icône.
+    local ax, ay = mx, my if vise and ax == 0 and ay == 0 then ax, ay = vise.x, vise.y end
+    local deux = vise and et and et > 0 and bouton:GetAttribute("neuf") and ax * bouton:GetAttribute("vx") + ay * bouton:GetAttribute("vy") > .87 * s.rayon * (ax ^ 2 + ay ^ 2) ^ .5
     s.aide:SetText(not pad and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or deux and "Appuyer deux fois" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
@@ -442,5 +449,6 @@ B.modules[#B.modules + 1] = { "roue", function()
     if n == "PLAYER_REGEN_DISABLED" then if not InCombatLockdown() then roue.gardeC = nil bouton:SetAttribute("garde", nil) end return end
     if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false B.RoueRemplit() B.RoueTouche() end end))
   B.RoueRemplit()
+  premiereTouche()
   B.RoueTouche()
 end }

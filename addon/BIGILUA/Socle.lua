@@ -206,6 +206,14 @@ end
 B.CRITIQUE = courbe(0, 1, .35, 1, .36, 0, 1, 0) -- 1 sous 35 % de vie
 B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chiffre est masqué
 
+-- Une quête sur la carte : celle de BigiUI, ou celle du jeu quand le module est désactivé.
+function B.QueteCarte(id)
+  if B.CarteQuete and not B.Eteint("carte") then B.CarteQuete(id)
+  elseif InCombatLockdown() then UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT or "Impossible en combat.", 1, .4, .35)
+  elseif QuestMapFrame_OpenToQuestDetails then QuestMapFrame_OpenToQuestDetails(id)
+  else ToggleWorldMap() end
+end
+
 -- Réglages ------------------------------------------------------------------
 -- Valeurs de départ. Un profil ne garde que ce qui s'en écarte : il reste court à partager, et une valeur de départ corrigée profite à tous.
 B.DEFAUTS = {

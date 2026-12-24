@@ -170,9 +170,9 @@ local function lame(i)
   c:SetAttribute("_childupdate-page", [[
     local n, b = (tonumber(message) - 1) * 12, self:GetAttribute("base")
     if b and b <= 12 then self:SetAttribute("action", n + b) end
-    b = self:GetAttribute("base-shift") if b and b <= 12 then self:SetAttribute("shift-action1", n + b) end
-    b = self:GetAttribute("base-ctrl") if b and b <= 12 then self:SetAttribute("ctrl-action1", n + b) end
-    b = self:GetAttribute("base-alt") if b and b <= 12 then self:SetAttribute("alt-action1", n + b) end
+    b = self:GetAttribute("base-shift") if b and b <= 12 then self:SetAttribute("shift-action*", n + b) end
+    b = self:GetAttribute("base-ctrl") if b and b <= 12 then self:SetAttribute("ctrl-action*", n + b) end
+    b = self:GetAttribute("base-alt") if b and b <= 12 then self:SetAttribute("alt-action*", n + b) end
     if self:GetAttribute("reserve") then
       local p = tonumber(message)
       if p > 1 and p < 7 or p > 10 then self:Show() else self:Hide() end
@@ -282,9 +282,10 @@ local function construit()
     if e then B.VoletLame(e.slot, c) end
     for _, m in ipairs(MODS) do
       local p, x = pages[m][i], m:lower()
-      c:SetAttribute(x .. "-type1", p and "action" or next(pages[m]) and "" or nil)
+      -- L'étoile vaut pour tous les boutons de la souris : le clic droit lance le sort affiché, comme le gauche.
+      c:SetAttribute(x .. "-type*", p and "action" or next(pages[m]) and "" or nil)
       c:SetAttribute("base-" .. x, p and p.slot or nil)
-      c:SetAttribute(x .. "-action1", p and reel(p.slot) or nil)
+      c:SetAttribute(x .. "-action*", p and reel(p.slot) or nil)
       if p then B.VoletLame(p.slot, c) end
     end
   end
@@ -469,7 +470,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       vie()
       if n == "ACTIONBAR_SLOT_CHANGED" then if InCombatLockdown() then B.aRefaire = true elseif B.enCours then encore = true else refais() end end
       if n == "PLAYER_REGEN_DISABLED" and not InCombatLockdown() then sec.plan = "MEDIUM" sec:SetFrameStrata("MEDIUM") end -- dernier instant permis : les zones de clic ne restent pas devant les fenêtres
-      if n == "PLAYER_REGEN_DISABLED" then B.Note("vie en combat", issecretvalue(UnitHealth("player")) and "secrète, affichée quand même" or "lisible") end
+      if n == "PLAYER_REGEN_DISABLED" then B.Note("verrou au début du combat", InCombatLockdown() and "déjà posé" or "pas encore posé") B.Note("vie en combat", issecretvalue(UnitHealth("player")) and "secrète, affichée quand même" or "lisible") end
     end
   end))
   -- La fin d'une recharge n'envoie pas toujours d'événement.

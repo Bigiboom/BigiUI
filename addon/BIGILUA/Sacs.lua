@@ -133,7 +133,9 @@ local function maj(_, neuf)
       t:SetPoint("TOPLEFT", f.corps, "TOPLEFT", 14, -y)
       local seul = fixe and i == 1
       t.t:SetText(seul and "Tous les sacs" or FAMILLES[i]) t.pli_:SetShown(not seul) t:EnableMouse(not seul)
-      t.n:SetText(seul and pleins or #r)
+      -- Places gardées après une vente : elles ne comptent plus.
+      local la = 0 for _, x in ipairs(r) do if x[3] and not x.saut then la = la + 1 end end
+      t.n:SetText(seul and pleins or la)
       if neuf then B.Tween(t, "m_e", 0, 1, .16, t.Entre, rang * .01) t.Entre(nil, 0) else t.Entre(nil, 1) end
       t:Show() vues[t] = true
       local plie = not trie and not seul and B.db.sacsPlies["f" .. i]

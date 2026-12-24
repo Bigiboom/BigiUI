@@ -475,6 +475,10 @@ local function garde(toutes)
   if perdues > 20 then perdues, trop = 0, GetTime() + 5 return end -- le jeu refuse : pas d'essai à chaque image
   if pose then liePose() else lieNormal() end
 end
+local function libere()
+  if InCombatLockdown() then return end
+  ClearOverrideBindings(proprio) for _, k in ipairs({ "PAD1", "PAD3" }) do prises[k].but = nil prises[k]:SetAttribute("clickbutton", nil) end
+end
 -- Rend tout au jeu. Hors combat, on attend que les boutons soient relâchés : la fin d'un appui ne doit rien déclencher.
 local function rend(vite)
   if not lie then return end
@@ -482,7 +486,7 @@ local function rend(vite)
   lie, rendre, repete = false, false, nil
   if pose then pose = nil M.Pose(false) ClearCursor() end
   quitte() cible = nil
-  if not InCombatLockdown() then ClearOverrideBindings(proprio) for _, k in ipairs({ "PAD1", "PAD3" }) do prises[k].but = nil prises[k]:SetAttribute("clickbutton", nil) end end
+  libere()
 end
 
 -- Anneau et légende --------------------------------------------------------------------
@@ -684,8 +688,11 @@ B.modules[#B.modules + 1] = { "navigation à la manette", function()
   moteur:Hide()
   moteur:SetScript("OnUpdate", B.Garde("navigation à la manette", image))
   -- Le combat verrouille les touches juste après cet événement : elles sont rendues avant.
-  moteur:RegisterEvent("PLAYER_REGEN_DISABLED")
-  moteur:SetScript("OnEvent", B.Garde("combat à la manette", function() rend(true) M.navigue, B.lanceurTenu = false, false end))
+  moteur:RegisterEvent("PLAYER_REGEN_DISABLED") moteur:RegisterEvent("PLAYER_REGEN_ENABLED")
+  moteur:SetScript("OnEvent", B.Garde("combat à la manette", function(_, n)
+    -- Touches gardées malgré tout pendant le combat : rendues à la fin.
+    if n == "PLAYER_REGEN_ENABLED" then if not lie then libere() end return end
+    rend(true) M.navigue, B.lanceurTenu = false, false end))
   M.Navigation()
   if B.manette and B.RoueRemplit then B.RoueRemplit() end
 end }

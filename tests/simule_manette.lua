@@ -16,7 +16,7 @@ function M:RegisterForClicks(...) self._clics = { ... } end
 -- Un clic par programme : refusé sur un bouton éteint, exécuté par le jeu quand le bouton est sécurisé.
 function SECURISE(b, bouton, bas)
   local a = b.attrs
-  if b.pre then local c = COMBAT COMBAT = false b.pre(b, bouton, bas, b.tete) COMBAT = c end
+  if b.pre then local c = COMBAT COMBAT, ENLUTTE = false, c b.pre(b, bouton, bas, b.tete) COMBAT, ENLUTTE = c, nil end
   if (a.useOnKeyDown == false) == (bas and true or false) then return end
   local n = bouton == "RightButton" and "2" or "1"
   local t = a["type" .. n] or a.type
