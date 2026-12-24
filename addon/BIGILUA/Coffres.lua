@@ -70,6 +70,7 @@ end
 B.ModuleFenetre("courrier", function()
   local G = B.GLACE
   local f, choisi, tout, sautes, sur, ouverte, parti_ = nil, nil, nil, {}, nil, nil, nil
+  local muettes = 0 -- lettres restées sans réponse du jeu : une confirmation tardive peut être la leur
   local total_, pris_, fini_ = 0, 0, nil
   local NB, ENVOI = ATTACHMENTS_MAX_RECEIVE or 16, ATTACHMENTS_MAX_SEND or 12
   local function lettres()
@@ -222,7 +223,7 @@ B.ModuleFenetre("courrier", function()
     if d.cr > 0 then for k = 1, NB do if HasInboxItem(i, k) then TakeInboxItem(i, k) return end end else AutoLootMailItem(i) end
   end
   f = B.Fen({ cle = "courrier", titre = "Courrier", scene = "cote", maj = B.Garde("courrier", maj), evs = { "MAIL_INBOX_UPDATE", "MAIL_SEND_INFO_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED" },
-    ouvre = function() choisit() sautes, parti_ = {}, nil f.segments.Va(1, true) f.page.vu, f.page.but = 0, false end,
+    ouvre = function() choisit() sautes = {} f.segments.Va(1, true) f.page.vu, f.page.but = 0, false end,
     ferme = function() arrete() if not f.cede then SetSendMailShowing(false) end f.Quitte() end })
   local bs = f.Bloc(400, 40, "TOPLEFT", 122, -182, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Reçu", "Écrire" }, function() maj(nil, true) end, 19) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
@@ -345,7 +346,7 @@ B.ModuleFenetre("courrier", function()
   local function desarme() if arme then arme = nil f.envoyer.t:SetText("Envoyer") end end
   f.envoyer = B.Bouton(w, 210, 46, "Envoyer", function()
     -- Une lettre est déjà en route : un double clic n'en envoie pas deux.
-    if parti_ then return end
+    if parti_ then f.avis:SetText("La lettre précédente attend encore la réponse du jeu.") return end
     local a, s = strtrim(f.a:GetText() or ""), strtrim(f.suj:GetText() or "")
     local n = montant()
     local cr, joint = f.sorte.choisi == 2 and n > 0, false
@@ -370,7 +371,10 @@ B.ModuleFenetre("courrier", function()
     if cr then SetSendMailCOD(n) elseif n > 0 then SetSendMailMoney(n) end
     parti_ = a envoi = { strtrim(f.a:GetText() or ""), f.mot:GetText() or "", f.suj:GetText() or "", n, f.sorte.choisi }
     local cette = envoi -- chaque lettre a son propre délai, même vers la même personne
-    C_Timer.After(8, function() if envoi == cette then f.avis:SetText("Le jeu n'a pas encore confirmé l'envoi. Sans réponse, rouvrir la boîte aux lettres.") end end)
+    local muette = parti_
+    C_Timer.After(8, function() if envoi == cette then f.avis:SetText("Le jeu n'a pas encore confirmé l'envoi.") end end)
+    -- Fermer puis rouvrir la boîte ne libère rien : une lettre reste seule en route jusqu'à la réponse, ou trente secondes.
+    C_Timer.After(30, function() if envoi == cette then parti_, envoi, muettes = nil, nil, muettes + 1 f.avis:SetText("Aucune réponse du jeu pour " .. muette .. ". Vérifiez l'or et les objets avant de renvoyer.") end end)
     SendMail(a, s, f.mot:GetText() or "")
   end, true) f.envoyer:SetPoint("TOPLEFT", 0, -488)
   -- Animation d'envoi.
@@ -383,6 +387,10 @@ B.ModuleFenetre("courrier", function()
     if n == "MAIL_SHOW" then CheckInbox() f.Ouvre() OpenAllBags()
     elseif n == "MAIL_CLOSED" then f.Finit()
     elseif n == "MAIL_SEND_SUCCESS" then
+      if muettes > 0 then
+        -- Impossible de savoir laquelle est confirmée : rien ne s'efface.
+        muettes = muettes - 1 parti_, envoi = nil, nil f.avis:SetText("Une lettre est confirmée, peut-être la précédente. Vérifiez avant de renvoyer.") f.Rafraichit() return
+      end
       -- Un nom n'est proposé plus tard que si la lettre est vraiment partie.
       if parti_ then noms.Retient(parti_) parti_ = nil end
       -- Lettre envoyée par un autre addon : le brouillon en cours reste.

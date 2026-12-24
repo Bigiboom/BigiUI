@@ -245,10 +245,12 @@ function B.RoueRemplit()
 end
 
 -- Première connexion : une touche déjà choisie par le joueur pour autre chose n'est pas prise. T n'a que « Attaquer la cible » au départ.
-local function touchePrise(k) local a = GetBindingAction(k) or "" return a ~= "" and a ~= "ATTACKTARGET" and not a:find("BIGILUARoue", 1, true) end
+local function touchePrise(k) local a = GetBindingAction(k) or "" return a ~= "" and not (k == B.DEFAUTS.roue and a == "ATTACKTARGET") and not a:find("BIGILUARoue", 1, true) end
 local function premiereTouche()
   if B.db.vu or B.db.roue ~= B.DEFAUTS.roue or not touchePrise(B.db.roue) then return end
-  for _, k in ipairs({ "H", "G", "Y", "SHIFT-T", "CTRL-T", "ALT-T" }) do if not touchePrise(k) then B.db.roue = k B.Note("roue", "T est déjà prise : touche " .. k) return end end
+  for _, m in ipairs({ "", "SHIFT-", "CTRL-", "ALT-" }) do for _, k in ipairs({ "H", "G", "Y", "T", "U", "J", "N", "F6", "F7", "F8" }) do
+    if not touchePrise(m .. k) then B.db.roue = m .. k B.Note("roue", "T est déjà prise : touche " .. m .. k) return end
+  end end
 end
 function B.RoueTouche()
   if not roue or InCombatLockdown() then return end

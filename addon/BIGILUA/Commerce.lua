@@ -32,7 +32,7 @@ B.ModuleFenetre("marchand", function()
     if not o or not o.name then return end
     o.i, o.prix = i, {}
     local lien = GetMerchantItemLink(i)
-    o.q = lien and C_Item.GetItemQualityByID(lien)
+    o.q, o.lien = lien and C_Item.GetItemQualityByID(lien), lien or ""
     if o.price > 0 then o.prix[1] = B.Argent(o.price) end
     if o.hasExtendedCost then for k = 1, GetMerchantItemCostInfo(i) do local t, n = GetMerchantItemCostItem(i, k) if t then o.prix[#o.prix + 1] = n .. " |T" .. t .. ":14|t" end end end
     return o
@@ -66,7 +66,7 @@ B.ModuleFenetre("marchand", function()
     v.passe(.7)
   end
   -- Deux articles peuvent porter le même nom : la confirmation vaut pour une ligne, un prix et une quantité.
-  local function signe(o) return table.concat({ o.i, o.name, table.concat(o.prix, "/"), o.stackCount or 1, "" }, "|") end
+  local function signe(o) return table.concat({ o.i, o.name, o.lien, table.concat(o.prix, "/"), o.stackCount or 1, "" }, "|") end
   local rachete = 0 -- la liste des rachats glisse après chaque achat : un double clic viserait l'objet suivant
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end

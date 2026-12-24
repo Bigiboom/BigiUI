@@ -396,14 +396,14 @@ B.modules[#B.modules + 1] = { "compteur", function()
     local cs = {}
     if m.menace then
       for _, x in ipairs(l) do if B.Connu(x.name) and B.Connu(choix.nom) and x.name == choix.nom then cs = { { "Menace", ("%s"), x.brut and abrege(x.brut) or "" } } end end
-    elseif not m.ennemi and not choix.cache then
+    elseif not m.ennemi and not choix.cache and not attend then -- masqué : pas de faux zéros
       cs = { { "Dégâts", "%s", abrege(chiffre("DamageDone")) }, { "DPS", "%.0f", chiffre("Dps", true) }, { "Soins", "%s", abrege(chiffre("HealingDone")) }, { "HPS", "%.0f", chiffre("Hps", true) },
         { "Subis", "%s", abrege(chiffre("DamageTaken")) }, { "Évitables", "%s", abrege(chiffre("AvoidableDamageTaken")) }, { "Interruptions", "%.0f", chiffre("Interrupts") }, { "Dissipations", "%.0f", chiffre("Dispels") } }
     end
     for i, c in ipairs(d.f) do c:SetShown(cs[i] ~= nil) if cs[i] then c.n:SetText(cs[i][1]) c.v:SetFormattedText(cs[i][2], cs[i][3]) end end
     d.onglets:SetShown(m.cibles or false)
     if not m.cibles and vueD ~= "sorts" then vueD = "sorts" d.onglets.Va(1, true) end
-    local e = sorts()
+    local e = attend and {} or sorts()
     d.liste:SetPoint("TOPLEFT", 0, m.cibles and -194 or m.ennemi and -56 or -160)
     d.liste.Donne(e, detail)
     d.vide:SetText(#e > 0 and "" or m.menace and "100 % : la cible attaque ce joueur. Un autre joueur la récupère en atteignant 100 %. La distance est déjà prise en compte." or InCombatLockdown() and "Le jeu protège ce détail pendant le combat. Il s'affiche dès la fin." or "Pas de détail pour cette ligne.")
