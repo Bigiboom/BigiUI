@@ -63,8 +63,8 @@ local function bande(k)
   b.pli_ = B.Image(b, "fleche", 13) b.pli_:SetPoint("LEFT", 0, 0) b.pli_:SetAlpha(.6)
   b:SetScript("OnEnter", function() b.pli_:SetAlpha(1) end) b:SetScript("OnLeave", function() b.pli_:SetAlpha(.6) end)
   b:SetScript("OnClick", function() B.db.sacsPlies["f" .. k] = not B.db.sacsPlies["f" .. k] or nil f.Rafraichit() end)
-  b.t = B.Texte(b, 17, "LEFT") b.t:SetPoint("LEFT", 20, 0) b.t:SetText(FAMILLES[k])
-  b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.78, .85, .89)
+  b.t = B.Texte(b, 18, "LEFT", "SemiBold") b.t:SetPoint("LEFT", 20, 0) b.t:SetText(FAMILLES[k])
+  b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.78, .85, .89, .7)
   b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .5) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
   function b.Entre(_, v) b:SetAlpha(v) b.l:SetWidth(math.max(1, (LARGEUR - 190) * v)) end
   bandes[k] = b
@@ -171,7 +171,7 @@ local function maj(_, neuf)
         b.vue.Met(nil) b.libre:SetText(liste and "" or "+") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres)
         if b.Cooldown then b.Cooldown:Hide() end
       end
-      y = y + math.ceil(n / colonnes) * pasY + 9
+      y = y + math.ceil(n / colonnes) * pasY + 15
       rang = rang + 1
     end
   end
@@ -209,8 +209,10 @@ B.ModuleFenetre("sacs", function()
     evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() local p = B.fenetres.perso if p then p.Rafraichit() end end,
     ferme = function() f.chercher:SetText("") f.chercher:ClearFocus() filtre = "" f.zone.Haut() connus, ordre = nil, nil rapide = 1 f.filtres.Va(1, true) local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
+  -- Voile propre à la fenêtre : l'en-tête se lit sur n'importe quel décor.
+  local nuit = f:CreateTexture(nil, "BACKGROUND", nil, -7) nuit:SetTexture(B.IMG .. "nuit") nuit:SetPoint("TOPLEFT", -120, 90) nuit:SetPoint("BOTTOMRIGHT", 90, -80) nuit:SetVertexColor(.014, .02, .03, .62)
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c
-  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 8) f.jauge:SetPoint("TOPLEFT", 104, -22)
+  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 6) f.jauge:SetPoint("TOPLEFT", 104, -23)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
   f.chercher = B.Recherche(f, 264, function(t) filtre = B.Pli(t) ordre = nil f.zone.Haut() f.Rafraichit() end) f.chercher:SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)

@@ -67,13 +67,15 @@ B.ModuleFenetre("marchand", function()
   end
   -- Deux articles peuvent porter le même nom : la confirmation vaut pour une ligne, un prix et une quantité.
   local function signe(o) return table.concat({ o.i, o.name, o.lien, table.concat(o.prix, "/"), o.stackCount or 1, "" }, "|") end
+  local refuse = 0 -- un double clic sur une ligne qui vient de changer n'achète pas le remplaçant
   local rachete = 0 -- la liste des rachats glisse après chaque achat : un double clic viserait l'objet suivant
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
     if o.rachat then if GetTime() - rachete < .5 or GetBuybackItemInfo(o.i) ~= o.name then return end rachete = GetTime() BuybackItem(o.i) return end
     -- Le marchand a pu changer sa liste depuis l'affichage : jamais un autre article ni un autre prix que ceux montrés.
+    if GetTime() - refuse < 1 then return end
     local la = article(o.i)
-    if not la or signe(la) ~= signe(o) then sur = nil f.Rafraichit() return end
+    if not la or signe(la) ~= signe(o) then refuse = GetTime() sur = nil f.Rafraichit() return end
     -- Un objet contre des jetons, ou plus de cinq pièces d'or au total : un second clic confirme. Le prix affiché vaut pour un lot, un lot entamé compte entier.
     local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
     local total = (o.price or 0) * (n and math.ceil(n / math.max(1, o.stackCount or 1)) or 1)

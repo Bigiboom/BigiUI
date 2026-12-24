@@ -29,7 +29,7 @@ B.ModuleFenetre("pause", function()
   for k, x in ipairs(ENTREES) do
     local b = CreateFrame("Button", nil, bm)
     b:SetSize(460, 56)
-    b.bx, b.by = (#ENTREES - k) * 13, -(k - 1) * 62 - (k > 8 and 26 or 0)
+    b.bx, b.by = (#ENTREES - k) * 13 + (k > 8 and 0 or 5), -(k - 1) * 62 - (k > 8 and 26 or 0)
     b:SetPoint("TOPLEFT", b.bx, b.by)
     b.lame = CreateFrame("Frame", nil, b) b.lame:SetSize(11, 48) b.lame:SetPoint("LEFT") B.Lamelle(b.lame, G[1], G[2], G[3], 1) b.lame:SetAlpha(0)
     b.g = B.Lumiere(b, "fuite", 460, 48, G, .3, "BACKGROUND") b.g:SetPoint("LEFT", 8, 0) b.g:SetAlpha(0)

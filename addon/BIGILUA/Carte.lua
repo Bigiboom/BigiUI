@@ -855,7 +855,7 @@ B.ModuleFenetre("carte", function()
   local flanc = CreateFrame("Frame", nil, f.hote) flanc:SetAllPoints() flanc:SetFrameLevel(58) flanc:EnableMouse(false)
   local cote = flanc:CreateTexture(nil, "BACKGROUND") cote:SetTexture(B.BLANC) cote:SetPoint("TOPLEFT") cote:SetPoint("BOTTOMLEFT") cote:SetWidth(660)
   cote:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .97), CreateColor(.02, .03, .042, 0))
-  local haut = flanc:CreateTexture(nil, "BACKGROUND") haut:SetTexture(B.BLANC) haut:SetPoint("TOPLEFT") haut:SetPoint("TOPRIGHT") haut:SetHeight(120)
+  local haut = flanc:CreateTexture(nil, "BACKGROUND") haut:SetTexture(B.BLANC) haut:SetPoint("TOPLEFT") haut:SetPoint("TOPRIGHT") haut:SetHeight(170)
   haut:SetGradient("VERTICAL", CreateColor(.02, .03, .042, 0), CreateColor(.02, .03, .042, .92))
   local pied_ = flanc:CreateTexture(nil, "BACKGROUND") pied_:SetTexture(B.BLANC) pied_:SetPoint("BOTTOMLEFT") pied_:SetPoint("BOTTOMRIGHT") pied_:SetHeight(130)
   pied_:SetGradient("VERTICAL", CreateColor(.02, .03, .042, .9), CreateColor(.02, .03, .042, 0))
@@ -927,7 +927,7 @@ B.ModuleFenetre("carte", function()
     local b = CreateFrame("Button", nil, bf) b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("RIGHT") b.t:SetText(o[2])
     b.p = B.Image(b, "rond", 9) b.p:SetPoint("RIGHT", b.t, "LEFT", -7, 0)
     local l = (b.t:GetStringWidth() or 60) + 18
-    b:SetSize(l, 30) b:SetPoint("RIGHT", -x, 0) x = x + l + 22
+    b:SetSize(l, 30) b:SetPoint("RIGHT", -x, 0) x = x + l + 30
     local function peint() local v = filtre(o[1]) b.t:SetTextColor(v and 1 or .62, v and 1 or .69, v and 1 or .74) b.p:SetVertexColor(v and G[1] or .4, v and G[2] or .46, v and G[3] or .5) end
     b:SetScript("OnClick", function() B.db["carte" .. o[1]] = not filtre(o[1]) PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) peint() if o[1] == "Inconnu" then for _, z in ipairs(zones) do exploration(z) end end rebatit() end)
     peint()

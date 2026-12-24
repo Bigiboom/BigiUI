@@ -252,6 +252,8 @@ local function premiereTouche()
     if not touchePrise(m .. k) then B.db.roue = m .. k B.Note("roue", "T est déjà prise : touche " .. m .. k) return end
   end end
 end
+-- Les raccourcis du joueur peuvent arriver après la connexion : la touche est revue à ce moment-là.
+local function verifieTouche() local avant = B.db.roue premiereTouche() if B.db.roue ~= avant then B.RoueTouche() end end
 function B.RoueTouche()
   if not roue or InCombatLockdown() then return end
   roue:Hide()
@@ -441,15 +443,17 @@ B.modules[#B.modules + 1] = { "roue", function()
   e:RegisterEvent("PLAYER_ENTERING_WORLD")
   -- Sans le module Lames, personne d'autre ne signale un sort posé ou une touche changée.
   local prevu
-  if B.Eteint("lames") then e:RegisterEvent("ACTIONBAR_SLOT_CHANGED") e:RegisterEvent("UPDATE_BINDINGS") end
+  if B.Eteint("lames") then e:RegisterEvent("ACTIONBAR_SLOT_CHANGED") end
+  if B.Eteint("lames") or not B.db.vu then e:RegisterEvent("UPDATE_BINDINGS") end
   e:SetScript("OnEvent", B.Garde("roue", function(_, n)
+    if n == "UPDATE_BINDINGS" then if not InCombatLockdown() then verifieTouche() end if not B.Eteint("lames") then return end end
     if n == "ACTIONBAR_SLOT_CHANGED" or n == "UPDATE_BINDINGS" then
       if InCombatLockdown() then B.roueARefaire = true elseif not prevu then prevu = true C_Timer.After(.5, B.Garde("roue", function() prevu = false if InCombatLockdown() then B.roueARefaire = true else B.RoueRemplit() end end)) end
       return
     end
     -- Juste avant le verrou du combat : le dernier choix retenu ne doit pas survivre, il ne pourrait plus être effacé.
     if n == "PLAYER_REGEN_DISABLED" then if not InCombatLockdown() then roue.gardeC = nil bouton:SetAttribute("garde", nil) end return end
-    if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false B.RoueRemplit() B.RoueTouche() end end))
+    if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false premiereTouche() B.RoueRemplit() B.RoueTouche() end end))
   B.RoueRemplit()
   premiereTouche()
   B.RoueTouche()

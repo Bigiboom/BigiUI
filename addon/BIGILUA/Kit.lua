@@ -873,7 +873,8 @@ function B.Modele(p, l, h, unite)
   function z.Montre() local ok, e = pcall(z.m.SetUnit, z.m, unite) if not ok then B.Note("modèle " .. unite, tostring(e)) end z.m:SetFacing(angle) end
   -- Une créature par son apparence : monture, mascotte.
   function z.Image(n) local ok, e = pcall(z.m.SetDisplayInfo, z.m, n) if not ok then B.Note("modèle par apparence", tostring(e)) end z.m:SetFacing(angle) end
-  function z.Tourne() if not B.db.anims then return end B.Tween(z, "m_a", -1.1, 0, 1.1, function(_, v) if not depart then angle = v z.m:SetFacing(v) end end) end
+  -- « repos » : angle où le modèle s'arrête. Une monture se lit mieux de trois quarts.
+  function z.Tourne() local fin = z.repos or 0 if not B.db.anims then if fin ~= 0 then angle = fin z.m:SetFacing(fin) end return end B.Tween(z, "m_a", fin - 1.1, fin, 1.1, function(_, v) if not depart then angle = v z.m:SetFacing(v) end end) end
   return z
 end
 -- Socle de lumière sous un personnage.

@@ -281,7 +281,7 @@ B.ModuleFenetre("courrier", function()
   f.gestes = CreateFrame("Frame", nil, p) f.gestes:SetAllPoints(p)
   f.somme = B.Texte(f.gestes, 21, "LEFT", "SemiBold") f.somme:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, -612) f.somme:SetJustifyH("RIGHT")
   f.prendre = B.Bouton(f.gestes, 200, 42, "Prendre cette lettre", prend, true) f.prendre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -602)
-  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() if parti_ then return end local i = ici() local d = i and lettres()[i] if not d then return end
+  f.repondre = B.Bouton(f.gestes, 140, 42, "Répondre", function() if parti_ then f.segments.Va(2) f.avis:SetText("La lettre précédente attend encore la réponse du jeu.") return end local i = ici() local d = i and lettres()[i] if not d then return end
     -- Une réponse part d'une feuille vide : ni le texte, ni l'or, ni les objets prévus pour quelqu'un d'autre.
     for k = 1, ENVOI do if HasSendMailItem(k) then ClickSendMailItemButton(k, true) end end
     f.Vide_() f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
@@ -374,30 +374,35 @@ B.ModuleFenetre("courrier", function()
     local muette = parti_
     C_Timer.After(8, function() if envoi == cette then f.avis:SetText("Le jeu n'a pas encore confirmé l'envoi.") end end)
     -- Fermer puis rouvrir la boîte ne libère rien : une lettre reste seule en route jusqu'à la réponse, ou trente secondes.
-    C_Timer.After(30, function() if envoi == cette then parti_, envoi, muettes = nil, nil, muettes + 1 f.avis:SetText("Aucune réponse du jeu pour " .. muette .. ". Vérifiez l'or et les objets avant de renvoyer.") end end)
+    C_Timer.After(30, function() if envoi == cette then parti_, envoi, muettes = nil, nil, muettes + (cette.doute and 0 or 1) f.avis:SetText("Aucune réponse du jeu pour " .. muette .. ". Vérifiez l'or et les objets avant de renvoyer.") end end)
+    arrete() -- un ramassage en cours s'arrête : ses réponses se mêleraient à celle de la lettre
     SendMail(a, s, f.mot:GetText() or "")
   end, true) f.envoyer:SetPoint("TOPLEFT", 0, -488)
   -- Animation d'envoi.
   local jet = B.Lumiere(w, "rayon", 500, 900, G, 1, "OVERLAY", 5) jet:SetAlpha(0)
   local function parti() B.Tween(w, "m_p", 0, 1, .8, function(_, v) jet:SetPoint("CENTER", w, "TOPLEFT", -100 + 1100 * v, -300 + 200 * v) jet:SetAlpha(math.sin(v * math.pi) * .8) end, 0, B.Douce) end
   B.Relais(f, { cadre = function() return MailFrame end, tsm = "MAILING", ferme = CloseMail })
+  -- Une réponse arrive alors qu'une lettre précédente est restée muette : impossible de savoir laquelle est concernée.
+  -- Rien ne s'efface, et une lettre en route garde sa place jusqu'à sa réponse ou son délai.
+  local function doute(texte) muettes = muettes - 1 if envoi then envoi.doute = true end f.avis:SetText(texte) end
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_OPEN_ALL_CANCELED" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("courrier", function(_, n, id)
     if n == "MAIL_SHOW" then CheckInbox() f.Ouvre() OpenAllBags()
     elseif n == "MAIL_CLOSED" then f.Finit()
     elseif n == "MAIL_SEND_SUCCESS" then
-      if muettes > 0 then
-        -- Impossible de savoir laquelle est confirmée : rien ne s'efface.
-        muettes = muettes - 1 parti_, envoi = nil, nil f.avis:SetText("Une lettre est confirmée, peut-être la précédente. Vérifiez avant de renvoyer.") f.Rafraichit() return
-      end
+      -- La fenêtre du jeu, invisible, reprend le clavier après un envoi : on le lui retire.
+      C_Timer.After(0, function() if SendMailNameEditBox then SendMailNameEditBox:ClearFocus() end end)
+      if muettes > 0 then doute("Une lettre est confirmée, peut-être la précédente. Vérifiez avant de renvoyer.") f.Rafraichit() return end
       -- Un nom n'est proposé plus tard que si la lettre est vraiment partie.
       if parti_ then noms.Retient(parti_) parti_ = nil end
       -- Lettre envoyée par un autre addon : le brouillon en cours reste.
       if envoi then parti() solde() f.avis:SetText("|cff9fe8b0Lettre envoyée.|r") end f.Rafraichit()
-      -- La fenêtre du jeu, invisible, reprend le clavier après un envoi : on le lui retire.
-      C_Timer.After(0, function() if SendMailNameEditBox then SendMailNameEditBox:ClearFocus() end end)
-    elseif n == "MAIL_FAILED" then if not id or f.segments.choisi == 2 then parti_, envoi = nil, nil end if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
+    elseif n == "MAIL_FAILED" then
+      -- Avec un objet, le refus vient d'un ramassage : la lettre en route attend toujours sa propre réponse.
+      if id then sautes[id] = true
+      elseif muettes > 0 then doute("Une lettre n'est pas partie, peut-être la précédente. Vérifiez avant de renvoyer.")
+      else parti_, envoi = nil, nil if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end end
     else arrete() end
   end))
 end)

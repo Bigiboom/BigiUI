@@ -213,13 +213,32 @@ def cretes():
     return t.formes(q, "0c2028").braises(4, 50, "ffe8c8", .6).fini(.85)
 # --- Lieux des écrans ---
 def forge():
-    t = T("120a08", "2a1208", "1e0e0a", .5); br = bruit(3, 1, 18, 14, 5); y = np.floor(Y * 17); j = np.minimum(np.abs((Y * 17) % 1 - .0), np.abs(1 - (Y * 17) % 1)); u = (X * 9.5 + (y % 2) * .5) % 1; k = np.minimum(np.minimum(u, 1 - u) * 1.8, j); mur = lisse(.02, .09, k) * (.55 + .6 * br); x, yb = .93, .74; d = np.hypot(X - x, (Y - .5) * 1.1)
-    t.ajoute(mur * np.exp(-d / .36), "d8622a", .95).ajoute(mur, "3a2a26", .25); a = arche(x, yb, .27, .52, 24, 1.0); t.formes([[(p - x) * 1.28 + x, (q - yb) * 1.14 + yb] for p, q in a], "170c09", (2, -2, "ff9a50"), .5).formes([a], "4a1004"); m = t.m
-    f = bruit(8, 1, 9, 7, 6); t.ajoute(m * lisse(.55, 1.3, f + (Y - .55) * 2.6), "ff5410", .5).ajoute(-m * lisse(.74, .98, Y), "4a1804", .9).ajoute(-m * lisse(.62, .25, Y + (f - .5) * .3), "4a1004", .7).ajoute(flou(m, 40), "ff5a14", .35).ajoute(flou(m, 120), "ff4a10", .75)
-    r = np.random.default_rng(3); q = [[(0, .95), (R, .94), (R, 1), (0, 1)]]; q += [[(.80, .97), (.84, .87), (.775, .85), (.70, .80), (.70, .785), (1.06, .785), (1.06, .82), (.98, .855), (.97, .87), (1.01, .97)]]
-    for xx, l, tp in ((.44, .12, 0), (.50, .17, 1), (.56, .10, 0), (1.52, .22, 1), (1.58, .28, 0), (1.65, .19, 1)):
-        q.append([(xx - .0025, 0), (xx - .0025, .05 + l), (xx + .0025, .05 + l), (xx + .0025, 0)]); q.append([(xx - .024, .05 + l), (xx - .024, .09 + l), (xx + .024, .09 + l), (xx + .024, .05 + l)] if tp else [(xx - .009, .04 + l), (xx - .022, .08 + l), (xx, .15 + l), (xx + .022, .08 + l), (xx + .009, .04 + l)])
-    q.append([(.36, .05), (.36, .035), (1.76, .035), (1.76, .05)]); t.formes(q, "080403", (3, 2, "ff8a40"), .6); return t.braises(5, 170, "ffb050", 1.7, .15).fini(.95)
+    """La forge la nuit : foyer voûté, hotte, enclume éclairée par derrière, outils pendus."""
+    t = T("120b0a", "24120c", "120a08", .6); br = bruit(3, 1, 18, 14, 5); x, yb = .93, .80; d = np.hypot((X - x) * .9, (Y - .60) * 1.1)
+    # Mur : joints à peine marqués, chaque pierre a sa teinte.
+    y = np.floor(Y * 13); j = np.minimum((Y * 13) % 1, 1 - (Y * 13) % 1); u = X * 6.2 + (y % 2) * .5; k = np.minimum(np.minimum(u % 1, 1 - u % 1) * 2, j); r = np.random.default_rng(6); ton = r.random((16, 16)).astype(np.float32)[y.astype(int) % 16, np.floor(u).astype(int) % 16]
+    mur = (.66 + .34 * lisse(.0, .11, k)) * (.62 + .42 * br) * (.78 + .34 * ton); t.ajoute(mur * np.exp(-(d / .50) ** 1.4), "c0562a", .62).ajoute(mur, "3a2a28", .22)
+    # Encadrement en claveaux, puis le creux du foyer.
+    a = arche(x, yb, .235, .50, 40, 1.0); g = [[(p - x) * 1.26 + x, (q - yb) * 1.15 + yb] for p, q in a]; t.formes([g], "1c100d", (0, 2, "ff9a58"), .55); cadre = t.m
+    an = np.arctan2(yb - .20 - Y, X - x); cl = np.abs(((an / math.pi * 15) % 1) - .5); t.ajoute(cadre * lisse(.5, .44, cl) * (.5 + .5 * br) * np.exp(-d / .34), "8a4426", .55); t.formes([a], "1a0503"); m = t.m
+    # Lit de braises et flammes.
+    f = bruit(8, 1, 10, 6, 6); fl = np.exp(-(((X - x) / .17) ** 2)) * lisse(.40, .80, Y + (f - .5) * .34)
+    t.ajoute(m * np.exp(-(((X - x) / .23) ** 2 + ((Y - .80) / .30) ** 2)), "ff5a14", 1.0).ajoute(m * fl * lisse(.35, .8, f), "ff8a2a", .9).ajoute(m * np.exp(-(((X - x) / .13) ** 2 + ((Y - .79) / .07) ** 2)), "ffd890", 1.5)
+    # Halo sans bord : la lumière sort du foyer et retombe sur le sol.
+    t.halo(x, .66, .42, "ff5a1c", .34).halo(x, .62, .16, "ff9a4a", .22); t.ajoute(lisse(.90, .93, Y) * np.exp(-((X - x) / .34) ** 2) * (.6 + .6 * br), "d8622a", .42)
+    t.formes([[(x - .315, yb), (x + .315, yb), (x + .315, yb + .03), (x + .30, yb + .03), (x + .30, .96), (x - .30, .96), (x - .30, yb + .03), (x - .315, yb + .03)]], "1c0f0c", (0, 2, "d8743a"), .45).ajoute(t.m * (.5 + .6 * br) * np.exp(-d / .3), "7a3a20", .4)
+    # Sol, billot, enclume : une seule silhouette, éclairée par derrière.
+    e = [(.752, .772), (.80, .757), (1.045, .757), (1.045, .792), (1.01, .806), (.985, .812), (.968, .835), (.968, .858), (1.002, .884), (1.002, .90), (.858, .90), (.858, .884), (.892, .858), (.892, .835), (.872, .815), (.83, .806), (.785, .79)]
+    q = [[(0, .955), (R, .945), (R, 1), (0, 1)], e, [(.835, .90), (1.025, .90), (1.04, 1), (.82, 1)]]
+    # Marteau posé, outils pendus à la barre.
+    q += [[(.972, .757), (.972, .727), (1.018, .727), (1.018, .757)], [(1.018, .746), (1.018, .738), (1.10, .742), (1.10, .749)]]
+    q.append([(.30, .062), (.30, .050), (1.78, .050), (1.78, .062)])
+    for xx, l, o in ((.40, .16, 0), (.465, .22, 1), (.53, .13, 2), (1.40, .15, 2), (1.47, .24, 1), (1.54, .18, 0), (1.61, .27, 2)):
+        q.append([(xx - .0028, .05), (xx - .0028, .06 + l), (xx + .0028, .06 + l), (xx + .0028, .05)]); b = .06 + l
+        if o == 0: q.append([(xx - .026, b), (xx - .026, b + .034), (xx + .020, b + .034), (xx + .030, b + .017), (xx + .020, b)])
+        elif o == 1: q += [[(xx - .004, b), (xx - .018, b + .05), (xx - .012, b + .12), (xx - .007, b + .12), (xx - .011, b + .05), (xx + .001, b)], [(xx + .004, b), (xx + .018, b + .05), (xx + .012, b + .12), (xx + .007, b + .12), (xx + .011, b + .05), (xx - .001, b)]]
+        else: q.append([(xx - .011, b), (xx - .013, b + .10), (xx, b + .125), (xx + .013, b + .10), (xx + .011, b)])
+    t.formes(q, "090505", (0, 2.4, "ffa860"), .75); return t.braises(5, 150, "ffb050", 1.3, .15).fini(.92)
 def coffre():
     t = T("0c0a08", "1c140a", "14100a", .5); x, y = 1.22, .48; d = np.hypot(X - x, Y - y); a = np.arctan2(Y - y, X - x); br = bruit(4, 1, 22, 16, 5); t.ajoute((.5 + br) * np.exp(-d / .5), "8a6a34", .45)
     def met(r0, r1, c, rel, f=1): m = lisse(r0 - .002, r0 + .002, d) * lisse(r1 + .002, r1 - .002, d); u = (d - r0) / (r1 - r0); l = .35 + .5 * np.clip(-np.cos(a - .9) * (1 - 2 * u) * rel + .3, 0, 1.4) + .25 * np.abs(np.sin(a * 2.5 + 1)) ** 6; t.couvre(m, "000000"); t.ajoute(m * l * (.8 + .4 * br), c, f)

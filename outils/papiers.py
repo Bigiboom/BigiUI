@@ -1,4 +1,4 @@
-# Usage : python -B outils/papiers.py. Fabrique les matières des lieux : page de grimoire, feuille de lettre, ardoise du marchand, écrin de la banque, cadran de l'atelier.
+# Usage : python -B outils/papiers.py [page lettre ardoise ecrin cadran tambour]. Fabrique les matières des lieux : page de grimoire, feuille de lettre, ardoise du marchand, écrin de la banque, cadran de l'atelier.
 import pathlib
 import numpy as np, cv2
 D = pathlib.Path(__file__).resolve().parents[1] / "addon/BIGILUA/Images"
@@ -18,7 +18,7 @@ def page(n=1024):
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
     p = papier(n, (.80, .725, .61))
     # La reliure creuse la page à gauche, le bord s'assombrit à droite.
-    o = 1 - .62 * np.exp(-x / .045) - .16 * np.exp(-x / .16) + .07 * np.exp(-((x - .2) / .1) ** 2); o *= 1 - .26 * lisse(.62, .97, x) - .16 * lisse(.7, 1, y) - .10 * lisse(.2, 0, y); p *= o[..., None]
+    o = 1 - .40 * np.exp(-x / .032) - .15 * np.exp(-x / .15) + .07 * np.exp(-((x - .2) / .1) ** 2); o *= 1 - .26 * lisse(.62, .97, x) - .16 * lisse(.7, 1, y) - .10 * lisse(.2, 0, y); p *= o[..., None]
     bx, bh, bb = .955 + .0015 * nuage(n, 60)[:, :1], .022, .972
     dedans = (x < bx) & (y > bh) & (y < bb)
     # La tranche : les pages de dessous dépassent d'un rien.
@@ -70,4 +70,6 @@ def tambour(n=1024):
         u = (a / 6.2832 * nb) % 1 - .5; h = (d - q) / w; k = np.exp(-((np.abs(np.abs(u * 2) - np.abs(h)) / .22) ** 2)) * (np.abs(h) < 1) * (np.abs(u) < .42); t = t * (1 - k[..., None] * .85) + np.float32(c)[None, None] * k[..., None] * .85
     v = np.float32((.44, .27, .15))[None, None] * (1 + .14 * np.sin(a * 40 + 6 * nuage(n, 5) + d * 90) + .10 * nuage(n, 30))[..., None]; e = np.clip((d - .83) / .15, 0, 1); rel = (.45 + .85 * np.sin(e * np.pi) ** 1) * (1 - .4 * np.sin(a)); rel *= 1 - .7 * np.exp(-((e - .5) / .035) ** 2)
     k = lisse(.828, .834, d)[..., None]; im = t * (1 - .55 * np.exp(-np.clip(.83 - d, 0, 1) / .03))[..., None] * (1 - k) + v * rel[..., None] * k; ecrit("tambour", im * .72, lisse(.985, .978, d) * .97)
-if __name__ == "__main__": page(); lettre(); ardoise(); ecrin(); cadran(); tambour()
+if __name__ == "__main__":
+    import sys
+    for f in sys.argv[1:] or ("page", "lettre", "ardoise", "ecrin", "cadran", "tambour"): globals()[f]()

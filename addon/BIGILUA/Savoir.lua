@@ -85,6 +85,8 @@ B.ModuleFenetre("grimoire", function()
   local folio = B.Encre(B.Texte(livre, 17, "RIGHT"), .75) folio:SetPoint("TOPRIGHT", -84, -50)
   local rien = B.Encre(B.Texte(livre, 26, "LEFT", "Light"), .8) rien:SetPoint("TOPLEFT", 64, -120)
   local cases, page, tous = {}, 1, {}
+  -- Un chapitre qui tient sur le livre ouvert se partage entre les deux pages, par lignes entières.
+  local function gauche_() return #tous < PAR * 2 and math.min(PAR, math.max(4, math.ceil(#tous / 4) * 2)) or PAR end
   local function pages() return math.max(1, math.ceil(#tous / (PAR * 2))) end
   f.sorts = { rangs = cases }
   local encres = {}
@@ -92,7 +94,8 @@ B.ModuleFenetre("grimoire", function()
   local function remplit(cote)
     for k, r in ipairs(cases) do
       if not cote or (k > PAR and 2 or 1) == cote then
-        local d = tous[(page - 1) * PAR * 2 + k]
+        local g, d = gauche_(), nil
+        if k <= PAR then d = k <= g and tous[(page - 1) * PAR * 2 + k] or nil else d = tous[(page - 1) * PAR * 2 + g + k - PAR] end
         r.donnee = d r:SetShown(d ~= nil)
         if d then r.c.Met(d.icone) r.c.i:SetDesaturated(d.futur) r.t:SetText(d.nom) r.s:SetText(d.sous) r:SetAlpha(d.futur and .66 or 1) end
       end
@@ -253,7 +256,7 @@ B.ModuleFenetre("talents", function()
     b.tour = B.Lumiere(b.c, "orbitefuite", 62, 62, G, 1, "OVERLAY", 2) b.tour:SetPoint("CENTER") b.tour:SetAlpha(0)
     b.onde = B.Lumiere(b.c, "orbite", 50, 50, G, 1, "OVERLAY", 3) b.onde:SetPoint("CENTER") b.onde:SetAlpha(0)
     b.t = B.Texte(b.c, 15, "CENTER", "SemiBold") b.t:SetPoint("LEFT", b.c, "CENTER", 30, 0) b.t:SetSize(36, 20)
-    b.nom_ = B.Texte(b.c, 14, "CENTER") b.nom_:SetPoint("TOP", b.c, "BOTTOM", 0, -3) b.nom_:SetSize(150, 38) b.nom_:SetWordWrap(true) b.nom_:SetMaxLines(2) b.nom_:SetJustifyV("TOP") -- dans la largeur de sa colonne
+    b.nom_ = B.Texte(b.c, 14, "CENTER") b.nom_:SetPoint("TOP", b.c, "BOTTOM", 0, -3) b.nom_:SetSize(150, 44) b.nom_:SetWordWrap(true) b.nom_:SetMaxLines(2) b.nom_:SetJustifyV("TOP") -- dans la largeur de sa colonne
     b.verrou = B.Image(b.c, "cadenas", 17, "OVERLAY") b.verrou:SetPoint("CENTER", 15, 15) b.verrou:SetVertexColor(.8, .86, .9)
     -- « + » : un point peut y être placé maintenant.
     b.plus_ = CreateFrame("Frame", nil, b.c) b.plus_:SetSize(19, 19) b.plus_:SetPoint("CENTER", 17, 17) b.plus_:SetFrameLevel(b.c:GetFrameLevel() + 3)
@@ -267,8 +270,8 @@ B.ModuleFenetre("talents", function()
     function b.Nomme(v)
       local n = b.n
       local manque = v and not (n.currentRank > 0) and (not n.meetsEdgeRequirements and "Talent relié à prendre" or not n.isAvailable and b.seuil) or nil
-      b.nom_:SetSize(manque and 260 or 184 / (b.gros or 1), 38) b.nom_:SetText(manque or b.nomme_ or "")
-      if manque then b.nom_:SetTextColor(1, .6, .5) elseif b.clair then b.nom_:SetTextColor(.92, .95, .97) else b.nom_:SetTextColor(.62, .69, .74) end
+      b.nom_:SetSize((manque and 260 or b.place or 176) / (b.gros or 1), 44) b.nom_:SetText(manque or b.nomme_ or "")
+      if manque then b.nom_:SetTextColor(1, .6, .5) elseif b.clair then b.nom_:SetTextColor(.92, .95, .97) else b.nom_:SetTextColor(.74, .8, .84) end
     end
     b:SetScript("OnLeave", function() b.vise = false b:SetFrameLevel(f.arbre:GetFrameLevel() + 4) B.Ressort(b, "m_z", 0, taille, 300, 24) chemin() b.Nomme() GameTooltip:SetMinimumWidth(0) GameTooltip:Hide() end)
     function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("CENTER", f.arbre, "TOPLEFT", b.px + 46 * (1 - v), -b.py) end
@@ -293,7 +296,7 @@ B.ModuleFenetre("talents", function()
     t = f.Bloc(1500, HAUT, "TOPLEFT", 0, -YN - (i - 1) * HAUT, { dx = -60, delai = .06 + i * .07 })
     t.c = COULEURS[(i - 1) % 3 + 1]
     -- Fond de l'arbre.
-    local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(.02, .027, .037, .84)
+    local terre = CreateFrame("Frame", nil, t) terre:SetSize(LARGE + 180, HAUT - 18) terre:SetPoint("LEFT", X0 - 90, 0) terre:SetFrameLevel(t:GetFrameLevel()) local tf = terre:CreateTexture(nil, "BACKGROUND") tf:SetAllPoints() tf:SetColorTexture(.02, .027, .037, .7)
     -- Les étages : un filet entre deux.
     t.filets = {}
     for k = 1, 9 do local x = terre:CreateTexture(nil, "ARTWORK") x:SetColorTexture(1, 1, 1, .09) x:SetSize(1, HAUT - 18) x:Hide() t.filets[k] = x end
@@ -362,7 +365,7 @@ B.ModuleFenetre("talents", function()
       -- Un arbre résumé n'aligne que les talents pris. Sans aucun point, il montre ses talents majeurs, ceux d'un seul rang.
       local apercu = not trois() and not large and not pris[A] and n.maxRanks == 1
       local efface = not trois() and not large and n.currentRank == 0 and not apercu
-      if not trois() and not large and not efface then resume[A] = (resume[A] or 0) + 1 x, y = X0 - 20 + (resume[A] - 1) * math.min(98, 1090 / math.max(1, (pris[A] or cles[A] or 1) - 1)), sommet(A) + haut(A) * .5 end
+      if not trois() and not large and not efface then resume[A] = (resume[A] or 0) + 1 x, y = X0 - 20 + (resume[A] - 1) * math.min(120, 1090 / math.max(1, (pris[A] or cles[A] or 1) - 1)), sommet(A) + haut(A) * .5 end
       b.efface = efface
       local serre = not trois() and not large and (pris[A] or 0) > 14 -- trop serrés : le rang reste dans l'infobulle
       b.n, b.px, b.py, b.rangee, pose[n.ID] = n, x, y, g[3], b
@@ -375,21 +378,21 @@ B.ModuleFenetre("talents", function()
       local ouvert = pris or n.canPurchaseRank
       b.pris, b.pret = pris, n.canPurchaseRank or false
       b.plus_:SetShown(b.pret and aPlacer and (large or trois()))
-      b.i:SetDesaturated(not ouvert) b.i:SetAlpha(pris and 1 or ouvert and 1 or .5)
+      b.i:SetDesaturated(not ouvert) b.i:SetAlpha(pris and 1 or ouvert and 1 or .62)
       -- Un étage est ouvert dès qu'un de ses talents l'est ; le cadenas ne reste que là où il manque le talent relié.
       if n.isAvailable or pris then ouverts[g[3]] = math.max(ouverts[g[3]] or 0, vus[n.posY]) end
       b.verrou:SetShown(n.isAvailable and not n.meetsEdgeRequirements and not pris)
       b.halo:SetVertexColor(c[1], c[2], c[3], pris and (plein and .62 or .42) or 0)
       b.tour:SetVertexColor(c[1], c[2], c[3]) b.onde:SetVertexColor(c[1], c[2], c[3])
       if pris then b.o:SetVertexColor(c[1], c[2], c[3]) elseif ouvert then b.o:SetVertexColor(1, 1, 1) else b.o:SetVertexColor(.6, .75, .85) end
-      b.oa = pris and 1 or ouvert and 1 or .22 b.o:SetAlpha(b.oa)
+      b.oa = pris and 1 or ouvert and 1 or .42 b.o:SetAlpha(b.oa)
       b.t:SetText(n.currentRank .. "/" .. n.maxRanks)
       if plein then b.t:SetTextColor(c[1], c[2], c[3]) elseif ouvert then b.t:SetTextColor(.92, .95, .97) else b.t:SetTextColor(.7, .77, .81) end
-      b.t:SetAlpha((apercu or serre) and 0 or ouvert and 1 or .6)
+      b.t:SetAlpha((apercu or serre) and 0 or ouvert and 1 or .78)
       b.neuf:SetShown(attend[n.ID] or false)
       b.nomme_, b.clair = d and (d.overrideName or d.spellID and C_Spell.GetSpellName(d.spellID)) or "", ouvert
-      b.nom_:SetShown(large)
-      b.gros = (n.maxRanks == 1 and 1.24 or 1.08) * (large and 1.12 or trois() and 1 or .9) b.c:SetScale(b.gros) b.Nomme(b.vise)
+      b.nom_:SetShown(large) b.place = (LARGE - 60) / math.max(1, #etages - 1) - 22 -- jamais plus large que sa colonne
+      b.gros = (n.maxRanks == 1 and 1.24 or 1.08) * (large and 1.12 or trois() and 1 or 1.02) b.c:SetScale(b.gros) b.Nomme(b.vise)
       b:SetShown(not efface)
     end
     for i = #l + 1, #noeuds do noeuds[i]:Hide() end
@@ -410,17 +413,17 @@ B.ModuleFenetre("talents", function()
         local X, Y, droit = t.x, t.y, math.abs(a.py - b.py) < 4 or vus[a.n.posY] == vus[b.n.posY]
         -- Il part après le rang et s'arrête en pointe au bord du talent qu'il ouvre.
         local meme = vus[a.n.posY] == vus[b.n.posY]
-        local ax, bx = meme and a.px or a.px + 82, meme and b.px or b.px - 38
+        local ax, bx = meme and a.px or a.px + math.max(82, 68 * (a.gros or 1)), meme and b.px or b.px - 38
         local ay, by = meme and a.py + (b.py > a.py and (trois() and 26 or 50 * a.gros) or -30) or a.py, meme and b.py + (b.py > a.py and -34 or 34) or b.py
         local pli = bx - 34
         X[1], Y[1], X[4], Y[4] = ax, ay, bx, by
         X[3], Y[3], X[2], Y[2] = droit and bx or pli, droit and by or b.py, droit and ax or pli, droit and ay or a.py
         t.f:ClearAllPoints() t.f:SetPoint("CENTER", f.arbre, "TOPLEFT", bx, -by) t.f:SetRotation(meme and (b.py > a.py and 0 or math.pi) or math.pi / 2) t.f:Show()
-        if e.isActive then t.f:SetVertexColor(c[1], c[2], c[3], 1) else t.f:SetVertexColor(.5, .61, .67, .7) end
+        if e.isActive then t.f:SetVertexColor(c[1], c[2], c[3], 1) else t.f:SetVertexColor(.86, .91, .95, .62) end
         t.long = 0
         for q, l in ipairs(t.l) do
           l:SetThickness(e.isActive and 3 or 2)
-          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.5, .61, .67, .6) end
+          if e.isActive then l:SetColorTexture(c[1], c[2], c[3], .95) else l:SetColorTexture(.86, .91, .95, .42) end
           l:SetStartPoint("TOPLEFT", f.arbre, X[q], -Y[q]) l:SetEndPoint("TOPLEFT", f.arbre, X[q + 1], -Y[q + 1])
           local d = math.sqrt((X[q + 1] - X[q]) ^ 2 + (Y[q + 1] - Y[q]) ^ 2) t[q] = d t.long = t.long + d l:SetShown(d > 1)
         end

@@ -93,12 +93,13 @@ B.ModuleFenetre("collections", function()
   f.scene = s
   local g = B.Lumiere(s, "lueur", 1300, 1100, G, .18, "BACKGROUND") g:SetPoint("CENTER")
   f.socle = B.Socle(s, 680, G) f.socle:SetPoint("BOTTOM", 0, 10)
-  f.bete = B.Modele(s, 820, 740, "player") f.bete:SetPoint("BOTTOM", 0, 60) f.bete:SetFrameLevel(s:GetFrameLevel() + 3)
+  f.bete = B.Modele(s, 820, 740, "player") f.bete:SetPoint("BOTTOM", 0, 60) f.bete:SetFrameLevel(s:GetFrameLevel() + 3) f.bete.repos = -.5
+  local ombre = B.Image(s, "rond", 10, "BORDER") ombre:SetSize(300, 54) ombre:SetPoint("CENTER", f.socle, "CENTER", 0, 6) ombre:SetVertexColor(.01, .03, .02, .42)
   f.boite = CreateFrame("Frame", nil, s) f.boite:SetSize(150, 150) f.boite:SetPoint("CENTER", 0, -90) f.boite.c = B.Case(f.boite, 150) f.boite.c:SetPoint("CENTER")
   local j = CreateFrame("Frame", nil, s) j:SetAllPoints() j:SetFrameLevel(s:GetFrameLevel() + 9)
   f.jour = B.Lumiere(j, "rayon", 700, 1000, { 1, 1, 1 }, 1, "OVERLAY") f.jour:SetAlpha(0)
   local c = f.Bloc(430, 600, "TOPLEFT", 1420, -300, { dx = 60, delai = .1 })
-  B.Nuit(c, 580, 760, -80, 80, .6)
+  B.Nuit(c, 1100, 860, -380, 90, .5)
   f.carton = c
   f.nom = B.Texte(c, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(430)
   f.vrai = B.Texte(c, 19, "LEFT") f.vrai:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -8) f.vrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])

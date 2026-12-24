@@ -17,7 +17,7 @@ local LIEUX = {
   gangre = { grains = "braise", c = { .62, 1, .3 }, brume = { .4, 1, .15, .16 }, foyers = { { .652, .62, 800, { .5, 1, .15 }, .22 } } },
   savane = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 66, 5, 32, { .12, .04, .05 }, true }, grains = "poussiere", c = { 1, .7, .38 }, foyers = { { .664, .57, 800, BOUGIE, .16 } } },
   cretes = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 60, 6, 34, { .04, .08, .1 }, true }, grains = "poussiere", c = { .6, .84, .88 }, brume = { .7, .8, .85, .2 } },
-  forge = { grains = "braise", c = { 1, .62, .32 }, foyers = { { .523, .62, 900, FEU, .2 }, { .523, .72, 380, FEU, .3 } } },
+  forge = { grains = "braise", c = { 1, .62, .32 }, foyers = { { .523, .66, 900, FEU, .2 }, { .523, .76, 380, FEU, .26 } } },
   couture = { grains = "poussiere", c = { 1, .78, .62 }, foyers = { { .526, .46, 900, { 1, .66, .5 }, .16 } } },
   alchimie = { grains = "monte", c = { .56, .95, .7 }, foyers = { { .526, .76, 620, { .4, 1, .6 }, .3 } }, brume = { .3, .9, .6, .12 } },
   coffre = { grains = "poussiere", c = { 1, .8, .42 }, foyers = { { .93, .48, 760, { 1, .76, .36 }, .24 } } },

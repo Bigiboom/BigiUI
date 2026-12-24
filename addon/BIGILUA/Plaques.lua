@@ -75,9 +75,9 @@ local function cree(p)
   c.lames = {}
   for i = 1, 2 do
     local x = CreateFrame("Frame", nil, c.vise)
-    x:SetSize(8, H + 12)
+    x:SetSize(6, H + 12)
     B.Lamelle(x, .557, .863, .91, 1)
-    B.Lumiere(x, "lueur", 46, 60, B.GLACE, .7, "BACKGROUND"):SetPoint("CENTER")
+    B.Lumiere(x, "lueur", 40, 54, B.GLACE, .42, "BACKGROUND"):SetPoint("CENTER")
     c.lames[i] = x
   end
   anneau(c, 0)
