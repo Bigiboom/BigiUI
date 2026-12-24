@@ -67,12 +67,12 @@ function COUVRE(page, onglet)
       if l and r - l > 4 and t - bas > 4 then
         n = n + 1
         local pris, par = 0, nil
-        for _, p in ipairs({ { .5, .5 }, { .2, .5 }, { .8, .5 }, { .5, .2 }, { .5, .8 } }) do
+        for _, p in ipairs({ { .5, .5 }, { .2, .5 }, { .8, .5 }, { .5, .2 }, { .5, .8 }, { .03, .5 }, { .97, .5 }, { .5, .05 }, { .5, .95 } }) do
           SOURIS = { l + (r - l) * p[1], bas + (t - bas) * p[2] }
-          local d = DESSOUS()
-          if d and not dans(d, b) and not dans(b, d) and dans(d, f) then pris, par = pris + 1, d end
+          local d = MONTRE(b, SOURIS[1], SOURIS[2]) and DESSOUS()
+          if d and not dans(d, b) and not dans(b, d) and dans(d, f) and d.genre ~= 'Button' then pris, par = pris + 1, d end
         end
-        if pris > 0 then COUVERTS[#COUVERTS + 1] = ('%s/%s : %s sous %s (%d/5)'):format(page, onglet, nomme(b), nomme(par), pris) end
+        if pris > 0 then COUVERTS[#COUVERTS + 1] = ('%s/%s : %s sous %s (%d/9)'):format(page, onglet, nomme(b), nomme(par), pris) end
       end
     end
   end

@@ -486,6 +486,8 @@ FILM = false
 local trajet, survole = nil, nil
 function GLISSE(x, y, s) trajet = { SOURIS[1], SOURIS[2], x, y, 0, math.max(.01, s or .5) } end
 local ACTIF = { Button = true, CheckButton = true, EditBox = true, Slider = true, ItemButton = true }
+-- Un point d'un cadre est-il montré, ou coupé par la liste qui le contient ?
+function MONTRE(f, x, y) MEMO = {} local c = zone(f) MEMO = nil return not (c and (x < c[1] or x > c[3] or y < c[2] or y > c[4])) end
 -- Le cadre sous la souris, comme le choisit le jeu : le plus haut qui accepte la souris.
 function DESSOUS(molette)
   local x, y, haut, mieux = SOURIS[1], SOURIS[2], -1, nil

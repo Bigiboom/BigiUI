@@ -109,7 +109,7 @@ B.ModuleFenetre("collections", function()
     if not d then return end
     if f.segments.choisi == 1 then if d.actif then C_MountJournal.Dismiss() else C_MountJournal.SummonByID(d.id) f.temoin:Hide() end
     elseif f.segments.choisi == 2 then C_PetJournal.SummonPetByGUID(d.id) end
-  end, true) f.agir:SetPoint("BOTTOMLEFT", 0, 60)
+  end, true) f.agir:SetPoint("BOTTOMLEFT", 0, 60) f.agir:SetFrameLevel(f.agir:GetFrameLevel() + 20)
   -- Utiliser un jouet est réservé au jeu : le bouton sécurisé se pose dessus.
   f.agir:HookScript("OnEnter", function() local d = f.agir.d if d and d.jouet then B.Prise(f.agir, { type1 = "toy", toy = d.id, juste = function() local x = f.agir.d return f.agir:IsShown() and x and x.jouet and x.id == d.id end, sort = function() B.Anime(f.agir, "m_l", 0, 9, function() end) end }) end end)
   local h = B.Bouton(c, 180, 50, "Au hasard", function() if f.segments.choisi == 1 then C_MountJournal.SummonByID(0) f.temoin:Hide() elseif f.segments.choisi == 2 then C_PetJournal.SummonRandomPet(false) end end) h:SetPoint("BOTTOMLEFT", 252, 60) f.hasard = h
