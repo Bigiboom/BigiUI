@@ -18,13 +18,13 @@ def page(n=1024):
     y, x = np.mgrid[0:n, 0:n].astype(np.float32) / n
     p = papier(n, (.80, .725, .61))
     # La reliure creuse la page à gauche, le bord s'assombrit à droite.
-    o = 1 - .40 * np.exp(-x / .032) - .15 * np.exp(-x / .15) + .07 * np.exp(-((x - .2) / .1) ** 2); o *= 1 - .26 * lisse(.62, .97, x) - .16 * lisse(.7, 1, y) - .10 * lisse(.2, 0, y); p *= o[..., None]
-    bx, bh, bb = .955 + .0015 * nuage(n, 60)[:, :1], .022, .972
+    o = 1 - .30 * np.exp(-x / .042) - .13 * np.exp(-x / .15) + .07 * np.exp(-((x - .2) / .1) ** 2); o *= 1 - .26 * lisse(.62, .97, x) - .16 * lisse(.7, 1, y) - .10 * lisse(.2, 0, y); p *= o[..., None]
+    bx, bh, bb = .966 + .0015 * nuage(n, 60)[:, :1], .013, .982
     dedans = (x < bx) & (y > bh) & (y < bb)
     # La tranche : les pages de dessous dépassent d'un rien.
-    t = (x < bx + .018) & (y > bh + .004) & (y < bb + .012); s = np.float32((.62, .55, .45))[None, None] * (.62 + .3 * (np.sin(x * n * 1.9) * .5 + .5))[..., None]
+    t = (x < bx + .014) & (y > bh + .003) & (y < bb + .008); s = np.float32((.62, .55, .45))[None, None] * (.62 + .3 * (np.sin(x * n * 1.9) * .5 + .5))[..., None]
     cuir = np.float32((.17, .105, .12))[None, None] * (1 + .25 * nuage(n, 90) + .12 * r.normal(0, 1, (n, n)))[..., None]
-    fil = (np.abs(x - .986) < .0014) & (y > .012) & (y < .988) | (np.abs(y - .0115) < .0014) & (x < .986) | (np.abs(y - .9885) < .0014) & (x < .986)
+    fil = (np.abs(x - .991) < .0013) & (y > .0065) & (y < .9935) | (np.abs(y - .0065) < .0013) & (x < .991) | (np.abs(y - .9935) < .0013) & (x < .991)
     im = np.where(dedans[..., None], p, np.where(t[..., None], s, np.where(fil[..., None], np.float32((.72, .56, .30))[None, None], cuir)))
     a = lisse(0, .003, 1 - x) * lisse(0, .003, y) * lisse(0, .003, 1 - y); ecrit("feuille", im, a)
 def lettre(n=1024):

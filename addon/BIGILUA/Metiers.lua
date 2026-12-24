@@ -180,7 +180,7 @@ B.ModuleFenetre("métiers", function()
     for k, c in ipairs(f.cartes) do
       local d = l[k]
       c:SetShown(d ~= nil) c.d = d
-      if d then c.c.Met(d.image) c.large:SetTexture(d.image) c.t:SetText(d.nom) c.n:SetText(d.rang .. " / " .. d.max) c.j:SetMinMaxValues(0, math.max(1, d.max)) if neuf then B.Tween(c, "m_j", 0, d.rang, 1, function(_, v) c.j:SetValue(v) end, .15 + k * .06) else c.j:SetValue(d.rang) end end
+      if d then c.c.Met(d.image) c.t:SetText(d.nom) c.n:SetText(d.rang .. " / " .. d.max) c.j:SetMinMaxValues(0, math.max(1, d.max)) if neuf then B.Tween(c, "m_j", 0, d.rang, 1, function(_, v) c.j:SetValue(v) end, .15 + k * .06) else c.j:SetValue(d.rang) end end
     end
     for k, c in ipairs(f.onglets) do local d = l[k] c.d = d c:SetShown(d ~= nil) if d then c.c.Met(d.image) c.vif = p and d.nom == p.professionName c:SetAlpha(c.vif and 1 or .5) end end
     if not p then choisie = nil detail() return end
@@ -304,19 +304,17 @@ B.ModuleFenetre("métiers", function()
     local o = CreateFrame("Button", nil, f.accueil) 
     -- Les deux métiers principaux dominent, les autres suivent dessous.
     local grand = k <= 2
-    local l, h = grand and 742 or 484, grand and 212 or 132
-    local cote, bord = grand and 128 or 84, grand and 42 or 24 -- icône à sa taille nette : agrandie, l'image du jeu devient floue
-    local xt = bord + cote + (grand and 34 or 24)
+    local l, h = 742, grand and 172 or 116
+    local cote, bord = grand and 96 or 64, 40 -- les images du jeu font 64 pixels : au-delà, elles deviennent floues
+    local xt = 170
     o:SetSize(l, h)
-    o:SetPoint("TOPLEFT", grand and (k - 1) * 758 or ((k - 3) % 3) * 508, grand and 0 or -244 - math.floor((k - 3) / 3) * 156)
-    B.Lamelle(o, .04, .055, .075, .74) B.Survol(o, nil, .3)
-    -- La même image en grand, très pâle, donne sa couleur à la carte.
-    o.large = o:CreateTexture(nil, "BACKGROUND", nil, 2) o.large:SetPoint("LEFT") o.large:SetSize(l * .62, h) o.large:SetTexCoord(.1, .9, .32, .68) B.Masque(o, false, o.large)
-    if o.large.SetGradient then o.large:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, .34), CreateColor(1, 1, 1, 0)) else o.large:SetAlpha(.2) end
-    o.c = B.Case(o, cote) o.c:SetPoint("LEFT", bord, 0)
-    o.t = B.Texte(o, grand and 54 or 26, "LEFT", "Light") o.t:SetPoint("TOPLEFT", xt, grand and -34 or -20)
-    o.n = B.Texte(o, grand and 24 or 17, "LEFT") o.n:SetPoint("TOPLEFT", xt + 2, grand and -104 or -58) o.n:SetTextColor(.82, .88, .91)
-    o.j = B.BarreRonde(o, G, nil, 40) o.j:SetSize(l - xt - (grand and 70 or 44), grand and 10 or 7) o.j:SetPoint("BOTTOMLEFT", xt, grand and 42 or 26)
+    o:SetPoint("TOPLEFT", ((k - 1) % 2) * 770, grand and 0 or -200 - math.floor((k - 3) / 2) * 138)
+    B.Lamelle(o, .07, .045, .035, .6) B.Survol(o, nil, .3)
+    local lisere = CreateFrame("Frame", nil, o) lisere:SetSize(8, h) lisere:SetPoint("LEFT", 0, 0) B.Lamelle(lisere, G[1], G[2], G[3], grand and .9 or .5)
+    o.c = B.Case(o, cote) o.c:SetPoint("CENTER", o, "LEFT", bord + 48, 0)
+    o.t = B.Texte(o, grand and 50 or 30, "LEFT", "Light") o.t:SetPoint("TOPLEFT", xt, grand and -24 or -18)
+    o.n = B.Texte(o, grand and 23 or 19, "RIGHT") o.n:SetPoint("TOPRIGHT", -64, grand and -40 or -26) o.n:SetTextColor(.82, .88, .91)
+    o.j = B.BarreRonde(o, G, nil, 18) o.j:SetSize(l - xt - 60, grand and 9 or 6) o.j:SetPoint("BOTTOMLEFT", xt, grand and 40 or 28) o.j.fond:SetVertexColor(1, .9, .8, .14)
     o:HookScript("OnEnter", function() if o.d then ouvrable(o, o.d, nil, function() B.Allume(o, 0) end) end end)
     f.cartes[k] = o
   end

@@ -54,7 +54,7 @@ B.ModuleFenetre("collections", function()
         local s = math.sin(v * math.pi)
         f.jour:SetPoint("CENTER", f.scene, "CENTER", -420 + 840 * v, 0) f.jour:SetAlpha(s * .8)
         local a = math.max(0, math.min(1, v * 2 - .4)) f.bete:SetAlpha(a) f.boite:SetAlpha(a) f.boite:SetScale(.86 + .14 * v)
-        f.nom:SetPoint("TOPLEFT", 60 * (1 - v), 0)
+        f.nom:SetPoint("TOPLEFT", 60 * (1 - v), -34)
       end, 0, B.Douce)
     end
   end
@@ -82,10 +82,10 @@ B.ModuleFenetre("collections", function()
     r.o = B.Lumiere(r, "point", 26, 26, B.OR, 1, "OVERLAY") r.o:SetPoint("RIGHT", -10, 0)
     r:SetScript("OnClick", function() local d = r.donnee if d then choix[f.segments.choisi] = d.id f.liste.Donne(f.liste.donnees) expose(d, true) end end)
   end, function(r, d)
-    r.c.Met(d.image, d.q) r.c.i:SetDesaturated(not d.utile) r.t:SetText(d.nom) r.t:ClearAllPoints() r.t:SetPoint("LEFT", 78, 0) r.s:SetText("")
+    r.c.Met(d.image, d.q) r.c.i:SetDesaturation(d.utile and 0 or .55) r.t:SetText(d.nom) r.t:ClearAllPoints() r.t:SetPoint("LEFT", 78, 0) r.s:SetText("")
     r.o:SetAlpha(d.favori and .9 or 0)
     local vif = d.id == choix[f.segments.choisi] local k = vif and 1 or .74 r.t:SetTextColor(k, k, k)
-    if vif then r.fond:SetVertexColor(G[1], G[2], G[3], .4) else r.fond:SetVertexColor(.03, .045, .06, .8) end
+    if vif then r.fond:SetVertexColor(G[1], G[2], G[3], .58) else r.fond:SetVertexColor(.03, .045, .06, .8) end
   end, 1, 5, "droit")
   f.liste:SetPoint("TOPLEFT", 0, -50)
   f.vide = B.Texte(bl, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, -76) f.vide:SetTextColor(.82, .88, .91)
@@ -93,7 +93,7 @@ B.ModuleFenetre("collections", function()
   f.scene = s
   local g = B.Lumiere(s, "lueur", 1300, 1100, G, .18, "BACKGROUND") g:SetPoint("CENTER")
   f.socle = B.Socle(s, 680, G) f.socle:SetPoint("BOTTOM", 0, 10)
-  f.bete = B.Modele(s, 820, 740, "player") f.bete:SetPoint("BOTTOM", 0, 60) f.bete:SetFrameLevel(s:GetFrameLevel() + 3) f.bete.repos = -.5
+  f.bete = B.Bete(s, 820, 780, 74) f.bete:SetPoint("BOTTOM", 0, 0) f.bete:SetFrameLevel(s:GetFrameLevel() + 3) f.bete.repos = -.5
   local ombre = B.Image(s, "rond", 10, "BORDER") ombre:SetSize(300, 54) ombre:SetPoint("CENTER", f.socle, "CENTER", 0, 6) ombre:SetVertexColor(.01, .03, .02, .42)
   f.boite = CreateFrame("Frame", nil, s) f.boite:SetSize(150, 150) f.boite:SetPoint("CENTER", 0, -90) f.boite.c = B.Case(f.boite, 150) f.boite.c:SetPoint("CENTER")
   local j = CreateFrame("Frame", nil, s) j:SetAllPoints() j:SetFrameLevel(s:GetFrameLevel() + 9)
@@ -101,7 +101,7 @@ B.ModuleFenetre("collections", function()
   local c = f.Bloc(430, 600, "TOPLEFT", 1420, -300, { dx = 60, delai = .1 })
   B.Nuit(c, 1100, 860, -380, 90, .5)
   f.carton = c
-  f.nom = B.Texte(c, 46, "LEFT", "Light") f.nom:SetPoint("TOPLEFT") f.nom:SetWidth(430)
+  f.nom = B.Texte(c, 42, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, -34) f.nom:SetWidth(430)
   f.vrai = B.Texte(c, 19, "LEFT") f.vrai:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -8) f.vrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
   f.desc = B.Texte(c, 19, "LEFT") f.desc:SetPoint("TOPLEFT", f.vrai, "BOTTOMLEFT", 0, -14) f.desc:SetWidth(410) f.desc:SetSpacing(6) f.desc:SetTextColor(.82, .88, .91)
   f.agir = B.Bouton(c, 240, 50, "Monter", function()

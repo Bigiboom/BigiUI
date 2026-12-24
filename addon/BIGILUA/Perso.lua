@@ -43,8 +43,8 @@ local function poseCase(e)
   b.c = B.Case(b, 42, HL)
   b.c:SetPoint("LEFT")
   -- Nom de l'emplacement.
-  b.lieu_ = B.Texte(b, 16, "LEFT") b.lieu_:SetPoint("LEFT", 56, 0) b.lieu_:SetSize(96, 20) b.lieu_:SetWordWrap(false) b.lieu_:SetText(e[2]) b.lieu_:SetTextColor(.62, .69, .74)
-  b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 158, 0) b.t:SetSize(326, 23) b.t:SetWordWrap(false)
+  b.lieu_ = B.Texte(b, 16, "LEFT") b.lieu_:SetPoint("LEFT", 56, 0) b.lieu_:SetSize(106, 20) b.lieu_:SetWordWrap(false) b.lieu_:SetText(e[2]) b.lieu_:SetTextColor(.62, .69, .74)
+  b.t = B.Texte(b, 18, "LEFT") b.t:SetPoint("LEFT", 164, 0) b.t:SetSize(334, 23) b.t:SetWordWrap(false)
   b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.82, .88, .91)
   b.etat = B.Texte(b, 15, "RIGHT") b.etat:SetPoint("RIGHT", -66, 0) b.etat:SetTextColor(1, .5, .42)
   b.usure = B.BarreRonde(b, B.ROUGE)
@@ -77,13 +77,13 @@ local function equipement()
     b.c.i:SetAlpha(t and 1 or .22)
     local id = t and GetInventoryItemID("player", b.id)
     b.t:SetText(t and (lien and lien:match("%[(.-)%]") or id and C_Item.GetItemNameByID(id)) or "Vide")
-    if t then b.t:SetTextColor(B.Qualite(q)) elseif b.compte_ then b.t:SetTextColor(.78, .74, .68) else b.t:SetTextColor(.5, .56, .6) end
+    if t then if q == 2 then b.t:SetTextColor(.55, .86, .5) else b.t:SetTextColor(B.Qualite(q)) end elseif b.compte_ then b.t:SetTextColor(.78, .74, .68) else b.t:SetTextColor(.5, .56, .6) end
     b.n:SetText(t and (lien or id) and niveauObjet(lien or id) or "")
-    b.fond:SetAlpha(t and .8 or .5)
+    b.fond:SetAlpha(t and .36 or .2)
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
-    b.etat:SetText(use and ("durabilité %d %%"):format(math.floor(100 * d / m)) or "") b.t:SetWidth(use and 240 or 326) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
+    b.etat:SetText(use and ("durabilité %d %%"):format(math.floor(100 * d / m)) or "") b.t:SetWidth(use and 206 or 334) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
     if use then b.usure:SetMinMaxValues(0, m) b.usure:SetValue(d) end
   end
 end
@@ -254,7 +254,7 @@ B.ModuleFenetre("personnage", function()
   local bh = f.Bloc(760, 800, "TOPLEFT", 40, -230, { dx = -90, duree = .8 })
   f.halo = B.Lumiere(bh, "lueur", 1100, 1100, G, .3, "BACKGROUND") f.halo:SetPoint("CENTER", 0, 20)
   f.socle = B.Socle(bh, 560, G) f.socle:SetPoint("BOTTOM", 0, 14)
-  f.heros = B.Modele(bh, 620, 760, "player") f.heros:SetPoint("BOTTOM", 0, 56)
+  f.heros = B.Modele(bh, 682, 836, "player", 30) f.heros:SetPoint("BOTTOM", 0, 56)
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
   f.heros.x, f.heros.y = 110, -214
   -- Animation d'apparition du modèle.
@@ -273,7 +273,7 @@ B.ModuleFenetre("personnage", function()
   end
   -- L'équipement : une colonne droite, emplacement puis objet. Seules les tranches gardent la coupe.
   f.pile = f.Bloc(560, 900, "TOPLEFT", 780, -138, { duree = .2 })
-  B.Nuit(f.pile, 760, 1020, -70, 60, .84)
+  B.Nuit(f.pile, 760, 1020, -70, 60, .68)
   local y = 0
   for _, e in ipairs(EMPLACEMENTS) do
     if type(e) == "string" then
@@ -293,7 +293,7 @@ B.ModuleFenetre("personnage", function()
   end
   -- Les chiffres.
   f.chiffres = f.Bloc(400, 720, "TOPLEFT", 1420, -290, { dx = 70, delai = .16 })
-  B.Nuit(f.chiffres, 600, 940, -90, 100, .92)
+  B.Nuit(f.chiffres, 600, 940, -90, 100, .72)
   f.grands = {}
   for i = 1, 2 do
     local g = { t = B.Texte(f.chiffres, 18, "LEFT"), v = B.Texte(f.chiffres, 52, "LEFT", "Light") }
@@ -302,7 +302,7 @@ B.ModuleFenetre("personnage", function()
     f.grands[i] = g
   end
   local trait = B.Lumiere(f.chiffres, "fuite", 380, 2, G, .8) trait:SetPoint("TOPLEFT", 0, -88)
-  f.stats = B.Liste(f.chiffres, 390, 610, 30, function(r)
+  f.stats = B.Liste(f.chiffres, 390, 616, 28, function(r)
     r.Label, r.Value = B.Texte(r, 18, "LEFT"), B.Texte(r, 19, "RIGHT", "SemiBold")
     r.Value:SetPoint("RIGHT", -10, 0)
     B.Survol(r, nil, .14)
@@ -317,7 +317,7 @@ B.ModuleFenetre("personnage", function()
   end, function(r, d)
     r.Label:ClearAllPoints() r.Label:SetPoint("LEFT", d.titre and 0 or 10, d.titre and -4 or 0)
     r.Label:SetText(d.titre or d.nom) r.Value:SetText(d.val or "")
-    if d.titre then r.Label:SetTextColor(G[1], G[2], G[3]) else r.Label:SetTextColor(.7, .77, .81) end
+    if d.titre then r.Label:SetTextColor(G[1], G[2], G[3]) else r.Label:SetTextColor(.8, .85, .88) end
   end)
   f.stats:SetPoint("TOPLEFT", 0, -106)
   local bl = f.Bloc(900, 700, "TOPLEFT", 760, -270, { duree = .3 })

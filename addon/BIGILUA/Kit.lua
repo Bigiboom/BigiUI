@@ -509,7 +509,7 @@ function B.Zone(p, l, h)
   z:EnableMouseWheel(true)
   z.y, z.but, z.max = 0, 0, 0
   -- Quand il reste à lire plus bas, un trait à droite le dit.
-  local rail = CreateFrame("Frame", nil, p) rail:SetSize(3, 24)
+  local rail = CreateFrame("Frame", nil, p) rail:SetSize(2, 24)
   local curseur = B.Aplat(rail, B.GLACE[1], B.GLACE[2], B.GLACE[3], .5, "OVERLAY")
   local function place() local t = h * h / (h + z.max) rail:SetHeight(t) rail:ClearAllPoints() rail:SetPoint("TOPRIGHT", z, "TOPRIGHT", 12, -(h - t) * (z.max > 0 and z.y / z.max or 0)) end
   function z.Hauteur(v) z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) rail:SetShown(z.max > 1) if z.max < z.y then z.y, z.but = z.max, z.max z:SetVerticalScroll(z.max) end place() end
@@ -653,7 +653,7 @@ local function construitDecor()
   B.Aplat(fond, .02, .026, .036, 1) fond:SetAlpha(0)
   -- Navigation entre les huit écrans principaux.
   local nav = CreateFrame("Frame", nil, decor)
-  nav:SetFrameLevel(40)
+  nav:SetFrameLevel(60) -- au-dessus du voile de la carte
   nav:SetSize(1200, 40)
   nav:SetPoint("TOP", 0, -26)
   local cles, noms = {}, {}
@@ -855,11 +855,12 @@ function B.Fen(o)
   return f
 end
 -- Modèle vivant du jeu, sans cadre : on le tourne en glissant.
-function B.Modele(p, l, h, unite)
+-- « bas » : le jeu cadre les pieds au-dessus du bord ; l'image descend d'autant, la zone de souris reste en place.
+function B.Modele(p, l, h, unite, bas)
   local z = CreateFrame("Frame", nil, p)
   z:SetSize(l, h)
   z.m = CreateFrame("PlayerModel", nil, z)
-  z.m:SetAllPoints()
+  z.m:SetSize(l, h) z.m:SetPoint("CENTER", 0, -(bas or 0))
   z:EnableMouse(true)
   local angle, depart, elan = 0, nil, 0
   z:SetScript("OnMouseDown", function() depart = GetCursorPosition() elan = 0 end)
@@ -877,14 +878,53 @@ function B.Modele(p, l, h, unite)
   function z.Tourne() local fin = z.repos or 0 if not B.db.anims then if fin ~= 0 then angle = fin z.m:SetFacing(fin) end return end B.Tween(z, "m_a", fin - 1.1, fin, 1.1, function(_, v) if not depart then angle = v z.m:SetFacing(v) end end) end
   return z
 end
+-- Créature cadrée d'après sa taille : la caméra recule selon la boîte du modèle, et les pieds tombent toujours à « pied » du bord bas.
+function B.Bete(p, l, h, pied)
+  local ok, sc = pcall(CreateFrame, "ModelScene", nil, p)
+  local ok2, a = pcall(function() return ok and sc:CreateActor() end)
+  if not ok2 or not a then return B.Modele(p, l, h, "player", 80) end
+  sc:SetSize(l, h) sc:EnableMouse(true)
+  local FOV = .6
+  sc:SetCameraFieldOfView(FOV) sc:SetCameraNearClip(.05) sc:SetCameraFarClip(400) sc:SetCameraOrientationByYawPitchRoll(math.pi, 0, 0)
+  sc:SetLightVisible(true) sc:SetLightDirection(-1, .5, -.8) sc:SetLightAmbientColor(.72, .74, .78) sc:SetLightDiffuseColor(.75, .74, .7)
+  local angle, depart, elan = 0, nil, 0
+  local function cadre()
+    -- Le jeu rend six nombres, sa documentation annonce deux vecteurs : les deux formes sont acceptées.
+    local b, t, z1, x2, y2, z2 = a:GetActiveBoundingBox()
+    if type(b) == "number" then b, t = { x = b, y = t, z = z1 }, { x = x2, y = y2, z = z2 } end
+    if not b or not t then return end
+    local haut, long = t.z - b.z, math.max(t.x - b.x, t.y - b.y)
+    if haut <= 0 or long <= 0 then return end
+    -- Place utile : au-dessus des pieds pour la hauteur, la largeur entière moins une marge pour la longueur.
+    local tan = math.tan(FOV / 2) * h / math.sqrt(l * l + h * h) -- l'angle du jeu se mesure en diagonale
+    local vu = math.max(haut / ((h - pied) / h * .92), long * h / (l * .92))
+    local d = vu / (2 * tan) + long * .35
+    vu = 2 * tan * d
+    sc:SetCameraPosition(d, 0, b.z + vu * (.5 - pied / h))
+    return true
+  end
+  local suivi = 0 -- le modèle se charge en différé, et l'acteur ne le signale pas : le cadrage est revu pendant une seconde
+  sc:SetScript("OnMouseDown", function() depart = GetCursorPosition() elan = 0 end)
+  sc:SetScript("OnMouseUp", function() depart = nil end)
+  sc:SetScript("OnUpdate", B.Garde("cadrage d'une créature", function(_, dt)
+    if suivi > 0 then if cadre() then suivi = suivi - dt end end
+    if depart then local x = GetCursorPosition() elan = (x - depart) / 90 / math.max(.001, dt) angle = angle + (x - depart) / 90 depart = x a:SetYaw(angle)
+    elseif math.abs(elan) > .02 then elan = elan * math.exp(-dt * 4) angle = angle + elan * dt a:SetYaw(angle) end
+  end))
+  function sc.Image(n) local bon, e = pcall(a.SetModelByCreatureDisplayID, a, n) if not bon then B.Note("créature par apparence", tostring(e)) end a:SetYaw(angle) suivi = 1 end
+  function sc.Tourne() local fin = sc.repos or 0 if not B.db.anims then angle = fin a:SetYaw(fin) return end B.Tween(sc, "m_a", fin - 1.1, fin, 1.1, function(_, v) if not depart then angle = v a:SetYaw(v) end end) end
+  return sc
+end
 -- Socle de lumière sous un personnage.
 function B.Socle(p, l, c)
   local s = CreateFrame("Frame", nil, p)
   s:SetSize(l, l * .24)
-  s.a = B.Lumiere(s, "socle", l, l * .24, c, .7, "BACKGROUND") s.a:SetPoint("CENTER")
-  s.b = B.Lumiere(s, "lueur", l * 1.5, l * .5, c, .5, "BACKGROUND") s.b:SetPoint("CENTER")
+  s.a = B.Lumiere(s, "socle", l, l * .24, c, .4, "BACKGROUND") s.a:SetPoint("CENTER")
+  s.b = B.Lumiere(s, "lueur", l * 1.5, l * .5, c, .24, "BACKGROUND") s.b:SetPoint("CENTER")
   s.c = B.Lumiere(s, "cone", l * .95, l * 1.1, c, .22, "BACKGROUND") s.c:SetPoint("BOTTOM", 0, l * .1)
-  function s.Teinte(r, g, b) s.a:SetVertexColor(r, g, b, .7) s.b:SetVertexColor(r, g, b, .5) s.c:SetVertexColor(r, g, b, .22) end
+  -- Ombre au sol, sous les pieds.
+  local o = s:CreateTexture(nil, "ARTWORK") o:SetTexture(B.IMG .. "lueur") o:SetSize(l * .5, l * .1) o:SetPoint("CENTER", 0, l * .01) o:SetVertexColor(0, 0, 0, .6)
+  function s.Teinte(r, g, b) s.a:SetVertexColor(r, g, b, .4) s.b:SetVertexColor(r, g, b, .24) s.c:SetVertexColor(r, g, b, .2) end
   function s.Nait() B.Tween(s, "m_s", 0, 1, .9, function(_, v) s.a:SetSize(math.max(1, l * (.4 + .6 * v)), math.max(1, l * .24 * (.4 + .6 * v))) s:SetAlpha(v) end, .1) end
   local t = 0
   s:SetScript("OnUpdate", function(_, dt) t = t + dt s.c:SetAlpha(.18 + .04 * math.sin(t * 1.3)) end)

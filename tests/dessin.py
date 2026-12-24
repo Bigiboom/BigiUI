@@ -105,6 +105,7 @@ def source(nom):
     else:
         f = ADDON / next((d for d in ("Decors", "Procs", "Zones") if (ADDON / d / (nom + ".tga")).exists()), "Images") / nom
         if not f.suffix: f = f.with_name(f.name + ".tga") if f.with_name(f.name + ".tga").exists() else f.with_name(f.name + ".png")
+        if (ADDON / "Decors" / (nom + ".blp")).exists(): f = ADDON / "Decors" / (nom + ".blp")
         if not f.exists(): f = pathlib.Path(os.environ.get("BIGITOOLS_ADDON", P.parent / "BigiTools/addon/BigiTools")) / (nom if nom.endswith(".tga") else nom + ".tga")
         if not f.exists(): raise FileNotFoundError("image absente de l'addon : %s" % f)
         im = Image.open(f)

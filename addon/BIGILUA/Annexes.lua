@@ -136,7 +136,7 @@ B.modules[#B.modules + 1] = { "ressources de classe", function()
     for i = 1, 5 do
       local b = B.BarreRonde(rang, i == 5 and { 1, .42, .26 } or { 1, .76, .3 }, 3)
       b:SetSize(42, 11) b:SetPoint("BOTTOM", (i - 3) * 46, 0) b:SetMinMaxValues(i - 1, i) b:SetValue(0)
-      b.fond:SetAlpha(.5) B.Bord(b, 4, 1, 1, 1, .1) -- point vide : un contour discret, pas un trou noir
+      b.fond:SetAlpha(.72) B.Bord(b, 3, 1, 1, 1, .22) -- point vide : un contour discret, pas un trou noir
       points[i] = b
     end
     -- Mana du druide : la ressource affichée devient l'énergie ou la rage, le mana reste utile pour changer de forme.

@@ -65,7 +65,7 @@ local function bande(k)
   b:SetScript("OnClick", function() B.db.sacsPlies["f" .. k] = not B.db.sacsPlies["f" .. k] or nil f.Rafraichit() end)
   b.t = B.Texte(b, 18, "LEFT", "SemiBold") b.t:SetPoint("LEFT", 20, 0) b.t:SetText(FAMILLES[k])
   b.n = B.Texte(b, 17, "LEFT") b.n:SetPoint("LEFT", b.t, "RIGHT", 10, 0) b.n:SetTextColor(.78, .85, .89, .7)
-  b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .5) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
+  b.l = B.Lumiere(b, "fuite", 10, 2, B.GLACE, .3) b.l:SetPoint("LEFT", b.n, "RIGHT", 12, -1)
   function b.Entre(_, v) b:SetAlpha(v) b.l:SetWidth(math.max(1, (LARGEUR - 190) * v)) end
   bandes[k] = b
   return b
@@ -212,7 +212,7 @@ B.ModuleFenetre("sacs", function()
   -- Voile propre à la fenêtre : l'en-tête se lit sur n'importe quel décor.
   local nuit = f:CreateTexture(nil, "BACKGROUND", nil, -7) nuit:SetTexture(B.IMG .. "nuit") nuit:SetPoint("TOPLEFT", -120, 90) nuit:SetPoint("BOTTOMRIGHT", 90, -80) nuit:SetVertexColor(.014, .02, .03, .62)
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c
-  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge:SetSize(150, 6) f.jauge:SetPoint("TOPLEFT", 104, -23)
+  f.jauge = B.BarreRonde(f, G, nil, 30) f.jauge.fond:SetVertexColor(1, 1, 1, .16) f.jauge:SetSize(150, 6) f.jauge:SetPoint("TOPLEFT", 104, -23)
   f.place = B.Texte(f, 18, "LEFT") f.place:SetPoint("LEFT", f.jauge, "RIGHT", 12, 0)
   f.chercher = B.Recherche(f, 264, function(t) filtre = B.Pli(t) ordre = nil f.zone.Haut() f.Rafraichit() end) f.chercher:SetPoint("TOPLEFT", 2, -56)
   B.Bouton(f, 110, 32, "Ranger", function() refaire = GetTime() + 3 C_Container.SortBags() end):SetPoint("TOPRIGHT", -2, -56)
@@ -223,6 +223,7 @@ B.ModuleFenetre("sacs", function()
   local noms = {} for i, x in ipairs(FILTRES) do noms[i] = x[1] end
   f.filtres = B.Segments(f, noms, function(i) rapide = i ordre = nil f.zone.Haut() f.Rafraichit() end, 15) f.filtres:SetPoint("TOPLEFT", 2, -100) f.filtres.Va(1, true)
   f.rien = B.Texte(f.corps, 17, "CENTER") f.rien:SetPoint("TOP", 0, -20) f.rien:SetText("Aucun objet ici.") f.rien:SetTextColor(.7, .77, .82) f.rien:Hide()
+  local ligne = B.Lumiere(f, "fuite", LARGEUR, 2, { 1, 1, 1 }, .16) ligne:SetPoint("BOTTOMRIGHT", 0, 34) ligne:SetTexCoord(1, 0, 0, 1)
   f.or_ = B.Texte(f, 20, "RIGHT", "SemiBold") f.or_:SetPoint("BOTTOMRIGHT", -6, 0)
   -- Les sacs du jeu continuent de s'ouvrir et de se fermer, sans se voir. La carte suit leur état.
   local jeu = { ContainerFrameCombinedBags }

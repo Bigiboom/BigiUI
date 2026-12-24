@@ -246,8 +246,9 @@ end
 
 -- Première connexion : une touche déjà choisie par le joueur pour autre chose n'est pas prise. T n'a que « Attaquer la cible » au départ.
 local function touchePrise(k) local a = GetBindingAction(k) or "" return a ~= "" and not (k == B.DEFAUTS.roue and a == "ATTACKTARGET") and not a:find("BIGILUARoue", 1, true) end
+local neuve = -math.huge -- heure de la toute première connexion ; la touche reste vérifiée pendant une minute
 local function premiereTouche()
-  if B.db.vu or B.db.roue ~= B.DEFAUTS.roue or not touchePrise(B.db.roue) then return end
+  if GetTime() - neuve > 60 or B.db.roue ~= B.DEFAUTS.roue or not touchePrise(B.db.roue) then return end
   for _, m in ipairs({ "", "SHIFT-", "CTRL-", "ALT-" }) do for _, k in ipairs({ "H", "G", "Y", "T", "U", "J", "N", "F6", "F7", "F8" }) do
     if not touchePrise(m .. k) then B.db.roue = m .. k B.Note("roue", "T est déjà prise : touche " .. m .. k) return end
   end end
@@ -446,7 +447,7 @@ B.modules[#B.modules + 1] = { "roue", function()
   if B.Eteint("lames") then e:RegisterEvent("ACTIONBAR_SLOT_CHANGED") end
   if B.Eteint("lames") or not B.db.vu then e:RegisterEvent("UPDATE_BINDINGS") end
   e:SetScript("OnEvent", B.Garde("roue", function(_, n)
-    if n == "UPDATE_BINDINGS" then if not InCombatLockdown() then verifieTouche() end if not B.Eteint("lames") then return end end
+    if n == "UPDATE_BINDINGS" then if InCombatLockdown() then B.roueARefaire = true else verifieTouche() end if not B.Eteint("lames") then return end end
     if n == "ACTIONBAR_SLOT_CHANGED" or n == "UPDATE_BINDINGS" then
       if InCombatLockdown() then B.roueARefaire = true elseif not prevu then prevu = true C_Timer.After(.5, B.Garde("roue", function() prevu = false if InCombatLockdown() then B.roueARefaire = true else B.RoueRemplit() end end)) end
       return
@@ -455,6 +456,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     if n == "PLAYER_REGEN_DISABLED" then if not InCombatLockdown() then roue.gardeC = nil bouton:SetAttribute("garde", nil) end return end
     if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false premiereTouche() B.RoueRemplit() B.RoueTouche() end end))
   B.RoueRemplit()
+  if not B.db.vu then neuve = GetTime() end
   premiereTouche()
   B.RoueTouche()
 end }

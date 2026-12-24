@@ -12,13 +12,15 @@ function B.Portrait(c, u, l, h, o)
   local p = CreateFrame("Frame", nil, c)
   p.u, p.miroir = u, o.sens < 0
   p:SetSize(l, h)
-  p.fond = B.Lamelle(p, .035, .05, .065, o.raid and 1 or .82)
+  -- Le jeu ne sait pas découper un modèle en biais : autour d'un modèle, le cadre est droit. En raid, l'image fixe garde la coupe.
+  local coupe = o.raid
+  if coupe then p.fond = B.Lamelle(p, .035, .05, .065, 1) else p.fond = p:CreateTexture(nil, "BACKGROUND") p.fond:SetAllPoints() p.fond:SetColorTexture(.055, .075, .095, .8) end
   p.lueur = B.Lumiere(p, "lueur", l * 1.5, h * 1.3, B.GLACE, .5, "BACKGROUND", 1) p.lueur:SetPoint("CENTER", 0, -h * .1)
-  B.Masque(p, false, p.lueur)
+  if coupe then B.Masque(p, false, p.lueur) else p.lueur:ClearAllPoints() p.lueur:SetAllPoints() end
   p.image = p:CreateTexture(nil, "ARTWORK")
   p.image:SetAllPoints()
   p.image:SetTexCoord(.1, .9, .1, .9)
-  B.Masque(p, false, p.image)
+  if coupe then B.Masque(p, false, p.image) end
   -- Dégradé inférieur : fond le buste dans la barre et garde le texte lisible.
   local v = CreateFrame("Frame", nil, p)
   v:SetAllPoints() v:SetFrameLevel(p:GetFrameLevel() + 2) v.miroir = p.miroir
@@ -26,8 +28,7 @@ function B.Portrait(c, u, l, h, o)
   p.voile:SetPoint("BOTTOMLEFT") p.voile:SetPoint("BOTTOMRIGHT") p.voile:SetHeight(h * .42)
   p.voile:SetColorTexture(1, 1, 1)
   p.voile:SetGradient("VERTICAL", CreateColor(.02, .03, .04, o.raid and .75 or .9), CreateColor(.02, .03, .04, 0))
-  B.Masque(v, false, p.voile)
-  B.Filet(v)
+  if coupe then B.Masque(v, false, p.voile) B.Filet(v) else B.Bord(v, 3, .8, .92, 1, .22) end
 
   local function anime()
     if p.fixe or B.db.cadrePortraits ~= "anime" then return false end

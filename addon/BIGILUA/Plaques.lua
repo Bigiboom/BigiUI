@@ -49,7 +49,7 @@ local function cree(p)
   local k = c.corps
   c.m_c, c.m_a = 0, 0
   B.SurDecor(c)
-  B.Ombre(k, .5)
+  B.Ombre(k, .38)
   B.Lamelle(k, .02, .03, .04, .92)
   c.vie = B.BarreRonde(k, B.ROUGE, 3, 30)
   c.vie:SetPoint("TOPLEFT", 2, -2)
@@ -75,9 +75,9 @@ local function cree(p)
   c.lames = {}
   for i = 1, 2 do
     local x = CreateFrame("Frame", nil, c.vise)
-    x:SetSize(6, H + 12)
+    x:SetSize(4, H + 12)
     B.Lamelle(x, .557, .863, .91, 1)
-    B.Lumiere(x, "lueur", 40, 54, B.GLACE, .42, "BACKGROUND"):SetPoint("CENTER")
+    B.Lumiere(x, "lueur", 26, 38, B.GLACE, .24, "BACKGROUND"):SetPoint("CENTER")
     c.lames[i] = x
   end
   anneau(c, 0)

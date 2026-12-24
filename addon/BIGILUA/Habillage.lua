@@ -80,13 +80,16 @@ module("discussion", function()
   end
   local function tous() for _, n in ipairs(CHAT_FRAMES) do un(n) end end
   tous()
-  local e, o = CreateFrame("Frame"), 0
+  local e, o, cache = CreateFrame("Frame"), 0, 1
   e:RegisterEvent("UPDATE_CHAT_WINDOWS") e:RegisterEvent("PLAYER_ENTERING_WORLD") e:RegisterEvent("CHAT_MSG_WHISPER")
   e:SetScript("OnEvent", B.Garde("discussion", tous))
   -- Les boutons de la discussion n'apparaissent qu'à l'approche. Les messages s'effacent seuls, comme d'origine.
   e:SetScript("OnUpdate", B.Garde("boutons de discussion", function(_, dt)
     o = B.Vers(o, (not B.db.discussionBoutons or ChatFrame1:IsMouseOver(40, -30, -40, 20)) and 1 or 0, dt, 9)
     for _, n in ipairs(CHAT_FRAMES) do local b = _G[n .. "ButtonFrame"] if b then b:SetAlpha(o) end end
+    -- Page plein écran, même translucide en combat : les messages ne se lisent pas au travers du pied de page.
+    local v = 1 for _, g in pairs(B.fenetres or {}) do if g.o.scene == "plein" and g.temoin:IsShown() then v = 0 end end
+    if v ~= cache then cache = v for _, n in ipairs(CHAT_FRAMES) do if _G[n] then _G[n]:SetAlpha(v) end end end
     for _, n in ipairs({ "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton" }) do if _G[n] then _G[n]:SetAlpha(o) end end
   end))
 end)

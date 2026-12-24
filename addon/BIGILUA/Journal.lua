@@ -42,7 +42,7 @@ B.ModuleFenetre("journal", function()
         b = CreateFrame("Frame", nil, f.zone.c) b:SetSize(880, 64)
         b.n = B.Texte(b, 42, "RIGHT", "Light") b.n:SetPoint("RIGHT", b, "LEFT", 118, 2)
         b.t = B.Texte(b, 19, "LEFT") b.t:SetPoint("LEFT", 146, 10) b.t:SetSize(700, 22) b.t:SetWordWrap(false)
-        b.j = B.BarreRonde(b, G, nil, 60) b.j:SetSize(700, 10) b.j:SetPoint("LEFT", 142, -16)
+        b.j = B.BarreRonde(b, G, nil, 60) b.j:SetSize(700, 7) b.j:SetPoint("LEFT", 142, -16)
         b.halo = B.Lumiere(b, "lueur", 260, 110, G, .22, "BACKGROUND") b.halo:SetPoint("CENTER", b, "LEFT", 80, 0)
         function b.Entre(_, v) b:SetAlpha(v) b:SetPoint("TOPLEFT", 24 * (1 - v), -b.y) end
         f.buts[i] = b
@@ -54,7 +54,7 @@ B.ModuleFenetre("journal", function()
         if neuf then B.Tween(b, "m_e", 0, 1, .28, b.Entre, i * .03) b.Entre(nil, 0) else b.Entre(nil, 1) end
         local a, m = o[i].numFulfilled or 0, math.max(1, o[i].numRequired or 1)
         -- Le compte est déjà en grand à gauche : on l'enlève du texte.
-        b.t:SetText((B.Espaces(o[i].text or ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
+        b.t:SetText((B.Espaces(o[i].text or ""):gsub(":%s*%d+%s*/%s*%d+%s+(%a)", ": %1"):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%d+%s*/%s*%d+%s*", "")))
         b.n:SetText(m > 1 and a .. "|cff6b5a50/" .. m .. "|r" or o[i].finished and "1" or "0")
         local k = o[i].finished and { .15, .42, .22 } or { .14, .36, .34 }
         B.Encre(b.n, 1, k) b.j:SetStatusBarColor(k[1], k[2], k[3]) b.halo:SetAlpha(0)
@@ -111,6 +111,7 @@ B.ModuleFenetre("journal", function()
   function B.JournalQuete(id) choisie = id if f.temoin:IsShown() then maj() else f.temoin:Show() end end
   f = B.Fen({ cle = "journal", titre = "Quêtes", scene = "plein", maj = B.Garde("journal", maj), evs = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "GROUP_ROSTER_UPDATE" } })
   local bl = f.Bloc(500, 720, "TOPLEFT", 112, -210, { duree = .3 })
+  B.Nuit(bl, 860, 1120, -240, 200, .62)
   f.liste = B.Liste(bl, 500, 720, 40, function(r)
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 2, 0) r.lame:SetSize(6, 28) B.Lamelle(r.lame, G[1], G[2], G[3], 1)
     r.g = B.Lumiere(r, "fuite", 400, 36, G, .22, "BACKGROUND") r.g:SetPoint("LEFT", 6, 0)
@@ -136,7 +137,7 @@ B.ModuleFenetre("journal", function()
       B.Ressort(r, "m_s", q.questID == choisie and 1 or 0, r.Choix)
       if q.prete then r.t:SetTextColor(.56, .88, .64) else r.t:SetTextColor(1, 1, 1) end
       local c = GetQuestDifficultyColor(q.level) r.n:SetText(q.prete and "à rendre" or q.level)
-      if q.prete then r.n:SetTextColor(.56, .88, .64) else r.n:SetTextColor(c.r, c.g, c.b) end
+      if q.prete then r.n:SetTextColor(.56, .88, .64) elseif c.r == c.g and c.g == c.b then r.n:SetTextColor(.72, .78, .8) else r.n:SetTextColor(c.r, c.g, c.b) end
     end
   end, 1, 3, "droit")
   f.liste:SetPoint("TOPLEFT")
@@ -153,7 +154,7 @@ B.ModuleFenetre("journal", function()
   local z = f.zone.c
   f.resume = B.Texte(z, 20, "LEFT") f.resume:SetPoint("TOPLEFT", 2, 0) f.resume:SetWidth(860) f.resume:SetSpacing(5) B.Encre(f.resume)
   f.gain = B.Texte(z, 24, "LEFT", "Light") B.Encre(f.gain, 1, { .48, .27, .04 })
-  f.recit = B.Texte(z, 17, "LEFT") f.recit:SetWidth(820) f.recit:SetSpacing(6) B.Encre(f.recit)
+  f.recit = B.Texte(z, 18, "LEFT") f.recit:SetWidth(840) f.recit:SetSpacing(7) B.Encre(f.recit)
   f.buts, f.prix = {}, {}
   f.actions = CreateFrame("Frame", nil, f.fiche) f.actions:SetPoint("BOTTOMLEFT", 0, 8) f.actions:SetSize(900, 40)
   f.suivre = B.Bouton(f.actions, 170, 40, "Suivre", function() if courante.suivie then C_QuestLog.RemoveQuestWatch(choisie) else C_QuestLog.AddQuestWatch(choisie) end maj() end, true) f.suivre:SetPoint("LEFT")

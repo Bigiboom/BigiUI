@@ -1,12 +1,12 @@
 local _, B = ...
--- Un lieu par écran, une ambiance par spécialisation. Images peintes par outils/decors.py.
+-- Un lieu par écran, une ambiance par spécialisation. Images : outils/lieux, converties par outils/peints.py ; la carte vient d'outils/decors.py.
 -- x, y : place dans l'image, en fraction de sa largeur et de sa hauteur. foyers : lumières qui vacillent { x, y, taille, couleur, force }.
 local FEU, BOUGIE = { 1, .5, .18 }, { 1, .74, .4 }
 local LIEUX = {
-  feu = { grains = "braise", c = { 1, .56, .26 }, foyers = { { .64, .27, 620, FEU, .5 }, { .7, .86, 900, FEU, .2 } } },
+  feu = { grains = "braise", c = { 1, .56, .26 }, foyers = { { .625, .33, 620, FEU, .4 }, { .7, .86, 900, FEU, .16 } } },
   givre = { grains = "neige", c = { .56, .88, 1 }, brume = { .4, .9, .85, .16 }, etoile = true },
   arcane = { couloir = { 60, 190 }, acteurs = { "page", 5, 10, 22, 26, { .85, .7, 1 } }, grains = "monte", c = { .78, .6, 1 }, foyers = { { .652, .44, 760, { .6, .4, 1 }, .3 } }, tourne = { .652, .44, 640, { .8, .66, 1 }, .16 } },
-  sacre = { grains = "poussiere", c = { 1, .84, .5 }, foyers = { { .63, .36, 900, { 1, .8, .45 }, .26 } } },
+  sacre = { grains = "poussiere", c = { 1, .84, .5 }, foyers = { { .655, .42, 900, { 1, .8, .45 }, .2 } } },
   ombre = { grains = "monte", c = { .74, .5, 1 }, brume = { .4, .2, .8, .2 }, tourne = { .647, .4, 900, { .6, .3, 1 }, .2 } },
   nature = { grains = "luciole", c = { .64, .92, .46 }, brume = { .5, .9, .4, .12 } },
   orage = { grains = "pluie", c = { .5, .76, 1 }, brume = { .4, .55, .8, .2 }, eclair = true },
@@ -14,21 +14,21 @@ local LIEUX = {
   acier = { grains = "poussiere", c = { .72, .84, .94 }, brume = { .55, .7, .85, .2 }, foyers = { { .664, .9, 330, FEU, .4 } } },
   lune = { grains = "luciole", c = { .62, .76, 1 }, brume = { .4, .55, 1, .16 }, etoile = true },
   ruse = { grains = "poussiere", c = { .5, .94, .7 }, brume = { .2, .9, .6, .2 } },
-  gangre = { grains = "braise", c = { .62, 1, .3 }, brume = { .4, 1, .15, .16 }, foyers = { { .652, .62, 800, { .5, 1, .15 }, .22 } } },
-  savane = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 66, 5, 32, { .12, .04, .05 }, true }, grains = "poussiere", c = { 1, .7, .38 }, foyers = { { .664, .57, 800, BOUGIE, .16 } } },
+  gangre = { grains = "braise", c = { .62, 1, .3 }, brume = { .4, 1, .15, .16 }, foyers = { { .78, .76, 700, { .5, 1, .15 }, .22 } } },
+  savane = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 66, 5, 32, { .12, .04, .05 }, true }, grains = "poussiere", c = { 1, .7, .38 }, foyers = { { .635, .63, 700, BOUGIE, .16 } } },
   cretes = { couloir = { 760, 960 }, acteurs = { "oiseau", 7, 60, 6, 34, { .04, .08, .1 }, true }, grains = "poussiere", c = { .6, .84, .88 }, brume = { .7, .8, .85, .2 } },
   forge = { grains = "braise", c = { 1, .62, .32 }, foyers = { { .523, .66, 900, FEU, .2 }, { .523, .76, 380, FEU, .26 } } },
   couture = { grains = "poussiere", c = { 1, .78, .62 }, foyers = { { .526, .46, 900, { 1, .66, .5 }, .16 } } },
   alchimie = { grains = "monte", c = { .56, .95, .7 }, foyers = { { .526, .76, 620, { .4, 1, .6 }, .3 } }, brume = { .3, .9, .6, .12 } },
-  coffre = { grains = "poussiere", c = { 1, .8, .42 }, foyers = { { .93, .48, 760, { 1, .76, .36 }, .24 } } },
+  coffre = { grains = "poussiere", c = { 1, .8, .42 }, foyers = { { .78, .85, 620, { 1, .76, .36 }, .24 } } },
   poste = { couloir = { 90, 240 }, acteurs = { "lettre", 9, 70, 26, 46, { 1, .93, .86 } }, grains = "plume", c = { 1, .74, .62 }, brume = { 1, .75, .75, .16 } },
   portail = { grains = "monte", c = { .66, .68, 1 }, foyers = { { .664, .48, 700, { .45, .5, 1 }, .34 } }, tourne = { .664, .48, 520, { .75, .8, 1 }, .5 } },
-  ciel = { grains = "poussiere", c = { .62, .76, 1 }, foyers = { { .754, .9, 420, FEU, .6 } }, etoile = true },
+  ciel = { grains = "poussiere", c = { .62, .76, 1 }, foyers = { { .787, .85, 380, FEU, .4 } }, etoile = true },
   prairie = { couloir = { 700, 940 }, acteurs = { "oiseau", 6, 74, 8, 30, { .1, .2, .24 }, true }, grains = "plume", c = { .7, .88, .46 }, brume = { 1, 1, .9, .1 } },
-  camp = { grains = "braise", c = { 1, .7, .42 }, foyers = { { .652, .86, 760, FEU, .42 }, { .652, .84, 200, BOUGIE, .6 } }, etoile = true },
-  biblio = { couloir = { 70, 210 }, acteurs = { "page", 9, 14, 30, 40, { .95, .86, .74 } }, grains = "poussiere", c = { .8, .66, 1 }, foyers = { { .664, .5, 700, { .7, .5, 1 }, .24 }, { .5, .3, 260, BOUGIE, .3 }, { .85, .45, 260, BOUGIE, .3 } } },
+  camp = { grains = "braise", c = { 1, .7, .42 }, foyers = { { .652, .86, 760, FEU, .3 }, { .652, .84, 200, BOUGIE, .42 } }, etoile = true },
+  biblio = { couloir = { 70, 210 }, acteurs = { "page", 9, 14, 30, 40, { .95, .86, .74 } }, grains = "poussiere", c = { .8, .66, 1 }, foyers = { { .664, .44, 700, { .7, .5, 1 }, .2 }, { .31, .6, 240, BOUGIE, .3 }, { .845, .6, 240, BOUGIE, .3 } } },
   carte = { grains = "poussiere", c = { .5, .9, .74 }, brume = { .4, .9, .75, .1 }, foyers = { { .821, .3, 220, { 1, .8, .4 }, .7 } } },
-  marche = { grains = "poussiere", c = { 1, .74, .42 }, foyers = { { .4, .3, 420, BOUGIE, .28 }, { .7, .25, 480, BOUGIE, .28 }, { .65, .8, 800, FEU, .2 } } },
+  marche = { grains = "poussiere", c = { 1, .74, .42 }, foyers = { { .63, .43, 420, BOUGIE, .22 }, { .86, .48, 420, BOUGIE, .24 }, { .65, .8, 800, FEU, .14 } } },
 }
 -- force : clarté du lieu. À réduire pour les écrans chargés en texte.
 local ECRANS = { grimoire = { "biblio", .55 }, journal = { "carte", .42 }, carte = { "carte", .42 }, metiers = { "forge", .62 }, groupes = { "portail", .42 }, social = { "ciel", .85 }, collections = { "prairie", .8 }, pause = { "camp", .95 },
@@ -77,7 +77,7 @@ function B.Lieu(cle)
   if e then return e, LIEUX[e[1]].c end
   local s, c = B.Spe(B.MaSpe())
   -- Décor assombri derrière la grille de talents.
-  if cle == "talents" then s[2] = .46 end
+  if cle == "talents" then s[2] = .6 end
   return s, c
 end
 

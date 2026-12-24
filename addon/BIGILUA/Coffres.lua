@@ -197,7 +197,7 @@ B.ModuleFenetre("courrier", function()
     if not f.session then arrete() return end
     -- Sacs pleins : l'or se ramasse quand même.
     local place = C_Container.CalculateTotalNumberOfFreeBagSlots() > 0
-    if C_Mail.IsCommandPending() then return end
+    if parti_ or C_Mail.IsCommandPending() then return end
     for i, d in ipairs(lettres()) do
       if d.cr == 0 and not d.mj then
         if d.argent > 0 and tente(i, "or", d.argent) then TakeInboxMoney(i) return end
@@ -211,7 +211,10 @@ B.ModuleFenetre("courrier", function()
     end
     arrete()
   end
+  -- Le jeu ne traite qu'une demande de courrier à la fois : une lettre en route passe d'abord.
+  local function occupe() if parti_ or C_Mail.IsCommandPending() then f.gain:SetText(parti_ and "La lettre envoyée attend encore la réponse du jeu." or "Le jeu termine la demande précédente.") return true end end
   local function prend()
+    if occupe() then return end
     local i = ici()
     local d = i and lettres()[i]
     if not d then return end
@@ -286,6 +289,7 @@ B.ModuleFenetre("courrier", function()
     for k = 1, ENVOI do if HasSendMailItem(k) then ClickSendMailItemButton(k, true) end end
     f.Vide_() f.segments.Va(2) f.a:SetText(d.de) f.suj:SetText("RE : " .. d.objet) f.mot:SetFocus() end) f.repondre:SetPoint("TOPLEFT", p, "TOPLEFT", 212, -602)
   f.jeter = B.Bouton(f.gestes, 140, 42, "Supprimer", function()
+    if occupe() then return end
     local i = ici() local d = i and lettres()[i]
     if not d then return end
     -- Une lettre qui contient encore quelque chose demande un second clic.
@@ -347,6 +351,7 @@ B.ModuleFenetre("courrier", function()
   f.envoyer = B.Bouton(w, 210, 46, "Envoyer", function()
     -- Une lettre est déjà en route : un double clic n'en envoie pas deux.
     if parti_ then f.avis:SetText("La lettre précédente attend encore la réponse du jeu.") return end
+    if C_Mail.IsCommandPending() then f.avis:SetText("Le jeu termine la demande précédente.") return end
     local a, s = strtrim(f.a:GetText() or ""), strtrim(f.suj:GetText() or "")
     local n = montant()
     local cr, joint = f.sorte.choisi == 2 and n > 0, false
@@ -372,9 +377,9 @@ B.ModuleFenetre("courrier", function()
     parti_ = a envoi = { strtrim(f.a:GetText() or ""), f.mot:GetText() or "", f.suj:GetText() or "", n, f.sorte.choisi }
     local cette = envoi -- chaque lettre a son propre délai, même vers la même personne
     local muette = parti_
-    C_Timer.After(8, function() if envoi == cette then f.avis:SetText("Le jeu n'a pas encore confirmé l'envoi.") end end)
+    C_Timer.After(8, function() if envoi == cette and not cette.doute then f.avis:SetText("Le jeu n'a pas encore confirmé l'envoi.") end end)
     -- Fermer puis rouvrir la boîte ne libère rien : une lettre reste seule en route jusqu'à la réponse, ou trente secondes.
-    C_Timer.After(30, function() if envoi == cette then parti_, envoi, muettes = nil, nil, muettes + (cette.doute and 0 or 1) f.avis:SetText("Aucune réponse du jeu pour " .. muette .. ". Vérifiez l'or et les objets avant de renvoyer.") end end)
+    C_Timer.After(30, function() if envoi == cette then parti_, envoi, muettes = nil, nil, muettes + (cette.doute and 0 or 1) f.avis:SetText(cette.doute and "Une seule réponse pour deux lettres. Vérifiez l'or et les objets avant de renvoyer." or "Aucune réponse du jeu pour " .. muette .. ". Vérifiez l'or et les objets avant de renvoyer.") end end)
     arrete() -- un ramassage en cours s'arrête : ses réponses se mêleraient à celle de la lettre
     SendMail(a, s, f.mot:GetText() or "")
   end, true) f.envoyer:SetPoint("TOPLEFT", 0, -488)

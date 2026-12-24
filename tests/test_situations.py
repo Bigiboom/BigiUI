@@ -371,4 +371,19 @@ local a = nb() o = nil EV('BAG_UPDATE_DELAYED') AVANCE(.3) local b = nb() return
 os.environ["BIGILUA_REGLAGES"] = "BIGILUA_DB.eteints = { carte = true }"
 ok("quêtes : carte de BigiUI désactivée, celle du jeu s'ouvre", "local vu ToggleWorldMap = function() vu = 'carte' end QuestMapFrame_OpenToQuestDetails = function(id) vu = id end NS.QueteCarte(12) return vu == 12 or tostring(vu)")
 del os.environ["BIGILUA_REGLAGES"]
+# Relecture de la 1.0.9.
+import pathlib, re
+A = pathlib.Path(__file__).resolve().parent.parent / "addon/BIGILUA"
+manque = {m for l in A.glob("*.lua") for m in re.findall(r"B\.Bord\([\w.]+, (\d+)", l.read_text(encoding="utf-8")) if not all((A / "Images" / (p + "bord" + m + ".tga")).exists() for p in ("", "d", "r"))}
+lieux = set(re.findall(r"^  (\w+) = \{.*grains =", (A / "Decors.lua").read_text(encoding="utf-8"), re.M))
+lieux = {l for l in lieux if not any((A / "Decors" / (l + e)).exists() for e in (".blp", ".tga"))}
+ok("images : chaque contour et chaque décor demandés existent", "return %s" % ("true" if not manque and not lieux else repr(sorted(manque | lieux)).replace("[", "'").replace("]", "'").replace("', '", ", ").replace("''", "'")))
+ok("courrier : le jeu traite déjà une demande, la lettre attend et le brouillon reste", ENVOIS + """local v = C_Mail.IsCommandPending C_Mail.IsCommandPending = function() return true end f.a:SetText('Rokhan') f.suj:SetText('un') envoie() AVANCE(1) local n = #envois
+C_Mail.IsCommandPending = v if n ~= 0 or f.suj:GetText() ~= 'un' then return n .. f.suj:GetText() end envoie() return #envois == 1""")
+ok("courrier : lettre en route, rien n'est pris ni supprimé dans la boîte", ENVOIS + """local n = 0 AutoLootMailItem = function() n = n + 1 end DeleteInboxItem, ReturnInboxItem, TakeInboxItem, TakeInboxMoney = AutoLootMailItem, AutoLootMailItem, AutoLootMailItem, AutoLootMailItem
+f.a:SetText('Rokhan') f.suj:SetText('un') envoie() AVANCE(1) f.segments.Va(1) AVANCE(1) for _, b in ipairs({ f.prendre, f.jeter, f.jeter, f.tout }) do b.scripts.OnClick(b, 'LeftButton') AVANCE(.6) end local a = n EV('MAIL_SEND_SUCCESS') AVANCE(2) return a == 0 or a""")
+ok("messages : cachés sous une page plein écran, rendus ensuite", """CHAT_FRAMES = { 'ChatFrame1' } ChatFrame1 = ChatFrame1 or CreateFrame('Frame', 'ChatFrame1', UIParent) AVANCE(1) local g = NS.fenetres.pause.temoin g:Show() AVANCE(1.5) local a = ChatFrame1:GetAlpha() g:Hide() AVANCE(1.5) return a == 0 and ChatFrame1:GetAlpha() == 1 or a .. ' ' .. ChatFrame1:GetAlpha()""")
+os.environ["BIGILUA_REGLAGES"] = "BIGILUA_DB = {}"
+ok("roue : raccourcis reçus en combat, vérifiés dès la fin du combat", """AVANCE(5) LIAISONS.JUMP = 'T' COMBAT = true EV('UPDATE_BINDINGS') AVANCE(1) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(1) return NS.db.roue ~= 'T' and TOUCHES[NS.db.roue] == 'BIGILUARoue' or tostring(NS.db.roue)""")
+del os.environ["BIGILUA_REGLAGES"]
 sys.exit(1 if ko else 0)
