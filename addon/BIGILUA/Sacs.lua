@@ -43,6 +43,8 @@ local function case(sac, i)
   cases[cle] = b
   return b
 end
+-- Un sac de composants, d'herbes ou de flèches ne prend pas n'importe quel objet : ses places se comptent à part.
+function B.SacCommun(s) local _, f = C_Container.GetContainerNumFreeSlots(s) return s <= 4 and (f or 0) == 0 end
 local function famille(s, i, o)
   if s == Enum.BagIndex.Keyring then return 7 end
   if o.quality == 0 then return 6 end
@@ -71,7 +73,7 @@ end
 B.Jumeau(function(id) for cle, b in pairs(cases) do if b:IsShown() and not b:IsMouseOver() then local v = id and connus and connus[cle] == id b.halo:SetAlpha(v and .8 or 0) b.trait:SetAlpha(v and 1 or 0) b.vue.Eveil(v and 1 or 0) end end end)
 local function brille(b) B.Tween(b.vue, "m_n", .9, 0, .9, function(_, v) b.neuf:SetAlpha(v) b.halo:SetAlpha(v) end) end
 local function maj(_, neuf)
-  local vues, libres, total, vide = {}, 0, 0, nil
+  local vues, libres, total, vide, reserves, pleins = {}, 0, 0, nil, 0, 0
   local liste, garde_ = B.db.sacsVue == "liste", FILTRES[rapide][2]
   -- Recherche et filtre rapide : seuls les objets qui correspondent restent, rien ne se cache plus bas.
   local trie = garde_ or filtre ~= ""
@@ -84,17 +86,25 @@ local function maj(_, neuf)
   local rangees, places = {}, {}
   for i = 1, #FAMILLES do
     rangees[i] = {}
-    if garde then for n, x in ipairs(ordre[i]) do rangees[i][n] = { x[1], x[2] } places[x[1] * 1000 + x[2]] = rangees[i][n] end end
+    if garde then for n, x in ipairs(ordre[i]) do
+      local s, k = x[1], x[2]
+      local o = C_Container.GetContainerItemInfo(s, k)
+      -- Un autre objet a pris la case : il rejoint sa propre famille, et sa place ici reste vide.
+      local autre = x.saut or o and (x[4] and x[4] ~= o.itemID or trie and not passe(i, s, k, o))
+      rangees[i][n] = { s, k, nil, x[4], saut = autre or nil }
+      if not autre then places[s * 1000 + k] = rangees[i][n] end
+    end end
   end
   local avant = connus
   connus = {}
   for s = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4 do
+    local commun = B.SacCommun(s)
     for i = 1, C_Container.GetContainerNumSlots(s) do
       local o = C_Container.GetContainerItemInfo(s, i)
-      total = total + 1
+      if commun then total = total + 1 end if o then pleins = pleins + 1 end
       local x = places[s * 1000 + i]
-      if fixe then rangees[1][#rangees[1] + 1] = { s, i, o } elseif x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if passe(k, s, i, o) then r[#r + 1] = { s, i, o } end else vide = vide or { s, i } end
-      if not o then libres = libres + 1 end
+      if fixe then rangees[1][#rangees[1] + 1] = { s, i, o } elseif x then x[3] = o elseif o then local k = famille(s, i, o) local r = rangees[k] if passe(k, s, i, o) then r[#r + 1] = { s, i, o } end elseif commun then vide = vide or { s, i } end
+      if not o then if commun then libres = libres + 1 else reserves = reserves + 1 end end
     end
   end
   local k = Enum.BagIndex.Keyring
@@ -123,15 +133,16 @@ local function maj(_, neuf)
       t:SetPoint("TOPLEFT", f.corps, "TOPLEFT", 14, -y)
       local seul = fixe and i == 1
       t.t:SetText(seul and "Tous les sacs" or FAMILLES[i]) t.pli_:SetShown(not seul) t:EnableMouse(not seul)
-      t.n:SetText(seul and total - libres or #r)
+      t.n:SetText(seul and pleins or #r)
       if neuf then B.Tween(t, "m_e", 0, 1, .16, t.Entre, rang * .01) t.Entre(nil, 0) else t.Entre(nil, 1) end
       t:Show() vues[t] = true
       local plie = not trie and not seul and B.db.sacsPlies["f" .. i]
       t.pli_:SetRotation(plie and math.pi / 2 or 0)
       y = y + 31
-      if plie then for _, x in ipairs(r) do if x[3] then connus[x[1] * 1000 + x[2]] = x[3].itemID end end end
-      for n, x in ipairs(plie and {} or r) do
+      if plie then for _, x in ipairs(r) do if x[3] then x[4] = x[3].itemID connus[x[1] * 1000 + x[2]] = x[4] end end end
+      for n, x in ipairs(plie and {} or r) do if not x.saut then
         local b, o = case(x[1], x[2]), x[3]
+        if o then x[4] = o.itemID end
         b.op = 1
         pose(b, n, y)
         b.libre:SetText("")
@@ -147,7 +158,7 @@ local function maj(_, neuf)
           if avant and avant[cle] ~= o.itemID then brille(b) end
         else b.vue.Met(nil) b.titre_:SetText("") b.combien:SetText("") b.op = b.op * .5 end
         if b.Cooldown then local d, t2, a = C_Container.GetContainerItemCooldown(x[1], x[2]) CooldownFrame_Set(b.Cooldown, d, t2, a) end
-      end
+      end end
       local n = plie and 0 or #r
       -- La place libre reste visible même quand toutes les familles sont repliées : c'est là qu'on dépose.
       if r.vide then
@@ -167,7 +178,7 @@ local function maj(_, neuf)
   f.rien:SetShown(rien) if rien then y = 60 end
   for _, b in pairs(cases) do if not vues[b] then b:Hide() end end
   for _, b in pairs(bandes) do if not vues[b] then b:Hide() end end
-  f.place:SetText(libres .. (libres > 1 and " places libres" or " place libre"))
+  f.place:SetText(reserves > 0 and libres .. (libres > 1 and " libres + " or " libre + ") .. reserves .. (reserves > 1 and " réservées" or " réservée") or libres .. (libres > 1 and " places libres" or " place libre"))
   if libres < 4 then f.place:SetTextColor(1, .5, .45) f.jauge:SetStatusBarColor(.95, .43, .46) else f.place:SetTextColor(.82, .88, .91) f.jauge:SetStatusBarColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end
   f.jauge:SetMinMaxValues(0, math.max(1, total))
   local plein = total - libres
@@ -175,6 +186,14 @@ local function maj(_, neuf)
   f.or_:SetText(B.Argent(GetMoney()))
   -- Beaucoup d'objets : la vue défile. Elle rétrécit à peine, les noms restent lisibles.
   local l, corps = liste and LL * 2 + 16 or LARGEUR, math.min(y, liste and 760 or 840)
+  -- À sa place d'origine, la fenêtre s'arrête sous la minicarte.
+  local m, base = Minimap, f:GetParent():GetParent()
+  if not B.db.places.fen_sacs and m and m:IsVisible() and m:GetBottom() and base:GetBottom() then
+    local e, k = base:GetEffectiveScale(), m:GetEffectiveScale()
+    if m:GetRight() * k > (base:GetRight() - 30 - l) * e and m:GetTop() * k > (base:GetTop() + base:GetBottom()) * e / 2 then
+      corps = math.max(math.min(corps, 260), math.min(corps, m:GetBottom() * k / e - base:GetBottom() - 84 - 176 - 30))
+    end
+  end
   local h = 142 + corps + 34
   f.zone.Fenetre(l, corps) f.zone.Hauteur(y)
   f:SetSize(l, h)

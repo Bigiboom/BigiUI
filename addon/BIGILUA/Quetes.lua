@@ -294,7 +294,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   f = CreateFrame("Frame", "BIGILUAQuete", r)
   f:SetSize(L, H)
   f:SetPoint("TOP", 0, -14)
-  f:SetFrameStrata("HIGH")
+  f:SetFrameStrata("DIALOG") -- une quête partagée par un membre du groupe s'affiche aussi devant une page
   f:EnableMouse(true)
   f:SetAlpha(0)
   f.but, f.o = 0, 0
@@ -358,6 +358,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   f:SetScript("OnUpdate", function(_, dt)
     f.o = B.Vers(f.o, f.but, dt, 16)
     f:SetAlpha(f.o)
+    B.dialogueVu = f.o -- la flèche du guide est à la même place : elle s'efface d'autant
     -- Animation d'entrée depuis le haut.
     f:ClearAllPoints()
     f:SetPoint("TOP", 0, -14 + 26 * (1 - f.o))
@@ -367,6 +368,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
   f:SetScript("OnHide", function()
     local m = mode
     mode, f.o, f.but = nil, 0, 0
+    B.dialogueVu = 0
     GameTooltip:Hide()
     if m == "dialogue" then C_GossipInfo.CloseGossip() elseif m then CloseQuest() end
   end)
@@ -394,7 +396,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
     elseif n == "PLAYER_REGEN_DISABLED" then if f.clavier then f:SetPropagateKeyboardInput(true) f:EnableKeyboard(false) f.clavier = false f.aide:Hide() end
     elseif n == "QUEST_ITEM_UPDATE" then
       -- Les objets arrivent parfois après l'ouverture : on redessine sans perdre le choix.
-      if mode == "offre" then offre() elseif mode == "rendre" then rendre() end
+      if mode == "offre" then offre() elseif mode == "rendre" then rendre() elseif mode == "encours" and not (IsQuestCompletable() and (GetQuestMoneyToGet() or 0) == 0) then encours() end
     else ouvre(n) B.Note("barre de quête", "ouverte par " .. n) end
   end))
   QuestFrame:UnregisterAllEvents()

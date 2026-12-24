@@ -5,7 +5,7 @@ local ENTREES = {
   { "hammer", "Métiers", "ProfessionMicroButton", "metiers" }, { "trophy", "Héritage", "LegacyMicroButton" }, { "scroll-text", "Quêtes", "QuestLogMicroButton", "journal" }, { "mappe", "Carte", nil, "carte" },
   { "castle", "Donjons et groupes", "LFDMicroButton", "groupes" }, { "shield", "Guilde", "GuildMicroButton", "social", 2 }, { "users", "Amis", "QuickJoinToastButton", "social", 1 },
   { "paw-print", "Collections", "CollectionsMicroButton", "collections" }, { "store", "Boutique", "StoreMicroButton" }, { "life-buoy", "Aide", "HelpMicroButton" },
-  { "menu", "Menu du jeu", "MainMenuMicroButton", "pause" }, { "backpack", "Sacs", "MainMenuBarBackpackButton", "sacs" }, { "settings", "Réglages BIGILUA" },
+  { "menu", "Menu du jeu", "MainMenuMicroButton", "pause" }, { "backpack", "Sacs", "MainMenuBarBackpackButton", "sacs" }, { "settings", "Réglages BigiUI" },
 }
 local PAS = 34
 
@@ -37,7 +37,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
       b.i:SetPoint("CENTER")
       b.cle, b.titre, b.z = e[1], e[2], 0
       b:RegisterForClicks("AnyUp")
-      if e[4] == "carte" then b:SetScript("OnClick", function() if B.CarteBascule then B.CarteBascule() end end)
+      if e[4] == "carte" then b:SetScript("OnClick", function() if B.CarteBascule then B.CarteBascule() elseif not InCombatLockdown() then ToggleWorldMap() end end) -- carte de BigiUI désactivée : celle du jeu
       elseif mienne then b:SetScript("OnClick", function() B.Bascule(e[4], e[5]) end)
       elseif cible then
         b:SetAttribute("useOnKeyDown", false)
@@ -96,7 +96,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
 
   local function places()
     local l, t = 0, 0
-    for i = 0, 4 do l = l + C_Container.GetContainerNumFreeSlots(i) t = t + C_Container.GetContainerNumSlots(i) end
+    for i = 0, 4 do local n, famille = C_Container.GetContainerNumFreeSlots(i) if (famille or 0) == 0 then l = l + n t = t + C_Container.GetContainerNumSlots(i) end end
     libre:SetText(l)
     if l < 4 then libre:SetTextColor(1, .45, .4) else libre:SetTextColor(1, 1, 1) end
     B.places = l .. " places libres sur " .. t
@@ -152,7 +152,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
   for _, n in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "UPDATE_FACTION", "UPDATE_EXHAUSTION" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("sacs et expérience", function() places() experience() end))
   B.Garde("places", places)()
-  B.Garde("touches des fenêtres", function() if not InCombatLockdown() then B.Raccourcis(BIGILUATete) end end)()
+  B.Garde("touches des fenêtres", B.Raccourcis)()
   B.Garde("expérience", experience)()
 
   local o, reste, ox = 0, 0, 0

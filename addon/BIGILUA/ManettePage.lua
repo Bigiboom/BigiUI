@@ -18,7 +18,7 @@ local function usage(k)
   if i then return FIXES[i] or "Quatre sorts" end
   if JEU[a] then return JEU[a] end
   if a ~= "" then return _G["BINDING_NAME_" .. a] or "Réservé au jeu" end
-  return k:find("TRIGGER") and "Changer de groupe de sorts" or "Selon le jeu"
+  return k:find("TRIGGER") and "Changer de sorts" or "Selon le jeu"
 end
 function B.PageManette(p, large)
   local c = CreateFrame("Frame", nil, p)

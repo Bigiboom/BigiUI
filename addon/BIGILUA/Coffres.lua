@@ -5,8 +5,10 @@ local function jours(n) if not n then return "" end if n < 1 then return "|cffff
 -- Rangée de noms sous un champ. Les derniers destinataires restent dans la sauvegarde locale de l'addon.
 function B.Destinataires(p, champ, l)
   local s = CreateFrame("Frame", nil, p) s:SetSize(l, 30)
-  local moi, royaume = UnitName("player"), GetRealmName and GetRealmName() or ""
+  local moi, royaume = B.NomComplet(), GetRealmName and GetRealmName() or ""
   B.db.persos, B.db.destinataires = B.db.persos or {}, B.db.destinataires or {}
+  -- Une entrée au prénom seul ne désigne aucun destinataire quand le personnage a un nom de famille.
+  if moi ~= UnitName("player") then B.db.persos[UnitName("player") .. "|" .. royaume] = nil end
   B.db.persos[moi .. "|" .. royaume] = select(2, UnitClass("player"))
   local bs, liste = {}, {}
   local function tous()
@@ -14,6 +16,10 @@ function B.Destinataires(p, champ, l)
     local function a(nom, code) if nom and B.Connu(nom) then nom = Ambiguate(nom, "none") if not vus[nom] then vus[nom] = true t[#t + 1] = { nom, code } end end end
     for _, n in ipairs(B.db.destinataires) do a(n[1], n[2]) end
     for k, c in pairs(B.db.persos) do local n, q = k:match("^(.-)|(.*)$") if q == royaume then a(n, c) end end
+    -- Les personnages déjà lus par BigiTools (« Prénom-Nom »), même s'ils ne se sont pas encore connectés avec cette interface.
+    if royaume == "" and type(BigiToolsDB) == "table" and type(BigiToolsDB.chars) == "table" then
+      for k, c in pairs(BigiToolsDB.chars) do if type(c) == "table" and type(k) == "string" then a((k:gsub("%-", " ", 1)), c.classFile) end end
+    end
     for i = 1, C_FriendList.GetNumFriends() or 0 do local x = C_FriendList.GetFriendInfoByIndex(i) if x and x.connected then a(x.name) end end
     local id = C_Club.GetGuildClubId()
     if id and not (C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) then for _, m in ipairs(C_Club.GetClubMembers(id) or {}) do local x = C_Club.GetMemberInfo(id, m) if x and x.presence == Enum.ClubMemberPresence.Online then local c = x.classID and C_CreatureInfo.GetClassInfo(x.classID) a(x.name, c and c.classFile) end end end
@@ -91,6 +97,13 @@ B.ModuleFenetre("courrier", function()
     local t = o and jumelles(o, l)
     return t and #t == o.n and t[o.k] or nil
   end
+  -- Ce qu'une confirmation engage : sommes et pièces jointes. Une autre lettre, même jumelle, demande une nouvelle confirmation.
+  local gage
+  local function contenu(i, d)
+    local t = { d.cr, d.argent, d.nb }
+    for k = 1, NB do if HasInboxItem(i, k) then local nom, id, _, nb = GetInboxItem(i, k) t[#t + 1] = k .. ":" .. tostring(id or nom) .. ":" .. tostring(nb) end end
+    return table.concat(t, "|")
+  end
   local function choisit(i)
     local l = lettres()
     local d = i and l[i]
@@ -110,6 +123,7 @@ B.ModuleFenetre("courrier", function()
     local d = i and lettres()[i]
     f.Montre(f.page, d ~= nil)
     if not d then return end
+    if sur and gage ~= contenu(i, d) then sur = nil end
     f.objet:SetText(d.objet) f.de:SetText(d.de .. (d.retour and "   |cff6b5a50retournée|r" or "")) f.reste:SetText(jours(d.reste))
     -- Lire le texte marque la lettre comme lue : seulement quand on l'ouvre.
     if neuf then
@@ -175,6 +189,9 @@ B.ModuleFenetre("courrier", function()
   end
   -- Tout ramasser : une prise à la fois, au rythme du serveur. Les contre-remboursements et les lettres de MJ ne sont jamais touchés.
   local function arrete() if tout then tout:Cancel() tout = nil fini_ = pris_ > 0 and (pris_ > 1 and pris_ .. " récupérés" or "1 récupéré") or nil C_Timer.After(1.6, function() fini_ = nil f.Rafraichit() end) if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(false) end f.Rafraichit() end end
+  -- Le serveur refuse parfois une prise sans dire laquelle : après cinq essais, elle est laissée de côté.
+  local essais = {}
+  local function tente(...) local c = table.concat({ (GetInboxNumItems()), ... }, ":") essais[c] = (essais[c] or 0) + 1 return essais[c] <= 5 end
   local function pas()
     if not f.session then arrete() return end
     -- Sacs pleins : l'or se ramasse quand même.
@@ -182,11 +199,11 @@ B.ModuleFenetre("courrier", function()
     if C_Mail.IsCommandPending() then return end
     for i, d in ipairs(lettres()) do
       if d.cr == 0 and not d.mj then
-        if d.argent > 0 then TakeInboxMoney(i) return end
+        if d.argent > 0 and tente(i, "or", d.argent) then TakeInboxMoney(i) return end
         for k = place and NB or 0, 1, -1 do
           if HasInboxItem(i, k) then
             local _, id, image = GetInboxItem(i, k)
-            if not sautes[id or 0] then local de = f.page.i == i and f.pieces[k]:IsShown() and f.pieces[k] if not de then for _, r in ipairs(f.liste.rangs) do if r:IsShown() and r.donnee and r.donnee.i == i then de = r.c or r end end end B.Vol(image, de or f.liste.rangs[1]) TakeInboxItem(i, k) return end
+            if not sautes[id or 0] and tente(i, k, id or 0) then local de = f.page.i == i and f.pieces[k]:IsShown() and f.pieces[k] if not de then for _, r in ipairs(f.liste.rangs) do if r:IsShown() and r.donnee and r.donnee.i == i then de = r.c or r end end end B.Vol(image, de or f.liste.rangs[1]) TakeInboxItem(i, k) return end
           end
         end
       end
@@ -197,7 +214,8 @@ B.ModuleFenetre("courrier", function()
     local i = ici()
     local d = i and lettres()[i]
     if not d then return end
-    if d.cr > 0 and sur ~= "paye" then sur = "paye" B.Arme() montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if sur and gage ~= contenu(i, d) then sur = nil end
+    if d.cr > 0 and sur ~= "paye" then sur, gage = "paye", contenu(i, d) B.Arme() montre(i) C_Timer.After(4, function() if sur == "paye" then sur = nil f.Rafraichit() end end) return end
     if d.cr > 0 and B.Double() then return end
     sur = nil
     for k = 1, NB do if HasInboxItem(i, k) then local _, _, image = GetInboxItem(i, k) B.Vol(image, f.pieces[k], (k - 1) * .05) end end
@@ -270,7 +288,8 @@ B.ModuleFenetre("courrier", function()
     local i = ici() local d = i and lettres()[i]
     if not d then return end
     -- Une lettre qui contient encore quelque chose demande un second clic.
-    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur = "jette" B.Arme() montre(i) C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    if sur and gage ~= contenu(i, d) then sur = nil end
+    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur, gage = "jette", contenu(i, d) B.Arme() montre(i) C_Timer.After(4, function() if sur == "jette" then sur = nil f.Rafraichit() end end) return end
     if sur == "jette" and B.Double() then return end
     choisit()
     if InboxItemCanDelete(i) then DeleteInboxItem(i) else ReturnInboxItem(i) end
@@ -279,7 +298,7 @@ B.ModuleFenetre("courrier", function()
   f.haut = f.Bloc(900, 60, "TOPLEFT", 630, -108, { dx = 40, delai = .05 })
   f.tout = B.Bouton(f.haut, 280, 56, "Tout ramasser", function()
     if tout then arrete() return end
-    sautes, total_, pris_, fini_ = {}, 0, 0, nil if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(true) end
+    sautes, essais, total_, pris_, fini_ = {}, {}, 0, 0, nil if C_Mail.SetOpeningAll then C_Mail.SetOpeningAll(true) end
     tout = C_Timer.NewTicker(.18, B.Garde("tout ramasser", pas)) maj()
   end, true) f.tout:SetPoint("LEFT") f.tout.t:SetFont(B.POLICE, 21, "")
   f.gain = B.Texte(f.haut, 20, "LEFT") f.gain:SetPoint("LEFT", f.tout, "RIGHT", 26, 0)
@@ -315,13 +334,20 @@ B.ModuleFenetre("courrier", function()
   f.avis = B.Texte(w, 18, "LEFT") f.avis:SetPoint("TOPLEFT", 236, -504) f.avis:SetTextColor(1, .6, .55)
   local function vide() f.a:SetText("") f.suj:SetText("") f.mot:SetText("") for _, e in ipairs(f.pieces_) do e:SetText("") end f.avis:SetText("") f.sorte.Va(1, true) end
   f.Vide_ = vide
+  local function montant() return (tonumber(f.pieces_[1]:GetText()) or 0) * 10000 + (tonumber(f.pieces_[2]:GetText()) or 0) * 100 + (tonumber(f.pieces_[3]:GetText()) or 0) end
+  -- Lettre confirmée : seul ce qui est parti s'efface. Une nouvelle lettre commencée entre-temps reste.
+  local envoi
+  local function solde()
+    if envoi and (strtrim(f.a:GetText() or "") ~= envoi[1] or (f.mot:GetText() or "") ~= envoi[2] or (f.suj:GetText() or "") ~= envoi[3] or montant() ~= envoi[4] or f.sorte.choisi ~= envoi[5]) then envoi = nil f.avis:SetText("") return end
+    envoi = nil vide()
+  end
   local arme, arme_a -- envoi d'or en attente de son second clic : destinataire et montant
   local function desarme() if arme then arme = nil f.envoyer.t:SetText("Envoyer") end end
   f.envoyer = B.Bouton(w, 210, 46, "Envoyer", function()
     -- Une lettre est déjà en route : un double clic n'en envoie pas deux.
     if parti_ then return end
     local a, s = strtrim(f.a:GetText() or ""), strtrim(f.suj:GetText() or "")
-    local n = (tonumber(f.pieces_[1]:GetText()) or 0) * 10000 + (tonumber(f.pieces_[2]:GetText()) or 0) * 100 + (tonumber(f.pieces_[3]:GetText()) or 0)
+    local n = montant()
     local cr, joint = f.sorte.choisi == 2 and n > 0, false
     for k = 1, ENVOI do if HasSendMailItem(k) then joint = true if s == "" then s = GetSendMailItem(k) or "" end end end
     if s == "" and n > 0 then s = "Or" end
@@ -342,8 +368,9 @@ B.ModuleFenetre("courrier", function()
     f.avis:SetText("")
     SetSendMailCOD(0) SetSendMailMoney(0)
     if cr then SetSendMailCOD(n) elseif n > 0 then SetSendMailMoney(n) end
-    parti_ = a
-    C_Timer.After(8, function() if parti_ == a then parti_ = nil end end)
+    parti_ = a envoi = { strtrim(f.a:GetText() or ""), f.mot:GetText() or "", f.suj:GetText() or "", n, f.sorte.choisi }
+    local cette = envoi -- chaque lettre a son propre délai, même vers la même personne
+    C_Timer.After(8, function() if envoi == cette then parti_ = nil end end)
     SendMail(a, s, f.mot:GetText() or "")
   end, true) f.envoyer:SetPoint("TOPLEFT", 0, -488)
   -- Animation d'envoi.
@@ -358,10 +385,11 @@ B.ModuleFenetre("courrier", function()
     elseif n == "MAIL_SEND_SUCCESS" then
       -- Un nom n'est proposé plus tard que si la lettre est vraiment partie.
       if parti_ then noms.Retient(parti_) parti_ = nil end
-      parti() vide() f.avis:SetText("|cff9fe8b0Lettre envoyée.|r") f.Rafraichit()
+      -- Lettre envoyée par un autre addon : le brouillon en cours reste.
+      if envoi then parti() solde() f.avis:SetText("|cff9fe8b0Lettre envoyée.|r") end f.Rafraichit()
       -- La fenêtre du jeu, invisible, reprend le clavier après un envoi : on le lui retire.
       C_Timer.After(0, function() if SendMailNameEditBox then SendMailNameEditBox:ClearFocus() end end)
-    elseif n == "MAIL_FAILED" then parti_ = nil if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
+    elseif n == "MAIL_FAILED" then parti_ = nil if not id then envoi = nil end if id then sautes[id] = true end if f.segments.choisi == 2 then f.avis:SetText("La lettre n'est pas partie.") end
     else arrete() end
   end))
 end)
@@ -390,6 +418,12 @@ B.ModuleFenetre("banque", function()
     b:SetScript("OnLeave", function() B.Ressort(b.c, "m_z", 0, leve, 300, 26) B.Jumeaux() GameTooltip:Hide() end)
     local function saisit() C_Container.PickupContainerItem(b.sac, b.i) end
     b:SetScript("OnClick", function(_, s)
+      -- Un objet retiré fait glisser le suivant sous la souris : le second clic d'un double clic ne le prend pas.
+      if s == "RightButton" and b.o then
+        local cle = b.sac .. ":" .. b.i .. ":" .. b.o.itemID
+        if b.dernier and b.dernier ~= cle and GetTime() - b.quand < .5 then return end
+        b.dernier, b.quand = cle, GetTime()
+      end
       if b.o and HandleModifiedItemClick(C_Container.GetContainerItemLink(b.sac, b.i)) then return end
       if s == "RightButton" then if b.o then B.Vol(b.o.iconFileID, b.c) C_Container.UseContainerItem(b.sac, b.i) end else saisit() end
     end)
@@ -402,7 +436,7 @@ B.ModuleFenetre("banque", function()
   local avant
   local function maj(_, neuf)
     local vus = {}
-    f.titre:SetText(quoi == Enum.BankType.Account and "Banque du compte" or "Banque")
+    f.titre:SetText(quoi == Enum.BankType.Account and "Compte" or "Banque")
     local rangees, libres, total, vide, nus = {}, 0, 0, nil, 0
     for i = 1, #FAMILLES do rangees[i] = {} end
     for _, s in ipairs(C_Bank.FetchPurchasedBankTabIDs(quoi) or {}) do
@@ -501,7 +535,10 @@ B.ModuleFenetre("banque", function()
   e:SetScript("OnEvent", B.Garde("banque", function(_, n)
     if n == "BANKFRAME_OPENED" then
       quoi = C_Bank.CanViewBank(Enum.BankType.Character) and Enum.BankType.Character or Enum.BankType.Account
-      f.types.Va(quoi == Enum.BankType.Account and 2 or 1, true) f.Ouvre() OpenAllBags()
+      f.types.Va(quoi == Enum.BankType.Account and 2 or 1, true)
+      -- Comme dans la fenêtre du jeu : un onglet n'existe que si ce banquier donne accès à cette banque.
+      f.types.boutons[1]:SetShown(C_Bank.CanViewBank(Enum.BankType.Character)) f.types.boutons[2]:SetShown(C_Bank.CanViewBank(Enum.BankType.Account))
+      f.Ouvre() OpenAllBags()
     else f.Finit() end
   end))
 end)

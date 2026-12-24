@@ -1,10 +1,13 @@
 -- Suite du faux client : sacs, équipement, sorts, talents, journal, marchand, butin, maître.
 local M = METHODES_CADRE
 function M:GetFrameLevel() return self._niv or self.parent and METHODES_CADRE.GetFrameLevel(self.parent) + 1 or 0 end
-function M:AddMaskTexture(m) self.masques = self.masques or {} table.insert(self.masques, m) end
+function M:AddMaskTexture(m) self.masques = self.masques or {} table.insert(self.masques, m) 
+  -- Dans le jeu, un masque créé dans un autre cadre que l'image est oublié, ou efface l'image.
+  if m and m.parent ~= self.parent then MASQUES_EGARES = (MASQUES_EGARES or "") .. debug.traceback("", 2):gsub("\n%s*", " < "):sub(1, 260) .. "\n" end
+end
 function M:GetStringWidth() local a = MESURE(tostring(self.texte or ""), self.taille or 12, 0, 0, self.police) return a end
 function M:GetStringHeight() local _, b = MESURE(tostring(self.texte or ""), self.taille or 12, self.unique and 0 or self.w or 0, self.interligne or 0, self.police) return b end
-function M:GetText() return self.texte end
+function M:GetText() if self.texte == "" and self.genre == "Texte" then return nil end return self.texte end -- le jeu rend nil pour un texte vide, « » pour un champ de saisie
 function M:SetID(i) self.id = i end function M:GetID() return self.id or 0 end
 function M:SetScrollChild(c) self.coupe = true c:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0) self.fils = c end
 function M:SetVerticalScroll(v) self.fils:SetPoint("TOPLEFT", self, "TOPLEFT", 0, v) end
@@ -52,8 +55,8 @@ C_PaperDollInfo = { GetInventorySlotInfo = function(n) for i, x in ipairs(EMPL) 
 function GetInventoryItemTexture(_, i) if i ~= 7 and i ~= 14 then return i * 5 end end function GetInventoryItemQuality(_, i) return i % 3 + 1 end function GetInventoryItemCount() return 1 end
 function GetInventoryItemDurability(i) if i == 5 then return 12, 100 elseif i < 13 then return 80, 100 end end function GetInventoryItemLink() end function PickupInventoryItem(i) APPELS[#APPELS + 1] = "prend " .. i end
 local function st(n, v) return { updateFunc = function(f) f.Label:SetText(n .. ":") f.Value:SetText(v) f.numericValue = tonumber(v) or 1 f.tooltip = n end } end
-PAPERDOLL_STATINFO = { HEALTH = st("Santé", "4 820"), POWER = st("Mana", "6 310"), STRENGTH = st("Force", "38"), AGILITY = st("Agilité", "44"), STAMINA = st("Endurance", "212"), INTELLECT = st("Intelligence", "318"), SPIRIT = st("Esprit", "187"), DAMAGE = st("Dégâts", "61 - 114"), HITCHANCE = st("Toucher", "3%"), CRITCHANCE = st("Critique", "9.4%"), SPELLPOWER = st("Puissance des sorts", "286"), HASTE = st("Hâte", "0"), ARMOR = st("Armure", "1 204"), DODGE = st("Esquive", "5.1%"), PLANTE = { updateFunc = function() error("refus du jeu") end } }
-PAPERDOLL_STATCATEGORIES = { { categoryName = "Général", unit = "player", stats = { { stat = "HEALTH" }, { stat = "POWER" } } }, { categoryName = "Caractéristiques", unit = "player", stats = { { stat = "STRENGTH" }, { stat = "AGILITY" }, { stat = "STAMINA" }, { stat = "INTELLECT" }, { stat = "SPIRIT" } } },
+PAPERDOLL_STATINFO = { HEALTH = st("Santé", "4 820"), POWER = st("Mana", "6 310"), STRENGTH = st("Force", "38"), AGILITY = st("Agilité", "44"), STAMINA = st("Endurance", "212"), INTELLECT = st("Intelligence", "318"), SPIRIT = st("Esprit", "187"), RANGED_DAMAGE = { updateFunc = function() return 0 end }, DAMAGE = st("Dégâts", "61 - 114"), HITCHANCE = st("Toucher", "3%"), CRITCHANCE = st("Critique", "9.4%"), SPELLPOWER = st("Puissance des sorts", "286"), HASTE = st("Hâte", "0"), ARMOR = st("Armure", "1 204"), DODGE = st("Esquive", "5.1%"), PLANTE = { updateFunc = function() error("refus du jeu") end } }
+PAPERDOLL_STATCATEGORIES = { { categoryName = "Général", unit = "player", stats = { { stat = "HEALTH" }, { stat = "POWER" } } }, { categoryName = "Caractéristiques", unit = "player", stats = { { stat = "STRENGTH" }, { stat = "AGILITY" }, { stat = "STAMINA" }, { stat = "INTELLECT" }, { stat = "SPIRIT" }, { stat = "RANGED_DAMAGE", hideAt = 0 } } },
   { categoryName = "Sorts", unit = "player", stats = { { stat = "HITCHANCE" }, { stat = "CRITCHANCE" }, { stat = "SPELLPOWER" }, { stat = "HASTE", hideAt = 0 }, { stat = "PLANTE" } } }, { categoryName = "Défense", unit = "player", stats = { { stat = "ARMOR" }, { stat = "DODGE" } } }, { categoryName = "Familier", unit = "pet", stats = { { stat = "ARMOR" } } } }
 local COMP = { { name = "Métiers", isHeader = true }, { name = "Couture", rank = 214, maxRank = 225 }, { name = "Enchantement", rank = 198, maxRank = 225, modifier = 10 }, { name = "Secondaires", isHeader = true }, { name = "Cuisine", rank = 120, maxRank = 150 }, { name = "Pêche", rank = 88, maxRank = 150 }, { name = "Armes", isHeader = true }, { name = "Bâtons", rank = 271, maxRank = 285 }, { name = "Dagues", rank = 140, maxRank = 285 }, { name = "Langues", isHeader = true }, { name = "Commun", rank = 300, maxRank = 300 } }
 C_SkillInfo = { GetNumSkillLines = function() return #COMP end, GetSkillLineInfo = function(i) return COMP[i] end, ExpandSkillHeader = function() end, CollapseSkillHeader = function() end }

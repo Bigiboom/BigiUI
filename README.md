@@ -93,7 +93,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.4. Les tests automatiques passent dans le simulateur. Tous les écrans n'ont pas encore été essayés en jeu.
+Version 1.0.5. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 
@@ -106,6 +106,7 @@ python tests/film.py tout <dossier>          # produit les vidéos avec le simul
 python outils/carte.py <OpenMap> <grottes> <Map.csv> <pylua> # génère les données de la carte
 python tests/test_addon.py <pylua> <doc API> # lance les tests
 python tests/test_carte.py <pylua> <doc API> # tests de la carte, du compteur et des messages
+python tests/test_parcours.py <pylua> <doc API> # parcours entiers : donjon et retour, réglages, messages
 python tests/test_reglages.py                # tests des réglages, thèmes et profils
 python tests/test_manette.py                 # tests du mode manette
 python tests/test_bigitools.py               # tests du raccord avec BigiTools

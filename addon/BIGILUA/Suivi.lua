@@ -264,12 +264,25 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     return math.max(120, math.min(bas, (1080 + HAUT * e - sommet) / e - 14))
   end
   B.LimiteSuivi = limite
+  local function fige() for _, o in ipairs(objets) do if o:IsShown() then return true end end end
   local plus = B.Texte(zone, 13.5, "RIGHT") plus:SetTextColor(.72, .79, .84)
+  local plancher -- en combat, bas des lignes déjà placées
   local function maj()
     sale = false
     local l = {}
     quetes(l) autres(l)
-    debut = math.max(1, math.min(debut, #l))
+    -- Combat : les objets de quête ne peuvent pas suivre, la liste garde donc son ordre.
+    if InCombatLockdown() and fige() then
+      local rang = {}
+      for i, b in ipairs(ordre) do if b.q then rang[b.q.cle] = i end end
+      for i, q in ipairs(l) do q.rang_ = rang[q.cle] or 1000 + i end
+      table.sort(l, function(a, b) return a.rang_ < b.rang_ end)
+    end
+    -- Tant qu'un objet de quête ne peut pas bouger, aucune ligne ne prend la place d'une autre.
+    local fixe, connus = InCombatLockdown() and fige(), {}
+    if fixe then
+      for _, b in ipairs(ordre) do if b.q then connus[b.q.cle] = true end if b.vu then plancher = math.max(plancher or 0, b.but + b:GetHeight() + 9) end end
+    else plancher = nil debut = math.max(1, math.min(debut, #l)) end
     local vus, y, montre = {}, 0, 0
     local fond_ = limite()
     ordre = {}
@@ -278,8 +291,16 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
       if not b then b = cree() b.q = nil b.o, b.x, b.y = 0, 34, nil blocs[q.cle] = b end
       vus[q.cle] = true b.part = nil
       local h = pose(b, q)
-      b.vu = i >= debut and montre < B.db.suiviMax and (y + h <= fond_ or montre == 0)
-      if i >= debut and not b.vu then y = fond_ end
+      if fixe then
+        if b.vu then y = b.but
+          -- Un texte devenu plus long reste dans la hauteur qu'il avait.
+          if b.reserve and h > b.reserve then h = b.reserve b:SetHeight(h) b:SetClipsChildren(true) end
+        elseif not connus[q.cle] and montre < B.db.suiviMax and plancher + h <= fond_ then b.vu = true y = plancher plancher = y + h + 9 b.reserve = nil end
+      else
+        b:SetClipsChildren(false)
+        b.vu = i >= debut and montre < B.db.suiviMax and (y + h <= fond_ or montre == 0)
+        if i >= debut and not b.vu then y = fond_ end
+      end
       if b.vu then
         b.but = y b.y = b.y or y y = y + h + 9 montre = montre + 1
         b:Show()
@@ -287,9 +308,10 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
       ordre[#ordre + 1] = b
     end
     for k, b in pairs(blocs) do if not vus[k] then b.part = true elseif not b.vu then b:Hide() b.y, b.o, b.x = nil, 0, 0 end end
+    if not fixe then local suivant for i = #ordre, 1, -1 do local b = ordre[i] b.reserve = nil if b.vu then if suivant then b.reserve = suivant - b.but - 9 end suivant = b.but end end end
     local caches = #l - montre
     local bas = 0
-    for _, b in ipairs(ordre) do if b.vu then bas = b.but + b:GetHeight() + 9 end end
+    for _, b in ipairs(ordre) do if b.vu then bas = math.max(bas, b.but + b:GetHeight() + 9) end end
     plus:SetShown(caches > 0) plus:SetText("+ " .. caches .. (caches > 1 and " autres, à la molette" or " autre, à la molette")) plus:ClearAllPoints() plus:SetPoint("TOPRIGHT", 0, -bas)
     zone:SetHeight(math.max(1, bas + (caches > 0 and 18 or 0))) zone.nuit:SetShown(bas > 4)
     zone.plein = #l > 0
@@ -298,7 +320,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   B.SuiviMaj = maj
 
   zone:EnableMouseWheel(true)
-  zone:SetScript("OnMouseWheel", function(_, d) local n = #ordre if n > 1 then debut = math.max(1, math.min(n, debut - d)) sale = true end end)
+  zone:SetScript("OnMouseWheel", function(_, d) local n = #ordre if n > 1 and not (InCombatLockdown() and fige()) then debut = math.max(1, math.min(n, debut - d)) sale = true end end)
   local e, tic = CreateFrame("Frame"), 0
   for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_TURNED_IN", "QUEST_AUTOCOMPLETE", "QUEST_POI_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN" }) do pcall(e.RegisterEvent, e, n) end
   -- Combat de boss avec DBM : ses barres occupent la place de la liste, qui s'efface jusqu'à la fin. Le survol la ramène.
@@ -319,6 +341,8 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   r.cave = CreateFrame("Frame") r.cave:Hide()
   range()
   local vu_, survol, cachee = 0, false, false
+  -- Bord gauche de la liste à l'écran, tant qu'elle montre quelque chose : la petite carte se range à côté.
+  function B.SuiviBord() if zone.nuit:IsShown() and r:IsVisible() and zone:GetLeft() and B.db.modes.suivi ~= "survol" then return zone:GetLeft() * zone:GetEffectiveScale(), zone:GetRight() * zone:GetEffectiveScale() end end
   e:SetScript("OnUpdate", B.Garde("suivi, image", function(_, dt)
     tic = tic + dt
     if tic > 1 then tic = 0 sale = true range() end
@@ -330,14 +354,14 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     if boss and not survol then v = 0 end
     if cachee then v = 0 end
     opac = B.Vers(opac, v, dt, 7)
-    zone:SetAlpha(opac * B.Opacite("suivi"))
+    zone:SetAlpha(opac * B.Opacite("suivi") * (1 - (B.lanceurDeploye or 0)))
     -- Un objet caché ne prend pas les clics destinés à la fenêtre du dessus.
     if not InCombatLockdown() and cachee ~= e.sourd then e.sourd = cachee for _, o in ipairs(objets) do o:EnableMouse(not cachee) end end
-    for _, o in ipairs(objets) do o:SetAlpha(cachee and 0 or math.max(opac, InCombatLockdown() and .85 or 0)) end
+    for _, o in ipairs(objets) do o:SetAlpha(cachee and 0 or math.max(opac, InCombatLockdown() and .85 or 0) * (1 - (B.lanceurDeploye or 0))) end
     for k, b in pairs(blocs) do
       if b.part then
         b.o, b.x = B.Vers(b.o, 0, dt, 9), B.Vers(b.x, 40, dt, 9)
-        if b.o < .02 then b:Hide() b.part, b.q, b.y = nil, nil, nil for _, l in ipairs(b.lignes) do l.nom, l.a = nil, nil end blocs[k] = nil libres[#libres + 1] = b end
+        if b.o < .02 then b:Hide() b.part, b.q, b.y, b.vu, b.but, b.reserve = nil, nil, nil, nil, nil, nil for _, l in ipairs(b.lignes) do l.nom, l.a = nil, nil end blocs[k] = nil libres[#libres + 1] = b end
       elseif b.vu then b.o, b.x, b.y = B.Vers(b.o, 1, dt, 8), B.Vers(b.x, b.dessus and -5 or 0, dt, 11), B.Vers(b.y, b.but, dt, 11) end
       if b.y then
         b:SetAlpha(b.o) b:SetPoint("TOPRIGHT", b.x, -b.y)

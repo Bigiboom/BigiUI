@@ -2,9 +2,10 @@ local _, B = ...
 -- Journal : liste des quêtes à gauche, détail à droite. La carte du monde n'est pas gérée ici.
 B.ModuleFenetre("journal", function()
   local G = B.GLACE
-  local f, choisie, sur, perdus, maj = nil, nil, false, false, nil
+  local f, choisie, sur, perdus, maj, repliees = nil, nil, false, false, nil, false
   local function quetes()
     local l, trouve, titre = {}, false, nil
+    repliees = false
     for i = 1, (C_QuestLog.GetNumQuestLogEntries()) do
       local q = C_QuestLog.GetInfo(i)
       if q and q.isHeader then titre = { titre = q.title, replie = q.isCollapsed, index = i } l[#l + 1] = titre
@@ -12,16 +13,18 @@ B.ModuleFenetre("journal", function()
         q.index = i
         q.prete = C_QuestLog.IsComplete(q.questID)
         q.suivie = C_QuestLog.GetQuestWatchType(q.questID) ~= nil
-        l[#l + 1] = q
-        if q.questID == choisie then trouve = true end
+        -- Le jeu énumère aussi les quêtes d'une zone repliée : à l'interface de les masquer. La fiche ouverte reste ouverte.
+        if not (titre and titre.replie) then l[#l + 1] = q else repliees = true end
+        if q.questID == choisie then trouve = q end
       end
     end
     for i = #l, 1, -1 do if l[i].titre and not l[i].replie and (not l[i + 1] or l[i + 1].titre and not l[i + 1].questID) then table.remove(l, i) end end
     if not trouve then choisie = nil for _, q in ipairs(l) do if q.questID then choisie = q.questID break end end end
-    return l
+    return l, trouve or nil
   end
   local function detail(q, neuf)
     f.Montre(f.fiche, q ~= nil) f.actions:SetShown(q ~= nil) f.vide:SetShown(q == nil)
+    f.vide:SetText(repliees and "Choisissez une zone pour voir ses quêtes." or "Aucune quête en cours.")
     if not q then return end
     if C_QuestLog.GetSelectedQuest() ~= q.questID then C_QuestLog.SetSelectedQuest(q.questID) end
     local recit, resume = GetQuestLogQuestText(q.index)
@@ -93,10 +96,10 @@ B.ModuleFenetre("journal", function()
   end
   local courante, montree
   function maj(_, neuf)
-    local l = quetes()
+    local l, ouverte = quetes()
     f.liste.Donne(l, neuf)
-    courante = nil
-    for _, q in ipairs(l) do if q.questID and q.questID == choisie then courante = q end end
+    courante = ouverte
+    if not courante then for _, q in ipairs(l) do if q.questID and q.questID == choisie then courante = q end end end
     -- Animation relancée au changement de quête.
     local change = neuf or montree ~= choisie
     montree = choisie
@@ -158,7 +161,7 @@ B.ModuleFenetre("journal", function()
   f.lacher = B.Bouton(f.actions, 180, 40, "Abandonner", function()
     C_QuestLog.SetSelectedQuest(choisie) C_QuestLog.SetAbandonQuest()
     if not sur or sur ~= choisie then sur, perdus = choisie, #(C_QuestLog.GetAbandonQuestItems() or {}) > 0 B.Arme() maj() -- les objets donnés par la quête partent avec elle
-      C_Timer.After(4, function() if sur then sur = false f.Rafraichit() end end) return end
+      local la = sur C_Timer.After(4, function() if sur == la then sur = false f.Rafraichit() end end) return end
     if B.Double() then return end
     sur = false
     C_QuestLog.AbandonQuest()

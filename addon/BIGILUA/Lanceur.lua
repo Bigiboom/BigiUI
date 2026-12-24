@@ -14,10 +14,10 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     { "barres", "Compteur", function() B.Compteur.Bascule() end, function() return B.Compteur end },
     { "bulle", "Messages", function() B.Messages.HistoriqueBascule() end, function() return B.Messages and B.Messages.HistoriqueBascule end, "messages" },
     { "scroll-text", "Quêtes", function() B.Bascule("journal") end, function() return B.fenetres.journal end },
-    { "cap", "BigiTools", function(b) B.MontreMenu(B.MenuBigiTools(), b) end, function() return B.MenuBigiTools() end },
+    { "cap", "BigiTools", function(b) B.MontreMenu(B.MenuBigiTools(), b) end, function() return B.MenuBigiTools() end, liste = true },
     { "ouvre", "Déplacer les éléments", function() B.Deplacer() end, function() return B.Deplacer end },
     { "settings", "Réglages", function() B.Fenetre() end, function() return B.Fenetre end },
-    { "grille", "Autres addons", function(b) B.AutresAddons(b) end, function() return AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons and #AddonCompartmentFrame.registeredAddons > 0 end },
+    { "grille", "Autres addons", function(b) B.AutresAddons(b) end, function() return AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons and #AddonCompartmentFrame.registeredAddons > 0 end, liste = true },
   }
   local function rond(p, image, taille)
     local b = CreateFrame("Button", nil, p) b:SetSize(taille, taille)
@@ -43,11 +43,11 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     if o[5] then compteur(b) end
     local function loupe(_, v) b.c:SetScale(1 + .14 * v) b.g:SetAlpha(.5 * math.max(0, math.min(1, v))) b.o:SetAlpha(.5 + .5 * math.max(0, math.min(1, v))) end
     b:SetScript("OnEnter", function() B.Ressort(b, "m_z", 1, loupe, 420, 20) end) b:SetScript("OnLeave", function() B.Ressort(b, "m_z", 0, loupe, 300, 24) end)
-    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) o[3](b) end)
+    b:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) if not o.liste then B.LanceurFerme() end o[3](b) end)
     b:Hide()
     boutons[#boutons + 1] = b
   end
-  local ouvert, garde, vus, liste = 0, 0, {}, nil
+  local ouvert, garde, vus, liste, renvoi = 0, 0, {}, nil, false -- renvoi : une page vient de s'ouvrir, la colonne se replie même sous la souris
   local function range()
     vus = {}
     for _, b in ipairs(boutons) do if b.outil[4]() then vus[#vus + 1] = b else b:Hide() end end
@@ -77,12 +77,12 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     sens = (y * m / e + math.sin(ANGLE) * rayon) > #OUTILS * PAS + 40 and -1 or 1
   end
   r:SetFrameStrata("MEDIUM") centre:SetFrameLevel(30)
-  B.Poignee("lanceur", "Bouton BIGILUA", r, "TOPRIGHT", 0, 0, 0, 0) B.poignees[#B.poignees].sur = tete
+  B.Poignee("lanceur", "Bouton BigiUI", r, "TOPRIGHT", 0, 0, 0, 0) B.poignees[#B.poignees].sur = tete
   tete:SetScript("OnEnter", function() garde = .5 if ouvert == 0 then range() end end)
-  tete:SetScript("OnClick", function() garde = 6 end)
+  tete:SetScript("OnClick", function() garde = 3 end)
   -- Les boutons que les autres addons déclarent au jeu.
-  function B.LanceurOuvre() range() garde = 6 end
-  function B.LanceurFerme() garde = 0 if liste then liste:Hide() end end
+  function B.LanceurOuvre() range() garde, renvoi = 6, false end
+  function B.LanceurFerme() garde, renvoi = 0, true if liste then liste:Hide() end end
   function B.LanceurCadre() return centre, ouvert > .5, liste and liste:IsShown() and liste or nil end
   function B.AutresAddons(source) B.MontreMenu(AddonCompartmentFrame and AddonCompartmentFrame.registeredAddons or {}, source) end
   function B.MontreMenu(l, source, garder)
@@ -115,7 +115,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     end
     for i = #l + 1, #liste.b do liste.b[i]:Hide() end
     liste:SetHeight(16 + #l * 32)
-    liste:ClearAllPoints() liste:SetPoint("RIGHT", source or vus[#vus], "LEFT", -130, 0)
+    liste:ClearAllPoints() liste:SetPoint("RIGHT", source or vus[#vus], "LEFT", -225, 0)
     liste:Show() garde = 6
   end
   C_Timer.After(1, B.Garde("place du lanceur", function() situe() range() end))
@@ -126,12 +126,14 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     if ouvert > .3 then for _, b in ipairs(vus) do if b:IsMouseOver(12, -12, -14, 12) then dedans = true end end end
     -- À la manette, la colonne reste ouverte tant que l'anneau s'y trouve.
     if B.lanceurTenu then dedans = true end
+    if renvoi and not B.lanceurTenu and ouvert > 0 then dedans = false garde = 0 else renvoi = false end
     if dedans then garde = math.max(garde, .45) else garde = garde - dt end
     local but = garde > 0 and 1 or 0
     if but == 0 and liste then liste:Hide() end
     local avant = ouvert
-    ouvert = B.db.anims and math.max(0, math.min(1, ouvert + (but > ouvert and dt / .38 or -dt / .22))) or but
+    ouvert = B.db.anims and math.max(0, math.min(1, ouvert + (but > ouvert and dt / .38 or but < ouvert and -dt / .22 or 0))) or but
     if ouvert ~= avant then pose() end
+    B.lanceurDeploye = ouvert -- la liste d'objectifs, souvent dessous, s'efface d'autant
     tete.i:SetRotation(ouvert * math.pi / 2) clair = B.Vers(clair, couvert and ouvert < .1 and 0 or 1, dt, 9) tete:SetAlpha((InCombatLockdown() and ouvert < .1 and .35 or .8 + .2 * ouvert) * clair) tete.g:SetAlpha(.45 * ouvert)
     if tic % .2 < dt then couvert = B.Couvert(tete) end
     tic = tic + dt if tic > 1 then tic = 0 range() if BigiToolsRing and BigiToolsRing.Radius() ~= anneau then situe() end end

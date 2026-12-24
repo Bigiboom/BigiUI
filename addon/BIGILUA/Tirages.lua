@@ -9,7 +9,7 @@ B.modules[#B.modules + 1] = { "tirages", function()
   B.Poignee("tirages", "Tirages de butin", r, "BOTTOM", X, Y, L, H)
   local places, attente = {}, {}
   local PASSE, BESOIN, CUPIDE, MODELE = 0, 1, 2, 4
-  local suivant
+  local suivant, ajoute
   local plus = B.Texte(r, 16, "LEFT") plus:SetTextColor(.82, .88, .91)
   local function compte()
     local haut = 0
@@ -35,7 +35,7 @@ B.modules[#B.modules + 1] = { "tirages", function()
     return b
   end
   for i = 1, NB do
-    local c = CreateFrame("Frame", nil, r) c:SetSize(L, H) c:SetPoint("BOTTOM", X, Y + (i - 1) * PAS) c:SetFrameStrata("HIGH") c:Hide()
+    local c = CreateFrame("Frame", nil, r) c:SetSize(L, H) c:SetPoint("BOTTOM", X, Y + (i - 1) * PAS) c:SetFrameStrata("DIALOG") c:Hide()
     B.Ombre(c, .5) B.Carte(c, 8, B.FOND[1], B.FOND[2], B.FOND[3], .93)
     c.i = B.Case(c, 56) c.i:SetPoint("LEFT", 9, 1)
     c.t = B.Texte(c, 17, "LEFT", "SemiBold") c.t:SetPoint("TOPLEFT", 76, -8) c.t:SetSize(L - 88, 20) c.t:SetWordWrap(false)
@@ -81,18 +81,20 @@ B.modules[#B.modules + 1] = { "tirages", function()
   -- Chaque objet garde sa place jusqu'au bout : rien ne glisse sous la souris.
   function suivant()
     for _, c in ipairs(places) do
-      while not c.rollID and #attente > 0 do local a = table.remove(attente, 1) montre(c, a.id, a.temps) end
+      while not c.rollID and #attente > 0 do local a = table.remove(attente, 1) if not montre(c, a.id, a.temps) then C_Timer.After(.25, function() ajoute(a.id, a.temps, 1) end) end end
     end
     compte()
   end
-  local function ajoute(id, temps, essai)
+  function ajoute(id, temps, essai)
     if not id or not temps or temps <= 0 then return end
     local c, k = connu(id)
     if c or k then return end
     -- L'objet n'est pas toujours connu à la première seconde.
     local _, nom = GetLootRollItemInfo(id)
     if nom == nil then
-      if (essai or 0) < 8 then C_Timer.After(.25, function() ajoute(id, temps, (essai or 0) + 1) end) end
+      -- Les cartes du jeu sont masquées : l'attente dure autant que le tirage.
+      local reste = GetLootRollTimeLeft(id)
+      if (essai or 0) * 250 < temps and not (B.Connu(reste) and reste <= 0) then C_Timer.After(.25, function() ajoute(id, temps, (essai or 0) + 1) end) end
       return
     end
     attente[#attente + 1] = { id = id, temps = temps }
@@ -140,7 +142,7 @@ end }
 B.modules[#B.modules + 1] = { "vols", function()
   if not NumTaxiNodes or not TakeTaxiNode then return end
   local r = B.Racine("BIGILUAVols", "tailleFenetres")
-  local f = CreateFrame("Frame", nil, r) f:SetSize(350, 580) f:SetFrameStrata("HIGH") f:SetClampedToScreen(true) f:EnableMouse(true) f:Hide()
+  local f = CreateFrame("Frame", nil, r) f:SetSize(350, 580) f:SetFrameStrata("DIALOG") f:SetClampedToScreen(true) f:EnableMouse(true) f:Hide()
   B.Ombre(f) B.Carte(f, 14, B.FOND[1], B.FOND[2], B.FOND[3], .97)
   local t = B.Texte(f, 30, "LEFT", "Light") t:SetPoint("TOPLEFT", 22, -16) t:SetText("Destinations")
   local rien = B.Texte(f, 16, "LEFT") rien:SetPoint("TOPLEFT", 24, -116) rien:SetTextColor(.74, .81, .85)

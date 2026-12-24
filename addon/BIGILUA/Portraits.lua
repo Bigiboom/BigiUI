@@ -30,46 +30,56 @@ function B.Portrait(c, u, l, h, o)
   B.Filet(v)
 
   local function anime()
-    if B.db.cadrePortraits ~= "anime" then return false end
+    if p.fixe or B.db.cadrePortraits ~= "anime" then return false end
     if o.raid and vrai(GetNumGroupMembers(), 40) > RAID_ANIME then return false end
     return vrai(UnitIsVisible(u), true) and vrai(UnitIsConnected(u), true)
   end
-  local function cadre(m) m:SetPortraitZoom(1) m:SetFacing(.32 * o.sens) end
+  -- Certaines créatures balancent la tête hors du cadre, même au repos : leur pose est figée, seuls les gestes sont joués.
+  local function repos(m) if not vrai(UnitIsPlayer(u), true) and m.FreezeAnimation then m:FreezeAnimation(REPOS, 0, 0) end end
+  local function cadre(m) m:SetPortraitZoom(1) m:SetFacing(.1 * o.sens) if not p.joue then repos(m) end end
   local function modele()
     if p.m then return p.m end
     local m = CreateFrame("PlayerModel", nil, p)
     m:SetAllPoints()
     m:SetFrameLevel(p:GetFrameLevel() + 1)
     -- Le cadrage est perdu à chaque chargement de modèle.
-    m:SetScript("OnModelLoaded", cadre)
+    m:SetScript("OnModelLoaded", function(s) cadre(s) if s:IsShown() then p.attendModele = nil p.image:Hide() end end)
     p.m = m
     return m
   end
-  -- Ne recharge que si l'unité ou son état a changé : un rechargement interrompt l'animation. « force » : apparence modifiée.
-  function p.Maj(force)
+  -- Ne recharge que si l'unité ou son état a changé : un rechargement interrompt l'animation. « force » : apparence modifiée. « neuf » : l'unité vient de changer.
+  -- L'identité d'un monstre peut être secrète : seuls les événements disent alors que l'unité a changé.
+  function p.Maj(force, neuf)
     if not UnitExists(u) then p.cle = nil return end
     local g, vif = UnitGUID(u), anime()
     local mort = vrai(UnitIsDeadOrGhost(u), false)
-    local cle = connu(g) and g and g .. (vif and "+" or "-") or nil
-    if force or not cle or cle ~= p.cle then
+    local cle = connu(g) and g and g .. (vif and "+" or "-") or (vif and "?+" or "?-")
+    if force or cle ~= p.cle then
+      local meme = cle == p.cle and not (neuf and not connu(g))
       p.cle, p.joue = cle, nil
       local ok, e = false, nil
       if vif then
         local m = modele()
-        m:Show() m:ClearModel()
+        -- Même personnage : l'ancien modèle reste visible pendant le chargement du nouveau.
+        m:Show() if not meme then m:ClearModel() end
         ok, e = pcall(m.SetUnit, m, u)
         if ok then cadre(m) else B.Note("portrait " .. u, tostring(e)) end
       end
       if p.m then p.m:SetShown(ok) end
-      p.image:SetShown(not ok)
-      if not ok then pcall(SetPortraitTexture, p.image, u, true) end
+      -- L'image fixe tient la place pendant le chargement du modèle, et y reste s'il ne vient jamais.
+      p.attendModele = ok and not (p.m.GetModelFileID and p.m:GetModelFileID()) or nil
+      p.image:SetShown(not ok or p.attendModele or false)
+      if p.image:IsShown() then pcall(SetPortraitTexture, p.image, u, true) end
       local r, v_, b = B.Couleur(u)
       p.lueur:SetVertexColor(r, v_, b, .5)
     end
+    if p.attendModele and p.m.GetModelFileID and p.m:GetModelFileID() then p.attendModele = nil p.image:Hide() end
     local eteint = mort or not vrai(UnitIsConnected(u), true)
     p.image:SetDesaturated(eteint)
     p:SetAlpha(eteint and .4 or 1)
   end
+  -- Image fixe imposée : elle suit une opacité secrète, le modèle 3D non.
+  function p.Fixe(v) if (p.fixe or false) ~= v then p.fixe = v p.Maj() end end
   -- Geste ponctuel. « duree » nil : maintenu jusqu'au prochain geste.
   function p.Joue(n, duree)
     if not (p.m and p.m:IsShown()) or p.joue == n then return end
@@ -77,18 +87,23 @@ function B.Portrait(c, u, l, h, o)
     p.m:SetAnimation(n)
     local tour = {}
     p.tour = tour
-    if duree then C_Timer.After(duree, function() if p.tour == tour then p.joue = nil p.m:SetAnimation(REPOS) end end) end
+    if duree then C_Timer.After(duree, function() if p.tour == tour then p.joue = nil p.m:SetAnimation(REPOS) repos(p.m) end end) end
   end
 
-  p:SetScript("OnShow", function() p.Maj(true) end)
+  p:SetScript("OnShow", function() p.Maj(true, true) end)
+  local CHANGE = { target = "PLAYER_TARGET_CHANGED", focus = "PLAYER_FOCUS_CHANGED", pet = "UNIT_PET", targettarget = "UNIT_TARGET" }
+  local change = CHANGE[u] or u ~= "player" and "GROUP_ROSTER_UPDATE"
+  if change then p:RegisterEvent(change) end
   for _, n in ipairs({ "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "UNIT_CONNECTION" }) do p:RegisterUnitEvent(n, u) end
   p:RegisterEvent("PORTRAITS_UPDATED")
   if not o.raid then for _, n in ipairs({ "UNIT_COMBAT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_SUCCEEDED" }) do p:RegisterUnitEvent(n, u) end end
   p:SetScript("OnEvent", B.Garde("portrait " .. u, function(_, n, _, action)
-    if n == "UNIT_COMBAT" then
+    if n == change then if p:IsVisible() then p.Maj(not connu(UnitGUID(u)), true) end
+    elseif n == "UNIT_COMBAT" then
       if connu(action) and action == "WOUND" and not p.joue then p.Joue(COUP, .7) end
     elseif n == "UNIT_SPELLCAST_START" or n == "UNIT_SPELLCAST_CHANNEL_START" then p.Joue(INCANTE)
-    elseif n == "UNIT_SPELLCAST_SUCCEEDED" then p.Joue(LANCE, .9)
+    -- Seulement au bout d'une incantation : répété à chaque coup instantané, ce geste sort la tête du cadre.
+    elseif n == "UNIT_SPELLCAST_SUCCEEDED" then if p.joue == INCANTE or p.joue == REPOS then p.Joue(LANCE, .9) end
     elseif n == "UNIT_SPELLCAST_STOP" or n == "UNIT_SPELLCAST_CHANNEL_STOP" then if p.joue == INCANTE then p.Joue(REPOS, .05) end
     -- Ces événements arrivent par rafales : un seul rechargement par quart de seconde.
     elseif not p.attend then

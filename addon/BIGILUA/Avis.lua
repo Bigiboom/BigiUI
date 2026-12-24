@@ -10,7 +10,7 @@ B.modules[#B.modules + 1] = { "avis", function()
   local lignes = {}
   for i, c in ipairs({ { 1, .5, .44 }, B.OR }) do
     local f = CreateFrame("Frame", nil, r)
-    f:SetSize(620, 24) f:SetPoint("TOP", 0, -128 - (i - 1) * 26) f:SetFrameStrata("HIGH") f:SetAlpha(0)
+    f:SetSize(620, 24) f:SetPoint("TOP", 0, -128 - (i - 1) * 26) f:SetFrameStrata("DIALOG") f:SetAlpha(0)
     local n = f:CreateTexture(nil, "BACKGROUND") n:SetTexture(B.IMG .. "lueur") n:SetVertexColor(0, 0, 0, .6) n:SetPoint("CENTER") n:SetSize(420, 46)
     f.t = B.Texte(f, 17, "CENTER") f.t:SetPoint("CENTER") f.t:SetSize(600, 22) f.t:SetWordWrap(false) f.t:SetTextColor(c[1], c[2], c[3])
     f.fin, f.o = -9, 0

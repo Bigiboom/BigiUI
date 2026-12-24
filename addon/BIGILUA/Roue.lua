@@ -46,7 +46,7 @@ local function garnit(ic, contenu, base, glyphe)
   local ecran = type(contenu) == "table" and contenu or nil
   ic.slot, ic.ecran, ic.base, ic.s = contenu, ecran, base, base
   ic.g:SetSize(glyphe, glyphe) ic.g:SetShown(ecran ~= nil) ic.t:SetShown(ecran == nil)
-  if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(AB.GetActionTexture(contenu)) end
+  if ecran then ic.g:SetTexture(B.IMG .. ecran.image) else ic.t:SetTexture(B.IconeAction(contenu)) end
   ic:Show()
 end
 local function nomDe(c)
@@ -243,6 +243,7 @@ function B.RoueTouche()
   ClearOverrideBindings(tete)
   SetOverrideBindingClick(tete, true, B.db.roue, "BIGILUARoue", "LeftButton")
   local pad = B.manette and B.Manette.ToucheRoue()
+  B.roueBouton = pad
   if pad then SetOverrideBindingClick(tete, true, pad, "BIGILUARoue", "LeftButton") end
 end
 
@@ -335,16 +336,18 @@ B.modules[#B.modules + 1] = { "roue", function()
     roue:Hide()
   ]])
   roue.pas_ = {} for k = 1, 5 do local p = B.Image(roue, "rond", 5 + k) p:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .35 + k * .12) p:Hide() roue.pas_[k] = p end
-  roue:SetScript("OnShow", function(s) s.t, s.vu_, s.occ_ = GetTime(), nil, B.Occupe() for _, l in ipairs({ icones, disques }) do for _, i in ipairs(l) do if i.slot and not i.ecran then i.t:SetTexture(AB.GetActionTexture(i.slot)) end end end for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
+  roue:SetScript("OnShow", function(s) B.roueVue = true s.t, s.vu_, s.occ_ = GetTime(), nil, B.Occupe() for _, l in ipairs({ icones, disques }) do for _, i in ipairs(l) do if i.slot and not i.ecran then i.t:SetTexture(B.IconeAction(i.slot)) end end end for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
   roue:SetScript("OnUpdate", B.Garde("dessin de la roue", function(s, dt)
     local mx, my = B.Souris(s)
     mx, my = mx - COTE / 2, my - COTE / 2
     local large = 28 * 28
-    if B.manette then
+    -- Même source que le bouton sécurisé : en combat, un changement de mode ou de stick n'a pas encore atteint la roue.
+    local pad = bouton:GetAttribute("manette")
+    if pad then
       local x, y, l = B.Manette.Stick()
       if l > .35 then mx, my, large = x * s.rayon, y * s.rayon, 1e6 else mx, my, large = 0, 0, 1 end
     end
-    local et = B.manette and bouton:GetAttribute("etage") or nil
+    local et = pad and bouton:GetAttribute("etage") or nil
     if et ~= s.et_ then s.occ_ = B.Occupe() s.et_, s.t, s.avant, s.gardeC, s.quand = et, GetTime(), nil, nil, nil nomme(et) end
     local liste = et == 0 and disques or icones
     local nombre = et == 0 and #B.familles or compte
@@ -353,7 +356,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     s:SetAlpha(o)
     local mieux, vise, rang = large, nil, nil
     for i = 1, nombre do local c = liste[i] local d = la(c) and (mx - c.x) ^ 2 + (my - c.y) ^ 2 or 9e9 if d < mieux then mieux, vise, rang = d, c, i end end
-    if B.manette then
+    if pad then
       if vise and vise ~= s.avant then B.Manette.Vibre(.3, .015) end
       s.avant = vise
       if et and et > 0 and not InCombatLockdown() then
@@ -403,12 +406,12 @@ B.modules[#B.modules + 1] = { "roue", function()
     s.nom:SetText(n)
     -- Combat : l'action placée dans la direction de la famille demande une confirmation.
     local deux = vise and et and et > 0 and bouton:GetAttribute("neuf") and vise.x * bouton:GetAttribute("vx") + vise.y * bouton:GetAttribute("vy") > .87 * s.rayon * (vise.x ^ 2 + vise.y ^ 2) ^ .5
-    s.aide:SetText(not B.manette and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or deux and "Appuyer deux fois" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
+    s.aide:SetText(not pad and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or deux and "Appuyer deux fois" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
   roue:EnableGamePadStick(true)
   roue:SetScript("OnGamePadStick", function(_, stick) return stick ~= "Camera" end)
-  roue:HookScript("OnHide", function(s) s.gardeC, s.avant, s.quand = nil, nil, nil if not InCombatLockdown() then bouton:SetAttribute("garde", nil) end end)
+  roue:HookScript("OnHide", function(s) B.roueVue = nil s.gardeC, s.avant, s.quand = nil, nil, nil if not InCombatLockdown() then bouton:SetAttribute("garde", nil) end end)
   -- Mort, véhicule ou barre imposée : la roue se ferme, en combat aussi.
   local veille = CreateFrame("Frame", "BIGILUAVeilleRoue", racine, "SecureHandlerStateTemplate")
   veille:SetFrameRef("roue", roue) veille:SetFrameRef("bouton", bouton)
@@ -420,10 +423,17 @@ B.modules[#B.modules + 1] = { "roue", function()
   e:RegisterEvent("PLAYER_REGEN_ENABLED")
   e:RegisterEvent("PLAYER_REGEN_DISABLED")
   e:RegisterEvent("PLAYER_ENTERING_WORLD")
+  -- Sans le module Lames, personne d'autre ne signale un sort posé ou une touche changée.
+  local prevu
+  if B.Eteint("lames") then e:RegisterEvent("ACTIONBAR_SLOT_CHANGED") e:RegisterEvent("UPDATE_BINDINGS") end
   e:SetScript("OnEvent", B.Garde("roue", function(_, n)
+    if n == "ACTIONBAR_SLOT_CHANGED" or n == "UPDATE_BINDINGS" then
+      if InCombatLockdown() then B.roueARefaire = true elseif not prevu then prevu = true C_Timer.After(.5, B.Garde("roue", function() prevu = false if InCombatLockdown() then B.roueARefaire = true else B.RoueRemplit() end end)) end
+      return
+    end
     -- Juste avant le verrou du combat : le dernier choix retenu ne doit pas survivre, il ne pourrait plus être effacé.
     if n == "PLAYER_REGEN_DISABLED" then if not InCombatLockdown() then roue.gardeC = nil bouton:SetAttribute("garde", nil) end return end
-    if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false B.RoueRemplit() end end))
+    if B.roueARefaire or n == "PLAYER_ENTERING_WORLD" then B.roueARefaire = false B.RoueRemplit() B.RoueTouche() end end))
   B.RoueRemplit()
   B.RoueTouche()
 end }

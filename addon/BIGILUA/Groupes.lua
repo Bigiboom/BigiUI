@@ -6,6 +6,7 @@ local function muet() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.I
 
 B.ModuleFenetre("groupes", function()
   local G = B.GLACE
+  local cherchee -- catégorie de la dernière recherche : ses résultats ne s'affichent que là
   local f, cat, prises, cherche, message, roles = nil, nil, {}, false, "", { tank = false, healer = false, dps = true }
   local function categories()
     local l = {}
@@ -29,7 +30,7 @@ B.ModuleFenetre("groupes", function()
   local function choix() local l = {} for a in pairs(prises) do l[#l + 1] = a end table.sort(l) return l end
   local function resultats()
     local l = {}
-    if muet() then return l end
+    if muet() or cherchee ~= cat then return l end
     local _, ids = L.GetFilteredSearchResults()
     for _, id in ipairs(ids or {}) do
       local r = L.GetSearchResultInfo(id)
@@ -72,7 +73,7 @@ B.ModuleFenetre("groupes", function()
     local n, inscrit = #choix(), L.HasActiveEntryInfo()
     f.detail:SetText(tous > 0 and tous .. (tous > 1 and " groupes" or " groupe") or "")
     f.nuit:SetAlpha(#r > 0 and .88 or .2)
-    f.vide:SetText(#r > 0 and "" or #cs == 0 and "La recherche de groupe n'est pas accessible à ce personnage." or muet() and "Le jeu cache les groupes pendant un combat de boss." or cherche and "Recherche…" or message ~= "" and message or "Choisissez une ou plusieurs destinations,\npuis lancez la recherche.")
+    f.vide:SetText(#r > 0 and "" or #cs == 0 and "La recherche de groupe n'est pas accessible à ce personnage." or muet() and "Le jeu cache les groupes ici pour le moment." or cherche and cherchee == cat and "Recherche…" or message ~= "" and message or "Choisissez une ou plusieurs destinations,\npuis lancez la recherche.")
     f.lancer.t:SetText(n > 1 and "Chercher (" .. n .. ")" or n == 1 and "Chercher" or "Tout chercher")
     f.proposer.t:SetText(inscrit and "Retirer mon annonce" or "Proposer mon groupe")
     f.proposer.eteint = not inscrit and n == 0 f.proposer.Peint()
@@ -88,7 +89,7 @@ B.ModuleFenetre("groupes", function()
   f = B.Fen({ cle = "groupes", titre = "Groupes", scene = "plein", maj = B.Garde("groupes", maj), evs = { "LFG_LIST_SEARCH_RESULT_UPDATED", "LFG_LIST_ACTIVE_ENTRY_UPDATE", "LFG_LIST_AVAILABILITY_UPDATE", "UPDATE_BATTLEFIELD_STATUS", "GROUP_ROSTER_UPDATE", "LFG_LIST_ROLE_UPDATE" },
     ouvre = function() L.RequestAvailableActivities() local r = C_LFGListRoles.GetRoles() if r then roles = { tank = r.tank, healer = r.healer, dps = r.dps } end end })
   -- Choix des rôles.
-  local br = f.Bloc(420, 190, "TOPLEFT", 1380, -84, { dx = 60, delai = .08, prof = -12 })
+  local br = f.Bloc(420, 190, "TOPLEFT", 1380, -84, { dx = 60, delai = .08, prof = -12, coin = 0 })
   f.roles = {}
   for k, x in ipairs(ROLES) do
     local b = CreateFrame("Button", nil, br) b:SetSize(120, 150) b:SetPoint("LEFT", (k - 1) * 134, 0)
@@ -138,7 +139,7 @@ B.ModuleFenetre("groupes", function()
     r.titre_:SetText(d.marche or "") r.fond:SetShown(not d.marche) r:EnableMouse(not d.marche) r.b:SetShown(not d.marche)
     if d.marche then r.opacite = 1 for _, x in ipairs({ r.t, r.c, r.s, r.q, r.nb }) do x:SetText("") end for i = 1, 5 do r.p[i]:Hide() end return end
     r.opacite = d.voulu and 1 or .9
-    r.t:SetText(d.but) r.c:SetText(d.chef or "") r.c:SetTextColor(B.Classe(d.code)) r.s:SetText(d.texte_ or "")
+    r.t:SetText(d.but) r.c:SetText(d.chef or "") r.c:SetTextColor(B.Classe(d.code)) local mot = d.texte_ or "" r.s:SetText(mot) r.c:SetWidth(mot == "" and 348 or 122) -- sans commentaire, toute la place est au nom
     local grand = d.membres > 5 r.nb:SetText(grand and d.membres or "")
     local k = 0
     for _, x in ipairs(ROLES) do for _ = 1, d[x[1]] do k = k + 1 if r.p[k] then r.p[k].x:SetVertexColor(x[4][1], x[4][2], x[4][3], 1) r.p[k].i:SetTexture(B.IMG .. x[3]) r.p[k].i:SetVertexColor(.03, .04, .06, 1) end end end
@@ -157,7 +158,7 @@ B.ModuleFenetre("groupes", function()
   f.vide = B.Texte(bl, 34, "CENTER", "Light") f.vide:SetPoint("CENTER", bl, "TOPLEFT", 318, -190) f.vide:SetWidth(480) f.vide:SetSpacing(8) f.vide:SetTextColor(.82, .88, .91)
   local bb = f.Bloc(1000, 48, "TOPLEFT", 484, -912, { dy = -24, delai = .2 })
   f.lancer = B.Bouton(bb, 220, 46, "Chercher", function()
-    cherche, message = true, ""
+    cherche, message, cherchee = true, "", cat
     local l = choix()
     L.Search(cat, 0, 0, nil, false, nil, #l > 0 and l or nil)
     B.Tween(f, "m_b", 0, 1, .9, function(_, v) f.balaie:SetPoint("CENTER", bl, "LEFT", 850 * v, 0) f.balaie:SetAlpha(math.sin(v * math.pi) * .5) end, 0, B.Douce)
@@ -177,7 +178,7 @@ B.ModuleFenetre("groupes", function()
   e:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED") e:RegisterEvent("LFG_LIST_SEARCH_FAILED")
   e:SetScript("OnEvent", B.Garde("groupes", function(_, n)
     cherche = false
-    message = n == "LFG_LIST_SEARCH_FAILED" and "La recherche a échoué. Réessayez dans quelques secondes." or "Aucun groupe pour l'instant.\nVous pouvez proposer le vôtre."
+    if cherchee == cat then message = n == "LFG_LIST_SEARCH_FAILED" and "La recherche a échoué. Réessayez dans quelques secondes." or "Aucun groupe pour l'instant.\nVous pouvez proposer le vôtre." end
     if f.temoin:IsShown() then maj(nil, "res") end
   end))
 end)

@@ -6,6 +6,12 @@ local fait = setmetatable({}, { __mode = "k" })
 local function module(nom, f) B.modules[#B.modules + 1] = { nom, function() if B.db.habillage then f() end end } end
 local function efface(t) if t and t.SetAlpha then t:SetAlpha(0) end end
 
+-- L'or des libellés du jeu devient le gris clair de l'interface. Les couleurs qui ont un sens (qualité, alerte) ne bougent pas.
+local function dedore(o)
+  local r, g, b, a = o:GetTextColor()
+  if B.Connu(r) and B.Connu(g) and B.Connu(b) and r and r > .98 and g > .8 and g < .84 and b < .02 then o:SetTextColor(.8, .87, .91, B.Connu(a) and a or 1) end
+end
+
 module("polices", function()
   local n = 0
   for _, nom in ipairs(GetFonts()) do
@@ -13,6 +19,7 @@ module("polices", function()
     if type(o) == "table" and o.GetFont then
       local _, taille, style = o:GetFont()
       if taille and taille > 0 then o:SetFont(B.POLICE, taille, style or "") n = n + 1 end
+      dedore(o)
     end
   end
   B.Note("polices", n .. " remplacées")
@@ -88,9 +95,9 @@ end)
 -- Décors reconnus par leur rôle (nom de la pièce) ou par leur image.
 local PIECES = { "Bg", "TopTileStreaks", "PortraitContainer", "portrait", "Portrait", "BackgroundTile", "BorderFrame", "FilligreeOverlay", "TopBackgroundStrip", "TopBackgroundStripBottomEdge", "ArtOverlayFrame",
   "BackgroundOverlay", "ClassBackground", "StoneBg", "MaterialTopLeft", "MaterialTopRight", "MaterialBotLeft", "MaterialBotRight", "BottomInset", "Shadow", "ShadowOverlay" }
-local DECORS = { "^ui%-frame", "^_ui%-frame", "^!ui%-frame", "^ui%-dialogbox", "%-background", "background%-", "_background", "^common%-insideframe", "^common%-framedivider", "parchment", "^collections%-", "^_collections", "^groupfinder%-stat", "^!?_?bank%-frame",
+local DECORS = { "^ui%-frame", "^_ui%-frame", "^!ui%-frame", "^ui%-dialogbox", "^ui%-diamonddialogbox", "%-background", "background%-", "_background", "^common%-insideframe", "^common%-framedivider", "parchment", "^collections%-", "^_collections", "^groupfinder%-stat", "^!?_?bank%-frame",
   "stonebg", "%-bg$", "^ui%-character%-info%-general", "^ui%-character%-info%-title", "^ui%-character%-info%-scrollline", "^professions%-background", "^auctionhouse%-background", "^_search%-rowbg", "^bag%-border", "^talents%-divider", "^legacy%-tree%-frame",
-  "ui%-panel%-?button", "ui%-dialogbox", "framegeneral", "paperdollinfoframe", "ui%-taxiframe", "merchantframe\\", "mailframe\\ui%-mailframe" }
+  "ui%-panel%-?button", "ui%-dialogbox", "framegeneral", "paperdollinfoframe", "ui%-taxiframe", "merchantframe\\", "mailframe\\ui%-mailframe", "auctionhouse%-itemheaderframe", "auctionhouse%-selltab", "ui%-emptyslot", "^options_innerframe", "^options_categoryheader" }
 -- Un courrier ou un livre s'écrit en brun sur du papier : sans son papier, il deviendrait illisible.
 local PAPIER = { "stationery", "itemtext", "questbg" }
 local TROIS = { "Left", "Middle", "Right", "Mid", "Center", "LeftDisabled", "MiddleDisabled", "RightDisabled", "HighlightLeft", "HighlightMiddle", "HighlightRight" }
@@ -109,6 +116,8 @@ local function boutonTexte(b)
   local onglet = b.LeftActive
   -- Repeindre une image de Blizzard efface son nom d'atlas et casse son code : on la rend invisible et on pose la nôtre.
   for _, k in ipairs({ "LeftActive", "MiddleActive", "RightActive" }) do efface(b[k]) end
+  -- Un onglet dépasse de sa fenêtre : sans fond, son texte se lit sur le décor du jeu.
+  if onglet then B.Lamelle(b, FOND[1], FOND[2], FOND[3], .94, "BACKGROUND", -8) end
   B.Lamelle(b, .6, .75, .85, onglet and .08 or .2, "BACKGROUND", -7)
   if onglet then
     -- L'onglet ouvert : une lueur et un trait de lumière.
@@ -127,21 +136,48 @@ local function croix(b)
   s:SetAllPoints()
   B.Arrondi(s, 6):SetVertexColor(1, .45, .4, .35)
 end
+local function teinte(t) if t and t.SetDesaturated then t:SetDesaturated(true) t:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) end end
+-- Le jeu repeint ces boutons à chaque défilement : le fond d'origine reste invisible.
+local function categorie(b)
+  local t = b.NormalTexture
+  efface(t) hooksecurefunc(t, "SetAlpha", function(s, a) if B.Connu(a) and a ~= 0 then s:SetAlpha(0) end end)
+  teinte(b.SelectedTexture) teinte(b.HighlightTexture)
+  B.Lamelle(b, .6, .75, .85, .1, "BACKGROUND", -7)
+end
 local function traite(f, genre)
   local nom = f.GetDebugName and f:GetDebugName() or ""
+  if nom:find("MoneyFrameBorder$") or nom:find("MoneyBg$") then
+    for _, t in ipairs({ f:GetRegions() }) do if t:GetObjectType() == "Texture" then efface(t) end end
+    return
+  end
+  if f.Background and (f.SetupMenu or genre == "DropdownButton") then
+    efface(f.Background) teinte(f.Arrow)
+    B.Carte(f, 6, 1, 1, 1, .08, "BACKGROUND", -7) B.Bord(f, 6, 1, 1, 1, .1)
+    return
+  end
+  if genre == "CheckButton" and f.GetCheckedTexture and not (f.icon or f.Icon or f.IconTexture) then
+    teinte(f:GetCheckedTexture()) if f.GetNormalTexture and f:GetNormalTexture() then f:GetNormalTexture():SetDesaturated(true) end
+    return
+  end
+  if genre == "Button" and f.SelectedTexture and f.NormalTexture and f.Lines then categorie(f) return end
   if genre == "Button" or genre == "CheckButton" or genre == "ItemButton" or genre == "DropdownButton" then
-    if nom:find("CloseButton$") then croix(f) return end
+    -- Un bouton « Fermer » écrit en toutes lettres reste un bouton de texte.
+    if nom:find("Close%a*Button$") and (not f.GetText or (f:GetText() or "") == "") then croix(f) return end
     local icone = f.icon or f.Icon or f.IconTexture
     if icone then
       -- Case d'objet : l'icône seule, sur un fond plat. La couleur de qualité de Blizzard reste.
-      if f.GetNormalTexture then efface(f:GetNormalTexture()) end
+      -- Sur les macros et les choix d'icône, l'image du bouton est l'icône elle-même.
+      if f.GetNormalTexture and f:GetNormalTexture() ~= icone then efface(f:GetNormalTexture()) end
       if f.IconBorder or f.Count then B.Carte(f, 6, 1, 1, 1, .06, "BACKGROUND", -8) if icone.SetTexCoord and not icone:GetAtlas() then icone:SetTexCoord(.07, .93, .07, .93) end end
-    elseif genre == "Button" and (f.Left and (f.Right or f.Middle) or f.LeftActive) then boutonTexte(f)
+    elseif genre == "Button" and (f.Left and (f.Right or f.Middle) or f.LeftActive or nom:find("^StaticPopup%d+%a*Button%d*$")) then boutonTexte(f)
     end
     return
   end
   if genre == "EditBox" then
-    if f.Left or f.Middle or f.Mid then trois(f) local t = B.Carte(f, 6, 1, 1, 1, .08) t:ClearAllPoints() t:SetPoint("TOPLEFT", -4, 0) t:SetPoint("BOTTOMRIGHT", 2, 0) end
+    -- Certains champs gardent leurs morceaux sous un nom global.
+    local n, g = f:GetName(), false
+    if n then for _, k in ipairs({ "Left", "Middle", "Mid", "Right" }) do if _G[n .. k] then efface(_G[n .. k]) g = true end end end
+    if f.Left or f.left or f.Middle or f.Mid or g then trois(f) for _, k in ipairs({ "left", "middle", "right" }) do if type(f[k]) == "table" then efface(f[k]) end end local t = B.Carte(f, 6, 1, 1, 1, .08) t:ClearAllPoints() t:SetPoint("TOPLEFT", -4, 0) t:SetPoint("BOTTOMRIGHT", 2, 0) end
     return
   end
   if f.Track and f.Track.Thumb then
@@ -162,7 +198,8 @@ local function parcourt(f, prof)
   if SAUT[genre] then return end
   if not fait[f] then fait[f] = true traite(f, genre) end
   for _, t in ipairs({ f:GetRegions() }) do
-    if not fait[t] and t:GetObjectType() == "Texture" then
+    if t:GetObjectType() == "FontString" then dedore(t)
+    elseif not fait[t] and t:GetObjectType() == "Texture" then
       local n = t:GetAtlas() or t:GetTexture()
       -- Une image pas encore chargée sera revue au passage suivant.
       if n then fait[t] = true if decor(t) then efface(t) end end
@@ -189,7 +226,7 @@ module("fenêtres", function()
     local fond = B.Lumiere(w, "lueur", 10, 10, B.GLACE, .1, "BACKGROUND", -6) fond:ClearAllPoints() fond:SetAllPoints()
     local filet = B.Lumiere(j, "fuite", 10, 2, B.GLACE, .9, "OVERLAY") filet:SetPoint("TOPLEFT", 14, 0)
     local lame = B.Lumiere(j, "rayon", 10, 10, B.GLACE, .5, "OVERLAY", 2) lame:SetAlpha(0)
-    local coupe = j:CreateMaskTexture() coupe:SetTexture(B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") coupe:SetAllPoints() lame:AddMaskTexture(coupe)
+    local coupe = j:CreateMaskTexture() B.ImageMasque(coupe, B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") coupe:SetAllPoints() B.Decoupe(lame, coupe)
     local function eclaire()
       local l, h = w:GetWidth(), w:GetHeight()
       if not B.Connu(l) or l < 60 then return end

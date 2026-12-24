@@ -52,9 +52,10 @@ B.modules[#B.modules + 1] = { "compteur", function()
     for _, u in ipairs(us) do
       if UnitExists(u) then
         local tient, _, part, _, brut = UnitDetailedThreatSituation(u, mob)
+        local moi = UnitIsUnit(u, "player")
         if part ~= nil then
           if not B.Connu(part) then lu = false end
-          l[#l + 1] = { name = UnitName(u), classFilename = select(2, UnitClass(u)), totalAmount = part, brut = brut, tient = B.Connu(tient) and tient or nil, isLocalPlayer = UnitIsUnit(u, "player"), menace = true }
+          l[#l + 1] = { name = B.NomComplet(u), classFilename = select(2, UnitClass(u)), totalAmount = part, brut = brut, tient = B.Connu(tient) and tient or nil, isLocalPlayer = u == "player" or B.Connu(moi) and moi or false, menace = true }
         end
       end
     end
@@ -202,7 +203,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   -- Grand format : mesures et combats à gauche, joueurs au milieu, détail à droite. --------------
   local vueD, choix = "sorts", nil
   local function memeJoueur(x)
-    if not choix then return false end
+    if not choix or choix.cache then return false end
     if choix.menace or x.menace then return choix.menace and x.menace and B.Connu(x.name) and B.Connu(choix.nom) and x.name == choix.nom or false end
     if x.isLocalPlayer ~= nil and choix.moi then return x.isLocalPlayer end
     if B.Connu(x.sourceGUID) and choix.guid then return x.sourceGUID == choix.guid and x.sourceCreatureID == choix.creature end
@@ -210,11 +211,17 @@ B.modules[#B.modules + 1] = { "compteur", function()
     if not choix.guid and choix.creature then return B.Connu(x.sourceCreatureID) and x.sourceCreatureID == choix.creature end
     return false
   end
+  -- Un joueur mort deux fois a deux lignes : chacune a son récit.
+  local function memeLigne(x) return memeJoueur(x) and (not K.mode.mort or not choix.mort or not B.Connu(x.deathRecapID) or not B.Connu(choix.mort) or x.deathRecapID == choix.mort) end
+  local perdu
   local function choisit(x)
+    perdu = nil
     if not x or x.menace then choix = x and { nom = x.name, code = x.classFilename, menace = true } or nil return end
     choix = { nom = x.name, code = x.classFilename, moi = x.isLocalPlayer or nil, creature = B.Connu(x.sourceCreatureID) and x.sourceCreatureID or nil, mort = x.deathRecapID }
     if x.isLocalPlayer then choix.guid = UnitGUID("player") elseif B.Connu(x.sourceGUID) then choix.guid = x.sourceGUID end
     if K.mode.ennemi then choix.moi = nil end
+    -- Le jeu cache parfois qui est ce joueur : aucun chiffre plutôt que ceux d'un autre.
+    choix.cache = not (choix.moi or choix.guid or choix.creature) or nil
   end
   local function fiche(p, x, y)
     local c = CreateFrame("Frame", nil, p) c:SetSize(100, 44) c:SetPoint("TOPLEFT", x, y)
@@ -292,7 +299,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
       b.p = B.Image(b, "rond", 7) b.p:SetPoint("LEFT", 1, 0) b.p:SetVertexColor(G[1], G[2], G[3])
       b:SetScript("OnEnter", function() b.t:SetTextColor(1, 1, 1) end) b:SetScript("OnLeave", function() b.Peint() end)
       function b.Peint() local la = b.donnee and b.donnee.s == K.session b.p:SetShown(la) local k = la and 1 or .74 b.t:SetTextColor(k, k + (la and 0 or .06), k + (la and 0 or .1)) end
-      b:SetScript("OnClick", function() K.session = b.donnee.s choix = nil maj(true) end)
+      b:SetScript("OnClick", function() K.session = b.donnee.s choix, perdu = nil, nil maj(true) end)
     end, function(b, d) b.t:SetText(d.nom) b.d:SetText(d.d or "") b.Peint() end)
     g.sessions:SetPoint("TOPLEFT", 0, -464)
     -- Joueurs
@@ -305,9 +312,10 @@ B.modules[#B.modules + 1] = { "compteur", function()
       b.l = B.Aplat(b.x, 1, 1, 1, .07, "BACKGROUND") b.l:SetAlpha(0)
       b:SetScript("OnEnter", function() b.l:SetAlpha(1) end) b:SetScript("OnLeave", function() b.l:SetAlpha(0) end)
       b:SetScript("OnClick", function() choisit(b.donnee) PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) K.Grand(false, true) end)
-    end, function(b, x, k) remplit(b, x, K.mode, g.s or {}, k, g.s and g.s.totalAmount) b.o:SetAlpha(memeJoueur(x) and .55 or 0) end)
+    end, function(b, x, k) remplit(b, x, K.mode, g.s or {}, k, g.s and g.s.totalAmount) b.o:SetAlpha(memeLigne(x) and .55 or 0) end)
     g.joueurs:SetPoint("TOPLEFT", 240, -66)
     -- Détail
+    g.choisir = B.Texte(g, 18, "LEFT") g.choisir:SetPoint("TOPLEFT", 676, -64) g.choisir:SetSize(400, 50) g.choisir:SetTextColor(.78, .85, .89) g.choisir:SetText("Choisir un joueur dans la liste pour voir son détail.") g.choisir:Hide()
     local d = CreateFrame("Frame", nil, g) d:SetSize(400, 560) d:SetPoint("TOPLEFT", 676, -60) g.d = d
     d.nom = B.Texte(d, 30, "LEFT", "Light") d.nom:SetPoint("TOPLEFT") d.nom:SetSize(400, 36) d.nom:SetWordWrap(false)
     d.f = {} for i = 1, 8 do d.f[i] = fiche(d, ((i - 1) % 4) * 101, -46 - math.floor((i - 1) / 4) * 50) end
@@ -365,8 +373,13 @@ B.modules[#B.modules + 1] = { "compteur", function()
       g.sessions.Donne(c)
     end
     local trouve = false
-    for _, x in ipairs(l) do if memeJoueur(x) then trouve = true if m.mort then choix.mort = x.deathRecapID end choix.nom = x.name end end
-    if not trouve then
+    for _, x in ipairs(l) do if memeLigne(x) then trouve = true if m.mort then choix.mort = x.deathRecapID end choix.nom = x.name end end
+    if not trouve then for _, x in ipairs(l) do if memeJoueur(x) then trouve = true if m.mort then choix.mort = x.deathRecapID end choix.nom = x.name end end end
+    -- Identité cachée pendant le combat : après, le joueur est à choisir de nouveau, aucun autre ne prend sa place.
+    if choix and choix.cache and not InCombatLockdown() then choix, perdu = nil, true end
+    g.choisir:SetShown(perdu and not choix and #l > 0)
+    if perdu and not choix then
+    elseif not trouve and not choix or not trouve and not choix.cache then
       local q for _, x in ipairs(l) do if x.isLocalPlayer and not m.ennemi then q = x end end
       choisit(q or l[1])
     end
@@ -380,7 +393,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
     local cs = {}
     if m.menace then
       for _, x in ipairs(l) do if B.Connu(x.name) and B.Connu(choix.nom) and x.name == choix.nom then cs = { { "Menace", ("%s"), x.brut and abrege(x.brut) or "" } } end end
-    elseif not m.ennemi then
+    elseif not m.ennemi and not choix.cache then
       cs = { { "Dégâts", "%s", abrege(chiffre("DamageDone")) }, { "DPS", "%.0f", chiffre("Dps", true) }, { "Soins", "%s", abrege(chiffre("HealingDone")) }, { "HPS", "%.0f", chiffre("Hps", true) },
         { "Subis", "%s", abrege(chiffre("DamageTaken")) }, { "Évitables", "%s", abrege(chiffre("AvoidableDamageTaken")) }, { "Interruptions", "%.0f", chiffre("Interrupts") }, { "Dissipations", "%.0f", chiffre("Dispels") } }
     end
@@ -395,6 +408,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   function K.Mode(m)
     K.mode = m B.db.compteurMode = m.cle
     if m.ennemi or m.menace or choix and (choix.menace or not choix.guid) then choix = nil end
+    perdu = nil
     maj(true)
   end
   function K.Ouvre(x)
@@ -406,6 +420,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   function K.Annonce()
     local canal = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT" or IsInRaid() and "RAID" or IsInGroup() and "PARTY"
     if not canal or InCombatLockdown() then return end
+    if C_ChatInfo.InChatMessagingLockdown() then UIErrorsFrame:AddMessage("Le jeu bloque les messages ici pour le moment.", 1, .4, .35) return end
     local m, s = K.mode, lis(K.mode)
     C_ChatInfo.SendChatMessage(m.nom .. ", " .. nomSession():lower() .. (duree(s) and " (" .. duree(s) .. ")" or ""), canal)
     for i = 1, math.min(5, #s.combatSources) do
@@ -419,9 +434,13 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local fin = -99
   local e = CreateFrame("Frame")
   e:RegisterEvent("PLAYER_REGEN_ENABLED") e:RegisterEvent("PLAYER_REGEN_DISABLED") e:RegisterEvent("PLAYER_TARGET_CHANGED") e:RegisterEvent("DAMAGE_METER_RESET")
+  -- Mort ou sorti du combat avant les autres : le jeu continue de compter, la mesure suit.
+  e:RegisterEvent("DAMAGE_METER_COMBAT_SESSION_UPDATED") e:RegisterEvent("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+  local prevu
   e:SetScript("OnEvent", function(_, n)
     if n == "PLAYER_REGEN_ENABLED" then fin = GetTime() C_Timer.After(.5, maj)
     elseif n == "PLAYER_REGEN_DISABLED" then if type(K.session) == "number" then K.session = "cours" end
+    elseif n:find("SESSION_UPDATED") then if not prevu and not InCombatLockdown() then prevu = true C_Timer.After(.5, function() prevu = nil if not InCombatLockdown() then maj() end end) end
     elseif n == "PLAYER_TARGET_CHANGED" then if K.mode.menace then maj() end
     else C_Timer.After(.1, maj) end
   end)

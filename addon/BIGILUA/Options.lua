@@ -14,15 +14,21 @@ local function ecrire(o, v, retour)
   if not retour then
     local avant, p = nil, pile[#pile]
     if o.table then avant = B.db[o.table][o.cle] else avant = rawget(B.profil, o.cle) end
-    if not (p and p.o == o and GetTime() - p.t < 1.5) then pile[#pile + 1] = { o = o, v = avant, t = GetTime() } if #pile > 40 then table.remove(pile, 1) end else p.t = GetTime() end
+    if not (p and p.o == o and GetTime() - p.t < 1.5) then pile[#pile + 1] = { o = o, v = avant, lie = o.lie and { rawget(B.profil, o.lie) } or nil, t = GetTime() } if #pile > 40 then table.remove(pile, 1) end else p.t = GetTime() end
   end
   if v == o.depart then v = nil end
   if o.table then B.db[o.table][o.cle] = v else B.db[o.cle] = v end
   if o.suite then o.suite(v) end
 end
 B.LitOption, B.EcritOption = lire, ecrire
-function B.AnnuleOption() local p = table.remove(pile) if p then ecrire(p.o, p.v, true) return p.o end end
-function B.PeutAnnuler() return #pile > 0 and pile[#pile].o.nom end
+-- Changement de plusieurs réglages à la fois : « rend » remet l'état d'avant.
+function B.Retient(nom, rend) pile[#pile + 1] = { nom = nom, rend = rend, t = 0 } if #pile > 40 then table.remove(pile, 1) end end
+function B.RetientReglages(nom, cles)
+  local avant = {} for _, k in ipairs(cles) do avant[k] = rawget(B.profil, k) end
+  B.Retient(nom, function() for _, k in ipairs(cles) do B.db[k] = avant[k] end end)
+end
+function B.AnnuleOption() local p = pile[#pile] if p and p.rend then if p.rend() ~= false then pile[#pile] = nil end return p end p = table.remove(pile) if p then ecrire(p.o, p.v, true) if p.lie then B.db[p.o.lie] = p.lie[1] end return p.o end end
+function B.PeutAnnuler() return #pile > 0 and (pile[#pile].nom or pile[#pile].o.nom) end
 function B.DepartOption(o) if o.table or o.depart ~= nil then return o.depart end return B.DEFAUTS[o.cle] end
 
 local function case(cle, nom, aide, direct, suite) return { t = "case", cle = cle, nom = nom, aide = aide, direct = direct, suite = suite } end
@@ -45,10 +51,10 @@ function B.Catalogue()
   local function page(groupe, cle, nom, icone, resume, l) l.groupe, l.cle, l.nom, l.icone, l.resume = groupe, cle, nom, icone, resume C[#C + 1] = l end
 
   page("Départ", "decouvrir", "Découvrir", "sparkles", "Le fonctionnement de l'interface en une page.", { speciale = "decouvrir" })
-  page("Départ", "themes", "Thèmes", "palette", "L'apparence générale. Un clic choisit le thème, le rechargement l'applique.", { speciale = "themes",
+  page("Départ", "themes", "Thèmes", "palette", "L'apparence générale, appliquée au rechargement.", { speciale = "themes",
     titre("Personnaliser le thème"),
     choix("accent", "Couleur d'accent", "Traits, sélections et boutons principaux.", { { "theme", "Du thème" }, { "classe", "De la classe" }, { "perso", "Personnalisée" } }),
-    { t = "couleur", cle = "accentCouleur", nom = "Accent personnalisé", aide = "Utilisé avec le choix « Personnalisée ».", origine = B.GLACE, suite = function(v) if v then B.db.accent = "perso" end end },
+    { t = "couleur", cle = "accentCouleur", nom = "Accent personnalisé", aide = "Utilisé avec le choix « Personnalisée ».", origine = B.GLACE, lie = "accent", suite = function(v) if v then B.db.accent = "perso" end end },
     choix("forme", "Forme des éléments", "Barres, lames, boutons et panneaux.", B.FORMES),
     choix("police", "Police", "Toutes les polices fournies sont libres.", (function() local l = { { "theme", "Celle du thème" } } for _, p in ipairs(B.POLICES) do l[#l + 1] = p end return l end)()),
     curseur("tailleTextes", "Taille des textes", "Agrandit les textes sans changer les cadres.", .85, 1.3, .05, "%"),
@@ -62,7 +68,7 @@ function B.Catalogue()
     titre("Taille des ensembles"),
     taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"), taille("tailleSuivi", "Liste des objectifs"),
     taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc"), taille("manetteTaille", "Croix de la manette") })
-  page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu. Celles des classes et des raretés restent fixes.", {
+  page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu, hors classes et raretés.", {
     titre("Vie et ressources"),
     couleur("vie", "Vie du joueur", "Sans choix : la couleur de la classe.", B.VIE), couleur("mana", "Mana", nil, { .15, .34, .64 }), couleur("manque", "Vie manquante du groupe", "Fond des cadres de groupe et de raid.", { .34, .08, .09 }),
     titre("Cibles"),
@@ -75,11 +81,12 @@ function B.Catalogue()
     presence("lames", nil, "Automatique : combat, souris proche, Maj, Ctrl ou Alt."), opacite("lames"), taille("tailleLames", "Taille"),
     case("lameCible", "Visibles avec une cible attaquable", "Pour préparer une attaque avant le combat.", true), curseur("lameAttente", "Délai avant de s'effacer", "Après le combat ou la dernière touche.", 0, 30, 1, "s", true),
     titre("Forme"),
-    curseur("lameLarge", "Largeur au repos", "À 28, des lames fines. À 52, les icônes sont presque entières, mais la barre peut atteindre la discussion.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
+    curseur("lameLarge", "Largeur au repos", "À 28, des lames fines. À 52, des icônes presque entières.", 18, 60, 1, "px"), curseur("lamePleine", "Largeur sous la souris", "La lame survolée s'élargit pour montrer l'icône entière.", 28, 90, 1, "px"), curseur("lameHaut", "Hauteur", nil, 30, 80, 1, "px"), curseur("lameEcart", "Écart entre les lames", nil, 0, 16, 1, "px"),
     curseur("lameFond", "Fond sous les lames", nil, 0, .5, .05, "x2", true),
     titre("Informations"),
     case("lameTouches", "Raccourcis sous les lames", nil, true), case("lameDecompte", "Temps de recharge en chiffres", "La recharge globale n'est jamais comptée.", true), case("lamePortee", "Raccourci rouge hors de portée", nil, true), case("lameEclat", "Éclairage à l'appui", nil, true), case("lameVie", "Traits de vie et de mana sous les lames", nil, true),
     titre("Autour des lames"),
+    module("recharges du jeu", "Masquer les recharges du jeu", "Le gestionnaire de recharges du jeu répète les lames. Désactivé : il reste affiché."),
     module("postures et familier", "Postures et ordres du familier"), presence("postures", "Présence des postures et du familier"),
     titre("Propre à la classe"),
     module("ressources de classe", "Points de combo, mana du druide, barre de totems", "Points de combo du voleur et du druide, mana du druide en forme animale, totems du chaman."), presence("combo", "Présence", "Automatique : combat, ou cible attaquable."), taille("tailleCombo", "Taille") })
@@ -119,9 +126,9 @@ function B.Catalogue()
     case("plaqueDegats", "Dégâts à droite de la barre", "En solo. En groupe, les chiffres du jeu reviennent : ils ne montrent que les coups du joueur."),
     titre("Effets"),
     curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
-  page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort devient gratuit ou instantané.", {
+  page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort se libère.", {
     module("procs", "Utiliser ces alertes", "Désactivé : les alertes du jeu restent en place."), opacite("procs"), taille("tailleProcs", "Taille"), deplacer })
-  page("Combat", "etats", "États", "heart-pulse", "Ce que le jeu signale à part : souffle, contrôle, usure, rythme des coups.", {
+  page("Combat", "etats", "États", "heart-pulse", "Souffle, contrôle, usure et rythme des coups.", {
     module("contrôle", "Perte de contrôle", "Étourdissement, peur, silence : l'effet et le temps restant au-dessus du personnage."),
     module("rythme", "Rythme des coups", "Un trait par arme sous l'incantation, visible seulement quand le personnage frappe."),
     module("jauges", "Souffle et fatigue", "Sous l'eau, en eaux profondes ou pendant une feinte."),
@@ -134,7 +141,7 @@ function B.Catalogue()
     deplacer })
   page("Combat", "compteur", "Compteur", "gauge", "Dégâts, soins, menace et détail de chaque combat.", {
     module("compteur", "Utiliser ce compteur", "Désactivé : le compteur du jeu reste en place."),
-    presence("degats", nil, "Automatique : pendant le combat, puis quelques secondes après."), opacite("degats"), taille("tailleCompteur", "Taille"),
+    presence("degats", nil, "Automatique : pendant et juste après le combat."), opacite("degats"), taille("tailleCompteur", "Taille"),
     case("degatsCombat", "Visible pendant le combat", "Sinon il apparaît seulement à la fin.", true), curseur("compteurApres", "Durée après le combat", nil, 0, 60, 1, " s", true), curseur("compteurLarge", "Largeur", nil, 220, 460, 10, "px"), curseur("compteurLignes", "Nombre de joueurs", nil, 3, 12, 1, "") })
   page("Combat", "manette", "Manette", "gamepad-2", "Jouer à la manette avec la même interface.", { speciale = "manette",
     module("manette", "Utiliser le mode manette", "Désactivé : l'interface manette du jeu reste telle quelle."),
@@ -179,7 +186,7 @@ function B.Catalogue()
   page("Échanges", "messages", "Messages privés", "mail", "Une fenêtre par conversation, avec l'historique.", {
     case("messagerie", "Messages privés en fenêtre"), case("messagesCombat", "Fenêtres ouvertes en combat", "Sinon une pastille attend au bord de l'écran.", true), taille("tailleMessages", "Taille") })
 
-  local fen = { case("fenetres", "Fenêtres BIGILUA", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), titre("Fenêtre par fenêtre") }
+  local fen = { case("fenetres", "Fenêtres BigiUI", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), titre("Fenêtre par fenêtre") }
   for _, x in ipairs({ { "personnage", "Personnage" }, { "sacs", "Sacs" }, { "grimoire", "Grimoire" }, { "talents", "Talents" }, { "journal", "Journal de quêtes" }, { "métiers", "Métiers" }, { "groupes", "Donjons et groupes" }, { "social", "Amis et guilde" }, { "collections", "Collections" },
     { "marchand", "Marchand" }, { "butin", "Butin" }, { "maître", "Maître de classe" }, { "banque", "Banque" }, { "courrier", "Courrier" }, { "historique", "Historique des messages" }, { "pause", "Menu Échap" } }) do fen[#fen + 1] = module(x[1], x[2]) end
   fen[#fen + 1] = titre("Autres fenêtres du jeu")
@@ -190,13 +197,13 @@ function B.Catalogue()
     case("repareAuto", "Tout réparer", "Avec l'or du personnage, si le marchand répare. Le prix payé s'affiche.", true),
     case("venteAuto", "Vendre les objets gris", "Sans demander de confirmation. Les douze derniers restent rachetables.", true) })
   page("Échanges", "menu", "Menu et bouton", "menu", "Les icônes en bas à droite et le bouton qui regroupe les addons.", {
-    module("menu et sacs", "Menu et sacs"), presence("menu", nil, "Automatique : seuls les sacs restent affichés au repos."), taille("tailleMenu", "Taille"), module("lanceur", "Bouton BIGILUA") })
+    module("menu et sacs", "Menu et sacs"), presence("menu", nil, "Automatique : seuls les sacs restent affichés au repos."), taille("tailleMenu", "Taille"), module("lanceur", "Bouton BigiUI") })
 
   page("Système", "touches", "Touches", "keyboard", "Ce qui va sur la barre de sorts, et ce qui va dans la roue.", { speciale = "touches" })
   page("Système", "bigitools", "BigiTools", "navigation", "L'application qui guide les quêtes et l'hôtel des ventes.", { speciale = "bigitools",
     module("itinéraires", "Itinéraire sur la carte", "La route calculée par BigiTools se dessine sur la carte."), module("apparence de BigiTools", "Apparence accordée", "Police et cadres de BigiTools aux couleurs du thème.") })
-  page("Système", "profils", "Profils", "users", "Un profil contient tous les réglages. Chaque personnage choisit le sien.", { speciale = "profils" })
-  page("Système", "rapport", "Rapport", "life-buoy", "Les événements relevés depuis la connexion. Les erreurs sont en rouge.", { speciale = "rapport" })
+  page("Système", "profils", "Profils", "users", "Tous les réglages réunis. Chaque personnage choisit le sien.", { speciale = "profils" })
+  page("Système", "rapport", "Rapport", "life-buoy", "Les événements depuis la connexion, erreurs en rouge.", { speciale = "rapport" })
   B.catalogue = C
   return C
 end
@@ -268,9 +275,25 @@ local function garde(p, force)
 end
 function B.GardePlaces() return garde(B.profil, true) end
 function B.AMain() local p = B.profil return next(p.placesMain or {}) ~= nil or next(p.echellesMain or {}) ~= nil end
+-- Une disposition s'annule comme un réglage. Les fenêtres déplacées entre-temps restent où elles sont.
+local function photo(nom)
+  local p, a = B.profil, {}
+  for _, k in ipairs({ "places", "echelles", "placesMain", "echellesMain" }) do local t = {} for n, v in pairs(p[k] or {}) do t[n] = type(v) == "table" and { v[1], v[2] } or v end a[k] = t end
+  local d, avant = p.disposition, B.dispoAvant
+  B.Retient(nom, function()
+    if InCombatLockdown() then return false end
+    local fen = copie(p.places, true)
+    for k in pairs(a.places) do if k:find("^fen_") then a.places[k] = nil end end
+    for k, v in pairs(fen) do a.places[k] = v end
+    p.places, p.echelles, p.placesMain, p.echellesMain, p.disposition, B.dispoAvant = a.places, a.echelles, a.placesMain, a.echellesMain, d, avant
+    B.Echelles()
+  end)
+end
+local function pareil(a, b) for k, v in pairs(a) do if not k:find("^fen_") then local w = b[k] if type(v) == "table" then if not w or v[1] ~= w[1] or v[2] ~= w[2] then return false end elseif v ~= w then return false end end end return true end
 function B.PlacesMain()
   local p = B.profil
   if InCombatLockdown() or not B.AMain() then return end
+  photo("places")
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
   local fen = copie(p.places, true)
   p.places, p.echelles, p.disposition = copie(p.placesMain), {}, nil
@@ -283,6 +306,7 @@ end
 function B.RetourDisposition()
   local a, p = B.dispoAvant, B.profil
   if not a or InCombatLockdown() then return end
+  photo("disposition")
   B.dispoAvant = { places = p.places, echelles = p.echelles, disposition = p.disposition }
   local fen = copie(p.places, true)
   p.places, p.echelles, p.disposition = {}, a.echelles, a.disposition
@@ -293,6 +317,10 @@ end
 function B.PoseDisposition(d)
   if InCombatLockdown() then return end
   local p, e = B.profil, {}
+  -- Déjà en place : un double clic ne doit pas effacer la disposition précédente.
+  local x, y = p.places or {}, p.echelles or {}
+  if p.disposition == d.cle and pareil(x, d.places) and pareil(d.places, x) and pareil(y, d.echelles) and pareil(d.echelles, y) then return end
+  photo("disposition")
   garde(p)
   B.dispoAvant = { places = p.places or {}, echelles = p.echelles or {}, disposition = p.disposition }
   p.places = copie(p.places, true)
@@ -342,11 +370,13 @@ end
 local function controle(k, v)
   local t, cle = k:match("^(%a+)%.(.+)$")
   if t == "places" then
-    if type(v) ~= "table" or #v ~= 2 or not cle:find("^%w+$") then return end
+    if type(v) ~= "table" or #v ~= 2 or not cle:find("^[%w_]+$") then return end
     local x, y = nombre(v[1], -4000, 4000), nombre(v[2], -4000, 4000)
     return x and y and { x, y } or nil
   end
-  if t == "echelles" then return cle:find("^%w+$") and nombre(v, .5, 2) or nil end
+  if t == "echelles" then return cle:find("^[%w_]+$") and nombre(v, .5, 2) or nil end
+  if t == "sacsPlies" then return cle:find("^f%d$") and v == true or nil end
+  if k == "queteTexte" then return v == true or nil end
   if k == "theme" then return parmi(v, B.THEMES) end
   if k == "disposition" then return parmi(v, B.DISPOSITIONS) end
   if k == "sacsVue" then return parmi(v, { { "liste" }, { "fixe" } }) end

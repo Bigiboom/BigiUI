@@ -100,6 +100,7 @@ function M:GetFont() return self.police or "x", self.taille or 12, "" end
 function M:EnableKeyboard(v) if COMBAT then error("clavier en combat") end self.clav = v end
 function M:SetPropagateKeyboardInput(v) if COMBAT then error("clavier en combat") end self.laisse = v end
 function M:IsShown() return self.shown end
+function M:GetModelFileID() return not MODELE_ATTENDU and 1 or nil end
 function M:SetAlphaFromBoolean() self.alpha = 0 end
 function M:SetAlpha(a) a = clair(a) if a ~= a then error("NaN") end self.alpha = a end
 function M:SetText(t) self.cache = issecretvalue(t) self.texte = clair(t) end
@@ -147,12 +148,13 @@ function print(s) SORTIE[#SORTIE + 1] = tostring(s) end
 function IsShiftKeyDown() return MAJ end function IsControlKeyDown() return false end function IsAltKeyDown() return false end
 function GetBindingKey(c) return LIAISONS[c] end
 function ClearOverrideBindings() if COMBAT then error("touches en combat") end end
-function SetOverrideBindingClick(_, _, k, b) if COMBAT then error("touches en combat") end TOUCHES[k] = b end
+function SetOverrideBindingClick(o, _, k, b) if type(o) ~= "table" then error("touche sans cadre propriétaire") end if COMBAT then error("touches en combat") end TOUCHES[k] = b end
 ETATS = {}
 function RegisterStateDriver(f, n, c) ETATS[n] = c end
 function CreateColor(r, g, b, a) return { r, g, b, a or 1, r = r, g = g, b = b, a = a or 1, GetRGB = function() return r, g, b end, GetRGBA = function() return r, g, b, a or 1 end } end
 unpack = unpack or table.unpack
 function UnitFullName(u) return UnitName(u), nil end
+C_PlayerInfo = C_PlayerInfo or {} function C_PlayerInfo.ShouldDisplaySurname() return false end
 SlashCmdList, RAID_CLASS_COLORS = {}, { MAGE = { r = .2, g = .8, b = .9 } }
 CurveConstants = { ScaleTo100 = {} }
 Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })
@@ -292,10 +294,12 @@ function M:SetCamDistanceScale(d) self.dist3d = d end
 function M:SetFacing(a) self.angle3d = a end
 function M:GetFacing() return self.angle3d or 0 end
 for k in ("SetPosition SetAnimation SetModelAlpha SetModelScale SetLight SetPaused SetSheathed SetKeepModelOnHide RefreshUnit RefreshCamera SetDoBlend FreezeAnimation SetParticlesEnabled MakeCurrentCameraCustom UseModelCenterToTransform"):gmatch("%S+") do M[k] = M[k] or function() end end
-function M:SetAlphaFromBoolean(v, a, b) if issecretvalue(v) then self.alpha = b == 0 and 0 or a else self.alpha = v and a or b end end
+local function clair(v) if issecretvalue(v) then return CLAIR[v] end return v end
+function M:SetAlphaFromBoolean(v, a, b) self.alpha = clair(clair(v) and a or b) end
+C_CurveUtil.EvaluateColorValueFromBoolean = function(v, a, b) return secret(clair(clair(v) and a or b)) end
 POLICES = {} function GetFonts() return POLICES end
 PoliceTest = nouveau("Texte", nil, UIParent) PoliceTest.shown = false PoliceTest.taille = 12 POLICES[1] = "PoliceTest"
-function hooksecurefunc(a, b, c) if type(a) == "table" then return end local o = _G[a] or function() end _G[a] = function(...) o(...) b(...) end end
+function hooksecurefunc(a, b, c) if type(a) == "table" then if b ~= "SetParent" then return end local o = a[b] a[b] = function(...) o(...) c(...) end return end local o = _G[a] or function() end _G[a] = function(...) o(...) b(...) end end
 CHAT_FRAMES, CHAT_FRAME_TEXTURES, UIPanelWindows = { "ChatFrame1" }, { "Background" }, { CharacterFrame = {}, WorldMapFrame = {} }
 C_ChatBubbles = { GetAllChatBubbles = function() return BULLES or {} end }
 C_UnitAuras, SOUNDKIT = C_UnitAuras or {}, {} function PlaySound() end
@@ -306,9 +310,9 @@ function UnitGetTotalAbsorbs(u) return secret(BOUCLIER[u] or 0) end
 function UnitGUID(u) return 'Player-' .. u .. ((GROUPE and GROUPE[u] or {})[1] or '') end
 function UnitIsVisible(u) return UnitIsConnected(u) end function SetPortraitTexture(t) t.texture = 'VISAGE' end function M:SetAnimation(n) self.anim3d = n end
 function UnitIsConnected(u) return not (GROUPE and GROUPE[u] and GROUPE[u].parti) end function UnitGetIncomingHeals() return secret(500) end function GetRaidTargetIndex() end
-function UnitInRange() return secret(true) end function UnitIsUnit(a, b) return a == b or b == "target" and GROUPE and GROUPE[a] and GROUPE[a].vise or false end function GetReadyCheckStatus() return "ready" end
+function UnitInRange(u) local g = GROUPE and GROUPE[u] or {} return secret(not (g.loin or g.nonVerifie)), secret(not g.nonVerifie) end function UnitIsUnit(a, b) return a == b or b == "target" and GROUPE and GROUPE[a] and GROUPE[a].vise or false end function GetReadyCheckStatus() return "ready" end
 function IsInGroup() return GROUPE ~= nil end function UnitThreatSituation() return secret(3) end function UnitNameplateShowsWidgetsOnly() return false end function UnitIsGameObject() return false end
-function GetNumShapeshiftForms() return FORMES or 0 end function GetShapeshiftFormInfo(i) return i + 5, i == 2, true end function GetShapeshiftFormCooldown() return 0, 0 end
+function GetShapeshiftForm() return FORME or 0 end function GetNumShapeshiftForms() return FORMES or 0 end function GetShapeshiftFormInfo(i) return i + 5, i == 2, true end function GetShapeshiftFormCooldown() return 0, 0 end
 function GetPetActionInfo(i) if i < 7 then return "Ordre", i + 11, false, i == 2, false, i == 4 end end function GetPetActionCooldown() return 0, 0 end
 C_CurrencyInfo = { GetCoinTextureString = function(n)
   local t = {}

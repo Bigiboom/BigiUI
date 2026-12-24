@@ -48,7 +48,7 @@ local function aile(b, place, element, charges)
     pile = B.Barre(f, { 1, 1, 1 })
     pile:SetAllPoints() pile:SetOrientation(charges > 2 and "VERTICAL" or "HORIZONTAL") pile:SetStatusBarColor(1, 1, 1, 0)
     decoupe = f:CreateMaskTexture()
-    decoupe:SetTexture(charges > 2 and IMG .. "fondu" or B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    B.ImageMasque(decoupe, charges > 2 and IMG .. "fondu" or B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     decoupe:SetAllPoints(pile:GetStatusBarTexture())
   end
   local arrive, boucle = b:CreateAnimationGroup(), b:CreateAnimationGroup()
@@ -69,7 +69,7 @@ local function aile(b, place, element, charges)
       t:SetAllPoints()
       if melange then t:SetBlendMode("ADD") end
       if sens == 0 then t:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) elseif sens > 0 then t:SetTexCoord(1, 0, 0, 1) end
-      if coupe and decoupe then t:AddMaskTexture(decoupe) end
+      if coupe and decoupe then B.Decoupe(t, decoupe) end
       return t
     end
     if charges > 2 then image(element, "BACKGROUND"):SetAlpha(.2) end
@@ -101,7 +101,7 @@ local function aile(b, place, element, charges)
   temps:SetAllPoints() temps:SetFrameLevel(f:GetFrameLevel() + 3)
   temps:SetStatusBarTexture(IMG .. (couronne and "filh" or "fil"))
   temps:SetStatusBarColor(1, 1, 1, .8)
-  if charges == 2 then temps:GetStatusBarTexture():AddMaskTexture(decoupe) end
+  if charges == 2 then B.Decoupe(temps:GetStatusBarTexture(), decoupe) end
   temps:SetOrientation(couronne and "HORIZONTAL" or "VERTICAL")
   temps:SetMinMaxValues(0, 1) temps:SetValue(1)
   return { f = f, temps = temps, pile = pile, arrive = arrive, boucle = boucle }

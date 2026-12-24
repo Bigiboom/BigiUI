@@ -49,8 +49,9 @@ end
 
 local function lier(commande, k)
   if InCombatLockdown() then return end
-  local ancienne = GetBindingKey(commande)
-  if ancienne then SetBinding(ancienne) end
+  -- Retirer libère toutes les touches de la commande ; remplacer ne change que la première.
+  local anciennes = { GetBindingKey(commande) }
+  for i, a in ipairs(anciennes) do if i == 1 or not k then SetBinding(a) end end
   if k then SetBinding(k, commande) end
   SaveBindings(GetCurrentBindingSet())
 end
@@ -77,7 +78,7 @@ local function enAttente()
   return n
 end
 local function recharge()
-  if InCombatLockdown() then UIErrorsFrame:AddMessage("BIGILUA : le rechargement se fait hors combat.", 1, .5, .4) return end
+  if InCombatLockdown() then UIErrorsFrame:AddMessage("BigiUI : le rechargement se fait hors combat.", 1, .5, .4) return end
   BIGILUA_DB.rouvre = courante
   C_UI.Reload()
 end
@@ -130,7 +131,9 @@ function controles.curseur(r, o)
     plein:SetWidth(math.max(1, 220 * (n - o.mini) / (o.maxi - o.mini)))
     v:SetText(o.unite == "%" and math.floor(n * 100 + .5) .. " %" or o.unite == "x2" and math.floor(n * 200 + .5) .. " %" or math.floor(n + .5) .. ((o.unite or "") ~= "" and (o.unite:sub(1, 1) == " " and o.unite or " " .. o.unite) or ""))
   end
+  local lecture -- affichage d'une valeur enregistrée : rien n'est réécrit, même hors du pas
   s:SetScript("OnValueChanged", function(_, n)
+    if lecture then return end
     n = arrondi(n)
     montre(n)
     if math.abs((B.LitOption(o) or 0) - n) > .0001 then B.EcritOption(o, n) change() end
@@ -138,7 +141,7 @@ function controles.curseur(r, o)
   -- Molette : un pas à la fois, pour les réglages fins. La page ne défile pas pendant ce temps.
   s:EnableMouseWheel(true)
   s:SetScript("OnMouseWheel", function(_, d) s:SetValue(math.max(o.mini, math.min(o.maxi, arrondi(B.LitOption(o)) + d * o.pas))) end)
-  return c, function() local n = B.LitOption(o) or o.mini s:SetValue(n) montre(n) end
+  return c, function() local n = B.LitOption(o) or o.mini lecture = true s:SetValue(n) lecture = false montre(n) end
 end
 -- Liste déroulante commune à toute la fenêtre.
 local function ouvreMenu(ancre, o)
@@ -356,7 +359,7 @@ local function carteTheme(p, t, x, y)
     etat:SetText(choisi and (B.theme.cle == t.cle and "Thème actuel" or "S'appliquera au rechargement") or "")
   end
   b:SetScript("OnEnter", function() survol = 1 maj() end) b:SetScript("OnLeave", function() survol = 0 maj() end)
-  b:SetScript("OnClick", function() B.db.theme = t.cle PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) change() end)
+  b:SetScript("OnClick", function() if B.db.theme ~= t.cle then B.RetientReglages("thème", { "theme" }) end B.db.theme = t.cle PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) change() end)
   b.theme = t.cle
   rafraichir[#rafraichir + 1] = maj
   maj()
@@ -366,7 +369,7 @@ function speciales.themes(p)
   local x = 426
   local t = texte(p, 17, x + 18, -404, "Mélanger", false)
   local d = texte(p, 15, x + 18, -432, "Couleur, forme, police et fond se choisissent aussi séparément, sous les thèmes. Un choix séparé reste actif quand le thème change.", true) d:SetWidth(370) d:SetSpacing(4)
-  bouton(p, 220, 34, "Revenir au thème seul", function() for _, k in ipairs({ "accent", "accentCouleur", "forme", "police", "tailleTextes", "lueurs", "decors", "decorForce" }) do B.db[k] = B.DEFAUTS[k] end change() end):SetPoint("TOPLEFT", x + 18, -512)
+  bouton(p, 220, 34, "Revenir au thème seul", function() local cles = { "accent", "accentCouleur", "forme", "police", "tailleTextes", "lueurs", "decors", "decorForce" } B.RetientReglages("thème seul", cles) for _, k in ipairs(cles) do B.db[k] = B.DEFAUTS[k] end change() end):SetPoint("TOPLEFT", x + 18, -512)
   return 582
 end
 -- Schéma d'une disposition : l'écran en miniature. Il sert aussi à l'accueil.
@@ -375,14 +378,17 @@ function B.Schema(b, d)
   local s = CreateFrame("Frame", nil, b) s:SetSize(266, 150) B.Carte(s, 6, .01, .015, .02, .8)
   local function bloc(cle, x, y, l, h, accent)
     local o, k = d.places[cle] or { 0, 0 }, d.echelles[cle] or 1
-    local c = CreateFrame("Frame", nil, s) c:SetSize(l * k * e, math.max(2, h * k * e)) c:SetPoint("BOTTOMLEFT", s, "BOTTOM", (x * k + o[1]) * e, (y * k + o[2]) * e)
+    k = k * (B.db[cle == "lames" and "tailleLames" or "tailleCadres"] or 1)
+    local c = CreateFrame("Frame", nil, s) c:SetSize(l * k * e, math.max(2, h * k * e)) -- Comme dans le jeu, rien ne sort de l'écran.
+    local gx = math.max(-950, math.min(950 - l * k, x * k + o[1])) local gy = math.max(10, math.min(1070 - h * k, y * k + o[2]))
+    c:SetPoint("BOTTOMLEFT", s, "BOTTOM", gx * e, gy * e)
     if accent then B.Lamelle(c, B.GLACE[1], B.GLACE[2], B.GLACE[3], .9) else B.Lamelle(c, .7, .8, .86, .6) end
   end
   bloc("lames", -260, 40, 520, 80, true) bloc("joueur", -577, 228, 425, 100) bloc("cible", 152, 228, 425, 100) bloc("incantation", -140, 250, 280, 22, true)
   local g, k = d.places.groupe or { 0, 0 }, d.echelles.groupe or 1
   for n = 0, 3 do local c = CreateFrame("Frame", nil, s) c:SetSize(240 * k * e, 40 * k * e) c:SetPoint("TOPLEFT", (40 + g[1]) * e, (-300 * k + g[2] - n * 58 * k + (k - 1) * 1080 * 0) * e) B.Lamelle(c, .45, .75, .55, .7) end
   local c = CreateFrame("Frame", nil, s) c:SetSize(300 * e, 120 * e) c:SetPoint("BOTTOMRIGHT", -28 * e, 110 * e) B.Lamelle(c, .7, .8, .86, .3)
-  local m = CreateFrame("Frame", nil, s) m:SetSize(26, 26) m:SetPoint("TOPRIGHT", -4, -4) B.Image(m, "rond", 26):SetPoint("CENTER")
+  local m = CreateFrame("Frame", nil, s) m:SetSize(26, 26) m:SetPoint("TOPRIGHT", -4, -4) local rond = B.Image(m, "rond", 26) rond:SetPoint("CENTER") rond:SetVertexColor(.7, .8, .86, .45)
   return s
 end
 function speciales.dispositions(p)
@@ -392,24 +398,25 @@ function speciales.dispositions(p)
     B.Schema(b, d):SetPoint("TOP", 0, -4)
     local n = texte(b, 17, 12, -160, d.nom) local t = texte(b, 14, 12, -181, d.texte, true) t:SetWidth(252)
     B.Survol(b, 8, .1)
-    b:SetScript("OnClick", function() if InCombatLockdown() then UIErrorsFrame:AddMessage("BIGILUA : les éléments se déplacent hors combat.", 1, .5, .4) return end B.PoseDisposition(d) change() end)
+    b:SetScript("OnClick", function() if InCombatLockdown() then UIErrorsFrame:AddMessage("BigiUI : les éléments se déplacent hors combat.", 1, .5, .4) return end B.PoseDisposition(d) change() end)
     b.disposition = d.cle
     rafraichir[#rafraichir + 1] = function() local la = (B.db.disposition or "centre") == d.cle fond:SetVertexColor(la and B.GLACE[1] or .7, la and B.GLACE[2] or .82, la and B.GLACE[3] or .9, la and .26 or .07) if la then n:SetTextColor(B.GLACE[1], B.GLACE[2], B.GLACE[3]) else n:SetTextColor(1, 1, 1) end end
   end
   local t = texte(p, 15, 12, -474, "Une disposition remplace les places choisies à la main. Elle s'applique aussitôt.", true) t:SetWidth(560) t:SetSpacing(4)
   local retour = bouton(p, 236, 34, "Reprendre la précédente", function() B.RetourDisposition() change() end) retour:SetPoint("TOPLEFT", 610, -466)
   local main = bouton(p, 236, 34, "Reprendre les places enregistrées", function() B.PlacesMain() change() end) main:SetPoint("TOPLEFT", 610, -506)
-  bouton(p, 262, 34, "Enregistrer ces places", function() UIErrorsFrame:AddMessage(B.GardePlaces() and "BIGILUA : places enregistrées." or "BIGILUA : rien n'a été déplacé, rien à enregistrer.", .6, .9, 1) change() end):SetPoint("TOPLEFT", 330, -506)
+  bouton(p, 262, 34, "Enregistrer ces places", function() UIErrorsFrame:AddMessage(B.GardePlaces() and "BigiUI : places enregistrées." or "BigiUI : rien n'a été déplacé, rien à enregistrer.", .6, .9, 1) change() end):SetPoint("TOPLEFT", 330, -506)
   rafraichir[#rafraichir + 1] = function() retour:SetShown(B.dispoAvant ~= nil) main:SetShown(B.AMain()) end
   return 550
 end
 -- La roue, modifiable : son contenu par famille, et une zone où déposer une action. Elle ne garde aucune liste à part :
 -- elle montre ce qui est posé sur une barre sans touche. Ajouter, retirer ou ranger revient donc à changer ces cases.
 local depuis -- case d'où vient l'action tenue par la souris
+local curseurVide = CreateFrame("Frame") curseurVide:RegisterEvent("CURSOR_CHANGED") curseurVide:SetScript("OnEvent", function() if not GetCursorInfo() then depuis = nil end end) -- action reposée ou abandonnée ailleurs
 local eclaire
 local editeurs = {}
 local function estSansTouche(b, i) return not GetBindingKey(b[1] .. i) end
-local function prend(slot) if InCombatLockdown() then voile.combat() return end depuis = slot PickupAction(slot) B.FenetreMaj() end
+local function prend(slot) if InCombatLockdown() then voile.combat() return end PickupAction(slot) depuis = slot B.FenetreMaj() end
 -- Dépose dans une case. L'action qui s'y trouvait prend la place laissée vide : les deux sont échangées.
 local function poseEn(slot)
   if InCombatLockdown() then voile.combat() return end
@@ -428,12 +435,12 @@ local function versRoue()
     local s = B.BARRES[b][2] + i - 1
     if not libre and not AB.HasAction(s) and estSansTouche(B.BARRES[b], i) then libre = s end
   end end
-  if not libre then UIErrorsFrame:AddMessage("BIGILUA : aucune case libre. Retirez une action de la roue ou d'une barre.", 1, .5, .4) return end
+  if not libre then UIErrorsFrame:AddMessage("BigiUI : aucune case libre. Retirez une action de la roue ou d'une barre.", 1, .5, .4) return end
   PlaceAction(libre) depuis = nil
   if B.RoueRemplit then B.RoueRemplit() end
   if B.roueDoubles and B.roueDoubles[libre] then
     PickupAction(libre) ClearCursor()
-    UIErrorsFrame:AddMessage("BIGILUA : cette action a déjà une touche ou se trouve déjà dans la roue.", 1, .8, .4)
+    UIErrorsFrame:AddMessage("BigiUI : cette action a déjà une touche ou se trouve déjà dans la roue.", 1, .8, .4)
   end
   B.FenetreMaj()
 end
@@ -495,7 +502,7 @@ local function editeurRoue(p, suite)
       for i, s in ipairs(g.l) do
         n = n + 1
         local c = icone(n)
-        c.case_ = s c.i:SetTexture(AB.GetActionTexture(s))
+        c.case_ = s c.i:SetTexture(B.IconeAction(s))
         c:ClearAllPoints() c:SetPoint("TOPLEFT", 132 + ((i - 1) % 14) * 50, -y - math.floor((i - 1) / 14) * 50) c:Show()
       end
       y = y + math.ceil(#g.l / 14) * 50 + 8
@@ -573,7 +580,7 @@ function speciales.touches(haut_)
   end
   rafraichir[#rafraichir + 1] = function()
     for _, c in ipairs(cellules) do
-      c.i:SetTexture(AB.HasAction(c.slot) and AB.GetActionTexture(c.slot) or nil)
+      c.i:SetTexture(AB.HasAction(c.slot) and B.IconeAction(c.slot) or nil)
       c.Etat()
     end
   end
@@ -629,7 +636,7 @@ function speciales.profils(p)
   end
   texte(bas, 21, 0, 0, "Nouveau profil")
   local e = B.Recherche(bas, 260, function() end, "Nom du profil") e:SetPoint("TOPLEFT", 0, -34)
-  local function nom() local n = strtrim(e:GetText() or ""):gsub("[;=|]", "") return n ~= "" and n:sub(1, 40) or UnitName("player") end
+  local function nom() local n = strtrim(e:GetText() or ""):gsub("[;=|]", "") return n ~= "" and n:sub(1, 40) or B.NomComplet() end
   bouton(bas, 200, 32, "Copier le profil actuel", function() B.AjouteProfil(nom(), B.CopieProfil(B.profil)) e:SetText("") change() end, true):SetPoint("TOPLEFT", 280, -34)
   bouton(bas, 200, 32, "Partir de zéro", function() B.AjouteProfil(nom(), {}) e:SetText("") change() end):SetPoint("TOPLEFT", 490, -34)
   texte(bas, 21, 0, -96, "Partager")
@@ -751,7 +758,7 @@ local function construit()
   f.voir:HookScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_BOTTOM") GameTooltip:SetText("Maintenir pour voir l'interface", 1, 1, 1) GameTooltip:Show() end) f.voir:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.origine = bouton(f, 170, 30, "Valeurs d'origine", function()
     -- La confirmation ne vaut que pour la page où elle a été demandée.
-    if f.origine.sur ~= courante then f.origine.sur = courante B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end) return end
+    if f.origine.sur ~= courante then local la = courante f.origine.sur = la B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() if f.origine.sur == la then f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end end) return end
     if B.Double() then return end
     f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine")
     for _, o in ipairs(pages[courante].def) do if o.cle and o.t ~= "titre" and o.t ~= "action" and o.t ~= "touche" then B.EcritOption(o, B.DepartOption(o)) end end
@@ -810,7 +817,7 @@ local function construit()
   voile:SetScript("OnMouseDown", function(_, s)
     if s == "LeftButton" or s == "RightButton" then voile:Hide() else recu(s == "MiddleButton" and "BUTTON3" or s:upper()) end
   end)
-  voile.combat = function() UIErrorsFrame:AddMessage("BIGILUA : les touches se changent hors combat.", 1, .5, .4) end
+  voile.combat = function() UIErrorsFrame:AddMessage("BigiUI : les touches se changent hors combat.", 1, .5, .4) end
   voile:RegisterEvent("PLAYER_REGEN_DISABLED")
   voile:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
   voile:SetScript("OnEvent", function(_, e) if e == "PLAYER_REGEN_DISABLED" then voile:Hide() elseif f:IsShown() then B.FenetreMaj() end end)
@@ -832,6 +839,8 @@ end
 function B.Fenetre(k)
   if not f then construit() end
   if not k and f:IsShown() then f:Hide() return end
+  -- Une seule grande page à la fois : les réglages remplacent l'écran ouvert.
+  for _, g in pairs(B.fenetres) do if g.o.scene then g.temoin:Hide() end end
   k = k or courante or "decouvrir"
   if not onglets[k] then k = "decouvrir" end
   local neuve = k ~= courante

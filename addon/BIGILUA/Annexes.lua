@@ -11,10 +11,10 @@ B.modules[#B.modules + 1] = { "annexes", function()
     if c then return c end
     c = CreateFrame("Button", nil, r) c:SetSize(38, 38)
     c.c = B.Case(c, 38) c.c:SetPoint("CENTER")
-    c.cd = CreateFrame("Cooldown", nil, c, "CooldownFrameTemplate") c.cd:SetAllPoints() c.cd:SetDrawEdge(false) c.cd:SetReverse(true)
+    c.cd = CreateFrame("Cooldown", nil, c, "CooldownFrameTemplate") c.cd:SetAllPoints() c.cd:SetDrawEdge(false) c.cd:SetReverse(true) c.cd:SetHideCountdownNumbers(true)
     c.t = B.Texte(c, 14, "CENTER", "SemiBold") c.t:SetPoint("TOP", c, "BOTTOM", 0, -2)
     c:RegisterForClicks("RightButtonUp")
-    c:SetScript("OnEnter", function() GameTooltip:SetOwner(c, "ANCHOR_TOPLEFT") if c.totem then GameTooltip:SetTotem(c.totem) else GameTooltip:SetInventoryItem("player", c.arme) end GameTooltip:Show() end)
+    c:SetScript("OnEnter", function() GameTooltip:SetOwner(c, "ANCHOR_TOPLEFT") if c.totem then GameTooltip:SetTotem(c.totem) else GameTooltip:SetInventoryItem("player", c.arme) end GameTooltip:Show() if c.arme and GameTooltip_HideShoppingTooltips then GameTooltip_HideShoppingTooltips(GameTooltip) end end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Clic droit : reprendre le totem, comme dans le jeu.
     c:SetScript("OnClick", function() if c.totem and not InCombatLockdown() then DestroyTotem(c.totem) end end)
@@ -22,20 +22,21 @@ B.modules[#B.modules + 1] = { "annexes", function()
     return c
   end
   -- Quatre totems, puis la main droite et la main gauche. Chacun garde sa case tant qu'il est actif.
-  local function pose() local x = 0 for k = 6, 1, -1 do local c = cases[k] if c and c:IsShown() then c:ClearAllPoints() c:SetPoint("BOTTOMRIGHT", r, "BOTTOM", -430 - x, Y) x = x + 42 end end end
+  local function pose() local x = 0 for k = 6, 1, -1 do local c = cases[k] if c and c:IsShown() then c:ClearAllPoints() c:SetPoint("BOTTOMRIGHT", r, "BOTTOM", -430 - x, Y) x = x + 50 end end end
   local function totems()
     for i = 1, 4 do
       local a, _, debut, duree, image = GetTotemInfo(i)
       local connu = B.Connu(a)
-      if a == nil or connu and not a then if cases[i] then cases[i]:Hide() end
+      -- Le jeu répond « présent » dès que l'outil est dans les sacs : sans durée, aucun totem n'est posé.
+      if a == nil or connu and not a or B.Connu(duree) and duree <= 0 then if cases[i] then cases[i]:Hide() end
       else
         local c = case(i) c.totem = i
         -- En combat le jeu peut cacher ces valeurs à l'addon : il les affiche alors lui-même.
-        if connu then c.c.Met(image) c:SetAlpha(1) else c.c.i:SetTexture(image) c.c.i:SetAlpha(1) c:SetAlphaFromBoolean(a, 1, 0) end
+        if connu then c.c.Met(image) c:SetAlpha(1) else c.c.i:SetTexture(image) c.c.i:SetAlpha(1) local o = GetTotemDuration and GetTotemDuration(i) if o and o.IsActive then c:SetAlphaFromBoolean(o:IsActive(), 1, 0) else c:SetAlphaFromBoolean(a, 1, 0) end end
         if B.Connu(debut) and B.Connu(duree) then if duree > 0 then c.cd:SetCooldown(debut, duree) else c.cd:Clear() end elseif GetTotemDuration and c.cd.SetCooldownFromDurationObject then local o = GetTotemDuration(i) if o then c.cd:SetCooldownFromDurationObject(o) end end
         -- SetFormattedText accepte une valeur secrète, l'addon n'a pas à la lire.
         local reste = GetTotemTimeLeft and GetTotemTimeLeft(i)
-        if reste ~= nil then c.t:SetFormattedText("%.0f s", reste) else c.t:SetText("") end
+        if B.Connu(reste) and reste >= 60 then c.t:SetText(math.ceil(reste / 60) .. " min") elseif reste ~= nil then c.t:SetFormattedText("%.0f s", reste) else c.t:SetText("") end
         if B.Connu(reste) and reste < 10 then c.t:SetTextColor(1, .54, .5) else c.t:SetTextColor(.86, .91, .94) end
         c:Show()
       end

@@ -459,6 +459,22 @@ liePose = function()
   ClearOverrideBindings(proprio)
   for k in pairs(RANGS) do SetOverrideBindingClick(proprio, true, k, "BIGILUAPadPose_" .. k, "LeftButton") end
 end
+-- Une fenêtre du jeu qui se rafraîchit (marchand, courrier) repose ses propres touches : reprises aussitôt, sinon PAD1 agirait sur la fenêtre invisible.
+local perdues, trop = 0, 0
+local function garde(toutes)
+  if not lie or rendre or InCombatLockdown() or GetTime() < trop then return end
+  local prise = false
+  for k in pairs(pose and RANGS or prises) do
+    if toutes or k == "PAD1" or k == "PAD3" then
+      local a = GetBindingAction(k, true)
+      if not (a and a:find("BIGILUAPad", 1, true)) then prise = true break end
+    end
+  end
+  if not prise then perdues = 0 return end
+  perdues = perdues + 1
+  if perdues > 20 then perdues, trop = 0, GetTime() + 5 return end -- le jeu refuse : pas d'essai à chaque image
+  if pose then liePose() else lieNormal() end
+end
 -- Rend tout au jeu. Hors combat, on attend que les boutons soient relâchés : la fin d'un appui ne doit rien déclencher.
 local function rend(vite)
   if not lie then return end
@@ -554,7 +570,7 @@ local function image(_, dt)
   if horloge > .12 then
     horloge = 0
     releve()
-    if #ouvertes > 0 and not InCombatLockdown() then if not lie or rendre then lieNormal() end elseif lie then rend() end
+    if #ouvertes > 0 and not InCombatLockdown() then if not lie or rendre then lieNormal() else garde(true) end elseif lie then rend() end
     if lie and not pose then
       collecte()
       local h = haute()
@@ -568,6 +584,7 @@ local function image(_, dt)
     end
   end
   if rendre then rend() end
+  garde()
   M.navigue = lie and not pose
   B.lanceurTenu = lie and M.outils or false
   if lie and repete and t >= repete.t then

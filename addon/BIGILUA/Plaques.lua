@@ -4,7 +4,7 @@ local L, H = 168, 14
 local plaques, actives = setmetatable({}, { __mode = "k" }), {}
 
 local function vie(c)
-  B.Vie(c.vie, UnitHealth(c.unite), UnitHealthMax(c.unite))
+  B.Vie(c.vie, UnitHealth(c.unite), UnitHealthMax(c.unite), c.unite)
   c.pct:SetFormattedText("%.0f %%", UnitHealthPercent(c.unite, true, CurveConstants.ScaleTo100))
 end
 local MENACE = { 1, .58, .15 }
@@ -16,7 +16,7 @@ local function identite(c)
   local m = B.db.plaqueMenace and IsInGroup() and UnitThreatSituation("player", u)
   if m and B.Connu(m) and m >= 2 then r, g, b = unpack(B.Teinte("menace", MENACE)) end
   c.vie:SetStatusBarColor(r, g, b)
-  c.nom:SetText(UnitName(u))
+  c.nom:SetText(B.NomComplet(u))
   local n, e = UnitLevel(u), UnitClassification(u)
   local d = n > 0 and GetQuestDifficultyColor(n) or { r = 1, g = .3, b = .25 }
   c.niv:SetText((n < 0 and "??" or n) .. (e ~= "normal" and e ~= "minus" and e ~= "trivial" and "+" or ""))
@@ -197,6 +197,8 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
     if n == "PLAYER_REGEN_ENABLED" then if not regles then regles = regle() end return end
     if n == "PLAYER_TARGET_CHANGED" then for _, c in pairs(actives) do cible(c) end return end
     if n == "RAID_TARGET_UPDATE" then for _, c in pairs(actives) do identite(c) end return end
+    -- Une unité amicale devenue hostile (duel, garde) n'a pas encore de barre.
+    if n == "UNIT_FACTION" then if B.Connu(u) and type(u) == "string" and u:find("^nameplate") then ajoute(u) end return end
     local c = actives[u]
     if not c then return end
     if n == "NAME_PLATE_UNIT_REMOVED" then
@@ -205,25 +207,30 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
       if c.origine then c.origine:SetAlpha(1) end
     elseif n:find("SPELLCAST") then B.Incante(c)
     elseif n:find("HEALTH") then vie(c)
-    elseif n == "UNIT_FACTION" then ajoute(u)
     else identite(c) end
   end))
   -- Blizzard remet parfois la sienne : on la réefface.
-  if B.db.plaqueDegats then
-    local function reglage()
-      for _, k in ipairs({ "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatDamage" }) do
-        local ok, v = pcall(C_CVar.GetCVar, k)
-        if ok and v ~= nil then return k, v end
-      end
+  local function reglage()
+    for _, k in ipairs({ "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatDamage" }) do
+      local ok, v = pcall(C_CVar.GetCVar, k)
+      if ok and v ~= nil then return k, v end
     end
+  end
+  -- Coupés par l'addon, puis jeu fermé sans déconnexion : le réglage est resté à zéro, la marque le dit.
+  local eteint
+  if BIGILUA_DB.degatsCoupes then
+    local cle, v = reglage()
+    if cle and v == "0" then if B.db.plaqueDegats then eteint = true else pcall(C_CVar.SetCVar, cle, "1") end end
+    if not eteint then BIGILUA_DB.degatsCoupes = nil end
+  end
+  if B.db.plaqueDegats then
     -- Les chiffres du jeu ne s'éteignent qu'une fois ceux-ci vus sur ce client, et reviennent à la déconnexion.
-    local eteint
     local function natif(sortie)
       local couper = not sortie and BIGILUA_DB.degatsVus and not IsInGroup() and true or false
       if couper == (eteint or false) then return end
       local cle, v = reglage()
       if not cle or couper and v == "0" then return end
-      if pcall(C_CVar.SetCVar, cle, couper and "0" or "1") then eteint = couper end
+      if pcall(C_CVar.SetCVar, cle, couper and "0" or "1") then eteint = couper BIGILUA_DB.degatsCoupes = couper or nil end
     end
     local g = CreateFrame("Frame")
     for _, n in ipairs({ "UNIT_COMBAT", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD" }) do g:RegisterEvent(n) end

@@ -118,7 +118,7 @@ B.ModuleFenetre("carte", function()
         t:SetTexture(id, "CLAMP", "CLAMP", "TRILINEAR") net(t)
         t:SetTexCoord(0, w / (serre and puissance(w) or 256), 0, h / (serre and puissance(h) or 256))
         t:SetSize(w, h) t:SetPoint("TOPLEFT", x + c * 256, -(y + l * 256))
-        if masque then t:AddMaskTexture(masque) end
+        if masque then B.Decoupe(t, masque) end
         out[#out + 1] = t
       end
     end
@@ -126,7 +126,7 @@ B.ModuleFenetre("carte", function()
   end
   local function teinte(ts, r, g, b, gris) for _, t in ipairs(ts) do t:SetVertexColor(r, g, b) t:SetDesaturation(gris or 0) end end
   local function contour(f, nom)
-    local m = f:CreateMaskTexture() m:SetTexture([[Interface\AddOns\BIGILUA\Zones\]] .. nom, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") m:SetAllPoints(f)
+    local m = f:CreateMaskTexture() B.ImageMasque(m, [[Interface\AddOns\BIGILUA\Zones\]] .. nom, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") m:SetAllPoints(f)
     return m
   end
   local function couche(m) local l = sur(C_Map.GetMapArtLayers, m) l = l and l[1] return l and l.layerWidth or W, l and l.layerHeight or H end
@@ -167,6 +167,8 @@ B.ModuleFenetre("carte", function()
   end
   -- Vue du ciel : les tuiles de la minicarte du jeu, posées à leur place.
   local tuiles, libres = {}, {}
+  -- Large sans tuile : fond de la couleur de l'océan, sinon l'ancien dessin de la zone y apparaît en carré gris.
+  local large = C.sol:CreateTexture(nil, "BACKGROUND") large:SetTexture(B.BLANC) large:SetVertexColor(.022, .027, .03) large:SetAllPoints(vue)
   local function sol(op)
     local garde = {}
     if op > 0 then
@@ -426,8 +428,10 @@ B.ModuleFenetre("carte", function()
   end
   local function place(o, x, y) o:SetPoint("CENTER", vue, "CENTER", (x - V.cx) * V.e, -(y - V.cy) * V.e) end
   local function gens()
-    if V.mx then moi:Show() place(moi, V.mx, V.my) else moi:Hide() end
-    for i, a in ipairs(amis) do if a.x then a:Show() place(a, a.x, a.y) else a:Hide() end end
+    -- Sur un plan, seuls ceux qui s'y trouvent : une position dans le monde n'y veut rien dire.
+    local function ici(m) return not V.plan or V.plan.id ~= nil and V.plan.id == m end
+    if V.mx and ici(V.carte) then moi:Show() place(moi, V.mx, V.my) else moi:Hide() end
+    for i, a in ipairs(amis) do if a.x and ici(a.m) then a:Show() place(a, a.x, a.y) else a:Hide() end end
   end
   local function releve()
     local x, y, m = ou("player")
@@ -437,8 +441,8 @@ B.ModuleFenetre("carte", function()
     for i = 1, raid and 40 or 4 do
       local u = (raid and "raid" or "party") .. i
       if UnitExists(u) and not UnitIsUnit(u, "player") then
-        local a, b = ou(u)
-        if a then n = n + 1 local o = ami(n) o.x, o.y = a, b local _, code = UnitClass(u) o.r:SetVertexColor(B.Classe(code)) o.t:SetText(raid and "" or UnitName(u)) end
+        local a, b, c = ou(u)
+        if a then n = n + 1 local o = ami(n) o.x, o.y, o.m = a, b, c local _, code = UnitClass(u) o.r:SetVertexColor(B.Classe(code)) o.t:SetText(raid and "" or UnitName(u)) end
       end
     end
     for i = n + 1, #amis do amis[i].x = nil end
@@ -467,24 +471,32 @@ B.ModuleFenetre("carte", function()
     local function vu(r) return r[3] > x0 and r[1] < x1 and r[4] > y0 and r[2] < y1 end
     for _, f in ipairs(feuilles) do f.op = 0 end
     local parTuile = V.unite and SOL * V.unite * e or 0
-    local relief = not V.plan and filtre("Relief") and lisse((parTuile - 100) / 40) or 0
+    -- Un seul dessin à la fois : dessin du jeu ou vue du ciel. Le passage se fait en fondu, il ne reste jamais entre les deux.
+    V.relief = not V.plan and filtre("Relief") and (parTuile > 84 or parTuile > 76 and V.relief == 1) and 1 or 0
+    if not V.fondu or not B.db.anims or V.plan then V.fondu = V.relief end
+    local relief = lisse(V.fondu)
     if V.plan then
       if V.plan.f then V.plan.f.op = 1 end
       nuit:SetAlpha(1)
     else
       dessineMonde()
       ciel.op = 1
-      local plus = 0
+      -- Les zones apparaissent toutes ensemble, sur la largeur de la zone médiane : jamais une zone nette à côté d'une éteinte.
+      if not V.mediane then
+        local l = {} for _, z in ipairs(zones) do if not z.ville then l[#l + 1] = z.r[3] - z.r[1] end end
+        table.sort(l) V.mediane = l[math.ceil(#l / 2)] or 0
+      end
+      local plus = lisse((V.mediane * e - 170) / 90)
       for _, z in ipairs(zones) do
         local l = (z.r[3] - z.r[1]) * e
-        local op = vu(z.r) and (z.ville and lisse((l - 420) / 260) or lisse((l - 190) / 200)) or 0
+        local op = vu(z.r) and (z.ville and lisse((l - 420) / 260) or plus) or 0
         if op > 0 then
           dessineZone(z)
-          if z.ville then z.bas.op = op else plus = max(plus, op) z.bas.op, z.haut.op = op, op end
+          if z.ville then z.bas.op = op else z.bas.op, z.haut.op = op, op end
         end
       end
       -- Ce qui n'est pas une zone recule dans la nuit quand les zones apparaissent.
-      nuit:SetAlpha(.62 * plus)
+      nuit:SetAlpha(.8 * plus)
       if filtre("Grottes") and V.unite then
         chercheGrottes()
         for _, g in ipairs(grottes) do
@@ -517,6 +529,8 @@ B.ModuleFenetre("carte", function()
         local px, py = ((z.r[1] + z.r[3]) / 2 - V.cx) * e, ((z.r[2] + z.r[4]) / 2 - V.cy) * e
         local demi = #z.nom * 4.6 + 8
         if op > .01 and px - demi < (gauche - V.cx) * e then op = 0 end
+        -- Grand format : pas de nom sous les filtres du bas.
+        if V.volet and py > (vue:GetHeight() or 0) / 2 - 104 then op = 0 end
         if op > .01 then for _, q in ipairs(pris) do if abs(px - q[1]) < demi + q[3] and abs(py - q[2]) < 40 then op = 0 break end end end
         if op > .01 and vu(z.r) then
           pris[#pris + 1] = { px, py, demi }
@@ -566,7 +580,7 @@ B.ModuleFenetre("carte", function()
     V.vol = { V.cx, V.cy, log(V.e), x, y, log(e), 0, min(1.1, .4 + .22 * log(1 + d)), max(0, min(2.2, log(max(1, d)))) }
     V.be = e
   end
-  function V.Suis() V.suit, V.ancre, V.elan = true, nil, nil if V.plan then V.Plan() end end
+  function V.Suis() if V.plan then V.Plan() end V.suit, V.ancre, V.elan = true, nil, nil end
   vue:SetScript("OnMouseWheel", function(_, s) V.Roule(s) end)
   vue:SetScript("OnMouseDown", function(_, k)
     if k ~= "LeftButton" then return end
@@ -617,6 +631,9 @@ B.ModuleFenetre("carte", function()
     end
     if V.suit and V.mx and not V.prise and not V.vol then V.cx, V.cy = B.Vers(V.cx, V.mx, dt, 9), B.Vers(V.cy, V.my, dt, 9) end
     borne()
+    if V.fondu and V.fondu ~= V.relief then
+      V.fondu = V.relief > V.fondu and min(1, V.fondu + dt / .25) or max(0, V.fondu - dt / .25) V.sale = (V.sale or 0) + 1
+    end
     local cle = V.cx * 7 + V.cy * 13000 + V.e * 1e7 + vue:GetWidth() + (V.sale or 0) * .37
     if cle ~= avant then avant = cle poseTout() end
     local facing = sur(GetPlayerFacing)
@@ -635,8 +652,11 @@ B.ModuleFenetre("carte", function()
 
   -- Plans d'un seul tenant : étages de donjon, ou carte hors du monde. ------------
   local plans = {}
+  -- Un plan a son propre cadrage : celui de la carte du monde est gardé de côté, et rendu à la sortie.
+  local function retientVue() if not V.plan then V.libre = { V.be, V.cx, V.cy, V.suit } end end
+  function V.Zoom() return V.libre and V.libre[1] or V.be end
   function V.Plan(liste, etage, id)
-    if not liste then V.plan = nil avant = nil rebatit() if V.surPlan then V.surPlan() end return end
+    if not liste then V.plan = nil avant = nil if V.libre then V.be, V.cx, V.cy, V.suit = V.libre[1], V.libre[2], V.libre[3], V.libre[4] V.libre, V.vol, V.e = nil, nil, V.be end rebatit() if V.surPlan then V.surPlan() end return end
     local choix = {}
     for _, i in ipairs(liste) do for k, e in ipairs(B.CarteDonjons[i[1]] or {}) do choix[#choix + 1] = { i[2], e.n and e.n ~= "" and e.n or #(B.CarteDonjons[i[1]]) > 1 and "Étage " .. k or nil, e.t, i } end end
     if #choix == 0 then return end
@@ -644,6 +664,7 @@ B.ModuleFenetre("carte", function()
     local c = choix[etage]
     local f = plans[c[3]]
     if not f then f = feuille(C.plan, { 0, 0, W, H }, W, H) teinte(images(f, c[3], 0, 0, W, H, 0, contour(f, "zbord")), .95, .97, 1, .05) plans[c[3]] = f end
+    retientVue()
     V.plan = { nom = c[1], etage = c[2], i = etage, n = #choix, liste = liste, f = f, niv = c[4], id = id }
     V.suit, V.vol, V.ancre = false, nil, nil
     V.cx, V.cy = W / 2, H / 2 V.be = max(vue:GetWidth() / W, vue:GetHeight() / H) V.be = min(vue:GetWidth() / W, vue:GetHeight() / H) V.e = V.be * 1.12
@@ -665,6 +686,7 @@ B.ModuleFenetre("carte", function()
       for _, p in ipairs(morceaux({ id = id })) do local d = images(f, p[6], p[4], p[5], p[2], p[3], 1, m, true) if p[7] then teinte(d, .94, .97, 1, .06) else teinte(d, .4, .47, .55, .6) end end
       plans[id] = f
     end
+    retientVue()
     V.plan = { nom = i.name, i = 1, n = 1, f = f, id = id }
     V.cx, V.cy, V.suit, V.vol = W / 2, H / 2, false, nil V.be = min(vue:GetWidth() / W, vue:GetHeight() / H) V.e = V.be
     if V.surPlan then V.surPlan() end
@@ -672,15 +694,31 @@ B.ModuleFenetre("carte", function()
     return true
   end
 
+  -- Dans un donjon connu : son plan.
+  local function planIci(force)
+    local nom, _, _, _, _, _, _, instance = GetInstanceInfo()
+    if not (IsInInstance() and B.CarteDonjons[instance]) then return false end
+    if force or not V.auto or V.auto ~= V.plan or V.lieu ~= instance then V.Plan({ { instance, nom, "", false, 0, 0 } }) V.auto, V.lieu = V.plan, instance end
+    return true
+  end
+  -- Sur une île absente de la carte du monde : son plan, remplacé en arrivant sur une autre ou de retour sur un continent.
+  local function ileIci(force)
+    if not V.carte or R[V.carte] then return false end
+    -- Plan déjà affiché : la position se lit dessus.
+    if not force and V.plan and V.auto == V.plan and V.plan.id == V.carte then return true end
+    if V.mx and not (V.plan and V.plan.id == V.carte) then return false end
+    if not V.Ile(V.carte) then return false end
+    V.auto, V.lieu = V.plan, nil
+    return true
+  end
   -- Ouverture : la vue passe d'un format à l'autre sans rien perdre.
   local function montre(hote, niveau, e)
     vue:SetParent(hote) vue:ClearAllPoints() vue:SetAllPoints(hote.place or hote) vue:SetFrameLevel(niveau) niveaux() vue:Show()
     V.volet = hote ~= petite and 470 or nil
     if not geographie() then return end
     releve()
-    local _, _, _, _, _, _, _, instance = GetInstanceInfo()
-    if IsInInstance() and B.CarteDonjons[instance] then V.Plan({ { instance, (GetInstanceInfo()), "", false, 0, 0 } })
-    elseif not V.mx and V.carte and not R[V.carte] and V.Ile(V.carte) then
+    if planIci(true) then
+    elseif ileIci(true) then
     else
       if V.plan then V.Plan() end
       if V.suit and V.mx then V.cx, V.cy = V.mx, V.my elseif not V.mx and not V.deja then V.cx, V.cy, V.suit = W / 2, H / 2, false end
@@ -691,10 +729,14 @@ B.ModuleFenetre("carte", function()
     borne() poseTout()
   end
   local ev = CreateFrame("Frame")
-  for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUESTLINE_UPDATE", "MAP_EXPLORATION_UPDATED", "USER_WAYPOINT_UPDATED", "SUPER_TRACKING_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "AREA_POIS_UPDATED", "ZONE_CHANGED_NEW_AREA" }) do sur(ev.RegisterEvent, ev, n) end
+  for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUESTLINE_UPDATE", "MAP_EXPLORATION_UPDATED", "USER_WAYPOINT_UPDATED", "SUPER_TRACKING_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "AREA_POIS_UPDATED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do sur(ev.RegisterEvent, ev, n) end
   ev:SetScript("OnEvent", B.Garde("événements de la carte", function(_, n)
     if n == "MAP_EXPLORATION_UPDATED" then for _, z in ipairs(zones) do exploration(z) end end
-    if n == "ZONE_CHANGED_NEW_AREA" and V.plan and vue:IsShown() and V.suit then V.Plan() end
+    if (n == "ZONE_CHANGED_NEW_AREA" or n == "PLAYER_ENTERING_WORLD") and vue:IsShown() and geographie() then
+      local auto = V.plan and V.auto == V.plan
+      releve()
+      if not ((auto or not V.plan) and (planIci() or ileIci())) and auto then V.auto = nil V.Plan() V.suit = true end
+    end
     rebatit()
   end))
   for _, z in ipairs(C_QuestLine and C_QuestLine.RequestQuestLinesForMap and { 1414, 1415 } or {}) do sur(C_QuestLine.RequestQuestLinesForMap, z) end
@@ -737,13 +779,28 @@ B.ModuleFenetre("carte", function()
   local ptP = B.Texte(dessus, 16, "LEFT", "SemiBold") ptP:SetPoint("BOTTOMLEFT", 16, 12)
   local sourisP = B.Texte(dessus, 14, "RIGHT") sourisP:SetPoint("BOTTOMRIGHT", -34, 12) sourisP:SetTextColor(.78, .85, .89)
   local titreP = CreateFrame("Button", nil, dessus) titreP:SetPoint("TOPLEFT") titreP:SetPoint("TOPRIGHT", -150, 0) titreP:SetHeight(38) titreP:RegisterForDrag("LeftButton") titreP:RegisterForClicks("RightButtonUp")
+  -- Sans place choisie, elle se range à gauche de la liste des objectifs au lieu de la recouvrir.
+  local ecart = 0
+  local function coinP(v) ecart = v petite:ClearAllPoints() petite:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28 - v, -350) end
+  local function rangeP()
+    local v = 0
+    if not B.db.places.carte and B.SuiviBord and rp:GetRight() then
+      local g, d = B.SuiviBord()
+      local e = rp:GetEffectiveScale()
+      local bord = rp:GetRight() - 28
+      if g and d / e > bord - petite:GetWidth() and g / e < bord then v = max(0, bord - g / e + 14) end
+    end
+    if abs(v - ecart) > 1 then coinP(v) end
+  end
+  local function choisitP() if not B.db.places.carte then B.db.places.carte = { -ecart, 0 } coinP(0) end end
   local function placeP() local d = B.db.places.carte or { 0, 0 } rp:ClearAllPoints() rp:SetPoint("BOTTOM", UIParent, "BOTTOM", d[1], d[2]) end
   titreP:SetScript("OnDragStart", function()
-    local x0, y0 = GetCursorPosition() local d, e = B.db.places.carte or { 0, 0 }, rp:GetEffectiveScale()
+    choisitP() placeP()
+    local x0, y0 = GetCursorPosition() local d, e = B.db.places.carte, rp:GetEffectiveScale()
     titreP:SetScript("OnUpdate", function() local x, y = GetCursorPosition() B.db.places.carte = { d[1] + (x - x0) / e, d[2] + (y - y0) / e } placeP() end)
   end)
   titreP:SetScript("OnDragStop", function() titreP:SetScript("OnUpdate", nil) end)
-  titreP:SetScript("OnClick", function() B.db.places.carte = nil placeP() end)
+  titreP:SetScript("OnClick", function() B.db.places.carte = nil placeP() rangeP() end)
   local outils = CreateFrame("Frame", nil, dessus) outils:SetSize(140, 34) outils:SetPoint("TOPRIGHT", -8, -4)
   local fermeP = icone(outils, "x", 16, "Fermer", function() B.CarteFerme() end) fermeP:SetPoint("RIGHT")
   local grandit = icone(outils, "ouvre", 17, "Grand format", function() B.CarteOuvre("grande") end) grandit:SetPoint("RIGHT", fermeP, "LEFT", -2, 0)
@@ -751,6 +808,7 @@ B.ModuleFenetre("carte", function()
   local coin = CreateFrame("Button", nil, dessus) coin:SetSize(26, 26) coin:SetPoint("BOTTOMRIGHT") coin:RegisterForDrag("LeftButton")
   for i = 1, 2 do local l = coin:CreateLine(nil, "OVERLAY") l:SetThickness(1.5) l:SetColorTexture(1, 1, 1, .5) l:SetStartPoint("BOTTOMRIGHT", coin, -5 - i * 6, 6) l:SetEndPoint("BOTTOMRIGHT", coin, -6, 5 + i * 6) end
   coin:SetScript("OnDragStart", function()
+    choisitP() placeP()
     local x0, y0 = GetCursorPosition() local l, h, e = petite:GetWidth(), petite:GetHeight(), rp:GetEffectiveScale()
     local g, u = petite:GetLeft() - rp:GetLeft(), petite:GetTop() - rp:GetBottom() - rp:GetHeight()
     petite:ClearAllPoints() petite:SetPoint("TOPLEFT", rp, "TOPLEFT", g, u)
@@ -764,12 +822,13 @@ B.ModuleFenetre("carte", function()
     B.db.places.carte, B.db.carteTaille = { d[1] + dx, d[2] + dy }, { petite:GetWidth(), petite:GetHeight() }
     placeP() petite:ClearAllPoints() petite:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -350)
   end)
-  local op, opo = 0, 0
+  local op, opo, tr = 0, 0, 1
   petite:SetScript("OnUpdate", B.Garde("petite carte", function(_, dt)
     local dedans = petite:IsMouseOver(6, -6, -6, 6)
     -- Au combat et pendant la marche, elle se fait plus légère.
-    op = B.Vers(op, dedans and 1 or InCombatLockdown() and .5 or V.bouge and .8 or .94, dt, 8)
+    op = B.Vers(op, petite.couverte and 0 or dedans and 1 or InCombatLockdown() and .5 or V.bouge and .8 or .94, dt, 8)
     opo = B.Vers(opo, dedans and 1 or 0, dt, 10)
+    tr = tr + dt if tr > .2 then tr = 0 rangeP() petite.couverte = B.Couvert(petite) end
     petite:SetAlpha(op) outils:SetAlpha(opo) coin:SetAlpha(opo) sourisP:SetAlpha(opo)
     suisP.i:SetVertexColor(V.suit and G[1] or 1, V.suit and G[2] or 1, V.suit and G[3] or 1)
   end))
@@ -781,22 +840,24 @@ B.ModuleFenetre("carte", function()
       petite:Hide()
       f.hote:SetScale(1) f.hote:Show()
       V.maj, V.survol, V.surPlan = f.Textes, f.Survol, f.PlanChange
-      montre(f.hote, 8, B.db.carteZoomGrand or max(V.be, 9))
+      montre(f.hote, 22, B.db.carteZoomGrand or max(V.Zoom(), 9))
       B.db.carteFormat = "grande"
     end,
-    ferme = function(f) B.db.carteZoomGrand = V.be if vue:GetParent() == f.hote and not petite:IsShown() then V.quitte = true end end,
+    ferme = function(f) B.db.carteZoomGrand = V.Zoom() if vue:GetParent() == f.hote and not petite:IsShown() then V.quitte = true end end,
   })
   local f = grande
-  f:GetParent():SetFrameLevel(50)
-  -- La carte occupe tout l'écran, sous les textes et la navigation.
-  f.hote = CreateFrame("Frame", nil, B.Racine("BIGILUACarteGrande")) f.hote:SetAllPoints() f.hote:SetFrameStrata("HIGH") f.hote:SetFrameLevel(7) f.hote:Hide()
+  f:GetParent():SetFrameLevel(64)
+  -- La carte occupe tout l'écran, sous les textes et la navigation, et au-dessus de l'anneau de BigiTools (niveau 20), vide sans la minicarte.
+  f.hote = CreateFrame("Frame", nil, B.Racine("BIGILUACarteGrande")) f.hote:SetAllPoints() f.hote:SetFrameStrata("HIGH") f.hote:SetFrameLevel(21) f.hote:Hide()
   f:HookScript("OnUpdate", function() f.hote:SetAlpha(f:GetAlpha()) end)
   f:HookScript("OnHide", function() f.hote:Hide() if vue:GetParent() == f.hote then vue:Hide() end end)
-  local flanc = CreateFrame("Frame", nil, f.hote) flanc:SetAllPoints() flanc:SetFrameLevel(44) flanc:EnableMouse(false)
+  local flanc = CreateFrame("Frame", nil, f.hote) flanc:SetAllPoints() flanc:SetFrameLevel(58) flanc:EnableMouse(false)
   local cote = flanc:CreateTexture(nil, "BACKGROUND") cote:SetTexture(B.BLANC) cote:SetPoint("TOPLEFT") cote:SetPoint("BOTTOMLEFT") cote:SetWidth(660)
   cote:SetGradient("HORIZONTAL", CreateColor(.02, .03, .042, .97), CreateColor(.02, .03, .042, 0))
   local haut = flanc:CreateTexture(nil, "BACKGROUND") haut:SetTexture(B.BLANC) haut:SetPoint("TOPLEFT") haut:SetPoint("TOPRIGHT") haut:SetHeight(120)
   haut:SetGradient("VERTICAL", CreateColor(.02, .03, .042, 0), CreateColor(.02, .03, .042, .92))
+  local pied_ = flanc:CreateTexture(nil, "BACKGROUND") pied_:SetTexture(B.BLANC) pied_:SetPoint("BOTTOMLEFT") pied_:SetPoint("BOTTOMRIGHT") pied_:SetHeight(130)
+  pied_:SetGradient("VERTICAL", CreateColor(.02, .03, .042, .9), CreateColor(.02, .03, .042, 0))
   local bl = f.Bloc(440, 720, "TOPLEFT", 120, -206, { dx = -60 })
   bl:EnableMouse(true) bl:EnableMouseWheel(true)
   chercher = B.Recherche(bl, 400, function(t) mot = t if panneau then panneau(true) end end, "Chercher un lieu ou une quête")
@@ -914,18 +975,18 @@ B.ModuleFenetre("carte", function()
   -- Entrées --------------------------------------------------------------------
   function B.CarteFerme()
     B.db.carteOuverte = false
-    if petite:IsShown() then B.db.carteZoomPetit = V.be petite:Hide() vue:Hide() end
+    if petite:IsShown() then B.db.carteZoomPetit = V.Zoom() petite:Hide() vue:Hide() end
     if grande.temoin:IsShown() then grande.temoin:Hide() end
   end
   function B.CarteOuvre(format)
     format = format or B.db.carteFormat or "petite"
-    if format == "grande" then if petite:IsShown() then B.db.carteZoomPetit = V.be end grande.temoin:Show() return end
+    if format == "grande" then if petite:IsShown() then B.db.carteZoomPetit = V.Zoom() end grande.temoin:Show() return end
     B.db.carteFormat, B.db.carteOuverte = "petite", true
     if grande.temoin:IsShown() then grande.temoin:Hide() end
     grande.hote:Hide()
     V.maj, V.survol, V.surPlan = textesP, survolP, nil
     petite:Show()
-    V.suit = true
+    V.suit = true if V.libre then V.libre[4] = true end
     montre(petite, 22, B.db.carteZoomPetit or 13)
     B.Tween(petite, "m_o", 0, 1, .22, function(_, v) petite:SetScale(.96 + .04 * v) end)
   end

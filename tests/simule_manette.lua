@@ -37,6 +37,7 @@ function M:Click(bouton) clique(self, bouton or "LeftButton", false) end
 PRISES = {}
 local function recalcule(k) local l = PRISES[k] local d = l and l[#l] TOUCHES[k] = d and d.b or nil end
 function SetOverrideBindingClick(o, _, k, b, bouton)
+  if type(o) ~= "table" then error("touche sans cadre propriétaire") end
   if COMBAT then error("touches en combat") end
   local l = PRISES[k] or {} PRISES[k] = l
   for i = #l, 1, -1 do if l[i].o == o then table.remove(l, i) end end

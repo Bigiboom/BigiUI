@@ -89,26 +89,26 @@ local GRAINS = {
 function B.Paysage(decor)
   local cadre = CreateFrame("Frame", nil, decor) cadre:SetAllPoints() cadre:SetFrameLevel(2) cadre:SetAlpha(0)
   -- Le coin de la minicarte reste ouvert sur le jeu.
-  local trou = cadre:CreateMaskTexture() trou:SetTexture(B.IMG .. "trou", "CLAMP", "CLAMP") trou:SetAllPoints()
+  local trou = cadre:CreateMaskTexture() B.ImageMasque(trou, B.IMG .. "trou", "CLAMP", "CLAMP") trou:SetAllPoints()
   -- Ordre fixe : lieu 2 et 3, ce qui vit devant 4, voiles 5, lumières 6, écran 10, navigation 40.
   local devant = CreateFrame("Frame", nil, cadre) devant:SetAllPoints() devant:SetFrameLevel(4)
   local couches = {}
   for i = 1, 2 do
     local c = CreateFrame("Frame", nil, cadre) c:SetAllPoints() c:SetFrameLevel(2) c:SetAlpha(0) c:Hide()
-    c.im = c:CreateTexture(nil, "BACKGROUND", nil, -8) c.im:AddMaskTexture(trou)
+    c.im = c:CreateTexture(nil, "BACKGROUND", nil, -8) B.Decoupe(c.im, trou)
     c.lum, c.nues, c.v, c.but, c.age = {}, {}, 0, 0, 9
-    for k = 1, 3 do c.lum[k] = B.Lumiere(c, "lueur", 1, 1, FEU, 1, "BACKGROUND", -6) c.lum[k]:AddMaskTexture(trou) end
-    for k = 1, 3 do c.nues[k] = B.Lumiere(c, "nuee", 1300 + k * 200, 330 + k * 60, FEU, 1, "BACKGROUND", -5) c.nues[k]:AddMaskTexture(trou) c.nues[k].x = k * 760 - 700 end
+    for k = 1, 3 do c.lum[k] = B.Lumiere(c, "lueur", 1, 1, FEU, 1, "BACKGROUND", -6) B.Decoupe(c.lum[k], trou) end
+    for k = 1, 3 do c.nues[k] = B.Lumiere(c, "nuee", 1300 + k * 200, 330 + k * 60, FEU, 1, "BACKGROUND", -5) B.Decoupe(c.nues[k], trou) c.nues[k].x = k * 760 - 700 end
     c.roue = B.Lumiere(c, "spirale", 1, 1, FEU, 1, "BACKGROUND", -5)
     couches[i] = c
   end
-  local flash = B.Lumiere(devant, "lueur", 2600, 1700, { .7, .85, 1 }, 1, "BACKGROUND", -4) flash:SetPoint("CENTER", cadre, "TOPLEFT", 1290, -330) flash:SetAlpha(0) flash:AddMaskTexture(trou)
+  local flash = B.Lumiere(devant, "lueur", 2600, 1700, { .7, .85, 1 }, 1, "BACKGROUND", -4) flash:SetPoint("CENTER", cadre, "TOPLEFT", 1290, -330) flash:SetAlpha(0) B.Decoupe(flash, trou)
   local filante = B.Lumiere(devant, "fuite", 300, 3, { 1, 1, 1 }, 1, "BACKGROUND", -4) filante:SetAlpha(0) filante:SetRotation(2.75)
   local grains = {}
   for i = 1, 60 do local g = B.Lumiere(devant, "point", 1, 1, B.GLACE, 1, "ARTWORK", 1) g.x, g.y, g.k, g.f = math.random() * 1920, math.random() * 1080, math.random(), math.random() * 6.28 g:SetAlpha(0) grains[i] = g end
   -- Ce qui traverse le lieu : lettres au vent, oiseaux, pages. { image, nombre, vitesse, montée, taille, couleur, battement }
   local troupe = {}
-  for i = 1, 9 do local a = devant:CreateTexture(nil, "ARTWORK", nil, 0) a:AddMaskTexture(trou) a.x, a.y, a.k, a.f = math.random() * 1500 + 500, 260 + math.random() * 720, math.random(), math.random() * 6.28 a:SetAlpha(0) troupe[i] = a end
+  for i = 1, 9 do local a = devant:CreateTexture(nil, "ARTWORK", nil, 0) B.Decoupe(a, trou) a.x, a.y, a.k, a.f = math.random() * 1500 + 500, 260 + math.random() * 720, math.random(), math.random() * 6.28 a:SetAlpha(0) troupe[i] = a end
   local elan, sx, sy = 0, 0, 0
   local la, t, px, py, orage, etoile, genre = 1, 0, 0, 0, 4, 3, GRAINS.poussiere
   local actuel, bas_, haut__ = nil, 260, 980

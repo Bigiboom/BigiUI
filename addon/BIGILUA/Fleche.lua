@@ -4,6 +4,18 @@ local _, B = ...
 -- Les points s'allument du côté à suivre. Bien orienté : couleur du thème. De travers : or. À l'opposé : rouge.
 B.modules[#B.modules + 1] = { "flèche", function()
   local G = BigiToolsGuide
+  -- Le guide s'efface sous le bandeau de dialogue, sous la roue et sous toute fenêtre qui le recouvre.
+  if BigiToolsGuideFrame then
+    local cadre, zone = BigiToolsGuideFrame, CreateFrame("Frame", nil, BigiToolsGuideFrame)
+    zone:SetPoint("TOP", cadre, "TOP") zone:SetSize(280, 190)
+    local vu, couvert, tic = 1, false, 0
+    CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("flèche du guide", function(_, dt)
+      tic = tic + dt if tic > .1 then tic = 0 couvert = cadre:IsShown() and B.Couvert(zone) end
+      vu = B.Vers(vu, (couvert or B.roueVue) and 0 or 1, dt, 14)
+      local a = vu * (1 - (B.dialogueVu or 0))
+      if a ~= cadre:GetAlpha() then cadre:SetAlpha(a) end
+    end))
+  end
   if not G or not G.Style then return end
   local TAILLE, N, RAYON = 82, 36, 35
   local cos, sin, pi, abs, exp = math.cos, math.sin, math.pi, math.abs, math.exp

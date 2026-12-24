@@ -176,6 +176,7 @@ B.ModuleFenetre("métiers", function()
     f.detail:SetText(p and p.skillLevel .. " / " .. p.maxSkillLevel .. ((p.skillModifier or 0) > 0 and "  |cff9fe8b0+" .. p.skillModifier .. "|r" or "") or #l == 0 and "aucun appris" or "")
     f.Montre(f.liste_, p ~= nil) f.Montre(f.accueil, p == nil) f.Montre(f.barre, p ~= nil)
     f.liste_:SetShown(p ~= nil) f.accueil:SetShown(p == nil) f.passage:SetShown(p ~= nil)
+    f.vide:SetShown(#l == 0)
     for k, c in ipairs(f.cartes) do
       local d = l[k]
       c:SetShown(d ~= nil) c.d = d
@@ -188,7 +189,7 @@ B.ModuleFenetre("métiers", function()
     local la = false
     for _, d in ipairs(r) do if d.id and d.id == choisie then la = true end end
     local change = not la
-    if not la then choisie = nil for _, d in ipairs(r) do if d.id then choisie = d.id break end end end
+    if not la then choisie, nombre = nil, 1 for _, d in ipairs(r) do if d.id then choisie = d.id break end end end
     f.liste.Donne(r, neuf)
     f.rien:SetShown(#r == 0)
     detail(neuf or change)
@@ -247,7 +248,7 @@ B.ModuleFenetre("métiers", function()
   -- Progression de la fabrication : icône révélée de bas en haut.
   f.moule = CreateFrame("Frame", nil, f.ciel) f.moule:SetSize(330, 330) f.moule:SetPoint("CENTER") f.moule:SetAlpha(0)
   f.voit = CreateFrame("Frame", nil, f.moule) f.voit:SetClipsChildren(true) f.voit:SetPoint("BOTTOMLEFT") f.voit:SetPoint("BOTTOMRIGHT") f.voit:SetHeight(1)
-  f.empreinte = f.voit:CreateTexture(nil, "ARTWORK") f.empreinte:SetSize(330, 330) f.empreinte:SetPoint("BOTTOM") f.empreinte:SetBlendMode("ADD") f.empreinte:SetDesaturated(true) f.empreinte:SetVertexColor(G[1], G[2], G[3], .5) f.empreinte:SetTexCoord(.08, .92, .08, .92) local mq = f.moule:CreateMaskTexture() mq:SetTexture(B.IMG .. "lueur", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") mq:SetPoint("CENTER", f.moule) mq:SetSize(400, 400) f.empreinte:AddMaskTexture(mq)
+  f.empreinte = f.voit:CreateTexture(nil, "ARTWORK") f.empreinte:SetSize(330, 330) f.empreinte:SetPoint("BOTTOM") f.empreinte:SetBlendMode("ADD") f.empreinte:SetDesaturated(true) f.empreinte:SetVertexColor(G[1], G[2], G[3], .5) f.empreinte:SetTexCoord(.08, .92, .08, .92) local mq = f.moule:CreateMaskTexture() mq:SetTexture(B.IMG .. "lueur", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") mq:SetPoint("CENTER", f.moule) mq:SetSize(400, 400) B.Decoupe(f.empreinte, mq)
   f.front = B.Lumiere(f.moule, "trait", 300, 5, { 1, 1, 1 }, 1, "OVERLAY") f.front:SetPoint("CENTER", f.voit, "TOP")
   -- Le temps qui reste, et ce qui vient d'être fait.
   f.cuisson = B.BarreRonde(f.ciel, G, nil, 0) f.cuisson:SetSize(150, 8) f.cuisson:SetPoint("CENTER", 0, -86) f.cuisson:SetAlpha(0) f.cuisson:SetFrameLevel(f.moule:GetFrameLevel() + 5)
@@ -297,6 +298,8 @@ B.ModuleFenetre("métiers", function()
   end
   -- Accueil : liste des métiers appris.
   f.accueil = f.Bloc(1500, 640, "TOPLEFT", 122, -270, { duree = .4, prof = -8 })
+  f.vide = B.Texte(f.accueil, 24, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 6, 0) f.vide:SetWidth(620) f.vide:SetTextColor(.86, .9, .93)
+  f.vide:SetText("Les métiers s'apprennent auprès des maîtres, dans les villes et certains villages. Un garde indique leur place.")
   for k = 1, 7 do
     local o = CreateFrame("Button", nil, f.accueil) 
     -- Les deux métiers principaux dominent, les autres suivent dessous.
@@ -314,6 +317,12 @@ B.ModuleFenetre("métiers", function()
   end
   B.Relais(f, { cadre = function() return ProfessionsFrame end, tsm = "CRAFTING", ferme = function() TS.CloseTradeSkill() if ProfessionsFrame and ProfessionsFrame:IsShown() and not InCombatLockdown() then HideUIPanel(ProfessionsFrame) end end })
   local function fini() f.cuit = false end
+  -- Nom de l'objet reçu : la recette affichée a pu changer pendant la fabrication.
+  local function gagne(x)
+    if not x then return f.nom:GetText() or "" end
+    local id, lien = B.Connu(x.itemID) and x.itemID, B.Connu(x.hyperlink) and x.hyperlink
+    return id and C_Item.GetItemNameByID(id) or lien and lien:match("%[(.-)%]") or "objet"
+  end
   local ev = CreateFrame("Frame")
   for _, n in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_CRAFT_BEGIN", "TRADE_SKILL_ITEM_CRAFTED_RESULT", "UPDATE_TRADESKILL_CAST_STOPPED" }) do ev:RegisterEvent(n) end
   ev:SetScript("OnEvent", B.Garde("métiers", function(_, n, x)
@@ -332,7 +341,7 @@ B.ModuleFenetre("métiers", function()
     elseif n == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then
       fini() demoule(true) f.serie = true
       B.Tween(f.soleil, "m_o", 1, 0, .7, function(_, v) f.soleil:SetAlpha(.3 + .35 * v) end)
-      f.gagne.t:SetText("+" .. (x and B.Connu(x.quantity) and x.quantity or 1) .. " " .. (f.nom:GetText() or ""))
+      f.gagne.t:SetText("+" .. (x and B.Connu(x.quantity) and x.quantity or 1) .. " " .. (gagne(x)))
       B.Tween(f.gagne, "m_o", 0, 1, .95, function(_, v) f.gagne:SetPoint("CENTER", 0, 92 + 34 * B.Sortie(v * 2)) f.gagne:SetAlpha(math.min(1, v * 9, (1 - v) * 4)) end, 0, function(q) return q end)
       B.Tween(f.onde, "m_o", 0, 1, .24, function(_, v) f.onde:SetSize(170 + 130 * v, 170 + 130 * v) f.onde:SetAlpha(1 - v * v) end)
       B.Tween(f.objet, "m_i", 0, 1, .6, function(_, v) f.objet:SetScale(1.16 - .16 * v) end)

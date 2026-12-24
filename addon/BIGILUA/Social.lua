@@ -56,7 +56,8 @@ B.ModuleFenetre("social", function()
     for i = 1, GetNumGroupMembers() do
       if IsInRaid() then
         local nom, rang, groupe, niv, _, c, zone, en, mort = GetRaidRosterInfo(i)
-        if nom then l[#l + 1] = { cle = "r" .. (B.Connu(nom) and nom or i), nom = nom, sous = "Groupe " .. groupe .. "   " .. (mort and "Mort" or zone or ""), niv = niv, code = c, en = en, ici = en, perso = nom, i = i, groupe = groupe, rang = rang == 2 and "Chef" or rang == 1 and "Assistant" or nil, raid = true } end
+        if nom and not B.Connu(nom) then nom = "Joueur " .. i zone = nil end
+        if nom then l[#l + 1] = { cle = "r" .. (B.Connu(nom) and nom or i), nom = nom, sous = "Groupe " .. groupe .. "   " .. (mort and "Mort" or zone or ""), niv = niv, code = c, en = en, ici = en, perso = B.Connu((GetRaidRosterInfo(i))) and nom or nil, i = i, groupe = groupe, rang = rang == 2 and "Chef" or rang == 1 and "Assistant" or nil, raid = true } end
       end
     end
     return l
@@ -101,8 +102,8 @@ B.ModuleFenetre("social", function()
   local panneau
   function panneau()
     local d, vue = choisi, f.segments.choisi
-    f.Montre(f.fiche, d ~= nil) f.Montre(f.salon, d == nil and vue == 2)
-    f.fiche:SetShown(d ~= nil) f.salon:SetShown(d == nil and vue == 2)
+    f.Montre(f.fiche, d ~= nil) f.Montre(f.salon, d == nil and vue == 2 and IsInGuild())
+    f.fiche:SetShown(d ~= nil) f.salon:SetShown(d == nil and vue == 2 and IsInGuild())
     if not d then return end
     f.fnom:SetText(d.nom) f.fnom:SetTextColor(B.Classe(d.code))
     f.fvrai:SetText(d.vrai or d.rang or "")
@@ -110,7 +111,9 @@ B.ModuleFenetre("social", function()
     f.fnote:SetText((d.prof and d.prof .. "\n\n" or "") .. ((d.note or "") ~= "" and "« " .. d.note .. " »" or ""))
     local lib, act, rangs_ = {}, {}, {}
     local function a(t, g) lib[#lib + 1] = t act[#act + 1] = g end
-    if not d.moi and not d.ignore then
+    -- Nom caché par le jeu : aucune action qui en dépend.
+    if not d.perso and not d.bnet and not d.membre then
+    elseif not d.moi and not d.ignore then
       if d.en then a("Chuchoter", function() f.temoin:Hide() if d.bnet then ChatFrameUtil.SendBNetTell(d.vrai) else ChatFrameUtil.SendTell(d.perso) end end) end
       if d.ici then a("Inviter dans le groupe", function() if d.bnet and d.jeu then C_BattleNet.InviteFriend(d.jeu) else C_PartyInfo.InviteUnit(d.perso) end end) end
       if not d.ami and not d.bnet then a("Ajouter en ami", function() B.AjouteAmi(d.perso) end) end
@@ -159,7 +162,8 @@ B.ModuleFenetre("social", function()
     f.lancer.t:SetText(({ "Ajouter", "Inviter", "Chercher", "Inviter", "Ignorer", "Écrire" })[vue]) f.lancer.eteint = vue ~= 3 and filtre == "" f.lancer.Peint()
     f.entete.Peint(vue) f.seuls:SetShown(vue <= 2) f.seuls.Peint()
     f.liste.Donne(t, neuf)
-    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoutez un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde pendant un combat de boss." or not IsInGuild() and "Ce personnage n'a pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Saisissez un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Vous n'êtes pas dans un raid." or vue == 6 and (B.Messages and "Aucune conversation. Saisissez un nom en haut, puis Entrée." or "La messagerie BIGILUA est en retrait : WIM est actif, ou elle est coupée dans les réglages.") or "Aucun joueur ignoré.")
+    if #t == 0 then f.entete:Hide() end
+    f.vide:SetText(#t > 0 and "" or vue == 1 and "Personne pour l'instant. Ajoutez un ami avec le champ en haut." or vue == 2 and (muet() and "Le jeu cache la guilde ici pour le moment." or not IsInGuild() and "Ce personnage n'a pas de guilde." or "La liste arrive…") or vue == 3 and (attente and "Recherche en cours…" or "Saisissez un nom, une zone ou une classe, puis Entrée.") or vue == 4 and "Vous n'êtes pas dans un raid." or vue == 6 and (B.Messages and "Aucune conversation. Saisissez un nom en haut, puis Entrée." or "La messagerie BIGILUA est en retrait : WIM est actif, ou elle est coupée dans les réglages.") or "Aucun joueur ignoré.")
     if vue == 2 then
       local id = C_Club.GetGuildClubId()
       local c = id and C_Club.GetClubInfo(id)
@@ -183,6 +187,9 @@ B.ModuleFenetre("social", function()
   -- Un seul champ : il filtre, ajoute un ami, ou lance la recherche du jeu.
   local bc = f.Bloc(560, 40, "TOPLEFT", 860, -190, { dx = 40, delai = .1 })
   f.chercher = B.Recherche(bc, 330, function(t) filtre = t if f.segments.choisi ~= 3 then f.liste.Donne({}) maj() end end, "Filtrer, ou écrire un nom") f.chercher:SetPoint("LEFT")
+  -- Recherche finie, ou restée sans réponse (le serveur ignore celles trop rapprochées) : la fenêtre du jeu reprend son abonnement.
+  local demande = 0
+  function f.FinitQui() attente = false C_FriendList.SetWhoToUi(false) if LFGWhoListFrame then C_Timer.After(0, function() LFGWhoListFrame:RegisterEvent("WHO_LIST_UPDATE") end) end end
   local function lance()
     local t = strtrim(f.chercher:GetText() or "")
     local v = f.segments.choisi
@@ -190,6 +197,8 @@ B.ModuleFenetre("social", function()
       -- Sans cela, le jeu ouvrirait sa propre fenêtre de résultats.
       if LFGWhoListFrame then LFGWhoListFrame:UnregisterEvent("WHO_LIST_UPDATE") end
       attente = true C_FriendList.SetWhoToUi(true) C_FriendList.SendWho(t, Enum.SocialWhoOrigin.Social) maj()
+      demande = demande + 1 local la = demande
+      C_Timer.After(6, function() if attente and la == demande then f.FinitQui() maj() end end)
     elseif v == 6 and t ~= "" then if B.Messages then B.Messages.Ecris(t) end f.chercher:SetText("")
     elseif t ~= "" then
       if v == 1 then B.AjouteAmi(t) elseif v == 5 then C_FriendList.AddIgnore(t) elseif v == 2 then C_GuildInfo.Invite(t) elseif v == 4 then C_PartyInfo.InviteUnit(t) end
@@ -252,6 +261,8 @@ B.ModuleFenetre("social", function()
   end, function(r, d)
     local a, b, c = B.Classe(d.code)
     r.v.x:SetVertexColor(a, b, c, 1) r.v.x:SetAlpha(d.en and 1 or .3) r.g:SetVertexColor(a, b, c) r.g:SetAlpha(d.en and .26 or 0)
+    -- Colonne voisine vide : le texte prend sa place au lieu d'être coupé.
+    local C = COLONNES r.t:SetWidth(d.niv and C[1][4] or C[3][3] - C[1][3] - 10) r.s:SetWidth((d.rang or "") ~= "" and C[3][4] or C[5][3] - C[3][3] - 10)
     r.t:SetText(d.nom .. (d.absent and "   |cffe9bd77absent|r" or (d.vu or 0) > 0 and "   |cffff7a6b" .. d.vu .. " non lu" .. (d.vu > 1 and "s" or "") .. "|r" or "")) r.t:SetTextColor(a, b, c) r.s:SetText(d.sous) r.n:SetText(d.niv or "") r.q:SetText(d.rang or "") r.o:SetText(d.info or "")
     r.opacite = d.en and 1 or .45
     if choisi and choisi.cle == d.cle then r.fond:SetVertexColor(.2, .27, .36, .96) else r.fond:SetVertexColor(.035, .048, .066, .86) end
@@ -285,7 +296,7 @@ B.ModuleFenetre("social", function()
   e:SetScript("OnEvent", B.Garde("social", function(_, n, x, y, ...)
     if n == "GUILD_MOTD" then if B.Connu(x) then f.jour = x end
     elseif n == "GUILD_ROSTER_UPDATE" then if x and f.temoin:IsShown() then C_GuildInfo.GuildRoster() end
-    elseif n == "WHO_LIST_UPDATE" then attente = false C_FriendList.SetWhoToUi(false) if LFGWhoListFrame then C_Timer.After(0, function() LFGWhoListFrame:RegisterEvent("WHO_LIST_UPDATE") end) end
+    elseif n == "WHO_LIST_UPDATE" then f.FinitQui()
     -- Un message secret (combat de boss) n'est pas gardé.
     elseif B.Connu(x) and B.Connu(y) then
       local guid = select(10, ...)

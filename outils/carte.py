@@ -28,7 +28,7 @@ fr = {int(r["ID"]): r["MapName_lang"] for r in csv.DictReader(open(CARTES, encod
 S = ["local _, B = ...", "-- Engendré par outils/carte.py à partir des tables d'OpenMap (licence MIT, voir LICENCES.txt). Ne pas modifier à la main.",
      "-- Numéros de fichiers des images du client et leur place, en mètres du monde. Continents : 0 Royaumes de l'Est, 1 Kalimdor."]
 def ecrit(nom, note, v): S.append("-- " + note + "\n" + nom + " = " + lua(v))
-ecrit("B.CarteSol", "Vue du ciel : [continent][x * 64 + y] = image, une tuile fait 533,33 m.", {int(c): dict(sorted(t.items())) for c, t in py(ns.MapMinimap).items() if isinstance(c, int)})
+ecrit("B.CarteSol", "Vue du ciel : [continent][x * 64 + y] = image, une tuile fait 533,33 m.", {int(c): {k: v for k, v in sorted(t.items()) if not (int(c) == 1 and k // 64 < 3)} for c, t in py(ns.MapMinimap).items() if isinstance(c, int)} # sans l'île cachée des développeurs)
 rev = {}
 for art, t in ns.MapReveal.items():
     if isinstance(art, int): rev[art] = [[int(x) for x in k.split(":")] + [[int(i) for i in str(v).split(",")]] for k, v in sorted(t.items()) if isinstance(v, str)]
@@ -42,8 +42,10 @@ for l in lieux:
     for k in [k for k, v in l.items() if v is None]: del l[k]
 ecrit("B.CarteLieux", "Entrées de donjons et de raids : { instance, nom, nom anglais, raid, niveau min, niveau max }.", lieux)
 ecrit("B.CarteTransports", "Bateaux et zeppelins : { sorte, continent, nord, ouest, continent d'arrivée, nord, ouest, faction }.", [[x[1], x[3], x[4], x[5], x[6], x[7], x[8], x.get("faction") or ""] for x in map(de, P["transports"]) if x[3] in (0, 1) and x[6] in (0, 1)])
+# Noms des étages : ceux du client français quand il les connaît, traduits sinon.
+ETAGES = json.loads((pathlib.Path(__file__).with_name("etages.json")).read_text(encoding="utf-8"))
 D = {}
-for k, t in ns.MapDungeonMaps.items(): D[k] = [dict(t=py(e["tiles"]), **({"n": e["name"]} if e["name"] else {})) for e in t.values()]
+for k, t in ns.MapDungeonMaps.items(): D[k] = [dict(t=py(e["tiles"]), **({"n": ETAGES.get(e["name"], e["name"])} if e["name"] else {})) for e in t.values()]
 ecrit("B.CarteDonjons", "Étages des donjons : 12 images chacun.", D)
 G = json.loads(GROTTES.read_text(encoding="utf-8")); T = 533.33333
 # rect : tuiles de terrain, x vers l'est, y vers le sud. En mètres : nord = (32 - y) * T, ouest = (32 - x) * T.

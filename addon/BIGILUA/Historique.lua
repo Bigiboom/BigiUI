@@ -112,7 +112,7 @@ B.ModuleFenetre("historique", function()
   local ecrire = B.Bouton(f.fiche, 110, 32, "Écrire", function() if choisie then M.Ouvre(choisie, true) end end, true) ecrire:SetPoint("TOPRIGHT", -8, -2)
   local oublie oublie = B.Bouton(f.fiche, 110, 32, "Supprimer", function()
     if not choisie then return end
-    if f.sur ~= choisie then f.sur = choisie B.Arme() oublie.t:SetText("Confirmer") C_Timer.After(3, function() f.sur = nil oublie.t:SetText("Supprimer") end) return end
+    if f.sur ~= choisie then local la = choisie f.sur = la B.Arme() oublie.t:SetText("Confirmer") C_Timer.After(3, function() if f.sur == la then f.sur = nil oublie.t:SetText("Supprimer") end end) return end
     if B.Double() then return end
     f.sur = nil oublie.t:SetText("Supprimer") M.Oublie(choisie) choisie = nil liste(true) fil()
   end) f.oublie_ = oublie oublie:SetPoint("RIGHT", ecrire, "LEFT", -10, 0)
@@ -120,6 +120,13 @@ B.ModuleFenetre("historique", function()
   f.zone:HookScript("OnMouseWheel", function(_, s) if s > 0 and f.reste and f.zone.but <= 0 then montre = montre + PAGE fil("garde") end end)
   f.vide = B.Texte(f, 18, "LEFT") f.vide:SetPoint("TOPLEFT", 352, -118) f.vide:SetTextColor(.78, .85, .89)
   -- Ouvre l'historique, sur une conversation si elle est donnée.
+  -- Un message arrive : la conversation ouverte suit, sauf si elle a été remontée pour lire.
+  function M.HistoriqueSuit()
+    if not f.temoin:IsShown() then return end
+    local lu = f.zone.but or 0
+    if lu >= (f.zone.max or 0) - 4 then lu = nil else montre = montre + 1 end
+    liste() fil(lu)
+  end
   function M.Historique(cle) if cle then choisie, montre, mot = cle, PAGE, "" cherche:SetText("") end if f.temoin:IsShown() then f.Rafraichit() else f.temoin:Show() end end
   function M.HistoriqueBascule() f.temoin:SetShown(not f.temoin:IsShown()) end
 end)

@@ -10,14 +10,14 @@ B.ModuleFenetre("pause", function()
     { "Raccourcis", function() Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID) end, jeu = true },
     { "Macros", function() ShowMacroFrame() end, jeu = true },
     { "Add-ons", function() ShowUIPanel(AddonList) end, jeu = true },
-    { "BIGILUA", function() B.Fenetre() end },
+    { "BigiUI", function() B.Fenetre() end },
     { "Aide", function() ToggleHelpFrame() end, jeu = true },
     { "Menu d'origine", nil, origine = true },
     { "Changer de personnage", nil, macro = function() return SLASH_LOGOUT1 or "/logout" end },
     { "Quitter le jeu", nil, macro = function() return SLASH_QUIT1 or "/quit" end },
   }
   local function maj(_, neuf)
-    local nom = UnitName("player")
+    local nom = B.NomComplet()
     f.titre:SetText("Pause")
     f.nom:SetText(nom) f.nom:SetTextColor(B.Classe(select(2, UnitClass("player"))))
     f.rang_:SetText("Niveau " .. UnitLevel("player") .. "   " .. (GetGuildInfo("player") or ""))
@@ -56,7 +56,7 @@ B.ModuleFenetre("pause", function()
   local g = B.Lumiere(bh, "lueur", 1200, 1200, G, .2, "BACKGROUND") g:SetPoint("CENTER")
   f.socle = B.Socle(bh, 540, G) f.socle:SetPoint("BOTTOM", 0, 10)
   f.heros = B.Modele(bh, 620, 800, "player") f.heros:SetPoint("BOTTOM", 0, 50) f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
-  local bd = f.Bloc(420, 700, "TOPLEFT", 1400, -230, { dx = 80, delai = .1, prof = -16 })
+  local bd = f.Bloc(420, 700, "TOPLEFT", 1400, -230, { dx = 80, delai = .1, prof = -16, coin = -100 })
   f.heure = B.Texte(bd, 118, "LEFT", "Light") f.heure:SetPoint("TOPLEFT")
   f.jour = B.Texte(bd, 21, "LEFT") f.jour:SetPoint("TOPLEFT", 8, -128) f.jour:SetTextColor(.82, .88, .91)
   local trait = CreateFrame("Frame", nil, bd) trait:SetSize(320, 2) trait:SetPoint("TOPLEFT", 6, -176) B.Aplat(trait, G[1], G[2], G[3], .4)

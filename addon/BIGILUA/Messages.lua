@@ -18,12 +18,12 @@ B.modules[#B.modules + 1] = { "messages", function()
   local base = type(B.db.messages) == "table" and B.db.messages or {} B.db.messages = base
   for k, c in pairs(base) do
     local l, limite = {}, time() - JOURS * 86400
-    local lu = type(c) == "table" and type(c.l) == "table" and c.l or {} -- sauvegarde abîmée : cette conversation seule est perdue
-    for i = math.max(1, #lu - MAX + 1), #lu do local m = lu[i] if type(m) == "table" and type(m.t) == "number" and m.t >= limite then l[#l + 1] = m end end
+    local lu = type(c) == "table" and type(c.nom) == "string" and type(c.l) == "table" and c.l or {} -- sauvegarde abîmée : cette conversation seule est perdue
+    for i = math.max(1, #lu - MAX + 1), #lu do local m = lu[i] if type(m) == "table" and type(m.t) == "number" and type(m.s) == "string" and m.t >= limite then l[#l + 1] = m end end
     if #l == 0 then base[k] = nil else c.l = l end
   end
   -- « p » : personnage qui a eu l'échange. « k » : sa clé complète, construite comme celle de BigiTools, qui range les messages par personnage.
-  local perso = UnitName("player")
+  local perso = B.NomComplet()
   local prenom, serveur = UnitFullName("player")
   local clePerso = (prenom or perso) .. "-" .. (serveur or GetRealmName() or "?")
   B.db.royaume = GetRealmName and GetRealmName() or ""
@@ -102,8 +102,10 @@ B.modules[#B.modules + 1] = { "messages", function()
     local a = C_BattleNet.GetAccountInfoByID(id)
     if not a then return end
     local tag = B.Connu(a.battleTag) and a.battleTag or "Ami Battle.net"
-    comptes["bn:" .. tag] = id
-    return "bn:" .. tag, tag:gsub("#.*", ""), a
+    -- BattleTag non fourni : une conversation par compte, pour ne jamais répondre à quelqu'un d'autre.
+    local cle = "bn:" .. (B.Connu(a.battleTag) and tag or tag .. " " .. tostring(id))
+    comptes[cle] = id
+    return cle, tag:gsub("#.*", ""), a
   end
   local function titre(c) return c.bnet and c.nom or Ambiguate(c.nom, "none") end
   M.Titre, M.Net, M.Liens, M.Jour = titre, net, liens, jour
@@ -166,7 +168,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     w.fond = B.Carte(w.corps, 14, .03, .045, .062, .95)
     -- Décor lié à la classe du correspondant.
     w.lieu = w.corps:CreateTexture(nil, "BACKGROUND", nil, 2) w.lieu:SetAllPoints()
-    local m = w.corps:CreateMaskTexture() m:SetTexture(B.ImagePiece("page"), "CLAMP", "CLAMP") m:SetAllPoints() w.lieu:AddMaskTexture(m)
+    local m = w.corps:CreateMaskTexture() B.ImageMasque(m, B.ImagePiece("page"), "CLAMP", "CLAMP") m:SetAllPoints() B.Decoupe(w.lieu, m)
     w.lum = B.Lumiere(w.corps, "lueur", 460, 260, B.GLACE, .3, "BACKGROUND", 3) w.lum:SetPoint("CENTER", w.corps, "TOPLEFT", 120, -30)
     B.Bord(w.corps, 14, 1, 1, 1, .1)
     -- Signal d'arrivée sur le bord gauche.
@@ -280,7 +282,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     e:SetScript("OnEnterPressed", B.Garde("envoyer un message", function()
       local s, cl = strtrim(e:GetText() or ""), w.convs[w.actif]
       if s == "" then e:ClearFocus() return end
-      if muet() then M.Systeme(cl, "Le jeu bloque les messages pendant ce combat. Réessayez juste après.") return end
+      if muet() then M.Systeme(cl, "Le jeu bloque les messages ici pour le moment.") return end
       if #s > 255 and s:find("|H", 1, true) then M.Systeme(cl, "Message trop long avec un lien : à raccourcir ou à envoyer en deux fois.") return end
       if not envoie(cl, s) then M.Systeme(cl, "Cet ami n'est plus connecté.") return end
       dernierEcrit = cl
@@ -360,7 +362,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       if M.Historique then g[#g + 1] = { "Historique", function() M.Historique(cle) end } end
       -- Ignorer se tient à l'écart des gestes courants.
       if not d.bnet then
-        g[#g + 1] = { w.sur_ == cle and "Confirmer" or "Ignorer", function() if w.sur_ ~= cle then w.sur_ = cle w.Va(w.actif) C_Timer.After(3, function() if w.sur_ == cle then w.sur_ = nil end if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) else w.sur_ = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
+        g[#g + 1] = { w.sur_ == cle and "Confirmer" or "Ignorer", function() if w.sur_ ~= cle then w.sur_ = cle B.Arme() w.Va(w.actif) C_Timer.After(3, function() if w.sur_ == cle then w.sur_ = nil end if w.cle == cle and w:IsShown() then w.Va(w.actif) end end) elseif not B.Double() then w.sur_ = nil C_FriendList.AddIgnore(d.nom) w.Retire(w.actif) end end }
         g[#g].loin = true
       end
       local px = 24
@@ -443,7 +445,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     c.l[#c.l + 1] = x
     if #c.l > MAX then table.remove(c.l, 1) end
     local w, i = fenetreDe(cle)
-    if w and i == w.actif then w.Compose(true) end
+    if w and i == w.actif then w.Compose(true) end if M.HistoriqueSuit then M.HistoriqueSuit() end
     return w, i
   end
   function M.Systeme(cle, s) ajoute(cle, { t = time(), s = s, i = 1 }) end
@@ -497,13 +499,16 @@ B.modules[#B.modules + 1] = { "messages", function()
     if B.MenuCompte then B.MenuCompte("users", nonLus()) end
   end
 
+  -- Vrai si cette conversation est à l'écran, ou va s'y ouvrir : sinon un message envoyé reste aussi dans la discussion.
+  local function ouverte_(cle) local w = fenetreDe(cle) return w and w:IsShown() and w.but ~= 0 or false end
+  local function ouvrable() return not InCombatLockdown() or B.db.messagesCombat or false end
   -- Réception ----------------------------------------------------------------
   local dernierSon = 0
   local function recoit(cle, texte, code, race, nomClasse, moi)
     local c = base[cle]
     c.code, c.race, c.classe = code or c.code, race or c.race, nomClasse or c.classe
     local w, i = ajoute(cle, { t = time(), m = moi and 1 or nil, s = texte, p = perso, k = clePerso })
-    if moi then dernierEcrit = cle if not w and not InCombatLockdown() then M.Ouvre(cle) end return end
+    if moi then dernierEcrit = cle if not ouverte_(cle) and ouvrable() then M.Ouvre(cle) end return end
     dernierRecu = cle
     if GetTime() - dernierSon > 2 then dernierSon = GetTime() PlaySound(SOUNDKIT.TELL_MESSAGE) end
     if FlashClientIcon then FlashClientIcon() end
@@ -511,7 +516,8 @@ B.modules[#B.modules + 1] = { "messages", function()
     if ouverte and i == w.actif then return end
     c.vu = (c.vu or 0) + 1
     if ouverte then w.Onglets()
-    elseif not InCombatLockdown() or B.db.messagesCombat then M.Ouvre(cle) end
+    -- Une page ouverte n'est pas recouverte : le message attend dans sa pastille, comme en combat.
+    elseif not B.Occupe() and ouvrable() then M.Ouvre(cle) end
     M.Signale()
   end
   -- Les messages d'un maître de jeu restent dans la discussion du jeu.
@@ -547,6 +553,10 @@ B.modules[#B.modules + 1] = { "messages", function()
   local filtre = function(_, n, texte, nom, _, _, _, drapeau, _, _, _, _, _, _, compte)
     if not mien(texte, nom, drapeau) then return false end
     if n:find("BN_") and not (B.Connu(compte) and compte) then return false end
+    if n:find("INFORM") and not ouvrable() then
+      local cle if n:find("BN_") then cle = duCompte(compte) else cle = duJoueur(nom) end
+      return cle ~= nil and ouverte_(cle)
+    end
     return true
   end
   local pose_ = ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter

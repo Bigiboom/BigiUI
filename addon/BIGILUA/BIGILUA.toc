@@ -1,8 +1,9 @@
 ## Interface: 16001
-## Title: BIGILUA
+## Title: BigiUI
+## IconTexture: Interface\AddOns\BIGILUA\Images\logo
 ## Notes: Interface de remplacement pour World of Warcraft: Forever.
 ## Author: BigiTools
-## Version: 1.0.4
+## Version: 1.0.5
 ## OptionalDeps: BigiTools, WIM, BIGILUA_WIM
 ## SavedVariables: BIGILUA_DB
 

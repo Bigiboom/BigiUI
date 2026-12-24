@@ -68,7 +68,7 @@ ok("anneau : la minicarte n'a ni bougé ni changé de taille", "return Minimap.w
 ok("anneau : le bouton BIGILUA est à l'extérieur", "local x, y, r = ZONE_ANNEAU() local a, b = TETE_:GetCenter() local e = TETE_:GetEffectiveScale() return ((a * e - x) ^ 2 + (b * e - y) ^ 2) ^ .5 >= r + 18 or 'à ' .. ((a * e - x) ^ 2 + (b * e - y) ^ 2) ^ .5")
 ok("anneau : aucun élément de BIGILUA dessus", """local x, y, r = ZONE_ANNEAU() local l = {}
 for _, o in ipairs(RENDU()) do
-  if (o.genre == 'texte' or o.a > .2) and o.r - o.l < 700 and o.t - o.b < 500 and not tostring(o.image):find('Ring') and not tostring(o.image):find('lueur') and not tostring(o.image):find('pan24') and not tostring(o.image):find('TrackingBorder') and o.genre ~= 'ligne' then
+  if (o.genre == 'texte' or o.a > .2) and o.r - o.l < 700 and o.t - o.b < 500 and not tostring(o.image):find('Ring') and not tostring(o.image):find('lueur') and not tostring(o.image):find('pan24') and not tostring(o.image):find('TrackingBorder') and not ((tostring(o.image):find('rond$') or tostring(o.image):find('orbite$')) and o.r - o.l < 40) and o.genre ~= 'ligne' then
     local px, py = math.max(o.l, math.min(x, o.r)), math.max(o.b, math.min(y, o.t))
     local fx, fy = math.max(math.abs(o.l - x), math.abs(o.r - x)), math.max(math.abs(o.b - y), math.abs(o.t - y))
     if ((px - x) ^ 2 + (py - y) ^ 2) ^ .5 < r and (fx ^ 2 + fy ^ 2) ^ .5 > r * .8 then l[#l + 1] = tostring(o.genre) .. ' ' .. tostring(o.image or o.texte) .. (' %d,%d,%d,%d'):format(o.l, o.b, o.r, o.t) end

@@ -1,6 +1,7 @@
 local _, B = ...
 -- Mode déplacement : chaque élément montre sa zone, on la fait glisser. Clic droit : retour à sa place d'origine.
 local voile, zones = nil, {}
+local BORDS = {} for _, n in ipairs { "menu", "groupe", "raid", "quetes", "suivi", "jauges", "moments", "avis", "controle", "usure", "messages", "carte" } do BORDS[n] = true end
 local function finit() if voile then voile:Hide() end end
 local function construit()
   voile = CreateFrame("Frame", "BIGILUAPlacer", B.Racine("BIGILUARacinePlacer"))
@@ -18,7 +19,10 @@ local function construit()
   local tout tout = B.Bouton(c, 200, 34, "Tout remettre en place", function()
     if not tout.sur_ then tout.sur_ = true B.Arme() tout.t:SetText("Confirmer") C_Timer.After(4, function() tout.sur_ = nil tout.t:SetText("Tout remettre en place") end) return end
     if B.Double() then return end
-    tout.sur_ = nil tout.t:SetText("Tout remettre en place") B.db.places = {} B.Echelles()
+    tout.sur_ = nil tout.t:SetText("Tout remettre en place") B.db.places = {}
+    -- Les tailles posées par la disposition partent avec elle, celles du joueur restent.
+    for _, x in ipairs(B.DISPOSITIONS) do if x.cle == B.db.disposition then for k, v in pairs(x.echelles or {}) do if B.db.echelles and B.db.echelles[k] == v then B.db.echelles[k] = nil end end end end
+    B.db.disposition = nil B.Echelles()
   end) tout:SetPoint("CENTER", 0, -56)
   for i, p in ipairs(B.poignees) do
     local z = CreateFrame("Button", nil, p.racine)
@@ -26,13 +30,13 @@ local function construit()
     z:SetIgnoreParentAlpha(true)
     if p.sur then z:SetAllPoints(p.sur) z:SetParent(p.racine)
     else
-      -- Les coins des cadres sont comptés depuis le bas au milieu de l'écran, ceux du menu et du groupe depuis les bords.
-      local ancre = (p.place == "menu" or p.place == "groupe" or p.place == "raid" or p.place == "quetes" or p.place == "suivi") and p.point or "BOTTOM"
+      -- Les coins des cadres sont comptés depuis le bas au milieu de l'écran, les autres éléments depuis le bord où ils sont posés.
+      local ancre = BORDS[p.place] and p.point or "BOTTOM"
       z:SetPoint(p.point, p.racine, ancre, p.x, p.y)
       z:SetSize(p.l, p.h)
     end
-    -- Le groupe et le raid partent du même coin : la zone du groupe, plus petite, reste saisissable au-dessus.
-    if p.place == "groupe" then z:SetFrameLevel(z:GetFrameLevel() + 5) end
+    -- Des zones se recouvrent (groupe et raid, souffle et grands titres) : la plus petite reste saisissable au-dessus.
+    local s = p.sur or z local l, h = s:GetWidth(), s:GetHeight() z:SetFrameLevel(10 + math.max(0, 40 - math.floor(l * h / 5000)))
     local pale = p.montre and .22 or .88
     local f = B.Aplat(z, .16, .27, .34, pale)
     local n = B.Texte(z, 15, "CENTER") n:SetPoint("CENTER") n:SetText(p.titre)
@@ -63,7 +67,7 @@ local function construit()
   voile:Hide()
 end
 function B.Deplacer()
-  if InCombatLockdown() then UIErrorsFrame:AddMessage("BIGILUA : les éléments se déplacent hors combat.", 1, .5, .4) return end
+  if InCombatLockdown() then UIErrorsFrame:AddMessage("BigiUI : les éléments se déplacent hors combat.", 1, .5, .4) return end
   if not voile then construit() end
   if BIGILUAFenetre then BIGILUAFenetre:Hide() end
   voile:Show()
@@ -73,7 +77,7 @@ end
 function B.Accueil()
   if InCombatLockdown() or B.accueil_ then return end
   local f = CreateFrame("Frame", "BIGILUAAccueil", UIParent) B.accueil_ = f
-  f:SetSize(900, 338) f:SetPoint("TOP", 0, -376) f:SetFrameStrata("DIALOG") f:EnableMouse(true)
+  f:SetSize(900, 338) f:SetPoint("TOP", 0, -376) f:SetFrameStrata("FULLSCREEN") f:EnableMouse(true)
   B.Carte(f, 14, .035, .05, .065, .96)
   local t = B.Texte(f, 24, "LEFT", "Light") t:SetPoint("TOPLEFT", 26, -18) t:SetText("Disposition de départ")
   local s = B.Texte(f, 15, "LEFT") s:SetPoint("TOPLEFT", 26, -50) s:SetTextColor(.74, .82, .86) s:SetText("Un clic l'essaie aussitôt derrière cette fenêtre. Modifiable à tout moment dans les réglages.")

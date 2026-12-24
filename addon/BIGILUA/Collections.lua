@@ -33,7 +33,7 @@ B.ModuleFenetre("collections", function()
   local SOURCES = { montures, mascottes, jouets }
   local function expose(d, neuf)
     f.Montre(f.scene, d ~= nil) f.Montre(f.carton, d ~= nil)
-    if not d then return end
+    f.agir:SetShown(d ~= nil) if not d then f.agir.d = nil B.VerifiePrise() f.hasard:Hide() return end
     local desc, source, forme = d.desc, d.source, d.forme
     if f.segments.choisi == 1 then
       forme, desc, source = C_MountJournal.GetMountInfoExtraByID(d.id)
@@ -43,7 +43,7 @@ B.ModuleFenetre("collections", function()
     f.desc:SetText((desc or "") .. ((source or "") ~= "" and "\n\n" .. source or ""))
     f.bete:SetShown(not d.jouet) f.boite:SetShown(d.jouet or false)
     if d.jouet then f.boite.c.Met(d.image, d.q) end
-    f.agir.d = d f.hasard:SetShown(not d.jouet)
+    f.agir.d = d B.VerifiePrise() f.hasard:SetShown(not d.jouet)
     f.agir.t:SetText(d.jouet and "Utiliser" or d.actif and (f.segments.choisi == 1 and "Descendre" or "Renvoyer") or f.segments.choisi == 1 and "Monter" or "Appeler")
     f.agir.eteint = not d.utile and not d.actif f.agir.Peint()
     if neuf then
@@ -110,7 +110,7 @@ B.ModuleFenetre("collections", function()
     elseif f.segments.choisi == 2 then C_PetJournal.SummonPetByGUID(d.id) end
   end, true) f.agir:SetPoint("BOTTOMLEFT", 0, 60)
   -- Utiliser un jouet est réservé au jeu : le bouton sécurisé se pose dessus.
-  f.agir:HookScript("OnEnter", function() local d = f.agir.d if d and d.jouet then B.Prise(f.agir, { type1 = "toy", toy = d.id, sort = function() B.Anime(f.agir, "m_l", 0, 9, function() end) end }) end end)
+  f.agir:HookScript("OnEnter", function() local d = f.agir.d if d and d.jouet then B.Prise(f.agir, { type1 = "toy", toy = d.id, juste = function() local x = f.agir.d return f.agir:IsShown() and x and x.jouet and x.id == d.id end, sort = function() B.Anime(f.agir, "m_l", 0, 9, function() end) end }) end end)
   local h = B.Bouton(c, 180, 50, "Au hasard", function() if f.segments.choisi == 1 then C_MountJournal.SummonByID(0) f.temoin:Hide() elseif f.segments.choisi == 2 then C_PetJournal.SummonRandomPet(false) end end) h:SetPoint("BOTTOMLEFT", 252, 60) f.hasard = h
   B.Origine(f, CollectionsMicroButton)
 end)

@@ -61,6 +61,7 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
     if B.CaleCompteur then B.CaleCompteur() end
   end
   B.CalePostures()
+  B.Cacher(StanceBar)
   B.Effacer(PetActionBar)
   for i = 1, 10 do local b = _G["PetActionButton" .. i] if b then b:EnableMouse(false) end end
   RegisterStateDriver(q, "visibility", "[pet]show;hide")
@@ -95,4 +96,21 @@ B.modules[#B.modules + 1] = { "postures et familier", function()
     r:SetAlpha(a) q:SetAlpha(b)
   end))
   maj()
+end }
+
+-- Le gestionnaire de recharges du jeu répète les lames et se pose où le mode Édition l'a laissé, parfois sur la discussion.
+B.modules[#B.modules + 1] = { "recharges du jeu", function()
+  if B.db.eteints["lames"] then return end
+  local cave, t = CreateFrame("Frame"), 1
+  cave:Hide()
+  -- Le jeu replace parfois ses cadres : la vérification se refait chaque seconde.
+  CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("recharges du jeu", function(_, dt)
+    t = t + dt
+    if t < 1 or InCombatLockdown() then return end
+    t = 0
+    for _, n in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer" }) do
+      local v = _G[n]
+      if v and v:GetParent() ~= cave then v:SetParent(cave) end
+    end
+  end))
 end }

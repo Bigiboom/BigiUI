@@ -18,7 +18,7 @@ function B.Garde(nom, f)
   return function(...)
     local ok, err = pcall(f, ...)
     if not ok then
-      if not vus["ERREUR " .. nom] then print("|cff8edce8BIGILUA|r erreur dans " .. nom .. " : " .. tostring(err)) end
+      if not vus["ERREUR " .. nom] then print("|cff8edce8BigiUI|r erreur dans " .. nom .. " : " .. tostring(err)) end
       B.Note("ERREUR " .. nom, err)
     end
   end
@@ -31,12 +31,13 @@ local surDecor = setmetatable({}, { __mode = "k" })
 local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Totems Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience Jauges Controle Rythme Usure"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
-function B.Racine(nom, reglage, place)
+-- « lie » : dessin dont les zones de clic, protégées, sont dans une autre racine. Les deux changent de taille ensemble, donc hors combat.
+function B.Racine(nom, reglage, place, lie)
   local r = CreateFrame("Frame", nom, UIParent)
   if JEU[nom] then surDecor[r] = true end
   r:SetAllPoints(UIParent)
   local function echelle()
-    if InCombatLockdown() and r:IsProtected() then return end
+    if InCombatLockdown() and (lie or r:IsProtected()) then return end
     local k = (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1)
     local s = UIParent:GetHeight() / 1080 * k
     r:SetScale(s)
@@ -86,12 +87,33 @@ function B.Image(parent, nom, taille, couche)
   if taille then t:SetSize(taille, taille) end
   return B.SuitImage(t)
 end
+-- Découpe. Le jeu n'applique bien un masque que dans le cadre où il est créé : posé sur l'image d'un autre cadre, il est
+-- oublié, ou efface l'image. Dans ce cas un jumeau est créé à côté de l'image ; il suit la place, la taille et le dessin du premier.
+function B.ImageMasque(m, ...)
+  m.dessin = { ... }
+  m:SetTexture(...)
+  for _, j in pairs(m.jumeaux or {}) do B.ImageMasque(j, ...) end
+end
+function B.Decoupe(t, m)
+  local p = t:GetParent()
+  if m:GetParent() ~= p then
+    m.jumeaux = m.jumeaux or {}
+    local j = m.jumeaux[p]
+    if not j then
+      j = p:CreateMaskTexture() j:SetAllPoints(m)
+      if m.dessin then B.ImageMasque(j, unpack(m.dessin)) end
+      m.jumeaux[p] = j
+    end
+    m = j
+  end
+  t:AddMaskTexture(m)
+end
 -- Icône ronde : le masque suit la taille de l'icône.
 function B.Rond(t)
   local m = t:GetParent():CreateMaskTexture()
-  m:SetTexture(B.IMG .. "rond", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  B.ImageMasque(m, B.IMG .. "rond", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   m:SetAllPoints(t)
-  t:AddMaskTexture(m)
+  B.Decoupe(t, m)
 end
 function B.Echelles() for _, f in ipairs(B.echelles or {}) do f() end end
 -- Position de la souris dans le repère d'un cadre (origine en bas à gauche).
@@ -102,6 +124,16 @@ function B.Souris(cadre)
 end
 function B.Vers(a, b, dt, v) return a + (b - a) * (1 - math.exp(-dt * v)) end
 
+-- Image d'une action. Juste après un chargement, le jeu ne connaît pas encore celle d'un objet : elle se lit alors sur l'objet.
+function B.IconeAction(s)
+  local t = C_ActionBar.GetActionTexture(s)
+  if t == nil then
+    local genre, id = GetActionInfo(s)
+    if genre == "item" and B.Connu(id) and id then t = C_Item.GetItemIconByID(id) end
+  end
+  return t
+end
+
 local cache = CreateFrame("Frame")
 cache:Hide()
 function B.Cacher(f, garderEvenements)
@@ -109,6 +141,14 @@ function B.Cacher(f, garderEvenements)
   if not garderEvenements then f:UnregisterAllEvents() end
   if f.HideBase then f:HideBase() else f:Hide() end
   f:SetParent(cache)
+  -- Le jeu range lui-même certains cadres (barres d'attaque, usure, butin) et les rattache à l'écran : ils repartent aussitôt.
+  if f.bigiCache then return end
+  f.bigiCache = true
+  local function renvoie()
+    if f:GetParent() == cache then return end
+    if InCombatLockdown() and f:IsProtected() then C_Timer.After(1, renvoie) else f:SetParent(cache) end
+  end
+  hooksecurefunc(f, "SetParent", renvoie)
 end
 -- Masqué mais actif : ses boutons reçoivent encore les clics relayés par le menu.
 local fantome = CreateFrame("Frame", nil, UIParent)
@@ -130,7 +170,9 @@ function B.Vise(cle, auto, survol)
   return auto
 end
 B.MODES = { groupe = "toujours" }
-function B.Opacite(cle) return B.db.opacites[cle] or 1 end
+-- L'écran d'absence occupe le bas de l'écran : ce qui s'y trouve lui laisse la place, même avec une cible.
+local EN_BAS = { joueur = true, cible = true, combo = true, lames = true, familier = true }
+function B.Opacite(cle) return B.absent and EN_BAS[cle] and 0 or B.db.opacites[cle] or 1 end
 -- Un module éteint n'est pas chargé : l'élément du jeu reste à sa place.
 function B.Eteint(nom) return B.db.eteints[nom] or false end
 -- Nombre écrit en entier ou abrégé. Les deux passent aussi avec une valeur secrète.
@@ -139,10 +181,19 @@ function B.Nombre(v) if B.db.cadreNombres == "courts" then return AbbreviateNumb
 function B.Teinte(cle, c) return B.db.couleurs[cle] or c end
 
 -- Seuils de vie : le jeu fait le calcul lui-même, l'addon n'a pas le droit de lire la vie en combat.
-local function courbe(...)
+local courbe
+function courbe(...)
   local c, p = C_CurveUtil.CreateCurve(), { ... }
   for i = 1, #p, 2 do c:AddPoint(p[i], p[i + 1]) end
   return c
+end
+-- Opacité tant que la vie n'est pas pleine. « reste » (0 à 1) : ce qui demeure à vie pleine, le temps du fondu.
+local blesse = {}
+function B.CourbeBlesse(opacite, reste)
+  reste = math.floor(reste * 12 + .5) / 12
+  local k = opacite .. ":" .. reste
+  blesse[k] = blesse[k] or courbe(0, opacite, .985, opacite, .99, opacite * reste, 1, opacite * reste)
+  return blesse[k]
 end
 B.CRITIQUE = courbe(0, 1, .35, 1, .36, 0, 1, 0) -- 1 sous 35 % de vie
 B.ENTAME = courbe(0, 1, .95, 1, .96, 0, 1, 0) -- 1 sous 95 % : au-dessus, le chiffre est masqué
@@ -177,18 +228,39 @@ B.LIBRES, B.TABLES = LIBRES, TABLES
 -- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
 local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
   sacsPlies = "boolean", places = "table", placesMain = "table", echellesMain = "number", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
+local TRIPLES = { couleurs = true, accentCouleur = true }
+local function nombres(k, v) return type(v[1]) == "number" and type(v[2]) == "number" and (not TRIPLES[k] or type(v[3]) == "number") end
 local function saine(k, v)
   if TABLES[k] then
     if type(v) ~= "table" then return false end
-    for x, y in pairs(v) do if type(x) ~= "string" or type(y) ~= FORMES[k] or FORMES[k] == "table" and (type(y[1]) ~= "number" or type(y[2]) ~= "number") then v[x] = nil end end
+    for x, y in pairs(v) do if type(x) ~= "string" or type(y) ~= FORMES[k] or FORMES[k] == "table" and not nombres(k, y) then v[x] = nil end end
     return true
   end
   local f = B.DEFAUTS[k]
   if f ~= nil then return type(v) == type(f) end
-  return not LIBRES[k] or type(v) == (FORMES[k] or "boolean")
+  return not LIBRES[k] or type(v) == (FORMES[k] or "boolean") and (type(v) ~= "table" or nombres(k, v))
 end
 local function reglage(k) return B.DEFAUTS[k] ~= nil or LIBRES[k] or TABLES[k] end
-function B.CleProfil() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "") end
+-- WoW Forever : prénom et nom de famille. Plusieurs personnages d'un même compte peuvent partager le prénom.
+function B.NomComplet(u)
+  local a, b = UnitName(u or "player")
+  if not (B.Connu(a) and B.Connu(b) and a and b and b ~= "") then return a end
+  return a .. " " .. b
+end
+local function ancienneCle() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "") end
+function B.CleProfil()
+  local a, b = UnitFullName("player")
+  return b and b ~= "" and (a or "?") .. "-" .. b or ancienneCle()
+end
+-- Avant la 1.0.5, la clé ne contenait que le prénom : chaque personnage reprend les réglages rangés sous l'ancienne.
+local function reprendCle(d)
+  local cle, avant = B.CleProfil(), ancienneCle()
+  if cle == avant then return end
+  for _, k in ipairs({ "attribue", "plaquesPosees", "manetteDispositions", "manetteParNous" }) do
+    local t = d[k]
+    if type(t) == "table" and t[cle] == nil then t[cle] = t[avant] end
+  end
+end
 -- B.db : un seul accès pour tout. Les réglages vont dans le profil actif, le reste (messages, journal) reste commun.
 function B.Prepare()
   if B.db then return end
@@ -209,6 +281,7 @@ function B.Prepare()
     if type(p) ~= "table" then d.profils[k] = nil
     else for c, v in pairs(p) do if not saine(c, v) then p[c] = nil end end end
   end
+  reprendCle(d)
   local cle = B.CleProfil()
   local nom = d.attribue[cle]
   if not nom or not d.profils[nom] then nom = "Général" end
@@ -285,6 +358,9 @@ function B.Prepare()
 end
 
 B.modules = {}
+local function lance()
+  for _, m in ipairs(B.modules) do if B.db.eteints[m[1]] then B.Note("module éteint", m[1]) else B.Garde(m[1], m[2])() end end
+end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
@@ -298,10 +374,13 @@ ev:SetScript("OnEvent", function(_, e, a, b)
   elseif e == "PLAYER_LOGIN" then
     B.Prepare()
     B.Note("version", C_AddOns.GetAddOnMetadata("BIGILUA", "Version") .. ", client " .. tostring((GetBuildInfo())))
-    for _, m in ipairs(B.modules) do if B.db.eteints[m[1]] then B.Note("module éteint", m[1]) else B.Garde(m[1], m[2])() end end
+    -- Rechargement en plein combat : le client 1.60.1 pose le verrou après PLAYER_LOGIN, tout se construit donc ici.
+    -- Si un client le posait avant, la construction attendrait la fin du combat.
+    if InCombatLockdown() then ev.attend = true B.Note("chargement", "reporté à la fin du combat") else lance() end
   elseif e == "ADDON_ACTION_BLOCKED" or e == "ADDON_ACTION_FORBIDDEN" then
     if a == "BIGILUA" then B.Note("BLOQUÉ " .. tostring(b), e .. (InCombatLockdown() and " en combat" or "")) end
   else
+    if ev.attend and not InCombatLockdown() then ev.attend = nil lance() end
     B.Echelles()
   end
 end)

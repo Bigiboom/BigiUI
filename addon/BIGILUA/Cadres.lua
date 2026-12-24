@@ -30,6 +30,7 @@ local function formatDuree()
   duree:SetStripIntervalWhitespace(Enum.SecondsFormatterIntervalWhitespace.Strip)
   return duree
 end
+B.FormatDuree = formatDuree
 -- Les buffs passent par le conteneur officiel du jeu : le seul qui les affiche en plein combat.
 local function habille(taille, annule)
   return function(b)
@@ -127,10 +128,10 @@ local function couleur(u)
   return unpack(r <= 3 and B.Teinte("hostile", HOSTILE) or r == 4 and B.Teinte("neutre", NEUTRE) or B.Teinte("ami", AMI))
 end
 B.Couleur = couleur
--- Vie secrète hors combat : comptée comme pleine, sinon le cadre resterait affiché en permanence.
+-- Vie secrète hors combat : comptée comme pleine. Le cadre du joueur laisse alors le jeu décider de son opacité (B.CourbeBlesse).
 local function blesse(v, m)
   if issecretvalue(v) or issecretvalue(m) then
-    if not InCombatLockdown() then B.Note("vie hors combat", "secrète : comptée comme pleine") end
+    if not InCombatLockdown() then B.Note("vie hors combat", "secrète : l'opacité du cadre est calculée par le jeu") end
     return InCombatLockdown()
   end
   return v < m
@@ -146,7 +147,7 @@ local function vie(c)
   local v, m = UnitHealth(u), UnitHealthMax(u)
   c.blesse = blesse(v, m)
   B.MajBouclier(c, u, UnitIsDeadOrGhost(u))
-  B.Vie(c.vie, v, m)
+  B.Vie(c.vie, v, m, u)
   -- Mort : plus rien à sauver, aucune alerte.
   local danger = UnitIsDeadOrGhost(u) and 0 or UnitHealthPercent(u, true, B.CRITIQUE)
   c.alerte:SetAlpha(danger)
@@ -197,12 +198,19 @@ local function identite(c)
   local perso = c.unite == "player" and B.db.couleurs.vie
   if perso then c.vie:SetStatusBarColor(perso[1], perso[2], perso[3]) else c.vie:SetStatusBarColor(r * .72, g * .72, b * .72) end
   c.trait:SetVertexColor(r, g, b, 1)
-  local nom = UnitName(u)
+  -- Pour soi, le nom de famille suit l'option du jeu ; pour les autres, il est toujours donné.
+  local seul = u == "player" and not (C_PlayerInfo.ShouldDisplaySurname and C_PlayerInfo.ShouldDisplaySurname())
+  local nom = seul and UnitName(u) or B.NomComplet(u)
   c.nom:SetText(nom)
   -- Un nom long passe en plus petit avant d'être coupé.
   -- Nom caché par le jeu : longueur inconnue, taille intermédiaire.
   local n_ = connu(nom) and #nom or 20
   c.nom:SetFont(u == "target" and B.POLICE:gsub("Medium", "SemiBold") or B.POLICE, ((n_ > 24 and 15 or n_ > 16 and 17 or 19) + (u == "target" and n_ <= 16 and 3 or 0)) * B.CORPS, B.CONTOURJEU)
+  -- Lisible jusqu'à 13 : en dessous, le nom est coupé.
+  if connu(nom) then
+    local police, corps, contour = c.nom:GetFont()
+    while corps and corps > 13 * B.CORPS and c.nom:GetUnboundedStringWidth() > c.nom:GetWidth() do corps = corps - 1 c.nom:SetFont(police, corps, contour) end
+  end
   local n, t = UnitLevel(u), ELITE[UnitClassification(u)]
   c.rang_ = (n < 0 and "??" or n) .. (t and " " .. t or "")
   statut(c)
@@ -242,7 +250,7 @@ function B.BarreSort(c, l, h, taille, y)
   c.gris = c.sort:CreateTexture(nil, "ARTWORK", nil, 1)
   c.gris:SetAllPoints(c.sort:GetStatusBarTexture())
   c.gris:SetColorTexture(.42, .45, .5, 1)
-  c.gris:AddMaskTexture(c.sort.masque) c.gris:AddMaskTexture(c.sort.bout)
+  B.Decoupe(c.gris, c.sort.masque) B.Decoupe(c.gris, c.sort.bout)
   c.isort = c.sort:CreateTexture(nil, "ARTWORK")
   c.isort:SetSize(h, h)
   c.isort:SetPoint("RIGHT", c.sort, "LEFT", -3, 0)
@@ -315,7 +323,7 @@ local function cadre(vue, sec, unite, cote)
   c.alerte = c.pouls:CreateTexture(nil, "ARTWORK", nil, 1)
   c.alerte:SetAllPoints(c.vie:GetStatusBarTexture())
   c.alerte:SetColorTexture(.95, .16, .14, 1)
-  c.alerte:AddMaskTexture(c.vie.masque) c.alerte:AddMaskTexture(c.vie.bout)
+  B.Decoupe(c.alerte, c.vie.masque) B.Decoupe(c.alerte, c.vie.bout)
   c.alerte:SetAlpha(0)
   -- Le joueur en danger : deux filets clairs et une lueur, que la barre rouge d'un ennemi n'a jamais.
   if cote < 0 then
@@ -422,7 +430,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   L, V = B.db.cadreLarge, B.db.cadreVieHaut
   H = 58 + V local t = B.db.cadrePortraitTaille PL, PH = math.floor(100 * t + .5), math.floor((H + 32) * t + .5)
   for _, n in ipairs({ "PlayerFrame", "TargetFrame" }) do B.Cacher(_G[n]) end
-  local vue, vue2 = B.Racine("BIGILUACadres", "tailleCadres", "joueur"), B.Racine("BIGILUACadreCible", "tailleCadres", "cible")
+  local vue, vue2 = B.Racine("BIGILUACadres", "tailleCadres", "joueur", true), B.Racine("BIGILUACadreCible", "tailleCadres", "cible", true)
   local moi = cadre(vue, B.Racine("BIGILUACadresClic", "tailleCadres", "joueur"), "player", -1)
   local lui = cadre(vue2, B.Racine("BIGILUACadreCibleClic", "tailleCadres", "cible"), "target", 1)
   B.Poignee("joueur", "Cadre du joueur", vue, "BOTTOMRIGHT", -ECART, BAS, L, H)
@@ -472,13 +480,15 @@ B.modules[#B.modules + 1] = { "cadres", function()
   B.Garde("effets privés", function() B.EffetsPrives(moi, "player", 3, 38, "BOTTOMRIGHT", "TOPRIGHT", -96, 18 + 2 * (TD + 6), -1) end)()
 
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do e:RegisterEvent(n) end
   for _, n in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION" }) do e:RegisterUnitEvent(n, "player", "target") end
   local s = CreateFrame("Frame")
   for _, n in ipairs(B.EV_SORT) do s:RegisterUnitEvent("UNIT_SPELLCAST_" .. n, "target") end
   s:SetScript("OnEvent", B.Garde("incantation de la cible", function() if lui.sort then incante(lui) end end))
   e:SetScript("OnEvent", B.Garde("cadres", function(_, n, u)
-    if n:find("^NAME_PLATE") then suit() return end
+    if n:find("^NAME_PLATE") then suit() if n == "NAME_PLATE_UNIT_REMOVED" then C_Timer.After(0, suit) end return end -- la plaque peut encore exister pendant l'évènement
+    -- Vie et énergie cachées en combat comptaient comme entamées : elles sont relues dès la fin.
+    if n == "PLAYER_REGEN_ENABLED" then for _, c in pairs(cadres) do if UnitExists(c.unite) then vie(c) energie(c) end end return end
     if n == "PLAYER_REGEN_DISABLED" then moi.passe(.7) lui.passe(.7) return end
     if n == "PLAYER_TARGET_CHANGED" then
       lui.eclat = GetTime()
@@ -497,7 +507,7 @@ B.modules[#B.modules + 1] = { "cadres", function()
   C_Timer.NewTicker(1, B.Garde("statut", function() for _, c in pairs(cadres) do if UnitExists(c.unite) then statut(c) end end end))
   C_Timer.NewTicker(.2, B.Garde("cible de la cible", function()
     if UnitExists("targettarget") then 
-      lui.vise:SetText((UnitName("targettarget")))
+      lui.vise:SetText(B.NomComplet("targettarget"))
       lui.visep:SetFormattedText("%.0f %%", UnitHealthPercent("targettarget", true, CurveConstants.ScaleTo100))
       lui.viseb:SetMinMaxValues(0, UnitHealthMax("targettarget")) lui.viseb:SetValue(UnitHealth("targettarget"))
       local r, g, b = couleur("targettarget") lui.viseb:SetStatusBarColor(r, g, b)
@@ -526,7 +536,12 @@ B.modules[#B.modules + 1] = { "cadres", function()
       else but = B.Vise("joueur", actif and 1 or 0, moi.survol or moi:IsMouseOver(110, -130, -90, 60)) if but == 1 and not actif then but = .8 end end
       but = but * B.Opacite(c == lui and "cible" or "joueur")
       c.o = B.Vers(c.o, but, dt, but > c.o and 14 or 4)
-      c:SetAlpha(c.o)
+      -- Repos, vie peut-être entamée mais illisible : le cadre reste tant qu'elle n'est pas pleine.
+      local op = B.Opacite("joueur")
+      local doute = c == moi and but == 0 and op > 0 and not occupe and issecretvalue(UnitHealth("player")) and not UnitIsDeadOrGhost("player") and (B.db.modes.joueur or B.MODES.joueur or "auto") == "auto"
+      c.reste = doute and B.Vers(c.reste or 1, 0, dt, 4) or 1
+      if c == moi then c.portrait.Fixe(doute) end
+      if doute then c.o = op c:SetAlpha(UnitHealthPercent("player", true, B.CourbeBlesse(op, c.reste))) else c:SetAlpha(c.o) end
       -- Un modèle 3D peut ignorer la transparence de son parent.
       if c.portrait.m then c.portrait.m:SetModelAlpha(c.o) end
       c.portrait:SetShown(c.o > .02 and not c.portrait.absent)

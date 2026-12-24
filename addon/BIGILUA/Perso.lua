@@ -100,13 +100,17 @@ local function stats()
           brouillon.Label:SetText("") brouillon.Value:SetText("")
           PAPERDOLL_STATINFO[s.stat].updateFunc(brouillon, "player")
           local v = brouillon.numericValue
-          return not (s.hideAt and B.Connu(v) and v == s.hideAt)
+          -- Sans arme à distance ou en main gauche, le jeu n'écrit rien : pas de ligne vide.
+          local ecrit = brouillon.Label:GetText()
+          return not (s.hideAt and B.Connu(v) and v == s.hideAt) and (issecretvalue(ecrit) or (ecrit or "") ~= "")
         end)
         if ok and voir then
           if titre then l[#l + 1] = { titre = c.categoryName } titre = false end
           local n = brouillon.Label:GetText()
           if B.Connu(n) then n = n:gsub("%s*:%s*$", "") end
-          l[#l + 1] = { nom = n, val = brouillon.Value:GetText(), a = brouillon.tooltip, b = brouillon.tooltip2, c = brouillon.tooltip3 }
+          local val = brouillon.Value:GetText()
+          if B.Connu(val) and type(val) == "string" then val = val:gsub("(%d)%.(%d%d?%%)", "%1,%2") end
+          l[#l + 1] = { nom = n, val = val, a = brouillon.tooltip, b = brouillon.tooltip2, c = brouillon.tooltip3 }
         elseif not ok then B.Note("statistique " .. s.stat, voir) end
       end
     end
@@ -221,11 +225,13 @@ local function maj(_, neuf)
   if i == 1 then
     equipement()
     f.stats.Donne(chiffres(stats(), neuf), neuf and .25)
-    f.heros.Montre()
+    -- Recharger le modèle relance son animation : seulement à l'ouverture, ou si l'apparence change.
+    local s = GetShapeshiftForm() or 0 for k = 1, 19 do s = s .. "," .. (GetInventoryItemID("player", k) or 0) end
+    if neuf or s ~= f.apparence then f.apparence = s f.heros.Montre() end
   else f.liste.Donne(VUES[i](), neuf) end
   local _, c = UnitClass("player")
   local k = RAID_CLASS_COLORS[c]
-  f.titre:SetText(UnitName("player"))
+  f.titre:SetText(B.NomComplet())
   if k then f.socle.Teinte(.3 + k.r * .7, .3 + k.g * .7, .3 + k.b * .7) f.halo:SetVertexColor(k.r, k.g, k.b, .3) end
   f.detail:SetText("Niveau " .. UnitLevel("player") .. "   " .. (UnitClass("player")))
 end

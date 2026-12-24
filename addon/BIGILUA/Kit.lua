@@ -135,10 +135,10 @@ function B.Bouclier(c, barre, h, masque)
   b:SetFrameLevel(barre:GetFrameLevel() + 2)
   b:SetValue(0)
   local t = b:GetStatusBarTexture()
-  if masque then t:AddMaskTexture(masque) end
+  if masque then B.Decoupe(t, masque) end
   local l = B.Lumiere(b, "eclat", 1, 1, { .5, .85, 1 }, .55, "ARTWORK", 1)
   l:ClearAllPoints() l:SetPoint("TOPLEFT", t) l:SetPoint("TOPRIGHT", t) l:SetHeight(h * 4)
-  if masque then l:AddMaskTexture(masque) end
+  if masque then B.Decoupe(l, masque) end
   c.bouclier = b
 end
 function B.MajBouclier(c, u, mort)
@@ -158,9 +158,9 @@ end
 -- Découpe des images de « p ». « carre » : icône à deux coins coupés ; sinon lamelle.
 function B.Masque(p, carre, ...)
   local m = p:CreateMaskTexture()
-  if carre then m:SetTexture(B.ImagePiece("masque"), CLAMP, CLAMP) else B.Suit(p, function(n) m:SetTexture(B.ImageLame(p.miroir, n), CLAMP, CLAMP) end) end
+  if carre then B.ImageMasque(m, B.ImagePiece("masque"), CLAMP, CLAMP) else B.Suit(p, function(n) B.ImageMasque(m, B.ImageLame(p.miroir, n), CLAMP, CLAMP) end) end
   m:SetAllPoints(p)
-  for _, t in ipairs({ ... }) do t:AddMaskTexture(m) end
+  for _, t in ipairs({ ... }) do B.Decoupe(t, m) end
   return m
 end
 -- Barre en lamelle. Une seconde découpe suit le bout du remplissage : il reste oblique, sans jamais lire la valeur.
@@ -168,9 +168,17 @@ local function bout(b, t, ...)
   local m = b:CreateMaskTexture()
   m:SetPoint("TOPRIGHT", t, "TOPRIGHT")
   m:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT")
-  B.Suit(b, function() local l, h = b:GetWidth(), b:GetHeight() m:SetWidth(l + 2 * h + 1) m:SetTexture(B.ImageLame(b.miroir, B.Proportion(l + 2 * h + 1, h)), CLAMP, CLAMP) end)
-  t:AddMaskTexture(m)
-  for _, x in ipairs({ ... }) do x:AddMaskTexture(m) end
+  -- À chaque changement de largeur, même sans changer d'image : sinon une barre qui s'élargit reste cachée en partie.
+  local image
+  local function regle(_, l, h)
+    l, h = l or b:GetWidth(), h or b:GetHeight()
+    m:SetWidth(l + 2 * h + 1)
+    local n = B.ImageLame(b.miroir, B.Proportion(l + 2 * h + 1, h))
+    if n ~= image then image = n B.ImageMasque(m, n, CLAMP, CLAMP) end
+  end
+  b:HookScript("OnSizeChanged", regle) regle()
+  B.Decoupe(t, m)
+  for _, x in ipairs({ ... }) do B.Decoupe(x, m) end
   return m
 end
 -- Filet de contour, pour les thèmes qui en portent un.
@@ -194,8 +202,8 @@ function B.BarreRonde(p, c, _, reflet)
     b.reflet:SetWidth(reflet)
     b.reflet:SetVertexColor(1, 1, 1, .42 * math.min(1, B.LUEUR))
     if reflet >= 34 then B.Filet(b) end
-    b.reflet:AddMaskTexture(b.masque)
-    b.reflet:AddMaskTexture(b.bout)
+    B.Decoupe(b.reflet, b.masque)
+    B.Decoupe(b.reflet, b.bout)
   end
   return b
 end
@@ -204,7 +212,7 @@ function B.Trainee(b)
   local t = B.Barre(b:GetParent(), { 1, .86, .78 })
   t:SetAllPoints(b)
   t:SetFrameLevel(math.max(1, b:GetFrameLevel() - 1))
-  t:GetStatusBarTexture():AddMaskTexture(b.masque)
+  B.Decoupe(t:GetStatusBarTexture(), b.masque)
   t:SetAlpha(.8)
   b.fond:Hide()
   local f = b:GetParent():CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -213,20 +221,29 @@ function B.Trainee(b)
   f:SetVertexColor(.02, .03, .04, .7)
   b.trainee = t
 end
-function B.Vie(b, v, m)
+function B.Vie(b, v, m, u)
+  local t = b.trainee
+  -- Une autre personne dans ce cadre n'a rien perdu : pas de traînée, et celle en attente est oubliée.
+  local qui if u then qui = UnitGUID(u) end -- peut être secret : jamais testé
+  if B.Connu(qui) and qui ~= b.qui then
+    b.qui, b.tour = qui, (b.tour or 0) + 1
+    b:SetMinMaxValues(0, m) b:SetValue(v)
+    if t then t:SetMinMaxValues(0, m) t:SetValue(v) end
+    return
+  end
   b:SetMinMaxValues(0, m)
   b:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
-  local t = b.trainee
   if not t then return end
   t:SetMinMaxValues(0, m)
-  C_Timer.After(.3, function() t:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut) end)
+  local tour = b.tour
+  C_Timer.After(.3, function() if tour ~= b.tour then return end t:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut) end)
 end
 
 -- Éclat de lumière qui traverse une forme, une fois.
 function B.Reflet(p, l, h, masque)
   local t = B.Lumiere(p, "rayon", h * 5, h * 1.6, { 1, 1, 1 }, .55, "OVERLAY", 5)
   t:SetAlpha(0)
-  if masque then t:AddMaskTexture(masque) end
+  if masque then B.Decoupe(t, masque) end
   return function(duree) B.Tween(t, "m_x", 0, 1, duree or .55, function(_, v) t:SetPoint("CENTER", p, "LEFT", -h * 2 + (p:GetWidth() + h * 4) * v, 0) t:SetAlpha(math.sin(v * math.pi) * .55) end, 0, B.Douce) end
 end
 -- Survol : la lumière entre par la gauche.
@@ -451,14 +468,14 @@ function B.Case(p, l, h)
   c.g = B.Lumiere(c, "eclat", l, h, { 1, 1, 1 }, 1, "ARTWORK", 2)
   c.g:SetTexture(B.BLANC)
   c.g:ClearAllPoints() c.g:SetPoint("BOTTOMLEFT") c.g:SetPoint("BOTTOMRIGHT") c.g:SetHeight(h * .55)
-  c.g:AddMaskTexture(c.m)
+  B.Decoupe(c.g, c.m)
   c.g:Hide()
   c.b = c:CreateTexture(nil, "OVERLAY", nil, 1)
   c.b:SetTexture(B.BLANC)
   c.b:SetPoint("BOTTOMLEFT") c.b:SetPoint("BOTTOMRIGHT") c.b:SetHeight(math.max(2, h * .06))
-  c.b:AddMaskTexture(c.m)
+  B.Decoupe(c.b, c.m)
   -- Le nombre se lit sur une plaque sombre, même posé sur une icône claire.
-  c.pq = c:CreateTexture(nil, "OVERLAY", nil, 0) c.pq:SetTexture(B.IMG .. "fuite") c.pq:SetTexCoord(1, 0, 0, 1) c.pq:SetPoint("BOTTOMRIGHT") c.pq:SetSize(l * .7, 20) c.pq:SetVertexColor(.01, .015, .02, .9) c.pq:AddMaskTexture(c.m) c.pq:Hide()
+  c.pq = c:CreateTexture(nil, "OVERLAY", nil, 0) c.pq:SetTexture(B.IMG .. "fuite") c.pq:SetTexCoord(1, 0, 0, 1) c.pq:SetPoint("BOTTOMRIGHT") c.pq:SetSize(l * .7, 20) c.pq:SetVertexColor(.01, .015, .02, .9) B.Decoupe(c.pq, c.m) c.pq:Hide()
   c.nb = B.Texte(c, 15, "RIGHT", "SemiBold")
   c.nb:SetPoint("BOTTOMRIGHT", oblique and -h * B.PENTE - 1 or -3, 3)
   -- « Calme » : icônes atténuées dans les grandes grilles, pleine couleur au survol.
@@ -520,6 +537,8 @@ end
 -- Un seul bouton sécurisé, posé sous la souris hors combat : lancer un sort du grimoire, utiliser un bijou équipé.
 -- Placé en coordonnées d'écran, jamais accroché à une fenêtre : elle resterait sinon bloquée en combat.
 local prise
+-- Une page qui change de contenu sous la souris : le bouton posé sur l'ancien contenu est retiré.
+function B.VerifiePrise() if prise and prise.o and prise.o.juste and not prise.o.juste() then B.LachePrise() end end
 function B.LachePrise()
   if not prise or not prise.o or InCombatLockdown() then return end
   local o = prise.o
@@ -541,6 +560,7 @@ function B.Prise(cadre, o)
     prise:SetScript("OnLeave", function() B.LachePrise() end)
     prise:SetScript("OnDragStart", function() if prise.o and prise.o.glisse then prise.o.glisse() end end)
     prise:SetScript("OnReceiveDrag", function() if prise.o and prise.o.recoit then prise.o.recoit() end end)
+    prise:SetScript("PreClick", function() if InCombatLockdown() or not (prise.o and prise.o.juste) or prise.o.juste() then return end prise:SetAttribute("type1", nil) prise:SetAttribute("type2", nil) B.LachePrise() end)
     prise:SetScript("PostClick", function(_, b) if prise.o and prise.o.clic then prise.o.clic(b) end end)
     prise:SetScript("OnMouseWheel", function(_, s) local r = prise.o and prise.o.roule if r then r(nil, s) end end)
     prise:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -568,6 +588,35 @@ local function construitDecor()
   decor:SetFrameStrata("HIGH")
   decor:SetFrameLevel(1)
   decor:Hide()
+  -- Une page arrête la souris : sans cela, un clic à côté d'un bouton touche les lames masquées dessous, et la souris survole le monde.
+  -- La minicarte reste utilisable. En combat, rien n'est retenu : les lames servent.
+  local murs = {}
+  for i = 1, 4 do
+    local m = CreateFrame("Frame", nil, decor)
+    m:SetFrameLevel(1) m:EnableMouse(true) m:Hide()
+    -- Un sort ou un objet tenu, lâché dans le vide, retourne à sa place.
+    local function lache() if GetCursorInfo() then ClearCursor() end end
+    m:SetScript("OnMouseUp", lache) m:SetScript("OnReceiveDrag", lache)
+    murs[i] = m
+  end
+  decor.murs = murs
+  function decor.Murs()
+    local scene
+    for _, f in pairs(B.fenetres) do if f.o.scene and f.temoin:IsShown() then scene = f.o.scene end end
+    for _, m in ipairs(murs) do m:Hide() end
+    if not scene or InCombatLockdown() then return end
+    local l, h = decor:GetWidth(), decor:GetHeight()
+    local function mur(i, g, b, d, t) if d - g > 1 and t - b > 1 then murs[i]:ClearAllPoints() murs[i]:SetPoint("BOTTOMLEFT", g, b) murs[i]:SetSize(d - g, t - b) murs[i]:Show() end end
+    -- Page à côté du monde (marchand, courrier…) : seule la place des lames est couverte.
+    if scene == "cote" then mur(1, l / 2 - 560, 0, l / 2 + 560, 170) return end
+    local k = Minimap and Minimap:IsVisible() and B.Connu(Minimap:GetLeft()) and Minimap:GetEffectiveScale() / decor:GetEffectiveScale()
+    if not k then mur(1, 0, 0, l, h) return end
+    local g, d = math.max(0, Minimap:GetLeft() * k - 60), math.min(l, Minimap:GetRight() * k + 60)
+    local b, t = math.max(0, Minimap:GetBottom() * k - 60), math.min(h, Minimap:GetTop() * k + 60)
+    mur(1, 0, 0, g, h) mur(2, d, 0, l, h) mur(3, g, 0, d, b) mur(4, g, t, d, h)
+  end
+  local veille = CreateFrame("Frame") veille:RegisterEvent("PLAYER_REGEN_DISABLED") veille:RegisterEvent("PLAYER_REGEN_ENABLED")
+  veille:SetScript("OnEvent", B.Garde("murs", function(_, n) if n == "PLAYER_REGEN_DISABLED" then for _, m in ipairs(murs) do m:Hide() end else decor.Murs() end end))
   local ombres, feux = CreateFrame("Frame", nil, decor), CreateFrame("Frame", nil, decor)
   ombres:SetAllPoints() ombres:SetFrameLevel(5) feux:SetAllPoints() feux:SetFrameLevel(6)
   local voiles = {}
@@ -592,6 +641,9 @@ local function construitDecor()
     end
   end
   local paysage = B.Paysage(decor)
+  -- Le paysage s'ouvre autour de la minicarte. Ce fond, sous elle, évite d'y voir le monde et les noms des joueurs. En combat il s'efface.
+  local fond = CreateFrame("Frame", nil, decor) fond:SetFrameStrata("BACKGROUND") fond:SetFrameLevel(0) fond:SetAllPoints(decor)
+  B.Aplat(fond, .02, .026, .036, 1) fond:SetAlpha(0)
   -- Navigation entre les huit écrans principaux.
   local nav = CreateFrame("Frame", nil, decor)
   nav:SetFrameLevel(40)
@@ -628,7 +680,7 @@ local function construitDecor()
     if la < .004 then la = 0 end
     local s = la
     aube:SetAlpha(s * (.07 + .02 * math.sin(t * .7)))
-    paysage(dt, s)
+    paysage(dt, math.min(1, s * 1.06)) fond:SetAlpha(math.max(0, math.min(1, (s - .5) * 2.2)))
     local n = decor.seule and 0 or s
     nav:SetAlpha(n) nav:SetShown(n > .02)
     if reste == 0 and s == 0 then decor:Hide() end
@@ -664,10 +716,30 @@ function B.Fen(o)
     e = e or {}
     -- Contenu affiché en 0,25 s ; le décor s'anime plus longtemps.
     b.point, b.x, b.y, b.dx, b.dy, b.delai, b.duree, b.prof, b.vu = point, x, y, (e.dx or 0) * .5, (e.dy or 0) * .6, (e.delai or 0) * .25, math.min(.26, (e.duree or .55) * .5), e.prof or 0, 1
+    b.x0, b.y0, b.coin, b.descend = x, y, e.coin, e.descend
     b:SetPoint(point, f, point, x, y)
     f.fin = math.max(f.fin, b.delai + b.duree)
     f.blocs[#f.blocs + 1] = b
     return b
+  end
+  -- Commandes du haut à droite : elles s'écartent de la minicarte, dont la taille et la place se règlent dans le jeu.
+  -- « coin » : place à garder libre à droite du bloc. « descend » : contenu qui passe sous la minicarte, de ce nombre de pixels au plus.
+  function f.Ecarte()
+    local e, g, h = f:GetEffectiveScale(), f:GetLeft(), f:GetTop()
+    local m = Minimap and Minimap:IsVisible() and Minimap:GetLeft() and Minimap:GetEffectiveScale() / e
+    for _, b in ipairs(f.blocs) do if b.coin then
+      b.x = b.x0
+      if m and g and h then
+        local gauche, haut, bas = Minimap:GetLeft() * m - g, h - Minimap:GetTop() * m, h - Minimap:GetBottom() * m
+        local dessus, droite = -b.y, b.x0 + b:GetWidth()
+        if gauche > 960 and dessus < bas + 20 and dessus + b:GetHeight() > haut - 20 then b.x = b.x0 - math.max(0, droite + b.coin + 40 - gauche) end
+      end
+    elseif b.descend then
+      b.y = b.y0
+      if m and g and h and b.x0 + b:GetWidth() > Minimap:GetLeft() * m - g and Minimap:GetTop() * m > h + b.y0 then
+        b.y = b.y0 - math.min(b.descend, math.max(0, h - Minimap:GetBottom() * m + 14 + b.y0))
+      end
+    end end
   end
   -- Un bloc s'efface ou revient sans fermer la scène.
   function f.Montre(b, v) if b.but ~= v then b.but = v B.Anime(b, "vu", v and 1 or 0, 14, function() f.sale = true end) end end
@@ -737,9 +809,13 @@ function B.Fen(o)
   end))
   f.temoin, f.o = j, o
   j:SetScript("OnShow", B.Garde("ouvrir " .. o.titre, function()
-    if not decor then construitDecor() end
+    if not decor then construitDecor() B.decor = decor end
+    GameTooltip:Hide()
     f.sens = 0
     if o.scene then
+      if BIGILUAFenetre then BIGILUAFenetre:Hide() end
+      -- Ces fenêtres du jeu s'affichent au-dessus de nos pages : elles se ferment, comme avec Échap.
+      if not InCombatLockdown() then for _, n in ipairs({ "AddonList", "SettingsPanel", "HelpFrame" }) do local w = _G[n] if w and w:IsShown() then HideUIPanel(w) end end end
       local moi, lui
       for i, k in ipairs(ORDRE) do if k == o.cle then moi = i end end
       -- D'un écran à l'autre : l'ancien part d'un côté, le nouveau arrive de l'autre.
@@ -751,15 +827,16 @@ function B.Fen(o)
       for i, k in ipairs(decor.cles) do if k == o.cle then decor.seule = false decor.nav.Va(i, true) end end
     end
     decor:Show()
+    if o.scene then decor.Murs() end
     f.t = 0
-    ajuste()
+    ajuste() f.Ecarte()
     f:Show() f:Raise()
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
     if o.ouvre then o.ouvre(f) end
     if o.maj then o.maj(f, true) end
     B.Note("fenêtre " .. o.titre, "ouverte" .. (InCombatLockdown() and " en combat" or ""))
   end))
-  j:SetScript("OnHide", B.Garde("fermer " .. o.titre, function() B.LachePrise() GameTooltip:Hide() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) if o.ferme then o.ferme(f) end end))
+  j:SetScript("OnHide", B.Garde("fermer " .. o.titre, function() B.LachePrise() GameTooltip:Hide() if o.scene and decor then decor.Murs() end PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) if o.ferme then o.ferme(f) end end))
   -- Plusieurs événements dans la même image : une seule mise à jour.
   function f.Rafraichit()
     if not j:IsShown() or f.attend then return end
@@ -889,11 +966,20 @@ fantome:SetAlpha(0)
 fantome:SetScale(.01) -- sur le parent : Blizzard remet parfois l'échelle de ses propres fenêtres
 function B.Fantome(f) if f then f:SetParent(fantome) end end
 
--- Les touches du jeu (personnage, grimoire, sacs…) ouvrent les fenêtres BIGILUA. Appelé hors combat, avec les raccourcis des lames.
+-- Les touches du jeu (personnage, grimoire, sacs…) ouvrent les fenêtres BIGILUA. Indépendant des lames : chaque module peut être éteint.
 local TOUCHES = { TOGGLEWORLDMAP = { "carte" }, TOGGLECHARACTER0 = { "perso", 1 }, TOGGLECHARACTER2 = { "perso", 3 }, TOGGLECHARACTER4 = { "perso", 4 }, TOGGLECURRENCY = { "perso", 5 }, TOGGLESPELLBOOK = { "grimoire" }, TOGGLETALENTS = { "talents" }, TOGGLEQUESTLOG = { "journal" }, OPENALLBAGS = { "sacs" }, TOGGLEBACKPACK = { "sacs" },
   TOGGLEPROFESSIONBOOK = { "metiers" }, TOGGLESOCIAL = { "social", 1 }, TOGGLEFRIENDSTAB = { "social", 1 }, TOGGLEGUILDTAB = { "social", 2 }, TOGGLEWHOTAB = { "social", 3 }, TOGGLERAIDTAB = { "social", 4 }, TOGGLEGROUPFINDER = { "groupes" },
   TOGGLECOLLECTIONS = { "collections" }, TOGGLECOLLECTIONSMOUNTJOURNAL = { "collections", 1 }, TOGGLECOLLECTIONSPETJOURNAL = { "collections", 2 }, TOGGLECOLLECTIONSTOYBOX = { "collections", 3 } }
-function B.Raccourcis(proprio)
+local proprio, posees = CreateFrame("Frame"), nil
+function B.Raccourcis()
+  if InCombatLockdown() then return end
+  local s = {}
+  for commande, c in pairs(TOUCHES) do if B.fenetres[c[1]] then for _, k in ipairs({ GetBindingKey(commande) }) do s[#s + 1] = commande .. "=" .. k end end end
+  table.sort(s) s = table.concat(s, " ")
+  -- Poser une redirection déclenche aussi UPDATE_BINDINGS : rien à refaire si les touches sont les mêmes.
+  if s == posees then return end
+  posees = s
+  ClearOverrideBindings(proprio)
   for commande, c in pairs(TOUCHES) do
     if B.fenetres[c[1]] then
       local nom = "BIGILUAOuvre_" .. commande
@@ -902,6 +988,8 @@ function B.Raccourcis(proprio)
     end
   end
 end
+for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_BINDINGS", "PLAYER_REGEN_ENABLED" }) do proprio:RegisterEvent(n) end
+proprio:SetScript("OnEvent", B.Garde("touches des fenêtres", function() B.Raccourcis() end))
 -- Fenêtre du jeu relayée par la nôtre : elle reste ouverte sans se voir, car la fermer couperait la session (courrier, banque, métier).
 -- o : cadre() -> fenêtre du jeu, tsm = nom chez TradeSkillMaster, ferme() = fin de session. Si TSM affiche la sienne, la nôtre s'efface sans rien couper.
 function B.Relais(f, o)
@@ -911,6 +999,7 @@ function B.Relais(f, o)
     return ok and v or false
   end
   local function prend() local c = o.cadre() if c and not f.rendu and not InCombatLockdown() then B.Fantome(c) end end
+  local paix = CreateFrame("Frame") paix:RegisterEvent("PLAYER_REGEN_ENABLED") paix:SetScript("OnEvent", B.Garde("relais", prend)) -- session finie en combat
   function f.Ouvre()
     f.session, f.cede, f.rendu = true, false, false
     prend()

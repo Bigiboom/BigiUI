@@ -65,14 +65,17 @@ B.ModuleFenetre("marchand", function()
     B.Tween(v, "m_i", 0, 1, .4, function(_, x) v.k:SetScale(.86 + .14 * x) v.k:SetAlpha(x) end)
     v.passe(.7)
   end
+  -- Deux articles peuvent porter le même nom : la confirmation vaut pour une ligne, un prix et une quantité.
+  local function signe(o) return table.concat({ o.i, o.name, table.concat(o.prix, "/"), "" }, "|") end
+  local rachete = 0 -- la liste des rachats glisse après chaque achat : un double clic viserait l'objet suivant
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
-    if o.rachat then BuybackItem(o.i) return end
+    if o.rachat then if GetTime() - rachete < .5 or GetBuybackItemInfo(o.i) ~= o.name then return end rachete = GetTime() BuybackItem(o.i) return end
     -- Un objet contre des jetons, ou plus de cinq pièces d'or au total : un second clic confirme. Le prix affiché vaut pour un lot, un lot entamé compte entier.
     local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
     local total = (o.price or 0) * (n and math.ceil(n / math.max(1, o.stackCount or 1)) or 1)
-    local cle = o.name .. (n or 0)
-    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle B.Arme() maj() C_Timer.After(4, function() sur = nil f.Rafraichit() end) return end
+    local cle = signe(o) .. (n or 0)
+    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle B.Arme() maj() C_Timer.After(4, function() if sur == cle then sur = nil f.Rafraichit() end end) return end
     if sur == cle and B.Double() then return end
     sur = nil
     B.Vol(o.texture, f.liste.vise and f.liste.vise.c, 0, 1.3)
@@ -124,7 +127,9 @@ B.ModuleFenetre("marchand", function()
   end, function(r, o)
     r.c.Met(o.texture, o.q, o.stackCount)
     nomme(r, o.name, o.q)
-    r.s:SetText(sur and not o.rachat and sur:gsub("%d+$", "") == o.name and "|cffe9bd77Encore un clic|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "  |cffa9b8c1reste " .. o.numAvailable .. "|r" or ""))
+    r.s:SetText(sur and not o.rachat and sur:gsub("%d+$", "") == signe(o) and "|cffe9bd77Encore un clic|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "  |cffa9b8c1reste " .. o.numAvailable .. "|r" or ""))
+    -- Le nom prend toute la place laissée par le prix.
+    r.t:SetWidth(math.max(230, 540 - 82 - 12 - 14 - math.min(150, r.s:GetUnboundedStringWidth())))
     r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .6 or 1
     if o.isUsable then r.c.i:SetVertexColor(1, 1, 1) else r.c.i:SetVertexColor(1, .35, .3) end
   end, 1, 6, "droit")
@@ -150,7 +155,7 @@ B.ModuleFenetre("marchand", function()
     SetMerchantFilter(LE_LOOT_FILTER_ALL) if f:IsShown() then f.Rafraichit() end
   end
   e:RegisterEvent("MERCHANT_SHOW") e:RegisterEvent("MERCHANT_CLOSED")
-  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then f.segments.Va(1, true) tousArticles() f.Ouvre() C_Timer.After(.1, tousArticles) else f.Finit() end end))
+  e:SetScript("OnEvent", B.Garde("marchand", function(_, n) if n == "MERCHANT_SHOW" then nombre = 1 f.nombre.Va(1, true) f.segments.Va(1, true) tousArticles() f.Ouvre() C_Timer.After(.1, tousArticles) else f.Finit() end end))
 end)
 
 -- Butin : liste à droite, lueur proportionnelle à la rareté, animation vers le sac au ramassage.
@@ -220,27 +225,27 @@ B.ModuleFenetre("butin", function()
 end)
 
 B.ModuleFenetre("maître", function()
-  local f, suite, sur, demande = nil, false, nil, nil
+  local f, suite, sur, demande, attente = nil, false, nil, nil, nil
   local function services()
-    local l, prix, possibles = {}, 0, 0
+    local l, prix, possibles, metiers = {}, 0, 0, 0
     for i = 1, GetNumTrainerServices() do
       local nom, etat, t, niveau = GetTrainerServiceInfo(i)
       if nom and etat ~= "used" and etat ~= "header" then
         local cout, metier = GetTrainerServiceCost(i)
         l[#l + 1] = { i = i, nom = nom, t = t, niveau = niveau or 0, cout = cout or 0, metier = metier, ok = etat == "available" }
-        if etat == "available" then prix, possibles = prix + (cout or 0), possibles + 1 end
+        if etat == "available" then if metier then metiers = metiers + 1 else prix, possibles = prix + (cout or 0), possibles + 1 end end
       end
     end
     table.sort(l, function(a, b) if a.ok ~= b.ok then return a.ok end if a.niveau ~= b.niveau then return a.niveau < b.niveau end return a.i < b.i end)
-    return l, prix, possibles
+    return l, prix, possibles, metiers
   end
   local function maj(_, neuf)
     f.titre:SetText(UnitName("npc") or "Maître")
-    local l, prix, n = services()
+    local l, prix, n, metiers = services()
     f.liste.Donne(l, neuf)
     f.vide:SetShown(#l == 0)
     f.or_:SetText(B.Argent(GetMoney()))
-    f.tout.t:SetText(n == 0 and "Rien à apprendre ici" or n == 1 and "Apprendre   " .. B.Argent(prix) or "Tout apprendre (" .. n .. ")   " .. B.Argent(prix))
+    f.tout.t:SetText(n == 0 and (metiers > 0 and "Choisir un métier dans la liste" or "Rien à apprendre ici") or n == 1 and "Apprendre   " .. B.Argent(prix) or "Tout apprendre (" .. n .. ")   " .. B.Argent(prix))
     local moins = math.huge for _, s in ipairs(l) do if s.ok and not s.metier then moins = math.min(moins, s.cout) end end
     f.tout.eteint = n == 0 or moins > GetMoney() f.tout.Peint()
     -- « Tout apprendre » : un sort à la fois, au rythme des réponses du serveur. Un nouveau métier se choisit à la main.
@@ -248,7 +253,15 @@ B.ModuleFenetre("maître", function()
       local o = nil
       for _, s in ipairs(l) do if s.ok and not s.metier and s.cout <= GetMoney() then o = s break end end
       -- Deux évènements peuvent arriver pour un même achat : on n'achète jamais deux fois le même sort.
-      if not o then suite = false elseif demande ~= o.nom .. n then demande = o.nom .. n BuyTrainerService(o.i) end
+      local cle = o and table.concat({ o.i, o.nom, o.niveau, o.cout, n }, "|")
+      if not o then suite = false
+      elseif demande ~= cle then
+        local jeton = {}
+        demande, attente = cle, jeton
+        -- Achat resté sans réponse : la suite est abandonnée, un clic ultérieur ne la relance pas.
+        C_Timer.After(3, function() if attente == jeton then suite = false end end)
+        BuyTrainerService(o.i)
+      end
     end
   end
   f = B.Fen({ cle = "maitre", titre = "Maître", scene = "cote", ferme = function() suite, sur = false, nil CloseTrainer() end, maj = B.Garde("maître", maj), evs = { "TRAINER_UPDATE", "PLAYER_MONEY" },
@@ -262,7 +275,7 @@ B.ModuleFenetre("maître", function()
       if not o or not o.ok or o.cout > GetMoney() then return end
       if o.metier and sur ~= o.nom then sur = o.nom B.Arme() maj() return end
       if o.metier and B.Double() then return end
-      sur = nil BuyTrainerService(o.i)
+      sur, suite = nil, false BuyTrainerService(o.i)
     end)
     r:HookScript("OnEnter", function() if r.donnee then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetTrainerService(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, o)
@@ -272,7 +285,7 @@ B.ModuleFenetre("maître", function()
   f.liste:SetPoint("TOPLEFT")
   f.vide = B.Texte(f, 26, "LEFT", "Light") f.vide:SetPoint("TOPLEFT", 640, -400) f.vide:SetText("Tout est déjà appris ici.") f.vide:SetTextColor(.82, .88, .91)
   local bb = f.Bloc(760, 44, "TOPLEFT", 484, -916, { dy = -24, delai = .2 })
-  f.tout = B.Bouton(bb, 320, 42, "Tout apprendre", function() suite, demande = true, nil maj() end, true) f.tout:SetPoint("LEFT")
+  f.tout = B.Bouton(bb, 320, 42, "Tout apprendre", function() if not suite then suite, demande = true, nil maj() end end, true) f.tout:SetPoint("LEFT")
   f.or_ = B.Texte(bb, 21, "LEFT", "SemiBold") f.or_:SetPoint("LEFT", 346, 0)
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "ADDON_LOADED" }) do e:RegisterEvent(n) end

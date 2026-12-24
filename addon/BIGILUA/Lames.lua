@@ -12,6 +12,7 @@ local ouvert, page, bonus = 0, "", 1
 local TENUE = .28 -- durée d'éclairage après un appui, supérieure à l'intervalle entre deux appuis rapides
 local ligne = {}
 local grille = false -- un sort ou un objet est au curseur : les emplacements vides se montrent aussi
+local reserve, socle, extra = {}, 0, 0 -- touches vides de la barre 1 : un véhicule peut les remplir en plein combat
 local coeur = 0 -- nombre de lames de la page sans modificateur : c'est elle qui est centrée
 
 -- Postures (druide, voleur, guerrier) : la barre 1 change de page.
@@ -75,7 +76,9 @@ local function charge(l)
   signale(l)
   l.nombre:SetText(a and AB.GetActionDisplayCount(s) or "")
   if not a then l.reste:Hide() l.icone:SetTexture(nil) l.barre:SetMinMaxValues(0, 1) l.barre:SetValue(1) return end
-  l.icone:SetTexture(AB.GetActionTexture(s))
+  local image = B.IconeAction(s)
+  l.icone:SetTexture(image)
+  l.attendImage = image == nil
   local avant = l.froid
   l.froid = enRecharge(s)
   if l.froid and not avant then l.debut = GetTime() end
@@ -101,7 +104,7 @@ local function changePage(p)
   if not pages[p] or not next(pages[p]) then p = "" end
   page = p
   for i = 1, nb do
-    local l, e = lames[i], pages[p][i]
+    local l, e = lames[i], pages[p][i] or p == "" and reserve[i] or nil
     l.slot = e and e.slot
     l.loin = nil
     l.touche:SetText(e and e.nom or "")
@@ -111,7 +114,8 @@ local function changePage(p)
 end
 -- Un sort ou un objet tenu à la souris : les lames s'ouvrent pour le recevoir. Lu à chaque image, jamais mémorisé.
 local TENU = { spell = true, item = true, macro = true, petaction = true, mount = true, companion = true, battlepet = true, equipmentset = true, flyout = true }
-local function modificateur() return IsShiftKeyDown() and "SHIFT" or IsControlKeyDown() and "CTRL" or IsAltKeyDown() and "ALT" or "" end
+-- Deux modificateurs tenus : les boutons du jeu lancent alors la page de base, le dessin aussi.
+local function modificateur() if (IsShiftKeyDown() and 1 or 0) + (IsControlKeyDown() and 1 or 0) + (IsAltKeyDown() and 1 or 0) > 1 then return "" end return IsShiftKeyDown() and "SHIFT" or IsControlKeyDown() and "CTRL" or IsAltKeyDown() and "ALT" or "" end
 
 local function lame(i)
   local l = CreateFrame("Frame", nil, vue)
@@ -150,12 +154,11 @@ local function lame(i)
   l.reste = B.Texte(t2, 17, "CENTER")
   l.reste:SetPoint("CENTER")
   l.lien = C_DurationUtil.CreateDurationTextBinding()
-  local f = C_StringUtil.CreateSecondsFormatter()
-  f:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)
-  l.lien:SetFormatter(f)
+  l.lien:SetFormatter(B.FormatDuree()) -- une seule unité : « 1m », sans déborder sur la voisine
   l.lien:SetFontString(l.reste)
   l.lien:SetEnabled(true)
-  l.nombre = B.Texte(coupe, 12, "RIGHT")
+  -- Hors du cadre découpé : dans le même cadre, le jeu efface l'icône dès qu'un nombre est écrit.
+  l.nombre = B.Texte(t2, 12, "RIGHT")
   l.nombre:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", -1, 2)
   l.eclat, l.l, l.z = -9, LARGE, 0
   -- Zone de clic fixe : WoW interdit de bouger un vrai bouton en combat, seul le dessin bouge.
@@ -169,6 +172,10 @@ local function lame(i)
     b = self:GetAttribute("base-shift") if b and b <= 12 then self:SetAttribute("shift-action1", n + b) end
     b = self:GetAttribute("base-ctrl") if b and b <= 12 then self:SetAttribute("ctrl-action1", n + b) end
     b = self:GetAttribute("base-alt") if b and b <= 12 then self:SetAttribute("alt-action1", n + b) end
+    if self:GetAttribute("reserve") then
+      local p = tonumber(message)
+      if p > 1 and p < 7 or p > 10 then self:Show() else self:Hide() end
+    end
   ]])
   c:SetScript("PostClick", function(_, _, down) if down then l.eclat = GetTime() end end)
   c:SetScript("OnEnter", function(s)
@@ -227,7 +234,7 @@ local function construit()
   nb = math.max(nb, fin.SHIFT, fin.CTRL, fin.ALT)
   -- Une place vide sur toutes les pages disparaît : pas de trou dans la rangée.
   -- Pendant un déplacement, les places vides s'ajoutent, sans jamais prendre celle d'un sort.
-  local n, pleins, libres = 0, {}, 24
+  local n, pleins, libres, vides = 0, {}, 24, {}
   for i = 1, nb do
     for _, p in pairs(pages) do if p[i] and rempli(p[i].slot) then pleins[i] = true end end
     if pleins[i] then libres = libres - 1 end
@@ -238,13 +245,19 @@ local function construit()
     if plein and n < 24 then
       n = n + 1
       if n ~= i then for _, p in pairs(pages) do p[n], p[i] = p[i], nil end end
-    else for _, p in pairs(pages) do p[i] = nil end end
+    else
+      local e = pages[""][i]
+      if e and e.slot <= 12 then vides[#vides + 1] = e end
+      for _, p in pairs(pages) do p[i] = nil end
+    end
   end
   for i = n + 1, #lames do
     lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot = nil
     lames[i].clic:Hide()
   end
-  nb = n
+  nb, socle, reserve = n, n, {}
+  extra = math.min(#vides, 24 - n)
+  for i = 1, extra do reserve[n + i] = vides[i] end
   coeur = 0
   for i = 1, nb do if pages[""][i] then coeur = i end end
   if coeur == 0 then coeur = nb end
@@ -252,14 +265,15 @@ local function construit()
   B.demiLames = large / 2
   if B.CalePostures then B.CalePostures() end
   if B.CaleCompteur then B.CaleCompteur() end
-  for i = 1, nb do
+  for i = 1, nb + extra do
     lames[i] = lames[i] or lame(i)
     local c = lames[i].clic
-    c:Show()
+    c:SetAttribute("reserve", i > nb or nil)
+    c:SetShown(i <= nb)
     c:ClearAllPoints()
-    c:SetSize(LARGE + ECART, HAUT + 26)
+    c:SetSize(LARGE + ECART, HAUT + 41) -- jusqu'au sommet de l'icône agrandie
     c:SetPoint("BOTTOM", tete, "BOTTOM", (i - .5) * (LARGE + ECART) - large / 2, BAS - 22)
-    local e = pages[""][i]
+    local e = pages[""][i] or reserve[i]
     c:SetAttribute("base", e and e.slot or nil)
     c:SetAttribute("type", e and "action" or nil)
     c:SetAttribute("action", e and reel(e.slot) or nil)
@@ -274,7 +288,6 @@ local function construit()
   B.Note("lames", nb .. " lames, " .. #reste .. " raccourcis avec modificateur")
   changePage(modificateur())
   if B.RoueRemplit then B.RoueRemplit() end
-  B.Raccourcis(tete)
 end
 
 local function vieDe(u, barre)
@@ -332,7 +345,14 @@ local function dessine(_, dt)
     l.l = LARGE + (PLEIN - LARGE) * l.z
     if i <= coeur then total = total + l.l + ECART end
   end
-  local x = -total / 2
+  -- Les boutons cliquables ne bougent pas : le point visé reste donc au-dessus du même sort, et l'agrandissement s'étend de part et d'autre.
+  local pas = LARGE + ECART
+  local h = math.max(1, math.min(nb, math.floor((mx + demi) / pas) + 1))
+  local part = math.max(0, math.min(1, (mx + demi) / pas - h + 1))
+  local x = (h - 1 + part) * pas - demi + ECART / 2
+  if lames[h] then x = x - part * (lames[h].l + ECART) end
+  for i = 1, h - 1 do x = x - lames[i].l - ECART end
+  local dec = (x + total / 2) * ouvert
   for i = 1, nb do
     local l = lames[i]
     -- L'ouverture part du centre et gagne les bords.
@@ -352,20 +372,21 @@ local function dessine(_, dt)
   end
   local w = 190 + (math.max(total, 300) - 190) * ouvert
   for _, b in ipairs({ ligne.vie, ligne.mana }) do b:SetWidth(w) end
-  ligne.vie:ClearAllPoints() ligne.vie:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS)
-  ligne.mana:ClearAllPoints() ligne.mana:SetPoint("BOTTOMLEFT", vue, "BOTTOM", -w / 2, BAS - 6)
+  ligne.vie:ClearAllPoints() ligne.vie:SetPoint("BOTTOMLEFT", vue, "BOTTOM", dec - w / 2, BAS)
+  ligne.mana:ClearAllPoints() ligne.mana:SetPoint("BOTTOMLEFT", vue, "BOTTOM", dec - w / 2, BAS - 6)
   B.ouvert = ouvert
   -- Barres masquées au repos.
   local barres = B.db.lameVie and ouvert * op or 0
   ligne.vie:SetAlpha(barres)
   ligne.mana:SetAlpha(barres)
   ligne.dock:SetSize(math.max(total, 200) + 24, 34 + HAUT * ouvert + 14)
+  ligne.dock:SetPoint("BOTTOM", vue, "BOTTOM", dec, BAS - 34)
   ligne.dock:SetAlpha(ouvert * B.db.lameFond * 2 * op)
 end
 
 B.modules[#B.modules + 1] = { "lames", function()
   LARGE, PLEIN, ECART, HAUT = B.db.lameLarge, math.max(B.db.lamePleine, B.db.lameLarge), B.db.lameEcart, B.db.lameHaut
-  vue = B.Racine("BIGILUAVue", "tailleLames", "lames")
+  vue = B.Racine("BIGILUAVue", "tailleLames", "lames", true)
   sec = B.Racine("BIGILUASecurise", "tailleLames", "lames")
   B.Poignee("lames", "Les lames", vue, "BOTTOM", 0, BAS - 24, 600, 90)
   tete = CreateFrame("Frame", "BIGILUATete", sec, "SecureHandlerStateTemplate")
@@ -376,12 +397,23 @@ B.modules[#B.modules + 1] = { "lames", function()
     bonus = tonumber(p) or 1
     -- Entrée ou sortie d'un véhicule : ses sorts peuvent occuper des touches vides d'habitude. En combat, à la fin du combat.
     local function autre(n) return n > 1 and n < 7 or n > 10 end
-    if avant ~= bonus and (autre(avant) or autre(bonus)) then construit() end
+    if avant ~= bonus and (autre(avant) or autre(bonus)) then
+      construit()
+      -- Combat : les vrais boutons sont déjà prêts, il ne manque que leur dessin.
+      if InCombatLockdown() then
+        for i = socle + 1, nb do lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot = nil end
+        nb = socle + (autre(bonus) and extra or 0)
+        changePage(page)
+      end
+    end
     tout()
   end)
 
   for _, n in ipairs({ "MainActionBar", "MainMenuBar", "StatusTrackingBarManager" }) do B.Cacher(_G[n], true) end
-  for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar" }) do B.Cacher(_G[n]) end
+  for _, n in ipairs({ "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "MultiBar5", "MultiBar6", "MultiBar7" }) do B.Cacher(_G[n]) end
+
+  B.Effacer(OverrideActionBar) -- véhicule : ses sorts sont sur les lames. Transparente et non cachée, le jeu attend la fin de son animation.
+  if OverrideActionBar then for _, z in ipairs({ OverrideActionBar.leaveFrame, OverrideActionBar.pitchFrame }) do for _, e in ipairs({ z:GetChildren() }) do if e.EnableMouse then e:EnableMouse(false) end end end end
 
   -- Fond des barres.
   ligne.dock = CreateFrame("Frame", nil, vue)
@@ -405,7 +437,9 @@ B.modules[#B.modules + 1] = { "lames", function()
   -- Nos propres redirections déclenchent aussi UPDATE_BINDINGS : une seule reconstruction à la fois.
   local encore = false
   local refais
-  local function libere() C_Timer.After(.2, function() B.enCours = false if encore then encore = false refais() end end) end
+  local function touches() local s = {} for _, b in ipairs(B.BARRES) do for i = 1, 12 do s[#s + 1] = table.concat({ GetBindingKey(b[1] .. i) }, ",") end end return table.concat(s, ";") end
+  -- Touche changée pendant la reconstruction : une seconde suit. Nos redirections ne changent pas cette liste.
+  local function libere() local lues = touches() C_Timer.After(.2, function() B.enCours = false if encore or lues ~= touches() then encore = false refais() end end) end
   function refais()
     if B.enCours then return end
     B.enCours, B.aRefaire = true, false
@@ -438,6 +472,7 @@ B.modules[#B.modules + 1] = { "lames", function()
   C_Timer.NewTicker(.2, B.Garde("recharges", function()
     for i = 1, nb do
       local l = lames[i]
+      if l.attendImage and l.slot and not l.vide then charge(l) teinte(l) end
       -- Trop loin de la cible : la touche passe au rouge.
       local p = nil
       if l.slot and not l.vide then p = AB.IsActionInRange(reel(l.slot), "target") end

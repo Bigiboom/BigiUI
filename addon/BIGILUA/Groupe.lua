@@ -8,7 +8,7 @@ B.MANQUE = MANQUE
 local function vie(c)
   local u = c.u
   local v, m = UnitHealth(u), UnitHealthMax(u)
-  B.Vie(c.vie, v, m)
+  B.Vie(c.vie, v, m, u)
   c.soin:SetMinMaxValues(0, m)
   c.soin:SetValue(UnitGetIncomingHeals(u) or 0)
   c.blesse = B.Blesse(v, m)
@@ -38,7 +38,7 @@ local function identite(c)
   c.classe:SetVertexColor(r, g, b, 1)
   if B.db.groupeClasse then c.vie:SetStatusBarColor(r * .62, g * .62, b * .62) else c.vie:SetStatusBarColor(B.Ton(GRIS[1], GRIS[2], GRIS[3])) end
   c.nom:SetTextColor(.72 + r * .28, .72 + g * .28, .72 + b * .28)
-  c.nom:SetText(UnitName(u))
+  c.nom:SetText(B.NomComplet(u))
   if c.energie then
     local _, t = UnitPowerType(u)
     local p = connu(t) and PowerBarColor[t]
@@ -96,7 +96,7 @@ local function unite(parent, u, l, h, petit, sans)
   bord:SetClipsChildren(true)
   c.soin = B.Barre(bord, { .5, 1, .65 })
   c.soin:SetSize(lv, h - e)
-  c.soin:GetStatusBarTexture():AddMaskTexture(decoupe)
+  B.Decoupe(c.soin:GetStatusBarTexture(), decoupe)
   c.soin:SetPoint("LEFT", c.vie:GetStatusBarTexture(), "RIGHT")
   c:SetClipsChildren(false)
   if e > 0 then
@@ -247,21 +247,32 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_FOCUS_CHANGED", "UNIT_PET", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "PARTY_LEADER_CHANGED", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end
   local PRET = { ready = { "Prêt", .5, 1, .6 }, notready = { "Pas prêt", 1, .4, .35 }, waiting = { "?", 1, .85, .4 } }
+  local appel = 0 -- un nouvel appel garde ses réponses quand le délai du précédent expire
+  -- Les réponses suivent les joueurs : un départ décale les numéros du raid.
+  local reponses, enCours, fini = {}, false, false
   local function pret() for _, c in ipairs(tous) do
-    local t = UnitExists(c.u) and PRET[GetReadyCheckStatus(c.u) or ""]
+    local qui, s = UnitExists(c.u) and B.NomComplet(c.u), UnitExists(c.u) and GetReadyCheckStatus(c.u) or nil
+    if not connu(s) then s = nil end
+    if connu(qui) and qui then reponses[qui] = s or reponses[qui] s = reponses[qui] end
+    local t = s and PRET[fini and s == "waiting" and "notready" or s]
     c.pret:SetText(t and t[1] or "")
     if t then c.pret:SetTextColor(t[2], t[3], t[4]) end
   end end
+  local function vises() for _, c in ipairs(tous) do local m = UnitExists("target") and UnitExists(c.u) and UnitIsUnit(c.u, "target") if connu(m) then c.vise:SetShown(m) else c.vise:Hide() end end end
   e:SetScript("OnEvent", B.Garde("groupe", function(_, n)
-    if n == "PLAYER_REGEN_ENABLED" then if aRanger then range() end return end
-    if n == "GROUP_ROSTER_UPDATE" or n == "PLAYER_ENTERING_WORLD" then range() end
-    if n == "PLAYER_TARGET_CHANGED" then
-      for _, c in ipairs(tous) do local m = UnitExists("target") and UnitExists(c.u) and UnitIsUnit(c.u, "target") if connu(m) then c.vise:SetShown(m) else c.vise:Hide() end end
-    elseif n:find("^READY") then pret() if n == "READY_CHECK_FINISHED" then C_Timer.After(6, function() for _, c in ipairs(tous) do c.pret:SetText("") end end) end
+    if n == "PLAYER_REGEN_ENABLED" then if aRanger then range() end for _, c in ipairs(tous) do if UnitExists(c.u) then tout(c) end end return end
+    if n == "GROUP_ROSTER_UPDATE" or n == "PLAYER_ENTERING_WORLD" then range() vises() if enCours then pret() end end
+    if n == "PLAYER_FOCUS_CHANGED" or n == "UNIT_PET" then vises() end
+    if n == "PLAYER_TARGET_CHANGED" then vises()
+    elseif n:find("^READY") then if n == "READY_CHECK" then appel, reponses, enCours = appel + 1, {}, true end fini = n == "READY_CHECK_FINISHED" pret() if n == "READY_CHECK_FINISHED" then local la = appel C_Timer.After(6, function() if la ~= appel then return end enCours = false for _, c in ipairs(tous) do c.pret:SetText("") end end) end
     else for _, c in ipairs(tous) do tout(c) if n == "PLAYER_FOCUS_CHANGED" and c == focus or n == "GROUP_ROSTER_UPDATE" then for _, a in ipairs(c.auras) do a:UpdateAllAuras() end end end end
   end))
   C_Timer.NewTicker(.3, B.Garde("portée", function()
-    for i = 1, 2 do if groupes[i]:IsShown() then for _, c in ipairs(groupes[i].l) do if UnitExists(c.u) then c:SetAlphaFromBoolean((UnitInRange(c.u)), 1, D.groupeLoin) end end end end
+    for i = 1, 2 do if groupes[i]:IsShown() then for _, c in ipairs(groupes[i].l) do if UnitExists(c.u) then
+      -- Distance non vérifiée par le jeu : le membre n'est pas estompé. Les deux réponses peuvent être secrètes.
+      local pres, verifie = UnitInRange(c.u)
+      c:SetAlphaFromBoolean(verifie, C_CurveUtil.EvaluateColorValueFromBoolean(pres, 1, D.groupeLoin), 1)
+    end end end end
   end))
   e:SetScript("OnUpdate", B.Garde("affichage du groupe", function(_, dt)
     for i, k in ipairs(groupes) do

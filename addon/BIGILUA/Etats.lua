@@ -68,7 +68,7 @@ module("contrôle", function()
   if not C_LossOfControl or not LossOfControlFrame then return end
   local r = B.Racine("BIGILUAControle", "tailleCadres", "controle")
   B.Poignee("controle", "Perte de contrôle", r, "CENTER", 0, 6, 290, 64)
-  local f = CreateFrame("Frame", nil, r) f:SetSize(290, 64) f:SetPoint("CENTER", 0, 6) f:SetFrameStrata("HIGH") f:Hide()
+  local f = CreateFrame("Frame", nil, r) f:SetSize(290, 64) f:SetPoint("CENTER", 0, 6) f:SetFrameStrata("DIALOG") f:Hide()
   B.Fond(f, .62)
   f.i = B.Case(f, 56) f.i:SetPoint("LEFT") f.i.Met(nil)
   f.t = B.Texte(f, 24, "LEFT", "SemiBold") f.t:SetPoint("TOPLEFT", f, "TOPLEFT", 70, -5) f.t:SetWidth(220) f.t:SetWordWrap(false) f.t:SetTextColor(1, .62, .55)

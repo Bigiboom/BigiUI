@@ -152,9 +152,7 @@ local function creeCarte(g, k)
   l.reste = B.Texte(dessus, 19, "CENTER", "SemiBold")
   l.reste:SetPoint("CENTER")
   l.lien = C_DurationUtil.CreateDurationTextBinding()
-  local f = C_StringUtil.CreateSecondsFormatter()
-  f:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)
-  l.lien:SetFormatter(f)
+  l.lien:SetFormatter(B.FormatDuree()) -- une seule unité : « 1m », sans déborder sur la voisine
   l.lien:SetFontString(l.reste)
   l.lien:SetEnabled(true)
   l.nombre = B.Texte(dessus, 14, "RIGHT", "SemiBold")
@@ -218,7 +216,7 @@ local function charge(l)
     l.eteintC = l.rangC == 6 and not UnitExists("target") or l.rangC == 7 and not UnitExists("target")
   elseif s and AB.HasAction(s) then
     l.vide = false
-    l.icone:SetTexture(AB.GetActionTexture(s))
+    l.icone:SetTexture(B.IconeAction(s))
     l.froid = enRecharge(s)
   elseif l.ordre then
     local nom, image, jeton = GetPetActionInfo(l.ordre)
@@ -457,6 +455,8 @@ local function regle()
   if InCombatLockdown() then attente = true return end
   attente = false
   local v = B.manette
+  -- Le dessin et le bouton de la roue changent de stick ensemble.
+  M.rangStick = M.RangStick()
   for _, n in ipairs({ "BIGILUASecurise", "BIGILUAPostures" }) do if _G[n] then _G[n]:SetShown(not v) end end
   -- Postures et ordres du familier passent par le menu volant du jeu, qui reste visible.
   if BIGILUAFamilierBarre then RegisterStateDriver(BIGILUAFamilierBarre, "visibility", v and "hide" or "[pet]show;hide") end
@@ -481,7 +481,6 @@ local function change()
   if v == B.manette then return end
   B.manette = v
   if v then
-    M.rangStick = M.RangStick()
     for k = 1, 8 do M.touches[k] = GetBindingKey("GAMEPADACTIONBUTTON" .. k) or TOUCHES[k] end
     symboles()
     M.signe = nil
@@ -557,7 +556,9 @@ function M.ToucheRoue()
   if v == "aucun" then return nil elseif v ~= "auto" then return v end
   for _, k in ipairs(LIBRES) do
     local a = GetBindingAction(k, true)
-    if a == nil or a == "" or a:find("BIGILUARoue", 1, true) then return k end
+    -- La redirection de la roue masque une commande que le joueur vient de poser sur ce bouton : la commande d'origine compte aussi.
+    local propre = GetBindingAction(k) or ""
+    if (a == nil or a == "" or a:find("BIGILUARoue", 1, true)) and (propre == "" or propre:find("BIGILUARoue", 1, true)) then return k end
   end
   B.Note("roue à la manette", "aucun bouton libre : en choisir un dans les réglages")
 end
@@ -582,7 +583,7 @@ function B.ManetteMaj()
   B.Echelles()
   M.refus = nil
   decide()
-  if B.manette then tout() if not InCombatLockdown() then B.RoueTouche() end end
+  if B.manette then tout() if InCombatLockdown() then B.roueARefaire = true else B.RoueRemplit() B.RoueTouche() end end
   if M.Navigation then M.Navigation() end
 end
 
@@ -616,12 +617,15 @@ B.modules[#B.modules + 1] = { "manette", function()
       C_Timer.After(0, B.Garde("changement de mode", change))
     elseif n == "GAME_PAD_ACTIVE_CHANGED" then M.sert, depuis = a and true or false, GetTime() decide()
     elseif n == "GAME_PAD_DISCONNECTED" then M.sert, depuis = false, -99 decide()
-    elseif n == "GAME_PAD_CONNECTED" or n == "GAME_PAD_CONFIGS_CHANGED" then M.rangStick = M.RangStick() symboles()
+    elseif n == "GAME_PAD_CONNECTED" or n == "GAME_PAD_CONFIGS_CHANGED" then if n == "GAME_PAD_CONNECTED" then M.refus = nil end regle() symboles()
     elseif n == "EDIT_MODE_LAYOUTS_UPDATED" then retient()
-    elseif n == "UPDATE_BINDINGS" then for k = 1, 8 do M.touches[k] = GetBindingKey("GAMEPADACTIONBUTTON" .. k) or TOUCHES[k] end
+    elseif n == "UPDATE_BINDINGS" then
+      for k = 1, 8 do M.touches[k] = GetBindingKey("GAMEPADACTIONBUTTON" .. k) or TOUCHES[k] end
+      -- Poser la redirection prévient aussi par cet événement : rien à refaire si le bouton reste le même.
+      if B.manette and B.RoueTouche and M.ToucheRoue() ~= B.roueBouton then if InCombatLockdown() then B.roueARefaire = true else B.RoueTouche() end end
     elseif n:find("^UNIT_") then if B.manette then points() end
     else
-      if n == "PLAYER_ENTERING_WORLD" then retient() change() elseif n == "PLAYER_REGEN_ENABLED" then if attente then regle() end decide() end
+      if n == "PLAYER_ENTERING_WORLD" then M.refus = nil retient() change() elseif n == "PLAYER_REGEN_ENABLED" then if attente then regle() end decide() end
       if not B.manette then return end
       if n == "SPELL_UPDATE_COOLDOWN" then releve() end
       -- L'image d'interaction arrive une image plus tard dans le jeu.
