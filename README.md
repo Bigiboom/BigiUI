@@ -119,6 +119,6 @@ Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. L
 
 ## Licence
 
-GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC), données de carte issues d'OpenMap (MIT, voir `addon/BIGILUA/LICENCES.txt`).
+GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC), données de carte issues d'OpenMap (MIT, voir `addon/BIGILUA/LICENCES.txt`), décors peints générés en local avec le modèle d'images Z-Image Turbo (Apache 2.0).
 
 BigiUI n'est ni affilié à Blizzard Entertainment ni approuvé par lui. World of Warcraft est une marque de Blizzard Entertainment.
