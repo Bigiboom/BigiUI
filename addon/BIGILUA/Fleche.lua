@@ -2,24 +2,10 @@ local _, B = ...
 -- Flèche du guide de BigiTools, à l'apparence de BigiUI. BigiTools garde la direction, les textes et les boutons (BigiToolsGuide.Style) ;
 -- ce module dessine la boussole : une aiguille au centre et un cercle de points, comme l'anneau de la minicarte.
 -- Les points s'allument du côté à suivre. Bien orienté : couleur du thème. De travers : or. À l'opposé : rouge.
-B.modules[#B.modules + 1] = { "flèche", function()
-  local G = BigiToolsGuide
-  -- Le guide s'efface sous le bandeau de dialogue, sous la roue et sous toute fenêtre qui le recouvre.
-  if BigiToolsGuideFrame then
-    local cadre, zone = BigiToolsGuideFrame, CreateFrame("Frame", nil, BigiToolsGuideFrame)
-    zone:SetPoint("TOP", cadre, "TOP") zone:SetSize(280, 190)
-    local vu, couvert, tic = 1, false, 0
-    CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("flèche du guide", function(_, dt)
-      tic = tic + dt if tic > .1 then tic = 0 couvert = cadre:IsShown() and B.Couvert(zone) end
-      vu = B.Vers(vu, (couvert or B.roueVue) and 0 or 1, dt, 14)
-      local a = vu * (1 - (B.dialogueVu or 0))
-      if a ~= cadre:GetAlpha() then cadre:SetAlpha(a) end
-    end))
-  end
-  if not G or not G.Style then return end
+-- La boussole, commune au guide de BigiTools et à ceux de BigiUI. Rend le cadre et la fonction qui le peint : peint(angle, distance, arrivé).
+function B.Boussole(f)
   local TAILLE, N, RAYON = 82, 36, 35
   local cos, sin, pi, abs, exp = math.cos, math.sin, math.pi, math.abs, math.exp
-  local f = BigiToolsGuideFrame
   local c = CreateFrame("Frame", nil, f) c:SetSize(TAILLE, TAILLE) c:Hide()
   local disque = B.Image(c, "rond", TAILLE - 6, "BACKGROUND") disque:SetPoint("CENTER") disque:SetVertexColor(.03, .045, .062, .78)
   local halo = B.Lumiere(c, "lueur", TAILLE * 1.5, TAILLE * 1.5, B.GLACE, 1, "BACKGROUND") halo:SetPoint("CENTER")
@@ -62,7 +48,27 @@ B.modules[#B.modules + 1] = { "flèche", function()
     orbite:SetVertexColor(r, v, b)
     halo:SetVertexColor(r, v, b, (.05 + .2 * math.max(droit, arrive)) * (B.LUEUR or 1))
   end
-
+  return c, peint
+end
+B.modules[#B.modules + 1] = { "flèche", function()
+  local G = BigiToolsGuide
+  -- Le guide s'efface sous le bandeau de dialogue, sous la roue et sous toute fenêtre qui le recouvre.
+  if BigiToolsGuideFrame then
+    local cadre, zone = BigiToolsGuideFrame, CreateFrame("Frame", nil, BigiToolsGuideFrame)
+    zone:SetPoint("TOP", cadre, "TOP") zone:SetSize(280, 190)
+    local vu, couvert, tic = 1, false, 0
+    CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("flèche du guide", function(_, dt)
+      tic = tic + dt if tic > .1 then tic = 0 couvert = cadre:IsShown() and B.Couvert(zone) end
+      vu = B.Vers(vu, (couvert or B.roueVue) and 0 or 1, dt, 14)
+      local a = vu * (1 - (B.dialogueVu or 0))
+      if B.Guides and B.Guides.Actif() then a = 0 end -- un guide est suivi dans BigiUI : une seule flèche à l'écran
+      if a ~= cadre:GetAlpha() then cadre:SetAlpha(a) end
+    end))
+  end
+  if not G or not G.Style then return end
+  local f = BigiToolsGuideFrame
+  local c, peint = B.Boussole(f)
+  local TAILLE = c:GetWidth()
   local retour, fait = B.Bouton(f, 76, 26, "Retour", function() end), B.Bouton(f, 76, 26, "Fait", function() end, true)
   retour:SetPoint("TOPLEFT", 6, -26) fait:SetPoint("TOPRIGHT", -6, -26)
   local e = {}

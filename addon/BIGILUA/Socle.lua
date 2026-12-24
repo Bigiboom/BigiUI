@@ -233,7 +233,7 @@ B.DEFAUTS = {
   -- Compteur, discussion, suivi, annonces
   degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .6, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = .9, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, usureSeuil = 25, veilleCamera = true, repareAuto = false, venteAuto = false, decors = "theme", decorForce = 1, experience = true,
-  tailleLames = .9, tailleRoue = 1, tailleCadres = .8, tailleGroupe = .9, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleMenu = 1, tailleCompteur = .9,
+  tailleLames = .9, tailleRoue = 1, tailleCadres = .8, tailleGroupe = .9, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleGuide = 1, guideCombat = .45, tailleMenu = 1, tailleCompteur = .9,
   -- Manette
   manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = .82, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages", manetteRoueNoms = true,
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,

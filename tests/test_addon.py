@@ -24,7 +24,7 @@ b = { "X","SHIFT-F","SHIFT-BUTTON4","SHIFT-BUTTON5","SHIFT-S" } for i, k in ipai
 for s = 1, 12 do ACTIONS[s] = { "spell", 100 + s } end for s = 61, 72 do ACTIONS[s] = { "spell", s } end for s = 49, 60 do ACTIONS[s] = { "item", s } end
 for s = 25, 36 do ACTIONS[s] = { "spell", s - 24 } end for s = 37, 48 do ACTIONS[s] = { "macro", s } end for s = 145, 172 do ACTIONS[s] = { "spell", s } end
 """)
-toc = [l.strip() for l in (P / "addon/BIGILUA/BIGILUA.toc").read_text(encoding="utf-8").splitlines() if l.strip().endswith(".lua")]
+toc = [l.strip() for l in (P / "addon/BIGILUA/BIGILUA.toc").read_text(encoding="utf-8").splitlines() if l.strip().endswith(".lua") and not l.startswith("Guides\\")] # données des guides : test_guides.py
 rt.execute("NS = {}")
 for f in toc: rt.eval("function(s, n) assert(loadstring(s, n))('BIGILUA', NS) end")((P / "addon/BIGILUA" / f).read_text(encoding="utf-8"), "@" + f)
 ko = 0

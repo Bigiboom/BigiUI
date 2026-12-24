@@ -33,6 +33,15 @@ Carte.lua
 Pont.lua
 Fleche.lua
 Trainee.lua
+Guides\Catalogue.lua
+Guides\BigiTools1.lua
+Guides\Polestar1.lua
+Guides\Polestar2.lua
+Guides\RestedXP1.lua
+Guides\RestedXP2.lua
+Guides\Moteur.lua
+Guides.lua
+GuidesPanneau.lua
 Quetes.lua
 Suivi.lua
 Habillage.lua
@@ -40,6 +49,7 @@ Sacs.lua
 Perso.lua
 Savoir.lua
 Journal.lua
+GuidesPage.lua
 Commerce.lua
 Coffres.lua
 Metiers.lua

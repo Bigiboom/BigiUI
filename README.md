@@ -17,7 +17,8 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Carte | Zoom continu du monde à la vue du ciel, zones inexplorées, grottes, donjons, transports, quêtes, recherche ; petit format déplaçable pendant le jeu ou plein écran |
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
 | Groupe et raid | Vie en couleur de classe, ressource, portée, effets et appel de raid |
-| Traînée de quête | Brume au sol qui mène à la prochaine étape : guide de BigiTools, repère posé sur la carte ou quête suivie |
+| Guides | Montée en niveau, métiers (avec la liste des achats), classe, donjons, réputations, collections : choix dans une page, étape et direction à l'écran. Aucune application nécessaire |
+| Traînée de quête | Brume au sol qui mène à la prochaine étape : guide suivi, repère posé sur la carte ou quête suivie |
 | Objets du décor | Aura au sol autour des objets de quête, des coffres, et des plantes ou filons selon le métier |
 | Dégâts à venir | Part de vie que les effets déjà posés vont encore enlever, sur la cible et les barres de nom ; crâne quand ils suffisent à tuer |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |
@@ -116,6 +117,7 @@ python tests/test_manette.py                 # tests du mode manette
 python tests/test_bigitools.py               # tests du raccord avec BigiTools
 python tests/test_abime.py                   # reprise de réglages anciens ou abîmés
 python tests/test_situations.py              # raid en combat, sorts glissés, postures, double clic, écran étroit
+python tests/test_guides.py <pylua> <doc API>  # guides : catalogue, choix, suivi, métiers, page et panneau
 python tests/test_confort.py <pylua> <doc API> # traînée, aura des objets, dégâts à venir, ajout à la roue, petites aides
 python tests/test_protege.py                 # pages ouvertes et fermées en combat, aucun cadre rendu intouchable par ancrage
 ```
@@ -127,3 +129,5 @@ Dépendances : Python, `lupa`, `numpy`, `opencv-python`, `Pillow` et `ffmpeg`. L
 GPL-3.0-or-later. Police [Jost](https://github.com/indestructible-type/Jost) (OFL 1.1), icônes [Lucide](https://lucide.dev) (ISC), données de carte issues d'OpenMap (MIT, voir `addon/BIGILUA/LICENCES.txt`), idées reprises, sans code ni image, de Lueur, DoesItDie et Polestar Ground Trail, décors peints générés en local avec le modèle d'images Z-Image Turbo (Apache 2.0).
 
 BigiUI n'est ni affilié à Blizzard Entertainment ni approuvé par lui. World of Warcraft est une marque de Blizzard Entertainment.
+
+Les guides du dossier `addon/BIGILUA/Guides` gardent leur propre licence : RestedXP (CC BY-NC-SA 4.0, sans usage commercial) et Polestar (GPL-3). Les textes complets sont dans ce dossier. Ils ont été corrigés et traduits par BigiTools.

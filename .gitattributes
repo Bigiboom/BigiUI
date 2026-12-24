@@ -1,0 +1,2 @@
+# Guides comprimés : octets exacts, aucune conversion de fin de ligne.
+addon/BIGILUA/Guides/*.lua -text

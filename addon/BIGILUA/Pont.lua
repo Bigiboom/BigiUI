@@ -21,6 +21,8 @@ end
 function BigiUI.Trace(cle, t)
   if cle == nil then return false end
   if t ~= nil and (type(t) ~= "table" or not nombre(t.c) or type(t.pts) ~= "table") then return false end
+  -- Un guide suivi dans BigiUI : celui de BigiTools ne se dessine pas par-dessus.
+  if cle == "bigitools" and t and B.Guides and B.Guides.Actif() then return true end
   traces[cle] = t and { c = t.c, pts = t.pts, points = t.points, but = t.but, couleur = t.couleur, cache = t.cache } or nil
   local V = B.VueCarte
   if V and V.Traces and V.cadre:IsVisible() then V.Traces() end

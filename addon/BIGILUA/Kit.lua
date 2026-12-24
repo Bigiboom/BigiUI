@@ -586,8 +586,8 @@ end
 -- Scènes --------------------------------------------------------------------
 B.fenetres = {}
 local decor
-local ORDRE = { "perso", "grimoire", "talents", "journal", "carte", "metiers", "groupes", "social", "collections" }
-local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes", "Carte", "Métiers", "Groupes", "Social", "Collections" }
+local ORDRE = { "perso", "grimoire", "talents", "journal", "guides", "carte", "metiers", "groupes", "social", "collections" }
+local NOMS = { "Personnage", "Grimoire", "Talents", "Quêtes", "Guides", "Carte", "Métiers", "Groupes", "Social", "Collections" }
 -- Décor commun aux écrans plein format : assombrissement, particules et barre de navigation.
 local function construitDecor()
   local r = B.Racine("BIGILUADecor")

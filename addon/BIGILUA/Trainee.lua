@@ -151,7 +151,7 @@ end
 B.Projection = { prepare = prepare, projette = projette, resout = resout, focale = focale }
 
 -- Destination ---------------------------------------------------------------------
--- Dans l'ordre : l'itinéraire de BigiTools, la quête visée, puis la quête suivie la plus proche.
+-- Dans l'ordre : le guide suivi dans BigiUI, l'itinéraire de BigiTools, la quête visée, puis la quête suivie la plus proche.
 local function placeQuete(id)
   local carte = lu(C_Map.GetBestMapForUnit, "player")
   if not carte then return nil end
@@ -197,6 +197,7 @@ local function chemin(x, y, c, bx, by)
   t.job = ok and j or nil
   return nil
 end
+B.Chemin = chemin
 local function avanceCalcul()
   local t = travail
   if not t or not t.job or InCombatLockdown() then return end
@@ -206,6 +207,8 @@ local function avanceCalcul()
     if not ok or w or p ~= "busy" then t.job = nil if ok and w then t.pts = w.pts end return end
   until not debugprofilestop or debugprofilestop() - debut > 2
 end
+
+B.CheminAvance = avanceCalcul
 
 -- Dessin -----------------------------------------------------------------------------
 local N, PAS, DEBUT = 46, .8, 2
@@ -220,7 +223,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     if n == "PLAYER_LOGOUT" then retire() return end
     if n == "PLAYER_ENTERING_WORLD" then
       local _, _, _, c = UnitPosition("player")
-      if BigiToolsNav and BigiToolsNav.ensure and B.db.trainee and B.db.traineeQuete and connu(c) and c and not InCombatLockdown() then pcall(BigiToolsNav.ensure, c) end
+      if BigiToolsNav and BigiToolsNav.ensure and (B.db.trainee and B.db.traineeQuete or BIGILUA_DB.guides and BIGILUA_DB.guides[B.CleProfil()] and BIGILUA_DB.guides[B.CleProfil()].guideCurrent) and connu(c) and c and not InCombatLockdown() then pcall(BigiToolsNav.ensure, c) end
       return
     end
     if nous then return end
@@ -254,6 +257,8 @@ B.modules[#B.modules + 1] = { "traînée", function()
   local function vise(x, y, c)
     but = nil
     pivot = (PIVOT[race] or 1.8) + (IsMounted and IsMounted() and .85 or 0)
+    local g = B.Guides and B.Guides.But()
+    if g and g.c == c then but = { pts = g.pts, x = g.x, y = g.y, loin = g.pts and 36 or 18, c = B.OR } return end
     local r = B.TraceBigiTools and B.TraceBigiTools()
     if r and r.c == c and #r.pts > 1 then
       local z = r.pts[#r.pts]

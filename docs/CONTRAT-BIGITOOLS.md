@@ -25,6 +25,10 @@ La table globale `BigiUI` existe dès le chargement de l'addon. BigiTools se cha
 | `BigiUI.QueteVisee()` | Quête visée par le joueur, ou `nil`. La traînée occupe le repère du jeu, donc `C_SuperTrack` ne la donne plus. |
 | `BigiUI.MenuBigiTools(liste)` | Remplace la liste ouverte par le bouton « BigiTools » de la minicarte. |
 
+`BigiUI.GuideActif()` : `true` quand un guide de BigiUI est suivi. BigiTools range alors sa flèche et ses tracés. À chaque changement, BigiUI appelle `BigiToolsGuide.Refresh()`.
+
+Le dossier `addon/BIGILUA/Guides` est écrit par BigiTools (`engine/tools/guides-addon.mjs`). Son moteur est tiré de `addon/BigiTools/Steps.lua` : après un changement là-bas, relancer l'outil avec `--annexes`.
+
 ### Itinéraire
 
 ```lua

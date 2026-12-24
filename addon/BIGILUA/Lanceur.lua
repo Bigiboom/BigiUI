@@ -14,6 +14,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     { "barres", "Compteur", function() B.Compteur.Bascule() end, function() return B.Compteur end },
     { "bulle", "Messages", function() B.Messages.HistoriqueBascule() end, function() return B.Messages and B.Messages.HistoriqueBascule end, "messages" },
     { "scroll-text", "Quêtes", function() B.Bascule("journal") end, function() return B.fenetres.journal end },
+    { "navigation", "Guides", function() B.PageGuides() end, function() return B.fenetres.guides end },
     { "cap", "BigiTools", function(b) B.MontreMenu(B.MenuBigiTools(), b) end, function() return B.MenuBigiTools() end, liste = true },
     { "ouvre", "Déplacer les éléments", function() B.Deplacer() end, function() return B.Deplacer end },
     { "settings", "Réglages", function() B.Fenetre() end, function() return B.Fenetre end },

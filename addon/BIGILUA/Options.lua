@@ -165,7 +165,7 @@ function B.Catalogue()
     module("carte", "Utiliser cette carte", "Désactivé : la carte du jeu revient."),
     titre("Contenu"),
     { t = "case", cle = "carteInconnu", depart = true, nom = "Zones inexplorées" }, { t = "case", cle = "carteNoms", depart = true, nom = "Noms des lieux" }, { t = "case", cle = "carteRelief", depart = true, nom = "Vue du ciel" }, { t = "case", cle = "carteGrottes", depart = true, nom = "Grottes" },
-    { t = "case", cle = "carteVols", depart = true, nom = "Transports" }, { t = "case", cle = "carteDonjons", depart = true, nom = "Donjons" }, { t = "case", cle = "carteQuetes", depart = true, nom = "Quêtes" }, { t = "case", cle = "carteChemin", depart = true, nom = "Itinéraire de BigiTools" },
+    { t = "case", cle = "carteVols", depart = true, nom = "Transports" }, { t = "case", cle = "carteDonjons", depart = true, nom = "Donjons" }, { t = "case", cle = "carteQuetes", depart = true, nom = "Quêtes" }, { t = "case", cle = "carteChemin", depart = true, nom = "Itinéraire du guide" },
     action("Taille de la petite carte", "Le coin en bas à droite de la carte se tire à la souris.", "Taille d'origine", function() B.db.carteTaille = nil B.db.places.carte = nil end) })
   page("Monde", "quetes", "Quêtes", "scroll-text", "La barre de dialogue et la liste des objectifs.", {
     module("quêtes", "Barre de dialogue", "Désactivé : les fenêtres de quête du jeu reviennent."), taille("tailleQuetes", "Taille de la barre"),
@@ -173,8 +173,14 @@ function B.Catalogue()
     module("suivi de quêtes", "Utiliser cette liste", "Désactivé : la liste du jeu revient."), presence("suivi"), opacite("suivi"), curseur("suiviCombat", "Opacité pendant le combat", "La souris sur la liste la ramène entière.", 0, 1, .05, "%", true), taille("tailleSuivi", "Taille"),
     curseur("suiviLarge", "Largeur", nil, 220, 440, 10, "px"), curseur("suiviMax", "Quêtes affichées", "Les autres défilent à la molette.", 1, 15, 1, nil, true),
     choix("suiviTri", "Ordre", nil, { { "ordre", "Celui du jeu" }, { "proche", "La plus proche" } }, true), case("suiviMasque", "Objectifs remplis masqués", nil, true), case("suiviDistance", "Distance", nil, true), case("suiviNiveau", "Niveau", nil, true) })
+  page("Monde", "guides", "Guides", "navigation", "Montée en niveau, métiers et quêtes, suivis étape par étape.", {
+    action("Choisir un guide", "Aussi dans la fenêtre des quêtes et sur le bouton de la minicarte.", "Ouvrir", function() if B.fenetre then B.fenetre:Hide() end B.PageGuides() end),
+    module("guides", "Utiliser les guides", "Désactivé : ni page, ni flèche, ni étape à l'écran."),
+    titre("Étape à l'écran"), presence("guide"), opacite("guide"), curseur("guideCombat", "Opacité pendant le combat", "La souris dessus la ramène entière.", 0, 1, .05, "%", true), taille("tailleGuide", "Taille"),
+    titre("Destination"),
+    { t = "case", cle = "trainee", nom = "Traînée au sol", direct = true }, { t = "case", cle = "carteChemin", depart = true, nom = "Sur la carte" } })
   page("Monde", "trainee", "Traînée de quête", "navigation", "Une brume au sol, vers la prochaine étape.", {
-    case("trainee", "Traînée au sol", "Elle suit le guide de BigiTools, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
+    case("trainee", "Traînée au sol", "Elle suit le guide, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
     curseur("traineeForce", "Intensité", nil, .3, 1.8, .05, "%", true) })
   page("Monde", "objets", "Objets du décor", "sparkles", "Une aura au sol autour de ce qui se ramasse.", {
     module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main."),
