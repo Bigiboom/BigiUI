@@ -23,7 +23,10 @@ Groupe.lua
 Annexes.lua
 Etats.lua
 Tirages.lua
+Eclats.lua
 Plaques.lua
+DegatsDuree.lua
+Fatal.lua
 Compteur.lua
 CarteDonnees.lua
 Carte.lua
@@ -48,6 +51,7 @@ Historique.lua
 Moments.lua
 Veille.lua
 Avis.lua
+Confort.lua
 Menu.lua
 Lanceur.lua
 Manette.lua

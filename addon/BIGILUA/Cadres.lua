@@ -370,6 +370,7 @@ local function cadre(vue, sec, unite, cote)
   c.portrait:SetFrameLevel(c:GetFrameLevel())
   p:SetFrameLevel(c:GetFrameLevel() + 4) c.energie:SetFrameLevel(c:GetFrameLevel() + 4)
   if unite == "target" then
+    B.cadreCible = c
     B.BarreSort(c, L, 28, 18, -9)
     if not B.db.cadreSortCible then c.sort = nil end
     -- Cible de la cible : nom, vie, et un fond pour la détacher du décor.

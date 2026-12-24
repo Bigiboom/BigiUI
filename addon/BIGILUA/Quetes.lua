@@ -29,9 +29,12 @@ local function case(i)
   c.n:SetSize(150, 32)
   c.nb = B.Texte(c, 13, "RIGHT")
   c.nb:SetPoint("BOTTOMRIGHT", c.i, "BOTTOMRIGHT", 1, 0)
+  -- Pièce : la récompense au choix qui se revend le plus cher.
+  c.piece = c:CreateTexture(nil, "OVERLAY") c.piece:SetTexture([[Interface\MoneyFrame\UI-GoldIcon]]) c.piece:SetSize(14, 14) c.piece:SetPoint("TOPRIGHT", -4, -4) c.piece:Hide()
   c:HookScript("OnEnter", function(s)
     GameTooltip:SetOwner(s, "ANCHOR_BOTTOMLEFT")
     GameTooltip:SetQuestItem(c.sorte, c.rang)
+    if c.piece:IsShown() then GameTooltip:AddLine("La plus chère à la revente parmi ces choix.", B.OR[1], B.OR[2], B.OR[3]) GameTooltip:Show() end
     if IsModifiedClick("COMPAREITEMS") then GameTooltip_ShowCompareItem() end
   end)
   c:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -138,10 +141,19 @@ local function objets(liste)
   for _, t in ipairs(f.groupes_) do t:Hide() end
   local function nomme(k, texte) local t = f.groupes_[k] t:SetText(texte) t:SetPoint("TOPLEFT", 12, -34 - y) t:Show() y = y + 22 end
   if deux then nomme(1, "À choisir") end
+  local cher, prix, choix_ = nil, 0, 0
+  for i, o in ipairs(liste) do if o[1] == "choice" then
+    choix_ = choix_ + 1
+    local lien = GetQuestItemLink(o[1], o[2])
+    local v = lien and select(11, C_Item.GetItemInfo(lien)) or 0
+    v = v * math.max(1, select(3, GetQuestItemInfo(o[1], o[2])) or 1)
+    if v > prix then cher, prix = i, v end
+  end end
   for i, o in ipairs(liste) do
     local c = case(i)
     local nom, image, nb, qualite, utilisable = GetQuestItemInfo(o[1], o[2])
     c.sorte, c.rang = o[1], o[2]
+    c.piece:SetShown(choix_ > 1 and i == cher)
     c.i:SetTexture(image)
     c.n:SetText(nom)
     c.nb:SetText(nb and nb > 1 and nb or "")

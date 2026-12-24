@@ -124,6 +124,8 @@ function B.Catalogue()
     titre("Informations"),
     case("plaqueNom", "Nom"), case("plaqueNiveau", "Niveau"), case("plaquePct", "Pourcentage de vie"), case("plaqueMenace", "Couleur quand l'ennemi vise le joueur", "En groupe seulement.", true),
     case("plaqueDegats", "Dégâts à droite de la barre", "En solo. En groupe, les chiffres du jeu reviennent : ils ne montrent que les coups du joueur."),
+    case("plaqueQuete", "Repère de quête", "Un signe doré et le compte, comme 3/8, à gauche des monstres demandés par une quête."),
+    module("dégâts à venir", "Dégâts à venir", "La part de vie que les effets sur la durée du joueur vont encore retirer, au bout de la barre. Un crâne : ils suffisent à tuer."),
     titre("Effets"),
     curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
   page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort se libère.", {
@@ -171,6 +173,12 @@ function B.Catalogue()
     module("suivi de quêtes", "Utiliser cette liste", "Désactivé : la liste du jeu revient."), presence("suivi"), opacite("suivi"), curseur("suiviCombat", "Opacité pendant le combat", "La souris sur la liste la ramène entière.", 0, 1, .05, "%", true), taille("tailleSuivi", "Taille"),
     curseur("suiviLarge", "Largeur", nil, 220, 440, 10, "px"), curseur("suiviMax", "Quêtes affichées", "Les autres défilent à la molette.", 1, 15, 1, nil, true),
     choix("suiviTri", "Ordre", nil, { { "ordre", "Celui du jeu" }, { "proche", "La plus proche" } }, true), case("suiviMasque", "Objectifs remplis masqués", nil, true), case("suiviDistance", "Distance", nil, true), case("suiviNiveau", "Niveau", nil, true) })
+  page("Monde", "objets", "Objets du décor", "sparkles", "Une aura au sol autour de ce qui se ramasse.", {
+    module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main. Active la touche d'interaction du jeu, rendue à la déconnexion."),
+    titre("Ce qui s'allume"),
+    case("objetsQuete", "Objets de quête", nil, true), case("objetsRecolte", "Plantes et filons", "Seulement avec le métier correspondant.", true), case("objetsCoffres", "Coffres", nil, true),
+    titre("Apparence"),
+    curseur("objetsTaille", "Taille", nil, .5, 1.8, .05, "%", true), curseur("objetsHaut", "Hauteur", "Descend ou remonte l'aura par rapport à l'objet.", -80, 40, 2, "px") })
   page("Monde", "moments", "Annonces", "megaphone", "Les grands titres et les messages du jeu.", {
     module("moments", "Grands titres"), case("momentLieu", "Nouvelle zone"), case("momentNiveau", "Niveau gagné", nil, true), case("momentQuete", "Quête terminée", nil, true),
     titre("Absence"),
@@ -179,6 +187,11 @@ function B.Catalogue()
     choix("erreurs", "« Le sort n'est pas encore prêt »…", "Une ligne : le même message ne s'empile plus.", { { "unique", "Une ligne" }, { "jeu", "Ceux du jeu" }, { "aucun", "Masqués" } }),
     titre("Expérience"),
     case("experience", "Expérience et réputation suivie", "Un trait en bas de l'écran, détaillé au survol.", true) })
+  page("Monde", "confort", "Petites aides", "life-buoy", "Ce que le jeu ne fait pas de lui-même.", {
+    module("rangs", "Nouveaux rangs sur les barres", "Un rang appris remplace le précédent. Un rang plus bas gardé exprès ne bouge pas."),
+    module("durée des vols", "Durée des vols", "Apprise au premier trajet, affichée aux suivants."),
+    module("munitions", "Munitions basses", "Chasseur : une ligne à 200, puis à 50."),
+    module("appels", "Appels dans la barre des tâches", "Invocation, résurrection, groupe ou champ de bataille : l'icône du jeu clignote quand sa fenêtre n'est pas devant.") })
   page("Monde", "camera", "Caméra", "camera", "Le recul de la vue.", { case("camera", "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", true, function() B.Camera() end) })
 
   page("Échanges", "discussion", "Discussion", "bulle", "La fenêtre de discussion et les bulles.", {

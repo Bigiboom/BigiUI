@@ -2,6 +2,7 @@ local _, B = ...
 -- Barres au-dessus des ennemis : nom, niveau, vie, incantation, effets du joueur au-dessus, améliorations à droite.
 local L, H = 168, 14
 local plaques, actives = setmetatable({}, { __mode = "k" }), {}
+B.plaquesActives = actives
 
 local function vie(c)
   local v, m = B.Sante(c.unite)
@@ -23,6 +24,14 @@ local function identite(c)
   c.niv:SetText((n < 0 and "??" or n) .. (e ~= "normal" and e ~= "minus" and e ~= "trivial" and "+" or ""))
   c.niv:SetTextColor(d.r, d.g, d.b)
   B.Marque(c.marque, u)
+  -- Monstre d'une quête en cours : un losange doré, et ce qu'il reste à faire.
+  local lie, compte
+  if B.db.plaqueQuete then lie, compte = B.QueteUnite(u) end
+  c.quete:SetShown(lie and true or false)
+  if lie then
+    c.quete.t:SetText(compte or "")
+    c.quete:SetPoint("RIGHT", c.corps, "LEFT", c.marque:IsShown() and -34 or -6, 0)
+  end
 end
 local function presence(c, v) c.corps:SetAlpha(v) end
 local function anneau(c, v)
@@ -68,6 +77,10 @@ local function cree(p)
   c.marque:SetTexture([[Interface\TargetingFrame\UI-RaidTargetingIcons]])
   c.marque:SetSize(24, 24)
   c.marque:SetPoint("RIGHT", t, "LEFT", -6, 2)
+  c.quete = CreateFrame("Frame", nil, t) c.quete:SetSize(14, 14) c.quete:Hide()
+  B.Lumiere(c.quete, "lueur", 44, 44, B.OR, .4, "BACKGROUND"):SetPoint("CENTER")
+  c.quete.i = B.Image(c.quete, "epingle", 16, "ARTWORK") c.quete.i:SetPoint("CENTER") c.quete.i:SetVertexColor(B.OR[1], B.OR[2], B.OR[3])
+  c.quete.t = B.Texte(c.quete, 13, "RIGHT", "SemiBold") c.quete.t:SetPoint("RIGHT", c.quete, "LEFT", -3, 0) c.quete.t:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
   c.vise = CreateFrame("Frame", nil, t)
   c.vise:SetPoint("TOPLEFT", -2, 2)
   c.vise:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -191,9 +204,15 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
   regle = function() if deja[cle] == B.db.plaqueDistance then return true end local ok = pose(deja[cle] ~= nil) if ok then deja[cle] = B.db.plaqueDistance end return ok end
   local regles = regle()
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED", "QUEST_LOG_UPDATE" }) do e:RegisterEvent(n) end
   for _, n in ipairs(B.EV_SORT) do e:RegisterEvent("UNIT_SPELLCAST_" .. n) end
+  local prevu
   e:SetScript("OnEvent", B.Garde("plaques de nom", function(_, n, u)
+    -- Le journal change plusieurs fois de suite pour un seul progrès : une seule relecture suffit.
+    if n == "QUEST_LOG_UPDATE" then
+      if not prevu then prevu = true C_Timer.After(.4, B.Garde("quêtes des plaques", function() prevu = false for _, c in pairs(actives) do identite(c) end end)) end
+      return
+    end
     if n == "NAME_PLATE_UNIT_ADDED" then ajoute(u) return end
     if n == "PLAYER_REGEN_ENABLED" then if not regles then regles = regle() end return end
     if n == "PLAYER_TARGET_CHANGED" then for _, c in pairs(actives) do cible(c) end return end

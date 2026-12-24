@@ -105,7 +105,7 @@ B.modules[#B.modules + 1] = { "moments", function()
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("moments", function(_, n, a, b, c)
-    if n == "PLAYER_LEVEL_UP" then if B.db.momentNiveau then B.Moment({ haut = "Niveau", grand = tostring(a), bas = "Niveau supérieur atteint.", c = B.OR, fete = true, tient = 1.9 }) end
+    if n == "PLAYER_LEVEL_UP" then if B.db.momentNiveau then local n = B.SortsDuNiveau(a) B.Moment({ haut = "Niveau", grand = tostring(a), bas = n == 0 and "Niveau supérieur atteint." or n == 1 and "Un nouveau sort chez le maître de classe." or n .. " nouveaux sorts chez le maître de classe.", c = B.OR, fete = true, tient = 1.9 }) end
     elseif n == "PLAYER_REGEN_ENABLED" then local o = retard retard = nil if o then C_Timer.After(1, function() B.Moment(o) end) end
     elseif n == "QUEST_TURNED_IN" then
       if not B.db.momentQuete then return end
