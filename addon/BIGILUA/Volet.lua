@@ -33,7 +33,7 @@ local BASCULE = [[
   end
   OUVERT = v
   v:ClearAllPoints()
-  v:SetPoint("BOTTOM", owner:GetFrameRef("lame" .. a) or self, "TOP", 0, 16)
+  v:SetPoint("BOTTOM", owner:GetFrameRef("lame" .. (self:GetAttribute("base") or 0)) or self, "TOP", 0, 16)
   v:Show()
   v:RegisterAutoHide(4)
   v:SetBindingClick(true, "ESCAPE", "BIGILUAVoletFerme")
@@ -45,7 +45,7 @@ function B.VoletPose(b, appui)
   b:SetAttribute("voletAppui", appui or nil)
   tete:WrapScript(b, "OnClick", BASCULE)
 end
--- Une touche ouvre le menu au-dessus de la lame qui la montre.
+-- Une touche ouvre le menu au-dessus de la lame qui la montre. Emplacement d'origine : il ne change pas avec la posture.
 function B.VoletLame(emplacement, clic) if tete then tete:SetFrameRef("lame" .. emplacement, clic) end end
 
 local function case(v, i)
@@ -102,13 +102,16 @@ local function prepare()
     if v then for k = #l + 1, #v.cases do v.cases[k]:Hide() end if #l == 0 then v:Hide() end end
   end
 end
--- Depuis le grimoire, hors combat.
+-- Depuis le grimoire, hors combat. Placé en coordonnées d'écran : accroché à la page, il la rendrait intouchable au combat suivant.
 function B.VoletOuvre(id, cadre)
   local v = volets[id]
   if not v or InCombatLockdown() then return end
   if v:IsShown() then v:Hide() return end
   if B.voletVu then B.voletVu:Hide() end
-  v:ClearAllPoints() v:SetPoint("BOTTOM", cadre, "TOP", 0, 6) v:Show()
+  local x, _, l = cadre:GetRect()
+  if not x then return end
+  local e = cadre:GetEffectiveScale() / v:GetEffectiveScale()
+  v:ClearAllPoints() v:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", (x + l / 2) * e, cadre:GetTop() * e + 6) v:Show()
   v.cadre = cadre
   if not cadre.volet_ then cadre.volet_ = true cadre:HookScript("OnHide", function() local o = B.voletVu if o and o.cadre == cadre and not InCombatLockdown() then o:Hide() end end) end
   tete:SetFrameRef("ouvert", v)

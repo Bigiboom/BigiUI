@@ -279,13 +279,13 @@ local function construit()
     c:SetAttribute("base", e and e.slot or nil)
     c:SetAttribute("type", e and "action" or nil)
     c:SetAttribute("action", e and reel(e.slot) or nil)
-    if e then B.VoletLame(reel(e.slot), c) end
+    if e then B.VoletLame(e.slot, c) end
     for _, m in ipairs(MODS) do
       local p, x = pages[m][i], m:lower()
       c:SetAttribute(x .. "-type1", p and "action" or next(pages[m]) and "" or nil)
       c:SetAttribute("base-" .. x, p and p.slot or nil)
       c:SetAttribute(x .. "-action1", p and reel(p.slot) or nil)
-      if p then B.VoletLame(reel(p.slot), c) end
+      if p then B.VoletLame(p.slot, c) end
     end
   end
   B.pages = pages
