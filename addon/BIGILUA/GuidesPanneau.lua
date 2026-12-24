@@ -4,7 +4,7 @@ local _, B = ...
 B.modules[#B.modules + 1] = { "panneau du guide", function()
   local G = B.Guides
   if B.Eteint("guides") then return end
-  local LARGE, LIGNES = 290, 4
+  local LARGE, LIGNES = 350, 4
   local r = B.Racine("BIGILUAGuide", "tailleGuide", "guide")
   r:SetFrameStrata("MEDIUM")
   B.Poignee("guide", "Guide", r, "TOP", 0, -150, LARGE, 190)
@@ -25,7 +25,7 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
   local eclat = B.Lumiere(f, "lueur", LARGE * 1.3, 90, B.OR, 1, "BACKGROUND") eclat:SetAlpha(0)
 
   local retour, fait = B.Bouton(f, 76, 26, "Retour", function() G.Retour() end), B.Bouton(f, 76, 26, "Fait", function() G.Fait() end, true)
-  retour:SetPoint("TOPLEFT", 6, -28) fait:SetPoint("TOPRIGHT", -6, -28)
+  retour:SetPoint("RIGHT", c, "LEFT", -22, 0) fait:SetPoint("LEFT", c, "RIGHT", 22, 0)
   retour:SetAlpha(0) fait:SetAlpha(0) retour:Hide() fait:Hide()
 
   local function hexa(t) return ("|cff%02x%02x%02x"):format(t[1] * 255, t[2] * 255, t[3] * 255) end
@@ -35,7 +35,9 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     if l.need and l.have and l.need ~= 0 and not t:find("%d+%s*/%s*%d+") then t = ("%s %s%s/%s%s|r"):format(t, GLACE, l.have, l.need, l.unit or "") end
     return t
   end
-  local montree
+  local montree, b
+  -- Guillemets collés à leur mot : jamais seuls au bout ou au début d'une ligne.
+  local function pose(t, s) t:SetText((s:gsub("« ", "«\194\160"):gsub(" »", "\194\160»"))) end
   -- Hauteur occupée, pour que la zone de souris suive les textes.
   local function ecrit()
     local e = G.Etat()
@@ -44,7 +46,7 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     local apres
     if e.finished then
       l[1] = "Guide « " .. e.guide .. " » terminé."
-      apres = "Clic sur la boussole : choisir le suivant."
+      apres = "Clic ici : choisir la suite."
     else
       for _, x in ipairs(e.lines) do l[#l + 1] = dit(x) end
       for _, x in ipairs(e.also) do l[#l + 1] = "|cffccdbe6En chemin :|r " .. dit(x) end
@@ -56,13 +58,14 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     for i, t in ipairs(lignes) do
       t:SetShown(l[i] ~= nil)
       if l[i] then
-        t:SetText(i == LIGNES and #l > LIGNES and "|cffccdbe6et " .. #l - LIGNES + 1 .. " autres, au survol|r" or l[i])
+        pose(t, i == LIGNES and #l > LIGNES and "|cffccdbe6et " .. #l - LIGNES + 1 .. " autres, au survol|r" or l[i])
         t:ClearAllPoints() t:SetPoint("TOP", 0, -y) y = y + (t:GetStringHeight() or 16) + 5
       end
     end
     suite:SetShown(apres ~= nil)
-    if apres then suite:SetText(apres) suite:ClearAllPoints() suite:SetPoint("TOP", 0, -y) y = y + (suite:GetStringHeight() or 14) + 5 end
+    if apres then pose(suite, apres) suite:ClearAllPoints() suite:SetPoint("TOP", 0, -y) y = y + (suite:GetStringHeight() or 14) + 5 end
     f:SetHeight(y)
+    if b then b:SetSize(e.finished and LARGE or 82, e.finished and y or 82) end
     -- Étape franchie : la nouvelle consigne s'éclaire un instant.
     local cle = (e.guide or "") .. ":" .. tostring(e.i or "fin")
     if montree and montree ~= cle and B.db.anims then
@@ -89,7 +92,7 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     GameTooltip:Show()
   end
   -- Seule la boussole prend la souris : le monde reste cliquable derrière les textes.
-  local b = CreateFrame("Button", nil, f)
+  b = CreateFrame("Button", nil, f)
   b:SetSize(82, 82) b:SetPoint("TOP") b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnClick", B.Garde("guide, clic", function(_, bouton)
     if bouton == "RightButton" then

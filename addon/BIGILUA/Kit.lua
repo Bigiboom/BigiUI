@@ -1093,7 +1093,9 @@ function B.Sommaire(p, l, h, haut, taille, action)
     r:SetScript("OnClick", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) s.Va(r.rang) action(r.rang, r.donnee) end)
   end, function(r, d, k)
     r.rang = k r.t:SetText(d.nom)
-    r.n:SetPoint("LEFT", r.t, "LEFT", (r.t:GetStringWidth() or 100) + 14, -taille * .2) r.n:SetText(d.n or "")
+    -- Page pas encore affichée : le jeu rend une largeur nulle, mesurée de nouveau à l'image suivante.
+    local function nombre() local w = r.t:GetStringWidth() or 100 r.n:SetPoint("LEFT", r.t, "LEFT", w + 14, -taille * .2) return w > 1 end
+    r.n:SetText(d.n or "") if not nombre() then C_Timer.After(.03, nombre) end
     B.Ressort(r, "m_s", k == s.choisi and 1 or 0, r.Choix)
   end, 1, 6)
   function s.Va(k) s.choisi = k for _, r in ipairs(s.rangs) do if r.donnee then B.Ressort(r, "m_s", r.rang == k and 1 or 0, r.Choix) end end end

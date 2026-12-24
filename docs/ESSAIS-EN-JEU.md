@@ -58,6 +58,13 @@ Chaque cas a son test dans `tests/test_situations.py` ou `tests/test_parcours.py
 - Aura d'un objet : place et taille contrôlées sur une boîte aux lettres, forcée pour l'essai. Une boîte aux lettres reste éteinte en temps normal.
 - Sort ajouté à la roue puis retiré, par la touche, depuis le grimoire.
 
+## Guides (24 décembre 2026)
+
+- Chaman de niveau 16 dans les Tarides : 262 guides proposés, suggestions à son niveau, ses métiers reconnus.
+- Guide suivi, étape, distance et boussole affichées ; traînée au sol et itinéraire de la carte vers la même étape. « Fait », menu du clic droit, reprise après rechargement de l'interface.
+- Guide de cuisine : achats, prix du marchand seulement, passage d'un guide à l'autre, arrêt.
+- Aucune étape n'a été jouée jusqu'au bout : l'avancement automatique est contrôlé dans le simulateur.
+
 ## Pas encore essayé en jeu
 
 - Dégâts à venir et crâne sur une vraie cible, repère de quête sur les monstres, durée des vols, passage à un nouveau rang.

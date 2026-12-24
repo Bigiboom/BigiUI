@@ -209,6 +209,7 @@ local function avanceCalcul()
 end
 
 B.CheminAvance = avanceCalcul
+function B.CheminLoin(p) if travail and travail.pts == p then travail.loin = true end end
 
 -- Dessin -----------------------------------------------------------------------------
 local N, PAS, DEBUT = 46, .8, 2
@@ -330,7 +331,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
         end
         if #route < 2 then route[2] = { but.x, but.y } end
       else
-        if travail and travail.pts == p then travail.loin = true end
+        B.CheminLoin(p)
       end
     end
     if #route < 2 then route[1], route[2] = { x, y }, { but.x, but.y } end

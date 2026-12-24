@@ -1,7 +1,7 @@
 local _, B = ...
 -- Mode déplacement : chaque élément montre sa zone, on la fait glisser. Clic droit : retour à sa place d'origine.
 local voile, zones = nil, {}
-local BORDS = {} for _, n in ipairs { "menu", "groupe", "raid", "quetes", "suivi", "jauges", "moments", "avis", "controle", "usure", "messages", "carte" } do BORDS[n] = true end
+local BORDS = {} for _, n in ipairs { "guide", "menu", "groupe", "raid", "quetes", "suivi", "jauges", "moments", "avis", "controle", "usure", "messages", "carte" } do BORDS[n] = true end
 local function finit() if voile then voile:Hide() end end
 local function construit()
   voile = CreateFrame("Frame", "BIGILUAPlacer", B.Racine("BIGILUARacinePlacer"))

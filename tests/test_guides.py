@@ -30,7 +30,7 @@ C_Item.GetItemCount = function(id) return OBJETS[id] or 0 end
 MOI_ = { -600, -4250 } function UnitPosition() if DONJON then return nil end return MOI_[1], MOI_[2], 0, CONTINENT or 1 end
 G = NS.Guides
 VUE_ = function(f) while f do if not f.shown or f.alpha == 0 then return false end f = f.parent end return true end
-TEXTE = function(motif) for _, f in ipairs(CADRES) do if f.genre == 'Texte' and f.texte and tostring(f.texte):find(motif, 1, true) and VUE_(f) then return f end end end
+TEXTE = function(motif) for _, f in ipairs(CADRES) do if f.genre == 'Texte' and f.texte and tostring(f.texte):gsub('\\194\\160', ' '):find(motif, 1, true) and VUE_(f) then return f end end end
 """)
 
 rt.execute("AVANCE(8) for _, b in ipairs(CADRES) do if type(b.t) == 'table' and b.t.texte == 'Garder cette disposition' then b.scripts.OnClick(b, 'LeftButton') end end AVANCE(1)")
@@ -87,6 +87,9 @@ rt.execute("NS.PageGuides() AVANCE(1) NS.PageGuides('metier') AVANCE(.5) F = NS.
 ok("métiers : la page montre les achats et le niveau visé", "return F.achats.shown and #F.achats.donnees > 5 and F.cible.shown or tostring(F.achats.shown) .. #F.achats.donnees")
 image("guide-metier")
 ok("métiers : viser 75 raccourcit la liste et le guide", "local a = #F.achats.donnees F.cible.Va(1) AVANCE(.5) local b = #F.achats.donnees G.Suit('ps-professions-alchemy') local n = #G.Plan().steps G.MetCible('ps-professions-alchemy', 300) return b < a and n < #G.Plan().steps or a .. ' ' .. b .. ' ' .. n")
+ok("métiers : le niveau visé raccourcit la liste même sans suivre", "local id = 'ps-professions-alchemy' G.Arrete() G.MetCible(id, 300) local a = #G.Ouvre(id).steps G.MetCible(id, 75) local b = #G.Ouvre(id).steps G.MetCible(id, 300) return b < a and #G.Ouvre(id).steps == a or a .. ' ' .. b")
+ok("écran de chargement sans entrée en jeu : le guide repart", "G.Suit(DEBUT) G.Lis() EV('LOADING_SCREEN_ENABLED') AVANCE(1) local a = G.Etat().i G.Fait() local fige = G.Etat().i == a EV('LOADING_SCREEN_DISABLED') AVANCE(4) return fige and G.Etat().i ~= a or tostring(fige) .. a .. ' ' .. G.Etat().i")
+ok("guide aux étapes changées : l'ancienne avancée est oubliée", "local s = BIGILUA_DB.guides[NS.CleProfil()] G.Arrete() s.guideRuns['ps-professions-cooking'] = { done = { s1 = true } } s.formes['ps-professions-cooking'] = 'autre' G.Ouvre('ps-professions-cooking') return s.guideRuns['ps-professions-cooking'] == nil")
 ok("arrêter le guide vide l'écran et la carte", "F.temoin:Hide() G.Arrete() AVANCE(2) return not NS.cadreGuide.shown and G.But() == nil and BIGILUA_DB.guides[NS.CleProfil()].guideCurrent == nil")
 ok("aucune erreur", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') or l:find('BLOQU') then return l end end return true")
 if TIRAGES:

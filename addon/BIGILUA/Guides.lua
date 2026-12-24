@@ -34,7 +34,7 @@ local function sauvegarde()
   local cle = B.CleProfil()
   if type(d.guides[cle]) ~= "table" then d.guides[cle] = {} end
   garde = d.guides[cle]
-  for _, k in ipairs({ "guideRuns", "taxiMaps", "professions", "cibles" }) do if type(garde[k]) ~= "table" then garde[k] = {} end end
+  for _, k in ipairs({ "guideRuns", "taxiMaps", "professions", "cibles", "formes" }) do if type(garde[k]) ~= "table" then garde[k] = {} end end
   return garde
 end
 -- BigiTools relève les mêmes choses : ses relevés complètent ceux d'ici, sans rien y écrire.
@@ -56,12 +56,13 @@ function lit.skills()
 end
 function lit.spells()
   local l, S = {}, C_SpellBook
+  local futur = Enum.SpellBookItemType and Enum.SpellBookItemType.FutureSpell or 2 -- rang pas encore appris
   local banque = Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
   for i = 1, S and lu(S.GetNumSpellBookSkillLines) or 0 do
     local d = lu(S.GetSpellBookSkillLineInfo, i)
     local a, n = champ(d, "itemIndexOffset"), champ(d, "numSpellBookItems")
     if a and n and not champ(d, "shouldHide") then
-      for k = a + 1, a + n do local s = lu(S.GetSpellBookItemInfo, k, banque) local id = champ(s, "spellID") if id and not champ(s, "isOffSpec") then l[#l + 1] = { id = id, name = champ(s, "name") } end end
+      for k = a + 1, a + n do local s = lu(S.GetSpellBookItemInfo, k, banque) local id = champ(s, "spellID") if id and not champ(s, "isOffSpec") and champ(s, "itemType") ~= futur then l[#l + 1] = { id = id, name = champ(s, "name") } end end
     end
   end
   perso.spells = l
@@ -124,7 +125,7 @@ local function salit(...) for _, k in ipairs({ ... }) do sale[k] = true end end
 
 -- Chargement ------------------------------------------------------------------------
 function G.Charge()
-  if D then return true end
+  if D then relit() return true end
   local d = BIGILUA_Guides
   if type(d) ~= "table" or d.format ~= 1 or not d.moteur then return false end
   tous = ouvre(d.liste)
@@ -148,6 +149,15 @@ function G.Liste() return liste or {} end
 function G.Fiche(id) return index and index[id] end
 function G.Tranche(c) if not c.a then return nil end if not c.b or c.a == c.b then return tostring(c.a) end return c.a .. "-" .. c.b end
 
+-- Niveau de métier visé : les tranches au-dessus ne sont pas montrées.
+local function borne(p)
+  if not p.metier then return p end
+  local cible, l = sauvegarde().cibles[p.id] or 300, {}
+  p.tout = p.tout or p.steps
+  for _, s in ipairs(p.tout) do if not s.sf or s.sf < cible then l[#l + 1] = s end end
+  if #l > 0 then p.steps, p.first = l, nil end
+  return p
+end
 -- Un guide écrit pour toutes les races et classes : ne garder que les étapes de ce personnage.
 local dernier
 function G.Ouvre(id)
@@ -159,10 +169,14 @@ function G.Ouvre(id)
   local v = d and d.v[camp .. race .. classe]
   if not v then return nil end
   local function a(l) for _, x in ipairs(l) do if x == v then return true end end end
-  local p = { id = d.id, title = d.title, quests = d.quests, metier = d.metier, steps = {}, ek = {}, nx = d.nx[v] ~= "" and d.nx[v] or nil }
+  local p = { id = d.id, title = d.title, quests = d.quests, metier = d.metier, steps = {}, ek = {}, known = true, nx = d.nx[v] ~= "" and d.nx[v] or nil }
   for _, s in ipairs(d.steps) do if s.s then if a(s.v) then p.steps[#p.steps + 1] = s.s end else p.steps[#p.steps + 1] = s end end
   for _, e in ipairs(d.ek) do if a(e.v) then p.ek = e.e end end
-  dernier = p
+  -- Étapes retenues par numéro : un guide dont les étapes ont changé repart de l'état du jeu.
+  local s, forme = sauvegarde(), #d.steps .. ":" .. tostring(p.steps[#p.steps] and p.steps[#p.steps].i)
+  if s.guideRuns[id] and s.formes[id] ~= forme then s.guideRuns[id] = nil end
+  s.formes[id] = forme
+  dernier = borne(p)
   return p
 end
 -- Le texte d'une étape, en une ligne ; « tout » : chaque consigne sur la sienne.
@@ -211,7 +225,7 @@ end
 
 -- Achats d'un métier jusqu'au niveau choisi : ce qu'un objet fabriqué sert ensuite, et ce qui est déjà en sac ou en banque, est déduit.
 function G.Cible(id) return sauvegarde().cibles[id] or 300 end
-function G.MetCible(id, n) sauvegarde().cibles[id] = n ~= 300 and n or nil if plan and plan.id == id then G.Suit(id, true) end end
+function G.MetCible(id, n) sauvegarde().cibles[id] = n ~= 300 and n or nil if plan and plan.id == id then G.Suit(id, true) elseif dernier and dernier.id == id then borne(dernier) end end
 function G.Achats(p, cible)
   local m = p and p.metier
   if not m or not m.cr then return nil end
@@ -247,12 +261,7 @@ local function range() if BigiToolsGuide and BigiToolsGuide.Refresh then pcall(B
 function G.Suit(id, muet)
   local p = G.Ouvre(id)
   if not p then return false end
-  if p.metier and p.steps[1] then
-    -- Niveau visé : les tranches au-dessus ne sont pas montrées.
-    local cible, l = G.Cible(id), {}
-    for _, s in ipairs(p.tout or p.steps) do if not s.sf or s.sf < cible then l[#l + 1] = s end end
-    if #l > 0 then p.tout, p.steps, p.first = p.tout or p.steps, l, nil end
-  end
+  borne(p)
   plan, etat, but, via, signature = p, nil, nil, nil, nil
   relit()
   D.moteur.Suit(p, net)
@@ -368,6 +377,7 @@ function G.Cap()
       end
       return vx or b.x, vy or b.y, reste, x, y
     end
+    if B.CheminLoin then B.CheminLoin(p) end -- chemin quitté : un autre se calcule d'ici
   end
   return b.x, b.y, droit, x, y
 end
@@ -376,22 +386,23 @@ B.modules[#B.modules + 1] = { "guides", function()
   sauvegarde()
   local e = CreateFrame("Frame")
   local function charge(v) pret = v if v then attente = 0 end end
-  for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "LOADING_SCREEN_ENABLED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "UPDATE_FACTION",
+  for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "UPDATE_FACTION",
     "HEARTHSTONE_BOUND", "NEW_RECIPE_LEARNED", "TRADE_SKILL_LIST_UPDATE", "TAXIMAP_OPENED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_MONEY" }) do pcall(e.RegisterEvent, e, n) end
   local passage = 0
+  local function reprend()
+    charge(false)
+    passage = passage + 1
+    local moi_ = passage
+    C_Timer.After(3, B.Garde("guides, reprise", function()
+      if moi_ ~= passage then return end
+      charge(true)
+      if not plan and garde.guideCurrent then G.Suit(garde.guideCurrent, true) end
+    end))
+  end
+  reprend() -- connexion en combat : les modules démarrent après l'entrée en jeu
   e:SetScript("OnEvent", B.Garde("guides", function(_, n, a)
     if n == "LOADING_SCREEN_ENABLED" then charge(false) return end
-    if n == "PLAYER_ENTERING_WORLD" then
-      charge(false)
-      passage = passage + 1
-      local moi_ = passage
-      C_Timer.After(3, B.Garde("guides, reprise", function()
-        if moi_ ~= passage then return end
-        charge(true)
-        if not plan and garde.guideCurrent then G.Suit(garde.guideCurrent, true) end
-      end))
-      return
-    end
+    if n == "PLAYER_ENTERING_WORLD" or n == "LOADING_SCREEN_DISABLED" then reprend() return end
     if n == "TAXIMAP_OPENED" then
       -- Seule la carte d'un maître de vol dit quels vols ce personnage connaît.
       C_Timer.After(.3, B.Garde("vols connus", function()
@@ -441,3 +452,5 @@ B.modules[#B.modules + 1] = { "guides", function()
 end }
 -- Vrai quand BigiUI suit son propre guide : BigiTools range alors sa flèche.
 if BigiUI then function BigiUI.GuideActif() return plan ~= nil end end
+-- Sans la page (guides ou fenêtres de BigiUI désactivés), le dire ; GuidesPage.lua remplace cette fonction.
+function B.PageGuides() B.Avis(B.Eteint("guides") and "Guides désactivés dans les réglages." or "La page des guides demande les fenêtres BigiUI, à activer dans les réglages.") end

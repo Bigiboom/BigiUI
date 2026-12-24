@@ -132,8 +132,8 @@ B.ModuleFenetre("page des guides", function()
 
   local bs = f.Bloc(220, 640, "TOPLEFT", 112, -262, { duree = .3 })
   f.sommaire = B.Sommaire(bs, 220, 640, 44, 22, function(k) va(k) end) f.sommaire:SetPoint("TOPLEFT")
-  local bl = f.Bloc(480, 760, "TOPLEFT", 350, -190, { duree = .3 })
-  B.Nuit(bl, 900, 1120, -240, 200, .62)
+  local bl = f.Bloc(480, 760, "TOPLEFT", 320, -190, { duree = .3 })
+  B.Nuit(bl, 870, 1120, -240, 200, .62)
   f.champ = B.Recherche(bl, 450, function(t) filtre = B.Pli(t) if f.liste then remplit(true) end end, "Rechercher un guide, une zone") f.champ:SetPoint("TOPLEFT", 14, 0)
   f.liste = B.Liste(bl, 480, 690, 50, function(r)
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT", 2, 0) r.lame:SetSize(6, 36) B.Lamelle(r.lame, T[1], T[2], T[3], 1)
@@ -163,7 +163,7 @@ B.ModuleFenetre("page des guides", function()
   f.absent:SetText("Les guides n'ont pas pu être lus.\nLe dossier Guides de BigiUI est incomplet : réinstaller BigiUI, puis relancer le jeu.")
 
   -- Fiche : le même papier que celui des quêtes.
-  f.fiche = f.Bloc(800, 760, "TOPLEFT", 880, -150, { dx = 40, delai = .08 })
+  f.fiche = f.Bloc(800, 760, "TOPLEFT", 826, -150, { dx = 40, delai = .08 })
   B.Nuit(f.fiche, 1060, 1060, -130, 130, .75)
   local papier = f.fiche:CreateTexture(nil, "BACKGROUND", nil, 0) papier:SetTexture(B.IMG .. "feuillet") papier:SetPoint("TOPLEFT", -44, 36) papier:SetSize(880, 720) papier:SetVertexColor(1, .955, .87)
   for _, x in ipairs({ -14, 806 }) do local o = B.Image(f.fiche, "rond", 22, "ARTWORK") o:SetPoint("CENTER", f.fiche, "TOPLEFT", x + 4, 8) o:SetVertexColor(0, 0, 0, .35) local c = B.Image(f.fiche, "rond", 18, "OVERLAY") c:SetPoint("CENTER", f.fiche, "TOPLEFT", x, 12) c:SetVertexColor(.62, .16, .13) local e = B.Lumiere(f.fiche, "point", 12, 12, { 1, .85, .7 }, .8, "OVERLAY", 2) e:SetPoint("CENTER", f.fiche, "TOPLEFT", x - 3, 15) end
@@ -215,6 +215,14 @@ B.ModuleFenetre("page des guides", function()
     if G.Actif() and G.Plan().id == choisi then G.Arrete() else G.Suit(choisi) G.Lis() end
     maj()
   end, true) f.suivre:SetPoint("LEFT")
-  f.zero = B.Bouton(f.actions, 190, 40, "Reprendre à zéro", function() G.Recommence(choisi) maj() end) f.zero:SetPoint("LEFT", 218, 0)
+  f.zero = B.Bouton(f.actions, 190, 40, "Reprendre à zéro", function()
+    -- Les étapes validées à la main ne se retrouvent pas : second clic demandé.
+    if f.zero.sur ~= choisi then
+      f.zero.sur = choisi f.zero.t:SetText("Effacer l'avancée ?")
+      C_Timer.After(3, function() f.zero.sur = nil f.zero.t:SetText("Reprendre à zéro") end)
+      return
+    end
+    f.zero.sur = nil f.zero.t:SetText("Reprendre à zéro") G.Recommence(choisi) maj()
+  end) f.zero:SetPoint("LEFT", 218, 0)
   f.depuis = B.Bouton(f.actions, 240, 40, "Commencer à cette étape", function() if etape then G.Aller(choisi, etape) etape = nil maj() end end) f.depuis:SetPoint("RIGHT", -10, 0)
 end)
