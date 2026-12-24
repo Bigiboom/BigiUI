@@ -92,7 +92,7 @@ B.ModuleFenetre("collections", function()
   local s = f.Bloc(840, 860, "TOPLEFT", 600, -110, { duree = .8 })
   f.scene = s
   local g = B.Lumiere(s, "lueur", 1300, 1100, G, .18, "BACKGROUND") g:SetPoint("CENTER")
-  f.socle = B.Socle(s, 620, G) f.socle:SetPoint("BOTTOM", 0, 10)
+  f.socle = B.Socle(s, 600, G) f.socle.force = .8 f.socle:SetPoint("BOTTOM", 0, 10)
   f.bete = B.Bete(s, 820, 780, 74) f.bete:SetPoint("BOTTOM", 0, 0) f.bete:SetFrameLevel(s:GetFrameLevel() + 3) f.bete.repos = -.5
   local ombre = B.Image(s, "rond", 10, "BORDER") ombre:SetSize(300, 54) ombre:SetPoint("CENTER", f.socle, "CENTER", 0, 6) ombre:SetVertexColor(.01, .03, .02, .42)
   f.boite = CreateFrame("Frame", nil, s) f.boite:SetSize(150, 150) f.boite:SetPoint("CENTER", 0, -90) f.boite.c = B.Case(f.boite, 150) f.boite.c:SetPoint("CENTER")
@@ -101,7 +101,7 @@ B.ModuleFenetre("collections", function()
   local c = f.Bloc(430, 600, "TOPLEFT", 1420, -300, { dx = 60, delai = .1 })
   B.Nuit(c, 1100, 860, -380, 90, .5)
   f.carton = c
-  f.nom = B.Texte(c, 42, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, -34) f.nom:SetWidth(430)
+  f.nom = B.Texte(c, 42, "LEFT", "Light") f.nom:SetPoint("TOPLEFT", 0, -34) f.nom:SetWidth(430) f.nom:SetSpacing(6)
   f.vrai = B.Texte(c, 19, "LEFT") f.vrai:SetPoint("TOPLEFT", f.nom, "BOTTOMLEFT", 0, -8) f.vrai:SetTextColor(B.OR[1], B.OR[2], B.OR[3])
   f.desc = B.Texte(c, 19, "LEFT") f.desc:SetPoint("TOPLEFT", f.vrai, "BOTTOMLEFT", 0, -14) f.desc:SetWidth(410) f.desc:SetSpacing(6) f.desc:SetTextColor(.82, .88, .91)
   f.agir = B.Bouton(c, 240, 50, "Monter", function()

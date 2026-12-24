@@ -32,7 +32,7 @@ local function poseCase(e)
   local ok, id, vide = pcall(C_PaperDollInfo.GetInventorySlotInfo, e[1])
   if not ok or not id then return end
   local b = CreateFrame("Button", nil, f.pile)
-  b:SetSize(552, HL)
+  b:SetSize(588, HL)
   b.id, b.vide, b.titre, b.cx, b.cy = id, vide, e[2], e[3], e[4]
   -- Une chemise, un tabard ou un carquois absents ne manquent pas au personnage.
   b.compte_ = not ({ ShirtSlot = 1, TabardSlot = 1, AmmoSlot = 1, RangedSlot = 1, SecondaryHandSlot = 1 })[e[1]]
@@ -44,7 +44,7 @@ local function poseCase(e)
   b.c:SetPoint("LEFT")
   -- Nom de l'emplacement.
   b.lieu_ = B.Texte(b, 16, "LEFT") b.lieu_:SetPoint("LEFT", 56, 0) b.lieu_:SetSize(106, 20) b.lieu_:SetWordWrap(false) b.lieu_:SetText(e[2]) b.lieu_:SetTextColor(.62, .69, .74)
-  b.t = B.Texte(b, 18, "LEFT") b.t:SetPoint("LEFT", 164, 0) b.t:SetSize(334, 23) b.t:SetWordWrap(false)
+  b.t = B.Texte(b, 18, "LEFT") b.t:SetPoint("LEFT", 164, 0) b.t:SetSize(370, 23) b.t:SetWordWrap(false)
   b.n = B.Texte(b, 18, "RIGHT", "SemiBold") b.n:SetPoint("RIGHT", -16, 0) b.n:SetTextColor(.82, .88, .91)
   b.etat = B.Texte(b, 15, "RIGHT") b.etat:SetPoint("RIGHT", -66, 0) b.etat:SetTextColor(1, .5, .42)
   b.usure = B.BarreRonde(b, B.ROUGE)
@@ -83,7 +83,7 @@ local function equipement()
     local d, m = GetInventoryItemDurability(b.id)
     local use = d and m and m > 0 and d / m < .35
     b.usure:SetShown(use or false)
-    b.etat:SetText(use and ("durabilité %d %%"):format(math.floor(100 * d / m)) or "") b.t:SetWidth(use and 206 or 334) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
+    b.etat:SetText(use and ("durabilité %d %%"):format(math.floor(100 * d / m)) or "") b.t:SetWidth(use and 242 or 370) if use then b.lieu_:SetTextColor(1, .5, .42) else b.lieu_:SetTextColor(.62, .69, .74) end
     if use then b.usure:SetMinMaxValues(0, m) b.usure:SetValue(d) end
   end
 end
@@ -108,7 +108,7 @@ local function stats()
           local n = brouillon.Label:GetText()
           if B.Connu(n) then n = n:gsub("%s*:%s*$", "") end
           local val = brouillon.Value:GetText()
-          if B.Connu(val) and type(val) == "string" then val = val:gsub("(%d)%.(%d%d?%%)", "%1,%2") end
+          if B.Connu(val) and type(val) == "string" then val = val:gsub("(%d)%.(%d%d?%%)", "%1,%2"):gsub("|c[fF][fF][0-2]0[fF][fF][0-2]0", "|cff82e88b"):gsub("|cnGREEN_FONT_COLOR:", "|cff82e88b") end
           -- Une statistique que le jeu laisse sans nom ferait un trou dans la liste.
           if not B.Connu(n) or type(n) ~= "string" or n:find("%S") then
           if titre then l[#l + 1] = { titre = c.categoryName } titre = false end
@@ -253,7 +253,7 @@ B.ModuleFenetre("personnage", function()
   -- Le héros.
   local bh = f.Bloc(760, 800, "TOPLEFT", 40, -230, { dx = -90, duree = .8 })
   f.halo = B.Lumiere(bh, "lueur", 1100, 1100, G, .3, "BACKGROUND") f.halo:SetPoint("CENTER", 0, 20)
-  f.socle = B.Socle(bh, 520, G) f.socle:SetPoint("BOTTOM", 0, 48) f.socle:SetAlpha(.85)
+  f.socle = B.Socle(bh, 520, G) f.socle:SetPoint("BOTTOM", 0, 48) f.socle.force = .85
   f.heros = B.Modele(bh, 682, 836, "player", 68) f.heros:SetPoint("BOTTOM", 0, 56)
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
   f.heros.x, f.heros.y = 110, -214
@@ -272,7 +272,7 @@ B.ModuleFenetre("personnage", function()
     f.heros:SetAlpha(0)
   end
   -- L'équipement : une colonne droite, emplacement puis objet. Seules les tranches gardent la coupe.
-  f.pile = f.Bloc(560, 900, "TOPLEFT", 780, -138, { duree = .2 })
+  f.pile = f.Bloc(596, 900, "TOPLEFT", 744, -138, { duree = .2 })
   B.Nuit(f.pile, 760, 1020, -70, 60, .68)
   local y = 0
   for _, e in ipairs(EMPLACEMENTS) do
@@ -283,7 +283,7 @@ B.ModuleFenetre("personnage", function()
       local b = poseCase(e)
       if b then
         local x = 26
-        b.px, b.py = 780 + x, -138 - y
+        b.px, b.py = 744 + x, -138 - y
         local haut = y
         function b.Entre(_, v) b:SetPoint("TOPLEFT", x + 50 * (1 - v), -haut) b:SetAlpha(v) end
         b.Entre(nil, 1)

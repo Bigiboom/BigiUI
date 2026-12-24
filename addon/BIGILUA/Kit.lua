@@ -925,7 +925,7 @@ function B.Socle(p, l, c)
   -- Ombre au sol, sous les pieds.
   local o = s:CreateTexture(nil, "ARTWORK") o:SetTexture(B.IMG .. "lueur") o:SetSize(l * .56, l * .13) o:SetPoint("CENTER", 0, l * .01) o:SetVertexColor(0, 0, 0, .8)
   function s.Teinte(r, g, b) s.a:SetVertexColor(r, g, b, .3) s.b:SetVertexColor(r, g, b, .17) s.c:SetVertexColor(r, g, b, .15) end
-  function s.Nait() B.Tween(s, "m_s", 0, 1, .9, function(_, v) s.a:SetSize(math.max(1, l * (.4 + .6 * v)), math.max(1, l * .24 * (.4 + .6 * v))) s:SetAlpha(v) end, .1) end
+  function s.Nait() B.Tween(s, "m_s", 0, 1, .9, function(_, v) s.a:SetSize(math.max(1, l * (.4 + .6 * v)), math.max(1, l * .24 * (.4 + .6 * v))) s:SetAlpha(v * (s.force or 1)) end, .1) end
   local t = 0
   s:SetScript("OnUpdate", function(_, dt) t = t + dt s.c:SetAlpha(.13 + .03 * math.sin(t * 1.3)) end)
   return s

@@ -46,7 +46,7 @@ B.ModuleFenetre("grimoire", function()
     f.sorts.Donne(sorts(fam), neuf, filtre == "" and fam[choix].nom or "Recherche")
   end
   f = B.Fen({ cle = "grimoire", titre = "Grimoire", scene = "plein", maj = B.Garde("grimoire", maj), evs = { "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" } })
-  local br = f.Bloc(340, 34, "TOPLEFT", 1230, -206, { dx = 60, delai = .15 })
+  local br = f.Bloc(340, 34, "TOPLEFT", 1230, -214, { dx = 60, delai = .15 })
   local champ = B.Recherche(br, 340, function(t) filtre = B.Pli(t) maj(nil, true) end) champ:SetPoint("TOPLEFT")
   local bg = f.Bloc(310, 34, "TOPLEFT", 118, -862, { dx = -80, delai = .1 })
   f.rangs = B.Segments(bg, { "Rang le plus haut", "Tous les rangs" }, function(i) C_CVar.SetCVar("ShowAllSpellRanks", i == 2 and "1" or "0") maj(nil, true) end) f.rangs:SetPoint("TOPLEFT") f.rangs.Va(C_CVar.GetCVarBool("ShowAllSpellRanks") and 2 or 1, true)
@@ -74,8 +74,8 @@ B.ModuleFenetre("grimoire", function()
   f.familles:SetPoint("TOPLEFT")
   local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) GameTooltip:Show() end
   -- Livre : deux pages, vingt-quatre sorts affichés.
-  local LP, HP, PAR = 690, 730, 12
-  local livre = f.Bloc(LP * 2, HP, "TOPLEFT", 438, -254, { dy = -30, duree = .4, descend = 30 })
+  local LP, HP, PAR = 690, 712, 12
+  local livre = f.Bloc(LP * 2, HP, "TOPLEFT", 438, -272, { dy = -30, duree = .4, descend = 30 })
   B.Ombre(livre, .85)
   local function feuille(p, gauche, sous) local t = p:CreateTexture(nil, "BACKGROUND", nil, sous) t:SetTexture(B.IMG .. "feuille") if gauche then t:SetTexCoord(1, 0, 0, 1) end return t end
   local pg, pd = feuille(livre, true, 0), feuille(livre, false, 0)
@@ -304,8 +304,8 @@ B.ModuleFenetre("talents", function()
     t.filets = {}
     for k = 1, 9 do local x = terre:CreateTexture(nil, "ARTWORK") x:SetColorTexture(1, 1, 1, .04) x:SetSize(1, HAUT - 18) x:Hide() t.filets[k] = x end
     -- Étages accessibles éclairés, avec le nombre de points manquants pour le suivant.
-    t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(.03 + t.c[1] * .09, .035 + t.c[2] * .09, .045 + t.c[3] * .09, .7)
-    t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(1, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3], .5)
+    t.ouvert = CreateFrame("Frame", nil, t) t.ouvert:SetPoint("LEFT", X0 - 90, 0) t.ouvert:SetSize(200, HAUT - 18) t.ouvert:SetFrameLevel(t:GetFrameLevel() + 1) local to = t.ouvert:CreateTexture(nil, "BACKGROUND") to:SetAllPoints() to:SetColorTexture(1, 1, 1) do local x, y, z = .03 + t.c[1] * .09, .035 + t.c[2] * .09, .045 + t.c[3] * .09 to:SetGradient("HORIZONTAL", CreateColor(x, y, z, .68), CreateColor(x, y, z, .12)) end
+    t.bord = CreateFrame("Frame", nil, t) t.bord:SetSize(1, HAUT - 18) t.bord:SetFrameLevel(t:GetFrameLevel() + 2) t.bord.x = t.bord:CreateTexture(nil, "ARTWORK") t.bord.x:SetAllPoints() t.bord.x:SetColorTexture(t.c[1], t.c[2], t.c[3], .4)
     t.manque = B.Texte(t, 16, "LEFT", "SemiBold") t.manque:SetPoint("TOPLEFT", t, "LEFT", 122, -52) t.manque:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)
     -- Clic sur le nom de l'arbre : change le décor.
     local nomme = CreateFrame("Button", nil, t) nomme:SetPoint("LEFT", 100, 0) nomme:SetSize(180, 130)
@@ -449,7 +449,7 @@ B.ModuleFenetre("talents", function()
       but = fini_ and LARGE + 180 or 134 + (e - .5) * pas
       B.Tween(t, "m_l", neuf and 120 or t.m_l or but, but, .5, function(_, v) t.ouvert:SetWidth(math.max(60, v)) t.bord:ClearAllPoints() t.bord:SetPoint("RIGHT", t, "LEFT", X0 - 90 + v, 0) end, 0)
       t.bord:SetShown(not fini_)
-      for k, x in ipairs(t.filets) do x:SetShown(k < #etages and k ~= e) x:SetPoint("LEFT", 134 + (k - .5) * pas, 0) end
+      for k, x in ipairs(t.filets) do x:SetShown(k < #etages and k ~= e and not t.petit) x:SetPoint("LEFT", 134 + (k - .5) * pas, 0) end
       local reste_ = e * 5 - n
       t.manque:SetText(reste_ > 0 and "encore " .. reste_ .. (reste_ > 1 and " points" or " point") .. "\npour l'étage suivant" or "") t.manque:SetShown(not fini_)
       if i == ouvertA and not trois() and not fini_ and reste_ > 0 then suivant_, du_ = e + 1, reste_ end
