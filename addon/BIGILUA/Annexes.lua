@@ -126,7 +126,9 @@ end
 
 B.modules[#B.modules + 1] = { "ressources de classe", function()
   local _, classe = UnitClass("player")
-  local Y, TOTEMS = 146, 134 -- les totems reçoivent des clics : ils restent au-dessus de la zone des lames
+  local Y = 146
+  -- Les totems reçoivent des clics : ils restent au-dessus de la zone des lames, quelle que soit la taille choisie.
+  local TOTEMS = math.max(134, math.ceil((88 + (B.db.lameHaut or 52)) * (B.db.tailleLames or 1) / math.max(.1, B.db.tailleCombo or 1)))
   if classe == "ROGUE" or classe == "DRUID" then
     local r = B.Racine("BIGILUACombo", "tailleCombo", "combo")
     B.Poignee("combo", "Points de combo", r, "BOTTOM", 0, Y - 26, 230, 38)

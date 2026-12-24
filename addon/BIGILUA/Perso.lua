@@ -237,6 +237,11 @@ local function maj(_, neuf)
   f.titre:SetText(B.NomComplet())
   if k then f.socle.Teinte(.3 + k.r * .7, .3 + k.g * .7, .3 + k.b * .7) f.halo:SetVertexColor(k.r, k.g, k.b, .3) end
   f.detail:SetText("Niveau " .. UnitLevel("player") .. "   " .. (UnitClass("player")))
+  -- Un nom long rétrécit : le niveau et la classe ne passent pas sous la colonne d'équipement.
+  if f.titre.SetTextScale then
+    f.titre:SetTextScale(1)
+    f.titre:SetTextScale(math.max(.5, math.min(1, (600 - f.detail:GetStringWidth()) / math.max(1, f.titre:GetStringWidth()))))
+  end
 end
 
 B.ModuleFenetre("personnage", function()
