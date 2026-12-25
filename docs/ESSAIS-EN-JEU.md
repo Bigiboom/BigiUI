@@ -86,6 +86,10 @@ Elle remplace la brume. Banc `tests/banc_trainee.py` : courses de deux minutes s
 
 Premier essai en jeu, Mont Hyjal : la ligne traversait le sol en dents de scie. Les cartes de marche arrondissent la hauteur à deux mètres et comptent parfois une cime comme sol. Les addons `BIGILUA_Relief_*` (outils/relief.mjs) donnent le terrain au quart de mètre ; le banc court aussi à Hyjal, Reflet-de-Lune et Mille pointes.
 
+Troisième essai, confirmé en jeu : la ligne tient la route. Elle est ensuite devenue facultative et éteinte ; un feu follet parcourt la même route, avec la couleur du thème. L'échelle générale de l'interface date du même jour.
+
+À voir en jeu : le feu follet seul, et l'échelle à 80 et 120 %.
+
 Avant publication : l'installateur de BigiTools doit copier les trois dossiers de relief en plus de `BIGILUA`.
 
 Deuxième essai à Hyjal : ligne écrasée vers un horizon trop bas. Relevé en jeu (`tests/releve_camera.txt`) : le repère du joueur est affiché à la hauteur du personnage et non du sol, l'angle vertical vaut 0,6 fois cameraFov, le repère bouge sans retard, pivot de 2,85 pour un mort-vivant sur monture. Avec ces règles, le calcul retrouve l'écran à 0,2 pixel. Reste à relever : le pivot à pied et pour les autres races.

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: BigiUI - relief (Kalimdor)
-## Notes: Hauteurs du terrain pour la ligne au sol, chargées à l'arrivée sur ce continent.
+## Notes: Hauteurs du terrain pour le feu follet, chargées à l'arrivée sur ce continent.
 ## Author: BigiUI
 ## LoadOnDemand: 1
 ## Dependencies: BIGILUA

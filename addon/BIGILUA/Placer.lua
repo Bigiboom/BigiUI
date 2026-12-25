@@ -1,7 +1,6 @@
 local _, B = ...
 -- Mode déplacement : chaque élément montre sa zone, on la fait glisser. Clic droit : retour à sa place d'origine.
 local voile, zones = nil, {}
-local BORDS = {} for _, n in ipairs { "guide", "menu", "groupe", "raid", "quetes", "suivi", "jauges", "moments", "avis", "controle", "usure", "messages", "carte" } do BORDS[n] = true end
 local function finit() if voile then voile:Hide() end end
 local function construit()
   voile = CreateFrame("Frame", "BIGILUAPlacer", B.Racine("BIGILUARacinePlacer"))
@@ -31,7 +30,7 @@ local function construit()
     if p.sur then z:SetAllPoints(p.sur) z:SetParent(p.racine)
     else
       -- Les coins des cadres sont comptés depuis le bas au milieu de l'écran, les autres éléments depuis le bord où ils sont posés.
-      local ancre = BORDS[p.place] and p.point or "BOTTOM"
+      local ancre = B.BORDS[p.place] and p.point or "BOTTOM"
       z:SetPoint(p.point, p.racine, ancre, p.x, p.y)
       z:SetSize(p.l, p.h)
     end

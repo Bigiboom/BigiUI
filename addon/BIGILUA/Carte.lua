@@ -794,11 +794,11 @@ B.ModuleFenetre("carte", function()
     end
     if abs(v - ecart) > 1 then coinP(v) end
   end
-  local function choisitP() if not B.db.places.carte then B.db.places.carte = { -ecart, 0 } coinP(0) end end
-  local function placeP() local d = B.db.places.carte or { 0, 0 } rp:ClearAllPoints() rp:SetPoint("BOTTOM", UIParent, "BOTTOM", d[1], d[2]) end
+  local function choisitP() if not B.db.places.carte then B.db.places.carte = { -ecart * B.Facteur(nil, "carte"), 0 } coinP(0) end end
+  local function placeP() local k = B.Facteur(nil, "carte") local x, y = B.Decalage("carte", k) rp:ClearAllPoints() rp:SetPoint("BOTTOM", UIParent, "BOTTOM", x / k, y / k) end
   titreP:SetScript("OnDragStart", function()
     choisitP() placeP()
-    local x0, y0 = GetCursorPosition() local d, e = B.db.places.carte, rp:GetEffectiveScale()
+    local x0, y0 = GetCursorPosition() local d, e = B.db.places.carte, rp:GetEffectiveScale() / B.Facteur(nil, "carte")
     titreP:SetScript("OnUpdate", function() local x, y = GetCursorPosition() B.db.places.carte = { d[1] + (x - x0) / e, d[2] + (y - y0) / e } placeP() end)
   end)
   titreP:SetScript("OnDragStop", function() titreP:SetScript("OnUpdate", nil) end)
@@ -820,8 +820,8 @@ B.ModuleFenetre("carte", function()
     coin:SetScript("OnUpdate", nil)
     -- La fenêtre garde sa place : l'écart par rapport au coin d'accroche passe dans le décalage enregistré.
     local dx, dy = petite:GetRight() - rp:GetRight() + 28, petite:GetTop() - rp:GetTop() + 350
-    local d = B.db.places.carte or { 0, 0 }
-    B.db.places.carte, B.db.carteTaille = { d[1] + dx, d[2] + dy }, { petite:GetWidth(), petite:GetHeight() }
+    local d, k = B.db.places.carte or { 0, 0 }, B.Facteur(nil, "carte")
+    B.db.places.carte, B.db.carteTaille = { d[1] + dx * k, d[2] + dy * k }, { petite:GetWidth(), petite:GetHeight() }
     placeP() petite:ClearAllPoints() petite:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -350)
   end)
   local op, opo, tr = 0, 0, 1

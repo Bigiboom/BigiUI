@@ -94,7 +94,7 @@ local function lecture()
   f.page_.t:SetText(t)
   local h = f.page_.t:GetStringHeight() + 6
   -- Barre agrandie : le récit cède sa hauteur, les récompenses restent à l'écran.
-  local place = 1080 / (B.db.tailleQuetes * (B.db.echelles.quetes or 1)) - H - 98 - f.bas:GetHeight()
+  local place = 1080 / B.Facteur("tailleQuetes", "quetes") - H - 98 - f.bas:GetHeight()
   local vue = math.min(h, 400, math.max(120, place))
   f.page_.suite:SetShown(h > vue) f.page_:SetHeight(vue + (h > vue and 52 or 30)) f.page_.z.Fenetre(LP - 60, vue) f.page_.z.Haut() f.page_.z.Hauteur(h)
 end

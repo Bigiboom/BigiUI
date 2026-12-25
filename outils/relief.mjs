@@ -40,6 +40,6 @@ for (const [c, [nom, titre]] of Object.entries(CARTES)) {
     toc.push(`Bloc${++n}.lua`); total += t.length;
     fs.writeFileSync(path.join(dossier, `Bloc${n}.lua`), Buffer.from(t, "latin1"));
   }
-  fs.writeFileSync(path.join(dossier, nom + ".toc"), `## Interface: 16001\n## Title: BigiUI - relief (${titre})\n## Notes: Hauteurs du terrain pour la ligne au sol, chargées à l'arrivée sur ce continent.\n## Author: BigiUI\n## LoadOnDemand: 1\n## Dependencies: BIGILUA\n\n${toc.join("\n")}\n`);
+  fs.writeFileSync(path.join(dossier, nom + ".toc"), `## Interface: 16001\n## Title: BigiUI - relief (${titre})\n## Notes: Hauteurs du terrain pour le feu follet, chargées à l'arrivée sur ce continent.\n## Author: BigiUI\n## LoadOnDemand: 1\n## Dependencies: BIGILUA\n\n${toc.join("\n")}\n`);
   console.log(nom, n, "fichiers", (total / 1e6).toFixed(1), "Mo");
 }

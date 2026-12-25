@@ -203,7 +203,7 @@ local function maj(_, neuf)
   f.zone.Fenetre(l, corps) f.zone.Hauteur(y)
   f:SetSize(l, h)
   f:GetParent():SetSize(l, h)
-  f:GetParent():SetScale(math.min(1, 900 / h))
+  f:GetParent().plafond = 900 f:GetParent().Ajuste()
 end
 
 B.ModuleFenetre("sacs", function()

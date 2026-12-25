@@ -43,7 +43,7 @@ C_QuestLog.GetLogIndexForQuestID = function() return 1 end C_QuestLog.GetQuestTa
 local function pos(q) return q == 77 and ARR or AUTRE end
 C_QuestLog.GetDistanceSqToQuest = function(q) local p = pos(q) return (p[1] - MOI_[1]) ^ 2 + (p[2] - MOI_[2]) ^ 2, true end
 C_QuestLog.GetQuestsOnMap = function() local r = {} for q = 77, 78 do local p = pos(q) r[#r + 1] = { questID = q, x = (3000 - p[2]) / S, y = (9500 - p[1]) / S } end return r end
-NS.db.trainee = false AVANCE(.1) REPERE, SUIVI, BIGILUA_DB.repereAuto = nil, nil, nil NS.db.trainee = true
+NS.db.trainee = false AVANCE(.1) REPERE, SUIVI, BIGILUA_DB.repereAuto = nil, nil, nil NS.db.trainee, NS.db.traineeLigne = true, true
 NS.ViseQuete(77)
 function UnitFactionGroup() return "Horde" end
 function GetUnitSpeed() return 7 end

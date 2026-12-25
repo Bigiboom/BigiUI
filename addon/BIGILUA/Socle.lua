@@ -31,6 +31,30 @@ local surDecor = setmetatable({}, { __mode = "k" })
 local JEU = {} for n in ("Annexes Avis Postures FamilierBarre Combo Totems Cadres CadreCible Incantation GroupeRacine RaidRacine Focus Familier Vue Manette Moments Procs RacineRoue Menu Lanceur Experience Jauges Controle Rythme Usure"):gmatch("%a+") do JEU["BIGILUA" .. n] = true end
 function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
+-- Échelle générale : elle multiplie toutes les autres. La fenêtre des réglages, la grande carte et les fonds plein écran n'en dépendent pas.
+function B.Generale() return B.db.tailleInterface or 1 end
+function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1) * B.Generale() end
+-- Éléments posés sous la minicarte, qui garde sa taille : réduits, ils ne remontent pas dessus.
+local DESSOUS = { suivi = -338, carte = -350 }
+-- Éléments comptés depuis le bord de l'écran où ils sont posés ; les autres le sont depuis le bas, au milieu.
+B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte"):gmatch("%a+") do B.BORDS[n] = true end
+-- Décalage d'un élément, en pixels d'un écran de 1080 lignes. Avec une échelle générale, ce qui sortirait de l'écran y est ramené.
+function B.Decalage(place, k)
+  local d, g = B.db.places[place], B.Generale()
+  local x, y = d and d[1] or 0, d and d[2] or 0
+  if g == 1 then return x, y end
+  if g < 1 and DESSOUS[place] then y = y + DESSOUS[place] * k / g * (1 - g) end
+  for _, p in ipairs(B.poignees) do if p.place == place and not p.sur then
+    local W, H, a = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight()), 1080, p.point
+    local ancre, l, h = B.BORDS[place] and a or "BOTTOM", p.l * k, p.h * k
+    local px = (ancre:find("LEFT") and 0 or ancre:find("RIGHT") and W or W / 2) + p.x * k + x - (a:find("LEFT") and 0 or a:find("RIGHT") and l or l / 2)
+    local py = (ancre:find("TOP") and H or ancre:find("BOTTOM") and 0 or H / 2) + p.y * k + y - (a:find("TOP") and h or a:find("BOTTOM") and 0 or h / 2)
+    if l < W then x = x + math.max(0, -px) - math.max(0, px + l - W) end
+    if h < H then y = y + math.max(0, -py) - math.max(0, py + h - H) end
+    break
+  end end
+  return x, y
+end
 -- « lie » : dessin dont les zones de clic, protégées, sont dans une autre racine. Les deux changent de taille ensemble, donc hors combat.
 function B.Racine(nom, reglage, place, lie)
   local r = CreateFrame("Frame", nom, UIParent)
@@ -38,12 +62,13 @@ function B.Racine(nom, reglage, place, lie)
   r:SetAllPoints(UIParent)
   local function echelle()
     if InCombatLockdown() and (lie or r:IsProtected()) then return end
-    local k = (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1)
+    local k = (reglage or place or nom == "BIGILUAExperience") and B.Facteur(reglage, place) or 1
     local s = UIParent:GetHeight() / 1080 * k
     r:SetScale(s)
     r:ClearAllPoints()
-    local d = place and B.db.places[place]
-    r:SetPoint("BOTTOM", UIParent, "BOTTOM", d and d[1] / k or 0, d and d[2] / k or 0) -- le jeu compte ce décalage à l'échelle de l'élément
+    local x, y = 0, 0
+    if place then x, y = B.Decalage(place, k) end
+    r:SetPoint("BOTTOM", UIParent, "BOTTOM", x / k, y / k) -- le jeu compte ce décalage à l'échelle de l'élément
     r:SetSize(UIParent:GetWidth() / s, UIParent:GetHeight() / s)
   end
   echelle()
@@ -259,26 +284,27 @@ B.DEFAUTS = {
   groupeLarge = 200, groupeHaut = 40, groupeEcart = 18, groupeSens = "colonne", groupePct = "toujours", groupeClasse = true, groupePortraits = false, groupeDissipe = true, groupeDebuffs = 4, groupeBuffs = 5, groupeTailleDebuffs = 28, groupeTailleBuffs = 18, groupeLoin = .45,
   raidLarge = 104, raidHaut = 38, raidEcart = 4, raidSens = "colonnes", raidPortraits = false, raidDebuffs = 2, raidFiltre = "dissipables",
   -- Barres de nom des ennemis
-  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true, plaqueDegats = true, trainee = true, traineeQuete = true, traineeFollet = true, traineeForce = 1, traineeLong = 300, traineeLarge = 1, plaqueQuete = true,
+  plaqueLarge = 168, plaqueHaut = 14, plaqueNom = true, plaqueNiveau = true, plaquePct = true, plaqueDebuffs = 5, plaqueBuffs = 2, plaqueTaille = 26, plaqueAutres = .7, plaqueGrossit = true, plaqueDistance = 41, plaqueMenace = true, plaqueDegats = true, trainee = true, traineeQuete = true, traineeForce = 1, traineeLong = 300, traineeLigne = false, traineeLarge = 1,
+  folletCouleur = "accent", folletTaille = 1, folletVitesse = 1, folletHaut = 1.1, folletSillage = 1, folletSol = 1, folletFlotte = 1, folletNombre = 1, folletPause = 0, folletCoeur = true, folletEclat = true, plaqueQuete = true,
   -- Objets du décor
   objetsQuete = true, objetsRecolte = true, objetsCoffres = true, objetsTaille = 1, objetsHaut = 0,
   -- Compteur, discussion, suivi, annonces
   degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .6, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = .9, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, usureSeuil = 25, veilleCamera = true, repareAuto = false, venteAuto = false, decors = "theme", decorForce = 1, experience = true,
-  tailleLames = .9, tailleRoue = 1, tailleCadres = .8, tailleGroupe = .9, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleGuide = 1, guideCombat = .45, tailleMenu = 1, tailleCompteur = .9,
+  tailleInterface = 1, tailleLames = .9, tailleRoue = 1, tailleCadres = .8, tailleGroupe = .9, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleGuide = 1, guideCombat = .45, tailleMenu = 1, tailleCompteur = .9,
   -- Manette
   manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = .82, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages", manetteRoueNoms = true,
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,
   contraste = "normal", theme = "givre", accent = "theme", forme = "theme", police = "theme", tailleTextes = 1, lueurs = 1,
 }
 -- Réglages sans valeur de départ, et tables par élément : places, tailles, opacités, présence, couleurs.
-local LIBRES = { accentCouleur = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true, queteTexte = true }
+local LIBRES = { accentCouleur = true, folletTeinte = true, carteTaille = true, carteFormat = true, compteurMode = true, carteZoomPetit = true, carteZoomGrand = true, carteChemin = true, carteInconnu = true, carteNoms = true, carteRelief = true, carteGrottes = true, carteVols = true, carteDonjons = true, carteQuetes = true, disposition = true, sacsVue = true, talentsVue = true, queteTexte = true }
 local TABLES = { sacsPlies = true, places = true, placesMain = true, echellesMain = true, echelles = true, opacites = true, modes = true, couleurs = true, eteints = true }
 B.LIBRES, B.TABLES = LIBRES, TABLES
 -- Forme attendue de chaque valeur, pour écarter ce qu'un fichier abîmé aurait changé.
-local FORMES = { accentCouleur = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
+local FORMES = { accentCouleur = "table", folletTeinte = "table", carteTaille = "table", carteFormat = "string", compteurMode = "string", carteZoomPetit = "number", carteZoomGrand = "number", disposition = "string", sacsVue = "string", talentsVue = "string",
   sacsPlies = "boolean", places = "table", placesMain = "table", echellesMain = "number", echelles = "number", opacites = "number", modes = "string", couleurs = "table", eteints = "boolean" }
-local TRIPLES = { couleurs = true, accentCouleur = true }
+local TRIPLES = { couleurs = true, accentCouleur = true, folletTeinte = true }
 local function nombres(k, v) return type(v[1]) == "number" and type(v[2]) == "number" and (not TRIPLES[k] or type(v[3]) == "number") end
 local function saine(k, v)
   if TABLES[k] then
@@ -410,6 +436,7 @@ end
 B.modules = {}
 local function lance()
   for _, m in ipairs(B.modules) do if B.db.eteints[m[1]] then B.Note("module éteint", m[1]) else B.Garde(m[1], m[2])() end end
+  if B.Generale() ~= 1 then B.Echelles() end -- les zones de déplacement sont connues maintenant : rien ne sort de l'écran
 end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")

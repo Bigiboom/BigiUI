@@ -64,9 +64,11 @@ function B.Catalogue()
     curseur("decorForce", "Luminosité des paysages", "Les textes restent lisibles quand le fond est plus sombre.", .3, 1.2, .1, "%"),
     case("anims", "Animations", "Mouvements, icônes qui volent, profondeur. À couper sur une machine modeste.", true) })
   page("Départ", "disposition", "Disposition", "layout-dashboard", "La place de chaque élément à l'écran.", { speciale = "dispositions",
-    titre("Placer à la main"), deplacer,
-    titre("Taille des ensembles"),
-    taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"), taille("tailleSuivi", "Liste des objectifs"),
+    titre("Placer à la main"), deplacer })
+  page("Départ", "echelle", "Échelle", "ouvre", "Tout d'un coup, ou élément par élément.", {
+    curseur("tailleInterface", "Échelle de l'interface", "Tous les éléments ensemble. La minicarte et cette fenêtre gardent leur taille.", .6, 1.5, .05, "%", true, function() B.Echelles() end),
+    titre("Élément par élément"),
+    taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"), taille("tailleSuivi", "Liste des objectifs"), taille("tailleGuide", "Étape du guide"),
     taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc"), taille("manetteTaille", "Croix de la manette") })
   page("Départ", "couleurs", "Couleurs", "blend", "Les couleurs utiles en jeu, hors classes et raretés.", {
     titre("Vie et ressources"),
@@ -178,11 +180,23 @@ function B.Catalogue()
     module("guides", "Utiliser les guides", "Désactivé : ni page, ni flèche, ni étape à l'écran."),
     titre("Étape à l'écran"), presence("guide"), opacite("guide"), curseur("guideCombat", "Opacité pendant le combat", "La souris dessus la ramène entière.", 0, 1, .05, "%", true), taille("tailleGuide", "Taille"),
     titre("Destination"),
-    { t = "case", cle = "trainee", nom = "Ligne au sol", direct = true }, { t = "case", cle = "carteChemin", depart = true, nom = "Sur la carte" } })
-  page("Monde", "trainee", "Ligne au sol", "navigation", "Elle montre la route jusqu'à la prochaine étape.", {
-    case("trainee", "Ligne au sol", "Elle suit le guide, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
-    case("traineeFollet", "Feu follet", "Il court le long de la ligne jusqu'au but, puis repart de vous.", true),
-    curseur("traineeLong", "Longueur", "En mètres. Le relief et les murs la cachent parfois avant.", 20, 400, 10, nil, true), curseur("traineeLarge", "Largeur", nil, .5, 2, .05, "%", true), curseur("traineeForce", "Intensité", nil, .3, 1.8, .05, "%", true) })
+    { t = "case", cle = "trainee", nom = "Feu follet sur la route", direct = true }, { t = "case", cle = "carteChemin", depart = true, nom = "Sur la carte" } })
+  page("Monde", "trainee", "Feu follet", "navigation", "Il montre la route jusqu'à la prochaine étape.", { speciale = "follet",
+    case("trainee", "Feu follet", "Il suit le guide, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
+    titre("Couleur"),
+    choix("folletCouleur", "Couleur", "Celles du thème changent avec lui.", { { "accent", "Thème, accent" }, { "second", "Thème, second ton" }, { "classe", "De la classe" }, { "but", "Selon la destination" }, { "perso", "Personnalisée" } }, true),
+    { t = "couleur", cle = "folletTeinte", nom = "Couleur personnalisée", aide = "La choisir l'applique aussitôt.", origine = B.GLACE, lie = "folletCouleur", direct = true, suite = function(v) if v then B.db.folletCouleur = "perso" elseif B.db.folletCouleur == "perso" then B.db.folletCouleur = nil end end },
+    curseur("traineeForce", "Luminosité", nil, .3, 1.8, .05, "%", true), case("folletCoeur", "Cœur blanc", "Éteint : le centre prend la couleur du feu follet.", true),
+    titre("Forme"),
+    curseur("folletTaille", "Taille", nil, .4, 2.5, .05, "%", true), curseur("folletHaut", "Hauteur", "Au-dessus du sol.", .2, 3, .1, "m", true),
+    curseur("folletSillage", "Sillage", "Traîne de lumière derrière lui. À zéro, il n'en laisse pas.", 0, 2, .1, "%", true), curseur("folletSol", "Reflet au sol", nil, 0, 1.8, .1, "%", true),
+    titre("Mouvement"),
+    curseur("folletVitesse", "Vitesse", "Il accélère en s'éloignant.", .3, 2.5, .1, "%", true), curseur("folletFlotte", "Flottement", "Ampleur du balancement.", 0, 4, .25, "%", true),
+    curseur("folletNombre", "Nombre", "À plusieurs, ils se répartissent sur la route.", 1, 4, 1, nil, true), curseur("folletPause", "Pause entre deux passages", nil, 0, 10, .5, "s", true),
+    case("folletEclat", "Éclat à l'arrivée", "Il grandit en s'éteignant sur le but.", true),
+    titre("Route"),
+    curseur("traineeLong", "Distance parcourue", "En mètres. Au-delà, il repart de vous sans attendre le but.", 20, 400, 10, nil, true),
+    case("traineeLigne", "Tracer aussi la ligne", "Un trait au sol sur toute la route.", true), curseur("traineeLarge", "Largeur de la ligne", nil, .5, 2, .05, "%", true) })
   page("Monde", "objets", "Objets du décor", "sparkles", "Une aura au sol autour de ce qui se ramasse.", {
     module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main."),
     titre("Ce qui s'allume"),

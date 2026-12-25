@@ -255,15 +255,16 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
 
   -- La liste s'arrête avant le compteur relevé et avant un cadre de cible placé dessous.
   local function limite()
-    local bas, e = BAS, B.db.tailleSuivi * (B.db.echelles.suivi or 1)
+    local bas, e = BAS, B.Facteur("tailleSuivi", "suivi")
     if B.db.places.suivi then return bas end
     local sommet = B.compteurHaut or 0
-    local t, p = B.db.tailleCadres * (B.db.echelles.cible or 1), B.db.places.cible or { 0, 0 }
+    local t, p = B.Facteur("tailleCadres", "cible"), B.db.places.cible or { 0, 0 }
     local ecran = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight())
     if (252 + B.db.cadreLarge) * t + p[1] > ecran / 2 - (DROITE + L + 12) * e then sommet = math.max(sommet, 332 * t + p[2]) end
-    return math.max(120, math.min(bas, (1080 + HAUT * e - sommet) / e - 14))
+    return math.max(120, math.min(bas, (1080 + HAUT * e / math.min(1, B.Generale()) - sommet) / e - 14))
   end
   B.LimiteSuivi = limite
+  B.echelles[#B.echelles + 1] = function() sale = true end
   local function fige() for _, o in ipairs(objets) do if o:IsShown() then return true end end end
   local plus = B.Texte(zone, 13.5, "RIGHT") plus:SetTextColor(.72, .79, .84)
   local plancher -- en combat, bas des lignes déjà placées

@@ -72,7 +72,7 @@ B.modules[#B.modules + 1] = { "flèche", function()
   local retour, fait = B.Bouton(f, 76, 26, "Retour", function() end), B.Bouton(f, 76, 26, "Fait", function() end, true)
   retour:SetPoint("TOPLEFT", 6, -26) fait:SetPoint("TOPRIGHT", -6, -26)
   local e = {}
-  local function echelle() return UIParent:GetHeight() / 1080 end
+  local function echelle() return UIParent:GetHeight() / 1080 * B.Generale() end
   local function hexa(t) return ("%02x%02x%02x"):format(t[1] * 255, t[2] * 255, t[3] * 255) end
   e = G.Style({
     scale = echelle(), size = TAILLE, gap = 5, paint = peint, trail = B.OR, back = retour, done = fait,

@@ -96,8 +96,8 @@ B.modules[#B.modules + 1] = { "compteur", function()
   local VUES = NB -- lignes montrées : moins quand le compteur est relevé
   local function serre()
     if B.db.places.degats then return false end -- placé à la main : il ne bouge plus
-    local e = B.db.tailleCompteur * (B.db.echelles.degats or 1)
-    local t = B.db.tailleCadres * (B.db.echelles.cible or 1)
+    local e = B.Facteur("tailleCompteur", "degats")
+    local t = B.Facteur("tailleCadres", "cible")
     local p = B.db.places.cible or { 0, 0 }
     local droite, bas = (252 + B.db.cadreLarge) * t + p[1], 154 * t + p[2]
     local sommet = (332 * t + p[2]) / e
@@ -116,7 +116,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
     f:ClearAllPoints() f:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -28, y)
     -- Sommet du compteur : la liste de quêtes s'arrête avant.
     B.compteurY = y
-    B.compteurHaut = not B.db.places.degats and B.db.modes.degats ~= "jamais" and (y + 32 + VUES * HL) * B.db.tailleCompteur * (B.db.echelles.degats or 1) or nil
+    B.compteurHaut = not B.db.places.degats and B.db.modes.degats ~= "jamais" and (y + 32 + VUES * HL) * B.Facteur("tailleCompteur", "degats") or nil
   end
   B.echelles[#B.echelles + 1] = function() B.CaleCompteur() end
   B.CaleCompteur()
@@ -124,7 +124,7 @@ B.modules[#B.modules + 1] = { "compteur", function()
   B.Poignee("degats", "Compteur", r, "BOTTOMRIGHT", 0, 0, 0, 0)
   B.poignees[#B.poignees].sur = f
   -- Le premier déplacement part de la place affichée, relevée ou non.
-  B.poignees[#B.poignees].depart = function() return { 0, (B.compteurY - 110) * B.db.tailleCompteur * (B.db.echelles.degats or 1) } end
+  B.poignees[#B.poignees].depart = function() return { 0, (B.compteurY - 110) * B.Facteur("tailleCompteur", "degats") } end
   local titre = CreateFrame("Button", nil, f) titre:SetSize(190, 24) titre:SetPoint("TOPLEFT") titre:RegisterForClicks("LeftButtonUp", "RightButtonUp") titre:EnableMouseWheel(true)
   B.Fond(titre, .62)
   titre.t = B.Texte(titre, 17, "LEFT", "SemiBold") titre.t:SetPoint("LEFT")

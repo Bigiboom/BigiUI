@@ -1,5 +1,5 @@
 local _, B = ...
--- Ligne au sol : elle part du personnage et suit le chemin de la prochaine étape, le plus loin possible.
+-- Feu follet : il part du personnage et suit la route de la prochaine étape, aussi loin que possible. Une ligne au sol peut la tracer aussi (Réglages).
 -- Le jeu ne donne pas la caméra aux addons, mais il dit où un repère de carte apparaît à l'écran. L'addon pose donc son propre repère
 -- devant la caméra et en déduit l'orientation et l'inclinaison de la vue. Quand le repère sort de l'écran, la dernière vue connue sert de relais.
 local connu = B.Connu
@@ -296,6 +296,54 @@ function B.CheminLoin(p) if travail and travail.pts == p then travail.loin = tru
 
 -- Dessin -----------------------------------------------------------------------------
 local N = 84
+-- Feu follet ------------------------------------------------------------------
+-- Dessin commun à la route et à l'aperçu des réglages.
+local SILLAGE = 18 -- grains au plus
+-- Une lumière s'ajoute au décor : trop pâle, elle vire au blanc. La teinte du thème est donc avivée, sans changer de famille.
+local function vive(c)
+  local h, b = max(c[1], c[2], c[3], .01), min(c[1], c[2], c[3]) * .45
+  local e = max(.01, h - b)
+  return (c[1] - b) / e, (c[2] - b) / e, (c[3] - b) / e
+end
+function B.FolletTeinte(but)
+  local m = B.db.folletCouleur
+  if m == "perso" and B.db.folletTeinte then local c = B.db.folletTeinte return c[1], c[2], c[3] end
+  if m == "second" then return vive(B.OR) end
+  if m == "classe" then local _, k = UnitClass("player") local c = RAID_CLASS_COLORS[k] if c then return vive({ c.r, c.g, c.b }) end end
+  if m == "but" and but then return vive(but) end
+  return vive(B.GLACE)
+end
+function B.FolletCree(f)
+  local function lumiere(img, couche) local x = f:CreateTexture(nil, couche) x:SetTexture(B.IMG .. img) x:SetBlendMode("ADD") x:Hide() return x end
+  local q = { cadre = f, flaque = lumiere("lueur", "BORDER"), halo = lumiere("lueur", "ARTWORK"), coeur = lumiere("point", "OVERLAY"), sillage = {} }
+  for i = 1, SILLAGE do q.sillage[i] = lumiere("lueur", "ARTWORK") end
+  return q
+end
+function B.FolletCache(q) q.flaque:Hide() q.halo:Hide() q.coeur:Hide() for i = 1, SILLAGE do q.sillage[i]:Hide() end end
+-- ou(recul, hauteur) : place à l'écran, pixels par mètre et part visible. « pas » : mètres entre deux grains du sillage.
+function B.FolletPeint(q, ou, a, eclat, pas, t, couche, serre)
+  local d = B.db
+  local r, v, b = B.FolletTeinte(q.but)
+  local function pose(o, e, z, taille, mini, a_, cr, cv, cb, plat)
+    if a_ < .02 then o:Hide() return end
+    local x, y, m, clair = ou(e, z)
+    if not x then o:Hide() return end
+    local g = max(mini * serre, m * taille) * d.folletTaille
+    o:SetSize(g, g * (plat or 1)) o:ClearAllPoints() o:SetPoint("CENTER", q.cadre, "BOTTOMLEFT", x, y) o:SetVertexColor(cr, cv, cb) o:SetAlpha(min(1, a_ * clair)) o:Show()
+  end
+  local h = d.folletHaut + (d.anims and .14 * d.folletFlotte * sin(t * 3.1) or 0)
+  pose(q.flaque, nil, .05, 4.2 * eclat, 30, a * .55 * d.folletSol, r, v, b, couche)
+  pose(q.halo, nil, h, 3.4 * eclat, 54, a, r * .82 + .18, v * .82 + .18, b * .82 + .18)
+  local blanc = d.folletCoeur and .85 or .25
+  pose(q.coeur, nil, h, .62, 12, a, r + (1 - r) * blanc, v + (1 - v) * blanc, b + (1 - b) * blanc)
+  -- Le sillage reste sur la route, derrière lui, plus long quand il va vite.
+  local combien = floor(9 * d.folletSillage + .5)
+  for i = 1, SILLAGE do
+    if i > combien then q.sillage[i]:Hide()
+    else local k = 1 - i / (combien + 1) pose(q.sillage[i], i * pas, h * (.55 + .45 * k), .3 + 1.6 * k, 5 + 25 * k, a * .7 * k, r, v, b) end
+  end
+end
+
 B.modules[#B.modules + 1] = { "traînée", function()
   -- Reste d'une partie interrompue : le repère posé par l'addon s'enlève avant tout.
   local m, a, b = repereActuel()
@@ -330,20 +378,18 @@ B.modules[#B.modules + 1] = { "traînée", function()
     s.bord:SetTexture(B.IMG .. "fil") s.fil:SetTexture(B.IMG .. "fil") s.bord:SetVertexColor(0, 0, 0) s.bord:Hide() s.fil:Hide()
     fils[i] = s
   end
+  local teinte_ = {}
   local but_ = f:CreateTexture(nil, "BORDER") but_:SetTexture(B.IMG .. "orbite") but_:Hide()
-  -- Feu follet : il part du personnage, suit la ligne jusqu'au but, s'y éteint et repart du personnage.
-  local SILLAGE = 9
-  local function lumiere(img, couche) local x = f:CreateTexture(nil, couche) x:SetTexture(B.IMG .. img) x:SetBlendMode("ADD") x:Hide() return x end
-  local follet = { reste = nil, phase = 0, t = 0, flaque = lumiere("lueur", "BORDER"), halo = lumiere("lueur", "ARTWORK"), coeur = lumiere("point", "OVERLAY"), sillage = {} }
-  for i = 1, SILLAGE do follet.sillage[i] = lumiere("lueur", "ARTWORK") end
-  local function eteint()
-    follet.flaque:Hide() follet.halo:Hide() follet.coeur:Hide()
-    for i = 1, SILLAGE do follet.sillage[i]:Hide() end
+  -- Feux follets : chacun part du personnage, suit la route jusqu'au but, s'y éteint et repart du personnage.
+  local follets, voulus = {}, 0
+  local function cacheFollets(q)
+    q.reste, q.vu = nil, false
+    B.FolletCache(q.image)
   end
+  local function eteint() voulus = 0 for _, q in ipairs(follets) do cacheFollets(q) end end
   local n = 0
   local function vide()
     eteint()
-    follet.reste, follet.vu = nil, false
     if n == 0 then return end
     for i = 1, N do fils[i].bord:Hide() fils[i].fil:Hide() end
     but_:Hide() n = 0
@@ -574,45 +620,47 @@ B.modules[#B.modules + 1] = { "traînée", function()
     local q = b[4] > a[4] and max(0, min(1, (d - a[4]) / (b[4] - a[4]))) or 0
     return a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, a[3] + (b[3] - a[3]) * q, a[5] + (b[5] - a[5]) * q
   end
-  local function volFollet(dt, x, y, sol, total, bout, alpha, r)
-    local q = follet
-    if not B.db.traineeFollet or bout < 6 or np < 2 then eteint() q.reste = nil return end
-    if not q.reste then q.reste, q.phase, q.t = total - 1, 1, 0 end
+  local function vol(q, dt, x, y, sol, total, bout, alpha)
+    local d_ = B.db
+    if not q.reste then
+      q.attente = q.attente - dt
+      if q.attente > 0 then B.FolletCache(q.image) q.vu = false return end
+      q.reste, q.phase, q.t = total - 1, 1, 0
+    end
     q.t = q.t + dt
     -- Lent près du personnage, où la vue du dessus ne montre que quelques mètres, puis de plus en plus vite. La place est comptée depuis le but.
-    local vite = min(60, 6 + max(0, total - q.reste) * .9)
+    local vite = min(60, 6 + max(0, total - q.reste) * .9) * d_.folletVitesse
     if q.phase < 3 then q.reste = q.reste - (vite + (lu(GetUnitSpeed, "player") or 0)) * dt end
     if q.phase == 1 and q.t > .4 then q.phase = 2 end
     local d = max(1, total - q.reste)
     if q.phase < 3 and d >= bout - .5 then q.phase, q.t = 3, 0 end
-    if q.phase == 3 then d = bout if q.t > .75 then q.reste = nil eteint() return end end
+    if q.phase == 3 then d = bout if q.t > .75 then cacheFollets(q) q.attente = d_.folletPause return end end
     d = min(d, bout)
     local vie = q.phase == 1 and min(1, q.t / .4) or q.phase == 3 and max(0, 1 - q.t / .45) or 1
-    local eclat = q.phase == 3 and 1 + (1 - vie) * 1.6 or 1
-    local function pose_(o, wx, wy, z, taille, mini_, a, cr, cg, cb, couche)
-      local px, py, p = projette(wx - x, wy - y, z - sol)
-      if not px or a < .02 then o:Hide() return end
-      local g = max(mini_, cam.k / p * taille)
-      a = a * cache(px, py, p)
-      o:SetSize(g, g * (couche or 1)) o:ClearAllPoints() o:SetPoint("CENTER", f, "BOTTOMLEFT", px, py) o:SetVertexColor(cr, cg, cb) o:SetAlpha(min(1, a)) o:Show()
-    end
-    local wx, wy, z, clair = surLigne(d)
-    local a = alpha * vie * max(.3, clair)
-    local h = 1.1 + (B.db.anims and .14 * sin(t * 3.1) or 0)
+    local eclat = q.phase == 3 and d_.folletEclat and 1 + (1 - vie) * 1.6 or 1
+    local _, _, _, clair = surLigne(d)
     q.d, q.vu = d, true
-    pose_(q.flaque, wx, wy, z + .05, 4.2 * eclat, 30, a * .55, r[1], r[2], r[3], max(.2, sin(max(0, vue.incl))))
-    pose_(q.halo, wx, wy, z + h, 3.4 * eclat, 54, a, r[1] * .6 + .4, r[2] * .6 + .4, r[3] * .6 + .4)
-    pose_(q.coeur, wx, wy, z + h, .62, 12, a, 1, 1, .96)
-    -- Le sillage reste sur la ligne, derrière lui, plus long quand il va vite.
-    for i = 1, SILLAGE do
-      local e = d - i * vite * .016
-      if e < 1 then q.sillage[i]:Hide()
-      else
-        local sx, sy, sz = surLigne(e)
-        local k = 1 - i / (SILLAGE + 1)
-        pose_(q.sillage[i], sx, sy, sz + h * (.55 + .45 * k), 1.9 * k, 30 * k, a * .7 * k, r[1], r[2], r[3])
+    B.FolletPeint(q.image, function(e, z)
+      if e and e > d - 1 then return end
+      local wx, wy, wz = surLigne(d - (e or 0))
+      local px, py, p = projette(wx - x, wy - y, wz + z - sol)
+      if px then return px, py, cam.k / p, cache(px, py, p) end
+    end, alpha * vie * max(.3, clair), eclat, vite * .016, t + q.rang * 1.7, max(.2, sin(max(0, vue.incl))), 1)
+  end
+  local function volFollets(dt, x, y, sol, total, bout, alpha)
+    if bout < 6 or np < 2 then eteint() return end
+    local k = B.db.folletNombre
+    -- Plusieurs feux follets : départs répartis sur la durée d'un trajet.
+    if voulus ~= k then
+      local v = B.db.folletVitesse
+      local duree = ((bout < 60 and math.log(1 + bout * .15) / .9 or 2.56 + (bout - 60) / 60)) / v + .75 + B.db.folletPause
+      for i = 1, max(k, #follets) do
+        local q = follets[i] or { image = B.FolletCree(f), rang = i }
+        follets[i] = q cacheFollets(q) q.attente = (i - 1) / k * duree
       end
+      voulus = k
     end
+    for i = 1, k do follets[i].image.but = but.c vol(follets[i], dt, x, y, sol, total, bout, alpha) end
   end
   -- Relevé d'étalonnage, éteint dans la version publiée : ce que le jeu rend pour des repères de place connue.
   -- Personnage et caméra immobiles une seconde : dix repères à des distances différentes. Le reste du temps, quatre lignes par seconde.
@@ -714,13 +762,14 @@ B.modules[#B.modules + 1] = { "traînée", function()
     local sol = auSol(c, x, y) or solVu or 0
     -- Vue incertaine, caméra lancée au clic gauche : la ligne s'efface plutôt que de viser à côté.
     doute = B.Vers(doute, vue.droit and 1 or max(0, min(1, 1.7 - (vue.perdue or 0) * 3)), dt, 9)
-    local r, force, large = but.c, o * B.db.traineeForce * doute, B.db.traineeLarge
+    teinte_[1], teinte_[2], teinte_[3] = B.FolletTeinte(but.c)
+    local r, force, large = teinte_, o * B.db.traineeForce * doute, B.db.traineeLarge
     local bout = pts[np] and pts[np][4] or 0
     local fini = bout >= total - 1
     local plat = max(.18, sin(vue.incl))
     local k = 0
     local ax, ay, ap = nil, nil, nil
-    for i = 1, np do
+    for i = 1, B.db.traineeLigne and np or 0 do
       local m = pts[i]
       local bx, by, bp = projette(m[1] - x, m[2] - y, m[3] - sol + .06)
       if ax and bx and k < N and not (ax < -40 and bx < -40 or ax > l + 40 and bx > l + 40 or ay < -40 and by < -40 or ay > h + 40 and by > h + 40) then
@@ -757,10 +806,10 @@ B.modules[#B.modules + 1] = { "traînée", function()
       but_:SetSize(g, g * plat) but_:SetPoint("CENTER", f, "BOTTOMLEFT", ax, ay) but_:SetVertexColor(r[1], r[2], r[3]) but_:SetAlpha(min(1, force * .8)) but_:Show()
     else but_:Hide() end
     n = max(k, 1)
-    volFollet(dt, x, y, sol, total, bout, min(1, o * doute * B.db.traineeForce), r)
+    volFollets(dt, x, y, sol, total, bout, o * doute * B.db.traineeForce)
   end
   f:SetScript("OnUpdate", B.Garde("traînée", image))
-  B.traineeEtat = function() return but, vue, n, pts, np, follet end
+  B.traineeEtat = function() return but, vue, n, pts, np, follets[1], follets end
   B.traineeBilan = function()
     if bilan.but < 20 then return end
     B.Note("traînée", ("visible %d %% de %d s, %d coupures"):format(bilan.vus / bilan.but * 100, bilan.but, bilan.coupes))

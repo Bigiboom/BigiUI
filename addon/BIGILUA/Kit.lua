@@ -708,7 +708,14 @@ function B.Fen(o)
   a:SetFrameStrata(o.scene and "HIGH" or "DIALOG")
   if o.scene then a:SetFrameLevel(10) end
   -- Écran étroit : la scène est réduite pour tenir. Recalculé quand la résolution ou l'échelle change, fenêtre ouverte comprise.
-  local function ajuste() if o.scene then local s = math.min(1, r:GetWidth() / 1860) a:SetScale(s > 0 and s or 1) end end
+  -- Une fenêtre agrandie s'arrête aux bords de l'écran.
+  local function ajuste()
+    local s
+    if o.scene then s = math.min(1, r:GetWidth() / 1860)
+    else s = math.min(1, (a.plafond or 5000) / a:GetHeight(), r:GetHeight() * .98 / a:GetHeight(), r:GetWidth() * .98 / a:GetWidth()) end
+    a:SetScale(s > 0 and s or 1)
+  end
+  a.Ajuste = ajuste
   B.echelles[#B.echelles + 1] = ajuste
   local f = CreateFrame("Frame", nil, a)
   f:SetSize(o.l, o.h)
@@ -781,10 +788,10 @@ function B.Fen(o)
     t:RegisterForDrag("LeftButton")
     t:RegisterForClicks("RightButtonUp")
     local place = "fen_" .. o.cle
-    local function pose() local d = B.db.places[place] or { 0, 0 } r:ClearAllPoints() local k = B.db.tailleFenetres * (B.db.echelles[place] or 1) r:SetPoint("BOTTOM", UIParent, "BOTTOM", d[1] / k, d[2] / k) end
+    local function pose() r:ClearAllPoints() local k = B.Facteur("tailleFenetres", place) local x, y = B.Decalage(place, k) r:SetPoint("BOTTOM", UIParent, "BOTTOM", x / k, y / k) end
     t:SetScript("OnDragStart", function()
       local x0, y0 = GetCursorPosition()
-      local d, e = B.db.places[place] or { 0, 0 }, r:GetEffectiveScale() / (B.db.tailleFenetres * (B.db.echelles[place] or 1))
+      local d, e = B.db.places[place] or { 0, 0 }, r:GetEffectiveScale() / B.Facteur("tailleFenetres", place)
       t:SetScript("OnUpdate", function() local x1, y1 = GetCursorPosition() B.db.places[place] = { d[1] + (x1 - x0) / e, d[2] + (y1 - y0) / e } pose() end)
     end)
     t:SetScript("OnDragStop", function() t:SetScript("OnUpdate", nil) end)

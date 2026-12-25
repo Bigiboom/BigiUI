@@ -75,6 +75,23 @@ for _, demi in ipairs({ 'actuel', 672 }) do for _, W in ipairs({ 1920, 1728 }) d
   for i = 1, #R do for q = i + 1, #R do local u, v = R[i], R[q] local dx, dy = math.min(u[3], v[3]) - math.max(u[2], v[2]), math.min(u[5], v[5]) - math.max(u[4], v[4]) if dx > 4 and dy > 4 then out[#out + 1] = d.cle .. ' ' .. W .. ' lames=' .. math.floor(D) .. ' : ' .. u[1] .. '/' .. v[1] .. ' ' .. math.floor(dx) .. 'x' .. math.floor(dy) end end end
 end end end
 UIParent.GetWidth, NS.demiLames = w0, d0 NS.PoseDisposition(NS.DISPOSITIONS[1]) return #out == 0 or table.concat(out, ' | ')"""))
+    ok("échelle générale : elle multiplie chaque élément, rien ne sort de l'écran, la minicarte ne bouge pas", rt.execute(r"""
+local out, W, H = {}, 1920, 1080 local function e(r) return r.echelle / (UIParent:GetHeight() / 1080) end
+local avant = {} for _, p in ipairs(NS.poignees) do avant[p.place] = e(p.racine) end
+for _, g in ipairs({ .6, .8, 1.2, 1.5 }) do for _, d in ipairs(NS.DISPOSITIONS) do
+  NS.db.tailleInterface = nil NS.PoseDisposition(d) for _, p in ipairs(NS.poignees) do avant[p.place] = e(p.racine) end
+  NS.db.tailleInterface = g NS.Echelles()
+  for _, p in ipairs(NS.poignees) do
+    local k = e(p.racine) if math.abs(k - avant[p.place] * g) > .001 then out[#out + 1] = p.place .. ' x' .. k / avant[p.place] end
+    if not p.sur then
+      local pt = p.racine.points[1] local x, y = pt[4] * k, pt[5] * k local a, q = p.point, NS.BORDS[p.place] and p.point or 'BOTTOM' local l, h = p.l * k, p.h * k
+      local gx = (q:find('LEFT') and 0 or q:find('RIGHT') and W or W / 2) + p.x * k + x - (a:find('LEFT') and 0 or a:find('RIGHT') and l or l / 2)
+      local by = (q:find('TOP') and H or q:find('BOTTOM') and 0 or H / 2) + p.y * k + y - (a:find('TOP') and h or a:find('BOTTOM') and 0 or h / 2)
+      if l < W and h < H and (gx < -1 or gx + l > W + 1 or by < -1 or by + h > H + 1) then out[#out + 1] = d.cle .. ' ' .. g .. ' ' .. p.place .. ' ' .. math.floor(gx) .. ',' .. math.floor(by) end
+      if p.place == 'suivi' and by + h > H - 338 * avant.suivi + 1 then out[#out + 1] = 'suivi sur la minicarte à ' .. g end
+    end
+  end end end
+NS.db.tailleInterface = nil NS.PoseDisposition(NS.DISPOSITIONS[1]) NS.Echelles() return #out == 0 and MinimapCluster.echelle == 1 and BIGILUARacineFenetre == nil or table.concat(out, ' | ', 1, math.min(#out, 8))"""))
     # Effets, totems, focus, familier et incantation : positions lues dans l'addon, 16 effets négatifs sur le joueur, 8 à soi et 12 aux autres sur la cible.
     ok("effets, totems, focus et familier ne se couvrent pas", rt.execute(r"""
 local P = {} for _, p in ipairs(NS.poignees) do P[p.place] = p end
@@ -158,7 +175,7 @@ elif partie == "options":
     ok("remis à l'origine : profil vide", rt.execute("local r = {} for k, v in pairs(NS.profil) do if type(v) ~= 'table' and k ~= 'accent' then r[#r + 1] = k elseif type(v) == 'table' and next(v) then r[#r + 1] = k end end NS.db.accent = 'theme' return #r == 0 or table.concat(r, ' ')"))
     ok("recherche", rt.execute("NS.Fenetre('themes') NS.fenetre.cherche:SetText('portrait') AVANCE(.2) local n = 0 for _, f in ipairs(CADRES) do if f.texte == 'Portraits' and f:IsVisible() then n = n + 1 end end NS.fenetre.cherche:SetText('') return n >= 2 or n"))
     ok("changement en attente annoncé", rt.execute("NS.Fenetre('cadres') NS.db.cadreLarge = 400 NS.FenetreMaj() local a = NS.fenetre.pied.b.shown NS.db.cadreLarge = 270 NS.FenetreMaj() return a and not NS.fenetre.pied.b.shown"))
-    ok("clic sur une case", rt.execute("NS.Fenetre('lames') for _, o in ipairs(NS.Catalogue()[5]) do if o.cle == 'lameTouches' then o.ligne.scripts.OnClick(o.ligne, 'LeftButton') local a = NS.db.lameTouches o.ligne.scripts.OnClick(o.ligne, 'RightButton') return a == false and NS.db.lameTouches == true end end return 'absent'"))
+    ok("clic sur une case", rt.execute("NS.Fenetre('lames') for _, p in ipairs(NS.Catalogue()) do for _, o in ipairs(p.cle == 'lames' and p or {}) do if o.cle == 'lameTouches' then o.ligne.scripts.OnClick(o.ligne, 'LeftButton') local a = NS.db.lameTouches o.ligne.scripts.OnClick(o.ligne, 'RightButton') return a == false and NS.db.lameTouches == true end end end return 'absent'"))
     ok("aucune erreur", erreurs(rt))
 elif partie == "themes":
     for t in ("encre", "braise", "brume", "legende"):

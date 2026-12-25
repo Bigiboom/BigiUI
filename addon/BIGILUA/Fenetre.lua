@@ -129,7 +129,7 @@ function controles.curseur(r, o)
   local function arrondi(n) return math.floor(n / o.pas + .5) * o.pas end
   local function montre(n)
     plein:SetWidth(math.max(1, 220 * (n - o.mini) / (o.maxi - o.mini)))
-    v:SetText(o.unite == "%" and math.floor(n * 100 + .5) .. " %" or o.unite == "x2" and math.floor(n * 200 + .5) .. " %" or math.floor(n + .5) .. ((o.unite or "") ~= "" and (o.unite:sub(1, 1) == " " and o.unite or " " .. o.unite) or ""))
+    v:SetText(o.unite == "%" and math.floor(n * 100 + .5) .. " %" or o.unite == "x2" and math.floor(n * 200 + .5) .. " %" or (o.pas < 1 and (("%.1f"):format(n):gsub("%.", ",")) or math.floor(n + .5)) .. ((o.unite or "") ~= "" and (o.unite:sub(1, 1) == " " and o.unite or " " .. o.unite) or ""))
   end
   local lecture -- affichage d'une valeur enregistrée : rien n'est réécrit, même hors du pas
   s:SetScript("OnValueChanged", function(_, n)
@@ -310,7 +310,7 @@ function speciales.decouvrir(p)
     { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent les touches déjà choisies dans le jeu." },
     { "Maj, Ctrl, Alt", "Une de ces touches maintenue : les lames montrent ce qu'elle lance." },
     { "La roue", "Maintenir sa touche, viser une icône, relâcher : l'action part. Sur un sort du grimoire ou un objet des sacs, la même touche l'ajoute." },
-    { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. La ligne au sol mène à la prochaine étape." },
+    { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. Un feu follet montre la route de la prochaine étape." },
     { "Guides", "Page « Guides », à côté des quêtes : montée en niveau et métiers. L'étape s'affiche en haut de l'écran." },
     { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran, avec les onglets en haut." },
     { "Compteur", "Au-dessus du menu, pendant et après le combat. La souris à cet endroit le fait revenir." },
@@ -379,7 +379,7 @@ function B.Schema(b, d)
   local s = CreateFrame("Frame", nil, b) s:SetSize(266, 150) B.Carte(s, 6, .01, .015, .02, .8)
   local function bloc(cle, x, y, l, h, accent)
     local o, k = d.places[cle] or { 0, 0 }, d.echelles[cle] or 1
-    k = k * (B.db[cle == "lames" and "tailleLames" or "tailleCadres"] or 1)
+    k = k * B.Facteur(cle == "lames" and "tailleLames" or "tailleCadres")
     local c = CreateFrame("Frame", nil, s) c:SetSize(l * k * e, math.max(2, h * k * e)) -- Comme dans le jeu, rien ne sort de l'écran.
     local gx = math.max(-950, math.min(950 - l * k, x * k + o[1])) local gy = math.max(10, math.min(1070 - h * k, y * k + o[2]))
     c:SetPoint("BOTTOMLEFT", s, "BOTTOM", gx * e, gy * e)
@@ -512,6 +512,34 @@ function B.RoueChange(leger)
   if not f or not f:IsShown() then return end
   if not leger then for _, m in ipairs(editeurs) do m() end end
   for _, c in ipairs(cellules) do c.Etat() end
+end
+-- Aperçu du feu follet : les réglages s'y lisent sans quitter la page, le vrai s'éteint sous une fenêtre.
+function speciales.follet(p)
+  local HA = 132
+  local c = CreateFrame("Frame", nil, p) c:SetSize(LARGE - 10, HA) c:SetPoint("TOPLEFT") c:SetClipsChildren(true)
+  B.Carte(c, 8, .035, .05, .06, 1) B.Bord(c, 8, 1, 1, 1, .1)
+  local sol = B.Aplat(c, 1, 1, 1, .05) sol:ClearAllPoints() sol:SetPoint("BOTTOMLEFT", 1, 1) sol:SetPoint("BOTTOMRIGHT", -1, 1) sol:SetHeight(34)
+  local feux, t = {}, 0
+  local M, L_ = 21, LARGE - 10 -- pixels par mètre, largeur
+  c:SetScript("OnUpdate", B.Garde("aperçu du feu follet", function(_, dt)
+    t = t + dt
+    local d = B.db
+    local vite = 11 * d.folletVitesse
+    local trajet = (L_ - 120) / M / vite
+    local tour = trajet + .75 + d.folletPause
+    for i = 1, 4 do
+      local q = feux[i] or B.FolletCree(c) feux[i] = q
+      local h = (t + (i - 1) / d.folletNombre * tour) % tour
+      if not d.trainee or i > d.folletNombre or h > trajet + .45 then B.FolletCache(q)
+      else
+        local x0 = 60 + math.min(h, trajet) * vite * M
+        local fin = math.max(0, h - trajet) / .45
+        B.FolletPeint(q, function(e, z) local x = x0 - (e or 0) * M if x < 50 then return end return x, 22 + z * M, M, 1 end,
+          math.min(1, h / .4) * (1 - fin) * d.traineeForce, d.folletEclat and 1 + fin * 1.6 or 1, vite * .016, t + i * 1.7, .3, .75)
+      end
+    end
+  end))
+  return HA + 10
 end
 function speciales.roue(p)
   local h_
