@@ -706,7 +706,7 @@ function B.Fen(o)
   a:SetSize(o.l, o.h)
   a:SetPoint(o.point or "CENTER", r, o.point or "CENTER", o.x or 0, o.y or 0)
   a:SetFrameStrata(o.scene and "HIGH" or "DIALOG")
-  if o.scene then a:SetFrameLevel(10) end
+  if o.scene then a:SetFrameLevel(10) else a:SetClampedToScreen(true) end
   -- Écran étroit : la scène est réduite pour tenir. Recalculé quand la résolution ou l'échelle change, fenêtre ouverte comprise.
   -- Une fenêtre agrandie s'arrête aux bords de l'écran.
   local function ajuste()

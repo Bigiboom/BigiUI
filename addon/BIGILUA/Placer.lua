@@ -56,7 +56,7 @@ local function construit()
         B.Echelles()
       end)
     end)
-    z:SetScript("OnDragStop", function() z:SetScript("OnUpdate", nil) end)
+    z:SetScript("OnDragStop", function() z:SetScript("OnUpdate", nil) B.GardePlace(p) end)
     zones[i] = z
   end
   voile:SetScript("OnShow", function() for _, p in ipairs(B.poignees) do if p.montre then p.montre(true) end end for _, z in ipairs(zones) do z:Show() end end)

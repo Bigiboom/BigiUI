@@ -90,6 +90,6 @@ Troisième essai, confirmé en jeu : la ligne tient la route. Elle est ensuite d
 
 À voir en jeu : le feu follet seul, et l'échelle à 80 et 120 %.
 
-Avant publication : l'installateur de BigiTools doit copier les trois dossiers de relief en plus de `BIGILUA`.
+L'installateur de BigiTools copie les trois dossiers de relief en plus de `BIGILUA` depuis la 1.0.12.
 
 Deuxième essai à Hyjal : ligne écrasée vers un horizon trop bas. Relevé en jeu (`tests/releve_camera.txt`) : le repère du joueur est affiché à la hauteur du personnage et non du sol, l'angle vertical vaut 0,6 fois cameraFov, le repère bouge sans retard, pivot de 2,85 pour un mort-vivant sur monture. Avec ces règles, le calcul retrouve l'écran à 0,2 pixel. Reste à relever : le pivot à pied et pour les autres races.

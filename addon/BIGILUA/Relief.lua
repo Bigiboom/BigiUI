@@ -22,6 +22,15 @@ local function charge(c)
   if f then pcall(f, ADDONS[c]) end
 end
 
+-- Chargé pendant l'écran de chargement : le premier tracé ne fige pas l'image.
+local arrivee = CreateFrame("Frame")
+arrivee:RegisterEvent("PLAYER_ENTERING_WORLD")
+arrivee:SetScript("OnEvent", function()
+  if not B.db or not B.db.trainee then return end
+  local _, _, _, c = UnitPosition("player")
+  if B.Connu(c) then charge(c) end
+end)
+
 -- Quelques lignes d'un bloc : chaque hauteur est prévue par ses voisines, seul l'écart est rangé.
 local function lignes(b, n)
   local h, s = b.h, b.s

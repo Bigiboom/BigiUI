@@ -383,7 +383,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
   -- Feux follets : chacun part du personnage, suit la route jusqu'au but, s'y éteint et repart du personnage.
   local follets, voulus = {}, 0
   local function cacheFollets(q)
-    q.reste, q.vu = nil, false
+    q.reste, q.total, q.vu = nil, nil, false
     B.FolletCache(q.image)
   end
   local function eteint() voulus = 0 for _, q in ipairs(follets) do cacheFollets(q) end end
@@ -564,8 +564,9 @@ B.modules[#B.modules + 1] = { "traînée", function()
 
   local corps, refait, suivi, doute, bilan = {}, 0, 0, 1, { vus = 0, but = 0, coupes = 0 }
   -- Points de la ligne dans le monde, relevés huit fois par seconde : place, hauteur, distance, part cachée par le relief.
-  local pts, np, releve, solVu = {}, 0, 9, nil
+  local pts, np, releve, solVu, solC = {}, 0, 9, nil, nil
   local function trace(c, x, y, total, zoom, facing)
+    if solC ~= c then solVu, solC = nil, c end -- autre continent : l'ancienne hauteur ne vaut plus rien
     local sol = auSol(c, x, y) or solVu
     solVu = sol
     -- Sans relief connu, le lointain serait faux.
@@ -627,6 +628,9 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if q.attente > 0 then B.FolletCache(q.image) q.vu = false return end
       q.reste, q.phase, q.t = total - 1, 1, 0
     end
+    -- Autre destination, ou route recalculée : il continue d'où il est, sans revenir ni sauter au bout.
+    if q.total and abs(total - q.total) > 30 then q.reste = total - (q.d or 1) end
+    q.total = total
     q.t = q.t + dt
     -- Lent près du personnage, où la vue du dessus ne montre que quelques mètres, puis de plus en plus vite. La place est comptée depuis le but.
     local vite = min(60, 6 + max(0, total - q.reste) * .9) * d_.folletVitesse

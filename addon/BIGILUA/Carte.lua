@@ -767,7 +767,7 @@ B.ModuleFenetre("carte", function()
   -- Petit format : on continue de jouer autour. Échap ne la ferme pas. ---------------
   local rp = B.Racine("BIGILUACarteRacine", nil, "carte")
   petite = CreateFrame("Frame", "BIGILUACarte", rp)
-  B.CartePetite = petite
+  B.CartePetite = petite petite:SetClampedToScreen(true)
   local t0 = B.db.carteTaille or { 470, 340 }
   petite:SetSize(t0[1], t0[2]) petite:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -28, -350) petite:SetFrameStrata("MEDIUM") petite:SetFrameLevel(20) petite:Hide()
   B.Poignee("carte", "Carte", rp, "TOPRIGHT", -28, -350, t0[1], t0[2])

@@ -43,7 +43,8 @@ function B.Decalage(place, k)
   local d, g = B.db.places[place], B.Generale()
   local x, y = d and d[1] or 0, d and d[2] or 0
   if g == 1 then return x, y end
-  if g < 1 and DESSOUS[place] then y = y + DESSOUS[place] * k / g * (1 - g) end
+  local sous = g < 1 and DESSOUS[place] and DESSOUS[place] * k / g * (1 - g) or 0
+  y = y + sous
   for _, p in ipairs(B.poignees) do if p.place == place and not p.sur then
     local W, H, a = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight()), 1080, p.point
     local ancre, l, h = B.BORDS[place] and a or "BOTTOM", p.l * k, p.h * k
@@ -53,7 +54,13 @@ function B.Decalage(place, k)
     if h < H then y = y + math.max(0, -py) - math.max(0, py + h - H) end
     break
   end end
-  return x, y
+  return x, y, sous
+end
+-- Fin d'un déplacement : la place gardée est celle qui se voit, pas celle que la souris visait hors de l'écran.
+function B.GardePlace(p)
+  if B.Generale() == 1 or not B.db.places[p.place] then return end
+  local x, y, sous = B.Decalage(p.place, p.racine:GetScale() * 1080 / math.max(1, UIParent:GetHeight()))
+  B.db.places[p.place] = { math.floor(x + .5), math.floor(y - sous + .5) }
 end
 -- « lie » : dessin dont les zones de clic, protégées, sont dans une autre racine. Les deux changent de taille ensemble, donc hors combat.
 function B.Racine(nom, reglage, place, lie)

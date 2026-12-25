@@ -92,6 +92,7 @@ for _, g in ipairs({ .6, .8, 1.2, 1.5 }) do for _, d in ipairs(NS.DISPOSITIONS) 
     end
   end end end
 NS.db.tailleInterface = nil NS.PoseDisposition(NS.DISPOSITIONS[1]) NS.Echelles() return #out == 0 and MinimapCluster.echelle == 1 and BIGILUARacineFenetre == nil or table.concat(out, ' | ', 1, math.min(#out, 8))"""))
+    ok("échelle générale : après un déplacement hors de l'écran, la place gardée est celle qui se voit", rt.execute("NS.db.tailleInterface = 1.5 local p for _, x in ipairs(NS.poignees) do if x.place == 'familier' then p = x end end NS.db.places.familier = { -1000, 0 } NS.Echelles() local a = p.racine.points[1][4] NS.GardePlace(p) local v = NS.db.places.familier[1] NS.Echelles() local b = p.racine.points[1][4] NS.db.places.familier = nil NS.db.tailleInterface = nil NS.Echelles() return v > -1000 and math.abs(a - b) < 1 or v .. ' ' .. a .. ' ' .. b"))
     # Effets, totems, focus, familier et incantation : positions lues dans l'addon, 16 effets négatifs sur le joueur, 8 à soi et 12 aux autres sur la cible.
     ok("effets, totems, focus et familier ne se couvrent pas", rt.execute(r"""
 local P = {} for _, p in ipairs(NS.poignees) do P[p.place] = p end

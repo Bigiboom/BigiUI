@@ -155,7 +155,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     local w = CreateFrame("Frame", nil, r)
     local n = #M.fenetres + 1
     w.convs, w.saisies = {}, {}
-    w:SetFrameStrata("DIALOG") w:SetFrameLevel(20 + n * 30) w:SetToplevel(true) w:EnableMouse(true) w:Hide()
+    w:SetFrameStrata("DIALOG") w:SetFrameLevel(20 + n * 30) w:SetToplevel(true) w:EnableMouse(true) w:SetClampedToScreen(true) w:Hide()
     local tm = B.db.messagesTaille or { L0, H0 }
     w:SetSize(tm[1], tm[2])
     local place = n == 1 and B.db.messagesPlace

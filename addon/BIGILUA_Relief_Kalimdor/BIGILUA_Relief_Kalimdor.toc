@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: BigiUI - relief (Kalimdor)
 ## Notes: Hauteurs du terrain pour le feu follet, chargées à l'arrivée sur ce continent.
+## Version: 1.0.0
 ## Author: BigiUI
 ## LoadOnDemand: 1
 ## Dependencies: BIGILUA
