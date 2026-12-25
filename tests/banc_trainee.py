@@ -50,15 +50,19 @@ function GetUnitSpeed() return 7 end
 -- Repère du jeu : nouvelle place prise en compte un dixième de seconde après la pose, borné au bord de l'écran.
 local place, prise, nouvelle, poses = nil, 0, nil, 0
 local pose = C_Map.SetUserWaypoint
-C_Map.SetUserWaypoint = function(p) nouvelle, prise = { 9500 - p.position.y * S, 3000 - p.position.x * S }, T + (GRAINE > 9 and .3 or .1) poses = poses + 1 return pose(p) end
+C_Map.SetUserWaypoint = function(p) nouvelle, prise = { 9500 - p.position.y * S, 3000 - p.position.x * S }, T + (GRAINE > 9 and .06 or .01) poses = poses + 1 return pose(p) end
 local ex, ey, borne = 0, 0, true
 local function repere()
   if place and REPERE and (place[1] - MOI_[1]) ^ 2 + (place[2] - MOI_[2]) ^ 2 < 25 and not nouvelle then arrivees_ = (arrivees_ or 0) + 1 EV('NAVIGATION_DESTINATION_REACHED', false) end
   if nouvelle and T >= prise then place, nouvelle = nouvelle, nil end
   if not place or not REPERE then borne = true return end
-  local P, l, g = NS.Projection, UIParent:GetWidth(), UIParent:GetHeight()
-  P.prepare(VUE_.lacet, VUE_.incl, VUE_.zoom, l, g, 1.85)
-  local a, b = P.projette(place[1] - MOI_[1], place[2] - MOI_[2], sol(place[1], place[2]) - sol(MOI_[1], MOI_[2]))
+  local l, g = UIParent:GetWidth(), UIParent:GetHeight()
+  -- Règles relevées dans le jeu (releve_camera.txt), écrites ici sans passer par l'addon : repère à la hauteur du personnage,
+  -- angle vertical de 54 degrés. Le pivot diffère un peu de celui que l'addon suppose.
+  local cl, sl, ci, si = math.cos(VUE_.lacet), math.sin(VUE_.lacet), math.cos(VUE_.incl), math.sin(VUE_.incl)
+  local px, py, pz = place[1] - MOI_[1] + VUE_.zoom * ci * cl, place[2] - MOI_[2] + VUE_.zoom * ci * sl, -(2 + VUE_.zoom * si)
+  local prof, foc, a, b = px * ci * cl + py * ci * sl - pz * si, g / 2 / math.tan(math.rad(27)), nil, nil
+  if prof > 1 then a, b = l / 2 + (px * sl - py * cl) / prof * foc, g / 2 + (px * si * cl + py * si * sl + pz * ci) / prof * foc end
   borne = not a or a < 20 or a > l - 20 or b < 20 or b > g - 20
   -- Hors de l'écran, le jeu colle le repère au bord, dans la direction où il est.
   local g_, lx = math.atan2(place[2] - MOI_[2], place[1] - MOI_[1]), 0
@@ -72,7 +76,7 @@ local function repere()
   ex, ey = a, b
 end
 C_Navigation.WasClampedToScreen = function() return borne end
-C_Navigation.GetDistance = function() return place and math.sqrt((place[1] - MOI_[1]) ^ 2 + (place[2] - MOI_[2]) ^ 2 + (sol(place[1], place[2]) - sol(MOI_[1], MOI_[2])) ^ 2) or 0 end
+C_Navigation.GetDistance = function() return place and math.sqrt((place[1] - MOI_[1]) ^ 2 + (place[2] - MOI_[2]) ^ 2) or 0 end
 NAVIG.GetCenter = function() return ex, ey end
 local droit, gauche = false, false
 function IsMouselooking() return droit end function IsMouseButtonDown(b) return b == "LeftButton" and gauche end

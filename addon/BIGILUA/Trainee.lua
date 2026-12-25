@@ -98,8 +98,8 @@ end
 
 -- Caméra -----------------------------------------------------------------------
 local PIVOT = { Tauren = 2.35, Orc = 1.85, Troll = 2, Scourge = 1.65, NightElf = 2, Dwarf = 1.55, Gnome = 1.25, Skyborne = 1.72 }
--- Le champ de vision du jeu est mesuré en diagonale d'un écran 16:9.
-local function focale(h) return h / 2 / (tan((cvar("cameraFov") or 90) * pi / 360) * 9 / sqrt(337)) end
+-- Mesuré en jeu : l'angle vertical vaut six dixièmes de cameraFov.
+local function focale(h) return h / 2 / tan((cvar("cameraFov") or 90) * .3 * pi / 180) end
 -- Vue qui place le point (gx, gy, gz), compté depuis les pieds, à l'écart (a, b) du centre de l'écran, en focales. Rend lacet, inclinaison.
 -- Un point plus proche que la caméra a deux solutions : signe = -1 donne la seconde. dos : le point est derrière le personnage, visible quand la caméra regarde vers le sol.
 local function resout(gx, gy, gz, a, b, d, pivot, signe, dos)
@@ -130,26 +130,15 @@ local function lecture(f, x, y, c, zoom, pivot, pin, regard)
   local gx, gy = pin.x - x, pin.y - y
   local plat = sqrt(gx * gx + gy * gy)
   if plat < 4 then return false end
-  local s1, s2 = auSol(c, x, y), hauteur(c, pin.x, pin.y)
+  -- Mesuré en jeu : le repère est affiché à la hauteur du personnage, quel que soit le relief à sa place.
   -- Toutes les vues possibles ; la bonne prolonge la dernière connue.
   local lacet, incl, ecart
-  local function essaie(h)
-    for cas = 1, plat < zoom + 2 and 4 or 1 do
-      local l, i = resout(gx, gy, h, a, b, zoom, pivot, cas % 2 == 1 and 1 or -1, cas > 2)
-      if i and i < 1.56 and i > -.8 then
-        local e = vue.mesuree and abs(i - vue.incl) + (vue.droit and 3 or .5) * abs(tour(l - regard)) or abs(tour(l - regard)) + abs(i - .5) * .2
-        if not ecart or e < ecart then lacet, incl, ecart = l, i, e end
-      end
+  for cas = 1, plat < zoom + 2 and 4 or 1 do
+    local l, i = resout(gx, gy, 0, a, b, zoom, pivot, cas % 2 == 1 and 1 or -1, cas > 2)
+    if i and i < 1.56 and i > -.8 then
+      local e = vue.mesuree and abs(i - vue.incl) + (vue.droit and 3 or .5) * abs(tour(l - regard)) or abs(tour(l - regard)) + abs(i - .5) * .2
+      if not ecart or e < ecart then lacet, incl, ecart = l, i, e end
     end
-  end
-  if s1 and s2 then essaie(s2 - s1)
-  else
-    -- Sans relief connu : la distance du jeu donne la différence de hauteur, sans son sens.
-    local d = lu(C_Navigation.GetDistance) or 0
-    local h = d > plat and sqrt(d * d - plat * plat) or 0
-    if h > plat * .7 then return false end
-    essaie(h)
-    if h > 1 then essaie(-h) end
   end
   if not incl or incl > 1.56 or incl < -.8 then return false end
   return lacet, incl
@@ -171,10 +160,10 @@ local function estime(f, dt, x, y, c, facing, zoom, pivot)
     local function loin(a, b) return abs(tour(a - facing - vue.ecart)) + abs(b - vue.incl) end
     if l2 and loin(l2, i2) < loin(lacet, incl) then lacet, incl = l2, i2 pin.ancien = true
     elseif pin.ancien then vue.delai = min(.4, age) pin.avant = nil end
-  elseif lacet and age < max(.15, vue.delai or 0) then lacet, incl = nil, nil
+  elseif lacet and age < max(.05, vue.delai or 0) then lacet, incl = nil, nil
   end
   -- Le bord de l'écran ne renseigne qu'une fois le repère vraiment déplacé.
-  if not lacet and age < (vue.delai and vue.delai * 1.2 + .03 or .4) then incl = nil end
+  if not lacet and age < (vue.delai and vue.delai * 1.2 + .03 or .15) then incl = nil end
   local droit = visee_souris()
   -- Au clic droit, le jeu aligne le personnage et la caméra.
   if droit and not vue.droit then vue.ecart = 0 end
@@ -361,7 +350,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
   -- Quelques fois par seconde : où aller, et par où.
   local function vise(x, y, c)
     but = nil
-    pivot = (PIVOT[race] or 1.8) + (IsMounted and IsMounted() and .85 or 0)
+    pivot = (PIVOT[race] or 1.8) + (IsMounted and IsMounted() and 1.2 or 0)
     local g = B.Guides and B.Guides.But()
     if g and g.c == c then
       local _, attend = chemin(x, y, c, g.x, g.y)
@@ -493,8 +482,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
         local d = sqrt(gx * gx + gy * gy)
         if d > (incl < .8 and max(mini(), 13) or mini()) and d < 90 and not perdu then
           prepare(facing + vue.ecart, incl, zoom, f:GetWidth(), f:GetHeight(), pivot)
-          local s1, s2 = auSol(c, x, y), hauteur(c, pin.x, pin.y)
-          local px, py = projette(gx, gy, s1 and s2 and s2 - s1 or 0)
+          local px, py = projette(gx, gy, 0)
           if px and abs(px / f:GetWidth() - .5) < .36 and py > f:GetHeight() * .12 and py < f:GetHeight() * .9 then return end
         end
       end
@@ -571,6 +559,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
   -- Personnage et caméra immobiles une seconde : dix repères à des distances différentes. Le reste du temps, quatre lignes par seconde.
   -- Écrit dans BIGILUA_DB.releve, rien d'autre que des positions et des angles.
   local RELEVE = false
+  if not RELEVE then BIGILUA_DB.releve = nil end
   local PLACES = { { 50, 0 }, { 8, 0 }, { 12, 0 }, { 18, 0 }, { 27, 0 }, { 40, 0 }, { 70, 0 }, { 110, 0 }, { 25, .45 }, { 25, -.45 } }
   local releveur = { fixe = 0, serie = 0, pas = 0, depuis = 0, lignes = 0, tic = 0 }
   local function noteReleve(genre, x, y, c, facing, zoom)
