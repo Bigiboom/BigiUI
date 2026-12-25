@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: BigiUI - relief (Kalimdor)
+## Notes: Hauteurs du terrain pour la ligne au sol, chargées à l'arrivée sur ce continent.
+## Author: BigiUI
+## LoadOnDemand: 1
+## Dependencies: BIGILUA
+
+Bloc1.lua
+Bloc2.lua
+Bloc3.lua
+Bloc4.lua

@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: BigiUI - relief (île de Zéphras)
+## Notes: Hauteurs du terrain pour la ligne au sol, chargées à l'arrivée sur ce continent.
+## Author: BigiUI
+## LoadOnDemand: 1
+## Dependencies: BIGILUA
+
+Bloc1.lua

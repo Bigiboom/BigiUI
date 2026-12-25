@@ -83,3 +83,7 @@ Pour ces cas, seuls les tests du simulateur existent.
 Elle remplace la brume. Banc `tests/banc_trainee.py` : courses de deux minutes sur les vraies cartes des Tarides, caméra basse, normale et verticale, jeu rapide et lent. Aucune coupure ; la ligne suit la route sur trois cents mètres. L'ancienne version coupait 14 à 21 fois par course.
 
 À voir en jeu : tenue en course et à monture, distance minimale du repère (7 m), lisibilité au loin et sur la neige, coût en images par seconde.
+
+Premier essai en jeu, Mont Hyjal : la ligne traversait le sol en dents de scie. Les cartes de marche arrondissent la hauteur à deux mètres et comptent parfois une cime comme sol. Les addons `BIGILUA_Relief_*` (outils/relief.mjs) donnent le terrain au quart de mètre ; le banc court aussi à Hyjal, Reflet-de-Lune et Mille pointes.
+
+Avant publication : l'installateur de BigiTools doit copier les trois dossiers de relief en plus de `BIGILUA`.

@@ -6,7 +6,16 @@ local connu = B.Connu
 local cos, sin, tan, atan2, asin, sqrt, pi, abs, min, max, floor = math.cos, math.sin, math.tan, math.atan2, math.asin, math.sqrt, math.pi, math.abs, math.min, math.max, math.floor
 local function lu(f, ...) if not f then return nil end local ok, v = pcall(f, ...) if ok and connu(v) then return v end end
 local function cvar(n) return tonumber(lu(GetCVar, n)) end
-local function hauteur(c, x, y) return BigiToolsNav and BigiToolsNav.ground and lu(BigiToolsNav.ground, c, x, y) or nil end
+local hauteur = B.sol
+-- Sous le personnage : l'étage retenu par le dernier tracé (pont, plancher).
+local pieds = {}
+local function auSol(c, x, y)
+  if pieds.z and pieds.c == c and (pieds.x - x) ^ 2 + (pieds.y - y) ^ 2 < 25 then
+    local t = B.terrain(c, x, y)
+    return t and not pieds.bati and t or pieds.z
+  end
+  return hauteur(c, x, y)
+end
 
 -- incl : inclinaison en radians, positive vers le bas. ecart : angle entre la vue et le personnage. sur : la vue est connue.
 local vue = { ecart = 0, sur = false }
@@ -121,7 +130,7 @@ local function lecture(f, x, y, c, zoom, pivot, pin, regard)
   local gx, gy = pin.x - x, pin.y - y
   local plat = sqrt(gx * gx + gy * gy)
   if plat < 4 then return false end
-  local s1, s2 = hauteur(c, x, y), hauteur(c, pin.x, pin.y)
+  local s1, s2 = auSol(c, x, y), hauteur(c, pin.x, pin.y)
   -- Toutes les vues possibles ; la bonne prolonge la dernière connue.
   local lacet, incl, ecart
   local function essaie(h)
@@ -484,7 +493,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
         local d = sqrt(gx * gx + gy * gy)
         if d > (incl < .8 and max(mini(), 13) or mini()) and d < 90 and not perdu then
           prepare(facing + vue.ecart, incl, zoom, f:GetWidth(), f:GetHeight(), pivot)
-          local s1, s2 = hauteur(c, x, y), hauteur(c, pin.x, pin.y)
+          local s1, s2 = auSol(c, x, y), hauteur(c, pin.x, pin.y)
           local px, py = projette(gx, gy, s1 and s2 and s2 - s1 or 0)
           if px and abs(px / f:GetWidth() - .5) < .36 and py > f:GetHeight() * .12 and py < f:GetHeight() * .9 then return end
         end
@@ -512,14 +521,13 @@ B.modules[#B.modules + 1] = { "traînée", function()
   -- Points de la ligne dans le monde, relevés huit fois par seconde : place, hauteur, distance, part cachée par le relief.
   local pts, np, releve, solVu = {}, 0, 9, nil
   local function trace(c, x, y, total, zoom, facing)
-    local sol = hauteur(c, x, y) or solVu
+    local sol = auSol(c, x, y) or solVu
     solVu = sol
     -- Sans relief connu, le lointain serait faux.
     local loin = min(sol and B.db.traineeLong or 45, total)
     local d, s, fait = 0, 2, 0
     local l = sqrt((route[2][1] - route[1][1]) ^ 2 + (route[2][2] - route[1][2]) ^ 2)
     np = 0
-    local z = sol
     while np <= N do
       while d > fait + l and s < #route do fait, s = fait + l, s + 1 l = sqrt((route[s][1] - route[s - 1][1]) ^ 2 + (route[s][2] - route[s - 1][2]) ^ 2) end
       local a = l > 0 and max(0, min(1, (d - fait) / l)) or 0
@@ -527,16 +535,16 @@ B.modules[#B.modules + 1] = { "traînée", function()
       np = np + 1
       local p = pts[np] or {} pts[np] = p
       local pas = max(.9, d * .052)
-      local h = sol and hauteur(c, wx, wy)
-      -- Pont, toit ou trou de la carte : la pente entre deux points reste celle d'un sol où l'on marche.
-      if h and z then h = max(z - pas * 1.1, min(z + pas * 1.1, h)) end
-      z = h or z
-      p[1], p[2], p[3], p[4], p[5] = wx, wy, z or 0, d, 1
+      p[1], p[2], p[3], p[4], p[5] = wx, wy, sol or 0, d, 1
       if d >= loin then break end
       d = min(loin, d + pas)
     end
-    for i = 2, np - 1 do pts[i][6] = (pts[i - 1][3] + pts[i][3] * 2 + pts[i + 1][3]) / 4 end
-    for i = 2, np - 1 do pts[i][3] = pts[i][6] end
+    if sol and B.poseTrace(c, pts, np) then
+      local z = pts[1][3]
+      local terrain = B.terrain(c, x, y)
+      pieds.c, pieds.x, pieds.y, pieds.z, pieds.bati = c, x, y, z, terrain and z - terrain > 3 or false
+      sol, solVu = z, z
+    end
     -- Une colline entre la caméra et le point le cache.
     if sol then
       local v = facing + vue.ecart
@@ -546,7 +554,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
         if p[4] > 14 then
           for k = 1, 4 do
             local a = .3 + k * .15
-            local h = hauteur(c, cx + (p[1] - cx) * a, cy + (p[2] - cy) * a)
+            local h = B.terrain(c, cx + (p[1] - cx) * a, cy + (p[2] - cy) * a)
             if h and h > cz + (p[3] + .5 - cz) * a + .8 then p[5] = .08 break end
           end
         end
@@ -605,7 +613,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     releve = releve + dt
     if releve > .12 or np == 0 then releve = 0 trace(c, x, y, total, zoom, facing) end
-    local sol = hauteur(c, x, y) or solVu or 0
+    local sol = auSol(c, x, y) or solVu or 0
     -- Vue incertaine, caméra lancée au clic gauche : la ligne s'efface plutôt que de viser à côté.
     doute = B.Vers(doute, vue.droit and 1 or max(0, min(1, 1.7 - (vue.perdue or 0) * 3)), dt, 9)
     local r, force, large = but.c, o * B.db.traineeForce * doute, B.db.traineeLarge
