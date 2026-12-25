@@ -64,6 +64,38 @@ function B.Aplat(p, r, g, b, a, couche, sous)
   t:SetColorTexture(r, g, b, a)
   return t
 end
+-- Textes écrits par d'autres joueurs : les polices fournies n'ont ni chinois ni coréen, et pas toujours le cyrillique.
+-- Une famille de polices garde celle de l'interface pour nos lettres et prend celles du jeu pour les autres écritures.
+local ECRITURES = { korean = "Fonts\\2002.TTF", simplifiedchinese = "Fonts\\ARKai_T.ttf", traditionalchinese = "Fonts\\blei00d.TTF", russian = "Fonts\\FRIZQT___CYR.TTF" }
+for a in pairs(ECRITURES) do
+  local ok, f = pcall(function() return (ChatFontNormal:GetFontObjectForAlphabet(a):GetFont()) end)
+  if ok and type(f) == "string" and f ~= "" then ECRITURES[a] = f end
+end
+local familles, rang = {}, 0
+function B.Lettres(o, taille, style)
+  style = style or ""
+  o:SetFont(B.POLICE, taille, style)
+  if not CreateFontFamily then return o end
+  local cle = B.POLICE .. "|" .. taille .. "|" .. style
+  local f = familles[cle]
+  if f == nil then
+    local m = { { alphabet = "roman", file = B.POLICE, height = taille, flags = style } }
+    for a, police in pairs(ECRITURES) do m[#m + 1] = { alphabet = a, file = a == "russian" and B.POLICE:find("Alegreya") and B.POLICE or police, height = taille, flags = style } end
+    rang = rang + 1
+    local ok, r = pcall(CreateFontFamily, "BigiUILettres" .. rang, m)
+    f = ok and r or false
+    if f then f:SetTextColor(1, 1, 1) end
+    familles[cle] = f
+  end
+  if f then
+    local r, g, b, a = o:GetTextColor()
+    local j = o.GetJustifyH and o:GetJustifyH()
+    o:SetFontObject(f)
+    if B.Connu(r) and r then o:SetTextColor(r, g, b, a) end
+    if B.Connu(j) and j then o:SetJustifyH(j) end
+  end
+  return o
+end
 -- Graisses : Light pour les grands titres, SemiBold pour les chiffres, Medium sinon.
 function B.Texte(parent, taille, align, graisse)
   local t = parent:CreateFontString(nil, "OVERLAY")

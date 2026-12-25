@@ -30,7 +30,7 @@ B.ModuleFenetre("historique", function()
     r.j = B.Texte(r, 20, "LEFT", "Light") r.j:SetPoint("TOPLEFT", 0, -14)
     r.trait = B.Aplat(r, 1, 1, 1, .1) r.trait:ClearAllPoints() r.trait:SetPoint("LEFT", r.j, "RIGHT", 14, 0) r.trait:SetSize(300, 1)
     r.h_ = B.Texte(r, 14, "LEFT") r.h_:SetTextColor(.6, .68, .74)
-    r.t = B.Texte(r, 17, "LEFT") r.t:SetWidth(550) r.t:SetSpacing(3)
+    r.t = B.Lettres(B.Texte(r, 17, "LEFT"), 17 * B.CORPS, B.CONTOUR) r.t:SetWidth(550) r.t:SetSpacing(3)
     r:SetScript("OnHyperlinkClick", function(_, lien, texte, b) if not lien:find("^BIGILUA") then SetItemRef(lien, texte, b) end end)
     rangs[i] = r
     return r
@@ -95,7 +95,7 @@ B.ModuleFenetre("historique", function()
     r.lame = CreateFrame("Frame", nil, r) r.lame:SetPoint("LEFT") r.lame:SetSize(4, 34) r.lx = B.Aplat(r.lame, 1, 1, 1, 1)
     r.n = B.Texte(r, 19, "LEFT") r.n:SetPoint("TOPLEFT", 16, -7) r.n:SetSize(190, 24) r.n:SetWordWrap(false)
     r.d = B.Texte(r, 14, "RIGHT") r.d:SetPoint("TOPRIGHT", -8, -10) r.d:SetTextColor(.66, .74, .8)
-    r.s = B.Texte(r, 15, "LEFT") r.s:SetPoint("TOPLEFT", 16, -32) r.s:SetSize(264, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.72, .8, .85)
+    r.s = B.Lettres(B.Texte(r, 15, "LEFT"), 15 * B.CORPS, B.CONTOUR) r.s:SetPoint("TOPLEFT", 16, -32) r.s:SetSize(264, 20) r.s:SetWordWrap(false) r.s:SetTextColor(.72, .8, .85)
     local function lueur(_, v) r.g:SetAlpha(math.max(r.donnee and r.donnee.conv == choisie and .32 or 0, .2 * v)) end
     r:SetScript("OnEnter", function() B.Anime(r, "m_l", 1, 16, lueur) end) r:SetScript("OnLeave", function() B.Anime(r, "m_l", 0, 9, lueur) end)
     r:SetScript("OnClick", function() choisie, montre = r.donnee.conv, PAGE PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) f.liste.Donne(f.liste.donnees) fil() end)

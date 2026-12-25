@@ -48,7 +48,7 @@ module("bulles", function()
       if c and not fait[c] and c.String then
         fait[c] = true
         for _, t in ipairs({ c:GetRegions() }) do if t ~= c.String then efface(t) end end
-        c.String:SetFont(B.POLICE, 15, "")
+        B.Lettres(c.String, 15)
         local f = c:CreateTexture(nil, "BACKGROUND", nil, -8)
         B.Arrondi(f, 8):SetVertexColor(FOND[1], FOND[2], FOND[3], .85)
         f:SetPoint("TOPLEFT", c.String, -10, 8)
@@ -66,7 +66,7 @@ module("discussion", function()
     fait[f] = true
     for _, t in ipairs(CHAT_FRAME_TEXTURES) do efface(_G[nom .. t]) end
     local _, taille, style = f:GetFont()
-    f:SetFont(B.POLICE, B.db.discussionTaille ~= 14 and B.db.discussionTaille or taille and taille > 0 and taille or 14, style or "")
+    B.Lettres(f, B.db.discussionTaille ~= 14 and B.db.discussionTaille or taille and taille > 0 and taille or 14, style or "")
     f:SetShadowColor(0, 0, 0, 1)
     f:SetShadowOffset(1, -1)
     local o = _G[nom .. "Tab"]
@@ -75,7 +75,7 @@ module("discussion", function()
     if s then
       s:SetIgnoreParentAlpha(true) -- la saisie reste visible quand une page plein écran cache les messages
       for _, t in ipairs({ "Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight" }) do efface(_G[nom .. "EditBox" .. t]) end
-      s:SetFont(B.POLICE, 15, "")
+      B.Lettres(s, 15)
       B.Aplat(s, FOND[1], FOND[2], FOND[3], .85)
     end
   end

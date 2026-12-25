@@ -206,7 +206,7 @@ B.modules[#B.modules + 1] = { "messages", function()
       b = CreateFrame("Frame", nil, w.fils_)
       b:SetHyperlinksEnabled(true)
       b.fond = B.Carte(b, 8, 1, 1, 1, 1)
-      b.t = B.Texte(b, 18, "LEFT") b.t:SetPoint("TOPLEFT", 14, -8) b.t:SetSpacing(3) b.t:SetShadowColor(0, 0, 0, 0)
+      b.t = B.Texte(b, 18, "LEFT") B.Lettres(b.t, 18 * B.CORPS, B.CONTOUR) b.t:SetPoint("TOPLEFT", 14, -8) b.t:SetSpacing(3) b.t:SetShadowColor(0, 0, 0, 0)
       b.h_ = B.Texte(w.fils_, 14, "LEFT") b.h_:SetTextColor(.7, .77, .82)
       b:SetScript("OnHyperlinkClick", function(_, lien, texte, bouton)
         if lien:find("^BIGILUAurl:") then w.Copie(lien:sub(12)) return end
@@ -276,7 +276,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     w.vide = B.Texte(w.fils_, 22, "LEFT", "Light") w.vide:SetPoint("BOTTOMLEFT", 12, 14) w.vide:SetText("Aucun message.") w.vide:SetTextColor(.82, .88, .91)
     -- L'écriture
     local e = B.Champ(w.corps, 100, "Écrire…", 1000) w.e = e
-    e:ClearAllPoints() e:SetPoint("BOTTOMLEFT", 22, 42) e:SetPoint("BOTTOMRIGHT", -22, 42) e:SetHeight(34) e:SetFont(B.POLICE, 18, "") e:SetAltArrowKeyMode(false)
+    e:ClearAllPoints() e:SetPoint("BOTTOMLEFT", 22, 42) e:SetPoint("BOTTOMRIGHT", -22, 42) e:SetHeight(34) B.Lettres(e, 18) e:SetAltArrowKeyMode(false)
     local compte = B.Texte(w.corps, 14, "RIGHT") compte:SetPoint("BOTTOMRIGHT", -34, 16) compte:SetTextColor(.82, .88, .91)
     e:HookScript("OnTextChanged", function() local k = #(e:GetText() or "") compte:SetText(k > 200 and (k > 255 and math.ceil(k / 255) .. " messages" or 255 - k) or "") end)
     e:SetScript("OnEnterPressed", B.Garde("envoyer un message", function()

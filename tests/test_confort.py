@@ -45,6 +45,10 @@ DANS = function(id) for _, g in ipairs(NS.roueContenu) do for _, s in ipairs(g.l
 TOUCHE = function() local b = _G[TOUCHES[NS.db.roue]] b.scripts.OnClick(b, 'LeftButton', true) end
 VUE = function(f) while f do if not f.shown then return false end f = f.parent end return true end""")
 
+ok("discussion : une famille de polices couvre les autres écritures et garde la couleur", """local m, pose CreateFontFamily = function(n, x) m = x return { SetTextColor = function() end } end
+  local o = { SetFont = function() end, GetTextColor = function() return .2, .4, .6, 1 end, SetFontObject = function(_, f) pose = f end, SetTextColor = function(s, r) s.r = r end }
+  NS.Lettres(o, 14.25, '') CreateFontFamily = nil local a = {} for _, x in ipairs(m or {}) do if x.height ~= 14.25 or not x.file:find('ttf') and not x.file:find('TTF') then return x.file end a[x.alphabet] = true end
+  return pose ~= nil and o.r == .2 and #m == 5 and a.roman and a.russian and a.korean and a.simplifiedchinese and a.traditionalchinese or 'incomplet'""")
 # --- La roue
 rt.execute("NS.fenetres.grimoire.temoin:Show() AVANCE(1.5) L = nil for _, r in ipairs(NS.fenetres.grimoire.sorts.rangs) do if r.donnee and not r.donnee.passif and not r.donnee.futur and not r.donnee.menu and not NS.RoueOu('spell', r.donnee.id) then L = L or r end end C_SpellBook.PickupSpellBookItem = function(i) CURSEUR = { 'spell', L.donnee.id } end")
 ok("roue : la touche sur un sort survolé l'ajoute", "if not L then return 'aucun sort libre' end L.scripts.OnEnter(L) BIGILUAPrise.scripts.OnEnter(BIGILUAPrise) local a = TOUCHES[NS.db.roue] TOUCHE() local s = DANS(L.donnee.id) return a == 'BIGILUARoueAjout' and s ~= nil and CURSEUR == nil or tostring(a) .. ' ' .. tostring(s)")

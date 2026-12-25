@@ -567,6 +567,56 @@ B.modules[#B.modules + 1] = { "traînée", function()
     local r = ((px - corps[1]) / corps[3]) ^ 2 + ((py - corps[2]) / corps[4]) ^ 2
     return r < 1.7 and max(.1, min(1, r - .7)) or 1
   end
+  -- Relevé d'étalonnage, éteint dans la version publiée : ce que le jeu rend pour des repères de place connue.
+  -- Personnage et caméra immobiles une seconde : dix repères à des distances différentes. Le reste du temps, quatre lignes par seconde.
+  -- Écrit dans BIGILUA_DB.releve, rien d'autre que des positions et des angles.
+  local RELEVE = false
+  local PLACES = { { 50, 0 }, { 8, 0 }, { 12, 0 }, { 18, 0 }, { 27, 0 }, { 40, 0 }, { 70, 0 }, { 110, 0 }, { 25, .45 }, { 25, -.45 } }
+  local releveur = { fixe = 0, serie = 0, pas = 0, depuis = 0, lignes = 0, tic = 0 }
+  local function noteReleve(genre, x, y, c, facing, zoom)
+    if releveur.lignes > 3000 or not pin then return end
+    local n = lu(C_Navigation.GetFrame)
+    local sx, sy = nil, nil
+    if n then sx, sy = n:GetCenter() end
+    if not connu(sx) or not connu(sy) then sx, sy = nil, nil end
+    local e = n and n:GetEffectiveScale() / f:GetEffectiveScale() or 1
+    local h1, h2 = B.terrain(c, x, y), B.terrain(c, pin.x, pin.y)
+    local function v(q) return type(q) == "number" and ("%.3f"):format(q) or tostring(q) end
+    releveur.lignes = releveur.lignes + 1
+    local d = BIGILUA_DB.releve
+    d[#d + 1] = table.concat({ genre, releveur.serie, releveur.pas, v(GetTime()), v(x), v(y), v(facing), v(zoom), v(pin.x), v(pin.y), v(GetTime() - pin.depuis), v(sx and sx * e), v(sy and sy * e),
+      tostring(lu(C_Navigation.WasClampedToScreen)), v(lu(C_Navigation.GetDistance)), tostring(lu(C_SuperTrack.IsSuperTrackingUserWaypoint)), visee_souris() and "droit" or IsMouseButtonDown("LeftButton") and "gauche" or "libre",
+      v(vue.ecart), v(vue.incl), tostring(vue.sur), v(h1), v(h2), v(pieds.z), tostring(IsMounted()) }, ";")
+  end
+  -- Rend vrai pendant une série : la pose et la lecture habituelles attendent.
+  local function etalonne(dt, x, y, c, facing, zoom)
+    if not RELEVE or not facing or InCombatLockdown() or pin and pin.joueur then return false end
+    if not releveur.pret then
+      releveur.pret = true
+      BIGILUA_DB.releve = { ("ecran;%.2f;%.2f;%s;%s;%s;%s"):format(f:GetWidth(), f:GetHeight(), tostring(cvar("cameraFov")), tostring(race), tostring(pivot), tostring(focale(f:GetHeight()))) }
+    end
+    local q = releveur
+    local bouge = visee_souris() or IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton") or not q.x or abs(x - q.x) + abs(y - q.y) > .02 or abs(tour(facing - q.f)) > .002 or abs(zoom - q.z) > .01
+    q.x, q.y, q.f, q.z = x, y, facing, zoom
+    if bouge then q.fixe = 0 q.faite = false if q.pas > 0 then q.pas = 0 end else q.fixe = q.fixe + dt end
+    q.tic = q.tic + dt
+    if q.pas == 0 then
+      if q.tic > .25 then q.tic = 0 noteReleve("course", x, y, c, facing, zoom) end
+      if q.fixe < 1 or q.faite or q.serie >= 30 then return false end
+      q.serie, q.pas, q.depuis = q.serie + 1, 1, 0
+      local e = PLACES[1] pose(c, x + cos(facing + e[2]) * e[1], y + sin(facing + e[2]) * e[1])
+      return true
+    end
+    q.depuis = q.depuis + dt
+    if q.tic > .1 then q.tic = 0 noteReleve("serie", x, y, c, facing, zoom) end
+    if q.depuis > .6 then
+      q.pas, q.depuis = q.pas + 1, 0
+      local e = PLACES[q.pas]
+      if not e then q.pas, q.faite = 0, true return false end
+      pose(c, x + cos(facing + e[2]) * e[1], y + sin(facing + e[2]) * e[1])
+    end
+    return true
+  end
   local function image(_, dt)
     t = t + dt
     if not B.db.trainee then if pin then retire() end vide() return end
@@ -590,9 +640,9 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if refait > .1 or tic == 0 or #route < 2 then refait = 0 reste(x, y) else route[1][1], route[1][2] = x, y end
       total = route.suite + sqrt((route[2][1] - x) ^ 2 + (route[2][2] - y) ^ 2)
       suivi = suivi + dt
-      if suivi > .1 then suivi = 0 place(x, y, c, facing, zoom) end
+      if etalonne(dt, x, y, c, facing, zoom) then suivi = 0 elseif suivi > .1 then suivi = 0 place(x, y, c, facing, zoom) end
     end
-    if facing and pin then estime(f, dt, x, y, c, facing, zoom, pivot) end
+    if facing and pin and releveur.pas == 0 then estime(f, dt, x, y, c, facing, zoom, pivot) end
     local libre = but and not but.attend and facing and total > 3 and zoom > 2.5 and not InCombatLockdown() and not IsIndoors() and not IsSwimming()
       and not (IsFlying and IsFlying()) and not B.Occupe() and (B.dialogueVu or 0) < .5
     local bon = libre and vue.sur
