@@ -115,7 +115,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.14. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
+Version 1.0.15. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 

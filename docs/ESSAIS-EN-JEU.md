@@ -105,3 +105,9 @@ Simulateur seulement : pêche, entrées de donjon, barres remises, soins d'urgen
 Vus en jeu : changement de layer avec LayerSwap, roue ouverte tant que la touche est tenue, ouverture des sacs et des talents.
 
 Simulateur seulement : effet du clic sur la roue, marques sur les objets, barre de changement de spécialisation.
+
+## 1.0.15
+
+Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, alertes de sorts décalées après un changement de taille, vue du ciel décalée sur la carte, feu follet à travers les murs, images figées pendant le calcul d'un long trajet, repères de la carte de BigiTools qui clignotent.
+
+Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.

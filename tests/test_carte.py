@@ -6,12 +6,34 @@ function ROULE(n) for i = 1, math.abs(n) do V.cadre.scripts.OnMouseWheel(V.cadre
 function VUS(k) local n = 0 for _, f in ipairs(CADRES) do if f.shown and VISIBLE(f) and k(f) then n = n + 1 end end return n end""")
 # --- Carte
 ok("carte : la touche M ouvre le petit format", "LIAISONS.TOGGLEWORLDMAP = 'M' NS.Raccourcis(BIGILUATete) if TOUCHES.M ~= 'BIGILUAOuvre_TOGGLEWORLDMAP' then return tostring(TOUCHES.M) end BIGILUAOuvre_TOGGLEWORLDMAP.scripts.OnClick() AVANCE(2) return NS.CartePetite.shown and not C.temoin.shown and V.suit")
+# Chaque tuile du ciel doit tomber sur son morceau de monde, sur les deux continents : leurs échelles diffèrent.
+SOL_JUSTE = """local vu, pire, ou_ = {}, 0, 'aucune tuile' local S = 1600 / 3
+for c, lieux in pairs({ [0] = { { 2250, 250 }, { -9450, 60 }, { -14300, 500 } }, [1] = { { 9900, 2500 }, { -600, -4300 }, { -7100, -3800 } } }) do
+  local rang = {} for k, id in pairs(NS.CarteSol[c]) do rang[id] = k end
+  for _, l in ipairs(lieux) do
+    local mx, my = V.Metres(c, l[1], l[2]) V.suit = false V.Va(mx, my, 60) AVANCE(2.5)
+    for _, f in ipairs(CADRES) do local k = f.shown and type(f.texture) == 'number' and f.w > 200 and rang[f.texture]
+      if k and VISIBLE(f) then
+        local x, y = (k - k % 64) / 64, k % 64
+        local cx, cy = V.couches.sol:GetCenter()
+        for d = 0, 1 do
+          local a, b = V.Metres(c, (32 - y - d) * S, (32 - x - d) * S)
+          local gx = (d == 0 and f:GetLeft() or f:GetRight()) - cx local gy = cy - (d == 0 and f:GetTop() or f:GetBottom())
+          local e = math.max(math.abs(gx - (a - V.cx) * V.e), math.abs(gy - (b - V.cy) * V.e)) / V.e / V.unite
+          vu[c] = (vu[c] or 0) + 1 if e > pire then pire, ou_ = e, c .. ' ' .. l[1] .. ' : ' .. math.floor(e) .. ' m' end
+        end
+      end
+    end
+  end
+end
+V.Suis() AVANCE(1) return (vu[0] or 0) > 8 and (vu[1] or 0) > 8 and pire < 2 or ou_ .. ' vues ' .. tostring(vu[0]) .. ' ' .. tostring(vu[1])"""
+ok("carte : la vue du ciel est au bon endroit sur les deux continents", SOL_JUSTE)
 ok("carte : le petit format laisse jouer", "for _, n in ipairs(UISpecialFrames) do if n == 'BIGILUACarte' then return 'Échap la ferme' end end if NS.Occupe() then return 'occupé' end return rawget(NS.CartePetite, 'clav') == nil")
 ok("carte : centrée sur le personnage", "return math.abs(V.cx - V.mx) < .01 and V.nomCentre == 'Mont Hyjal' or V.nomCentre")
 image("c-petite")
 ok("carte : aucune couche ne partage son niveau avec les dessins d'une autre", "for _ = 1, 2 do for _, f in ipairs(V.feuilles) do for k, c in pairs(V.couches) do if c ~= f.parent and c:GetFrameLevel() == f:GetFrameLevel() then return k .. ' ' .. c:GetFrameLevel() end end end NS.CarteOuvre('grande') AVANCE(.5) if V.couches.moi:GetFrameLevel() >= 58 then return 'flanc' end NS.CarteOuvre('petite') AVANCE(.5) end return V.couches.sol:GetFrameLevel() > V.couches.pieces:GetFrameLevel() + 1")
 ok("carte : à tout niveau de zoom, un seul dessin à la fois", "for z = 7, 14, .15 do V.be = z AVANCE(1.2) local o = V.couches.sol.shown and V.couches.sol.alpha or 0 if o > .01 and o < .99 then return z .. ' : ' .. o end end return true")
-ok("carte : le relief prend le relais en quelques crans, dès le petit format", "local function tuiles() return VUS(function(f) return type(f.texture) == 'number' and f.w > 150 and f.w == f.h and f.w ~= 256 and f.parent.alpha > .99 end) end V.be = 8 AVANCE(1) local a = tuiles() ROULE(2) local b = tuiles() return a == 0 and b >= 2 or a .. ' ' .. b")
+ok("carte : le relief prend le relais en quelques crans, dès le petit format", "local function tuiles() return VUS(function(f) return type(f.texture) == 'number' and f.w > 150 and math.abs(f.w - f.h) < f.w * .02 and f.w ~= 256 and f.parent.alpha > .99 end) end V.be = 8 AVANCE(1) local a = tuiles() ROULE(2) local b = tuiles() return a == 0 and b >= 2 or a .. ' ' .. b")
 image("c-petite-relief"); rt.execute("V.be = 13 AVANCE(1)")
 ok("carte : elle suit le personnage", "local x = V.cx JOUEUR[2] = .6 AVANCE(2) local r = V.cx < x and math.abs(V.cx - V.mx) < .02 JOUEUR[2] = .717 AVANCE(2) return r")
 ok("carte : la molette zoome sans limite de zone", "local a = V.e ROULE(4) local b = V.e ROULE(-14) local c = V.e return b > a * 2 and c < a * .3 or a .. ' ' .. b .. ' ' .. c")
@@ -20,8 +42,8 @@ ok("carte : bouton Grand format", "NS.CarteOuvre('grande') AVANCE(2) return C.te
 rt.execute("V.Suis() V.be = 8 AVANCE(2)"); image("c-grande")
 rt.execute("V.Va(330, 230, 7.5) AVANCE(2)"); image("c-region")
 rt.execute("V.Va(501, 334, 0) AVANCE(2)"); image("c-monde")
-ok("carte : le ciel prend le relais de près", "V.Suis() V.be = 60 AVANCE(2.5) return VUS(function(f) return type(f.texture) == 'number' and f.w > 300 and f.parent and f.w == f.h end) >= 4")
-print("ciel : " + str(rt.eval("(function() local l = {} for _, f in ipairs(CADRES) do if f.shown and type(f.texture) == [[number]] and f.parent and f.w == f.h and f.w > 300 then l[#l+1] = f.texture end end return table.concat(l, [[ ]]) end)()"))) if __import__("os").environ.get("CIEL") else None
+ok("carte : le ciel prend le relais de près", "V.Suis() V.be = 60 AVANCE(2.5) return VUS(function(f) return type(f.texture) == 'number' and f.w > 300 and f.parent and math.abs(f.w - f.h) < f.w * .02 end) >= 4")
+print("ciel : " + str(rt.eval("(function() local l = {} for _, f in ipairs(CADRES) do if f.shown and type(f.texture) == [[number]] and f.parent and math.abs(f.w - f.h) < f.w * .02 and f.w > 300 then l[#l+1] = f.texture end end return table.concat(l, [[ ]]) end)()"))) if __import__("os").environ.get("CIEL") else None
 image("c-ciel")
 ok("carte : les quêtes placées portent leur numéro", "V.Suis() V.be = 15 AVANCE(2) local n = {} for _, p in ipairs(V.pions) do if p.lettre then n[p.lettre] = (n[p.lettre] or 0) + 1 end end return n['1'] == 1 and n['?'] == 1 and n['!'] == 1 or tostring(n['1']) .. tostring(n['?']) .. tostring(n['!'])")
 ok("carte : choisir une quête y mène", "local l = C.blocs for _, f in ipairs(CADRES) do if f.donnee and f.donnee.nom == 'Plumes pour Grull' and VISIBLE(f) then f.scripts.OnClick(f) break end end AVANCE(2.5) return SUIVI == 1 and not V.suit or tostring(SUIVI)")

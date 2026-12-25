@@ -27,7 +27,7 @@ end
 local creer = CreateFrame
 function CreateFrame(g, n, p, m)
   local f = creer(g, n, p, m)
-  if m == "ContainerFrameItemButtonTemplate" then f.icon, f.Cooldown = f:CreateTexture(), creer("Cooldown", nil, f) f.normale = f:CreateTexture() f:SetScript("OnClick", function(s, b) APPELS[#APPELS + 1] = "sac " .. s.parent.id .. "/" .. s.id .. " " .. b end) end
+  if m == "ContainerFrameItemButtonTemplate" then f.icon, f.Cooldown = f:CreateTexture(), creer("Cooldown", nil, f) f.normale = f:CreateTexture() local ne = COMBAT f:SetScript("OnClick", function(s, b) if ne then APPELS[#APPELS + 1] = "refusé" return end APPELS[#APPELS + 1] = "sac " .. s.parent.id .. "/" .. s.id .. " " .. b end) end
   return f
 end
 do

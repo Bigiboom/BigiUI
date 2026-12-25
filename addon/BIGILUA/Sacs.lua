@@ -85,8 +85,10 @@ local function case(sac, i)
     parents[sac] = CreateFrame("Frame", nil, f.corps)
     parents[sac]:SetAllPoints(f.corps)
     parents[sac]:SetID(sac)
+    parents[sac].enCombat = InCombatLockdown() or nil
   end
   b = CreateFrame("ItemButton", nil, parents[sac], "ContainerFrameItemButtonTemplate")
+  b.enCombat = InCombatLockdown() or nil
   b:SetID(i)
   b:SetSize(PAS, HT)
   -- Les décors du modèle disparaissent, son comportement reste.
@@ -113,6 +115,25 @@ local function case(sac, i)
   function b.Entre(_, v) b.oe = v b:SetAlpha(v * (b.op or 1)) if b.bx then b:SetPoint("TOPLEFT", f.corps, "TOPLEFT", b.bx + 60 * (1 - v), b.by) end end
   cases[cle] = b
   return b
+end
+-- Le jeu refuse d'utiliser un objet depuis une case créée pendant un combat : toutes les cases existent donc avant.
+local function prepare(presse)
+  if InCombatLockdown() or not f then return end
+  local refaites, reste = false, presse and 1000 or 6
+  for cle, b in pairs(cases) do if b.enCombat then b:Hide() cases[cle] = nil refaites = true end end
+  for s, p in pairs(parents) do if p.enCombat then parents[s] = nil end end
+  local sacs = { Enum.BagIndex.Keyring }
+  for s = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4 do sacs[#sacs + 1] = s end
+  for _, s in ipairs(sacs) do
+    for i = 1, C_Container.GetContainerNumSlots(s) or 0 do
+      if not cases[s * 1000 + i] then
+        -- Quelques cases par image : la partie ne se fige pas.
+        if reste == 0 then C_Timer.After(0, B.Garde("cases des sacs", prepare)) if refaites then f.Rafraichit() end return end
+        case(s, i):Hide() reste = reste - 1
+      end
+    end
+  end
+  if refaites then f.Rafraichit() end
 end
 -- Un sac de composants, d'herbes ou de flèches ne prend pas n'importe quel objet : ses places se comptent à part.
 function B.SacCommun(s) local _, f = C_Container.GetContainerNumFreeSlots(s) return s <= 4 and (f or 0) == 0 end
@@ -308,6 +329,10 @@ B.ModuleFenetre("sacs", function()
   function B.SacsOuverts() for _, w in ipairs(jeu) do if w:IsShown() then return true end end return false end
   -- La petite fenêtre « combien en prendre ? » du jeu passerait derrière nos sacs.
   if StackSplitFrame then StackSplitFrame:SetFrameStrata("FULLSCREEN_DIALOG") end
+  prepare(true)
+  local garnit = CreateFrame("Frame")
+  for _, n in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED" }) do garnit:RegisterEvent(n) end
+  garnit:SetScript("OnEvent", B.Garde("cases des sacs", function() prepare() end))
   local prevu
   local function suit()
     if prevu then return end

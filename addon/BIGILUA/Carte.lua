@@ -175,11 +175,13 @@ B.ModuleFenetre("carte", function()
     if op > 0 then
       local vw, vh = vue:GetWidth() / 2 / V.e, vue:GetHeight() / 2 / V.e
       for c, m in pairs(metres) do
-        local r, pas = m[5], SOL * V.unite
-        -- Coin nord-ouest de la tuile 0,0 du continent.
+        -- Coin nord-ouest de la tuile 0,0 du continent, puis taille d'une tuile en largeur et en hauteur.
+        -- Kalimdor et les Royaumes de l'est n'ont pas la même échelle : avec celle de l'autre, l'erreur s'ajoute de tuile en tuile et atteint cent mètres.
         local x0, y0 = placeMetres(c, 32 * SOL, 32 * SOL)
+        local x1, y1 = placeMetres(c, -32 * SOL, -32 * SOL)
+        local pas, haut = (x1 - x0) / 64, (y1 - y0) / 64
         for x = max(0, floor((V.cx - vw - x0) / pas)), min(63, floor((V.cx + vw - x0) / pas)) do
-          for y = max(0, floor((V.cy - vh - y0) / pas)), min(63, floor((V.cy + vh - y0) / pas)) do
+          for y = max(0, floor((V.cy - vh - y0) / haut)), min(63, floor((V.cy + vh - y0) / haut)) do
             local id = B.CarteSol[c][x * 64 + y]
             if id then
               local k = c * 4096 + x * 64 + y
@@ -187,8 +189,8 @@ B.ModuleFenetre("carte", function()
               if not t then t = C.sol:CreateTexture(nil, "ARTWORK") net(t) t:SetVertexColor(1, 1, 1) end
               if not tuiles[k] then t:SetTexture(id, "CLAMP", "CLAMP", "TRILINEAR") tuiles[k] = t t:Show() end
               garde[k] = true
-              t:SetSize(pas * V.e, pas * V.e)
-              t:ClearAllPoints() t:SetPoint("TOPLEFT", vue, "CENTER", (x0 + x * pas - V.cx) * V.e, -(y0 + y * pas - V.cy) * V.e)
+              t:SetSize(pas * V.e, haut * V.e)
+              t:ClearAllPoints() t:SetPoint("TOPLEFT", vue, "CENTER", (x0 + x * pas - V.cx) * V.e, -(y0 + y * haut - V.cy) * V.e)
             end
           end
         end
@@ -226,7 +228,8 @@ B.ModuleFenetre("carte", function()
       teinte(images(g.f, g.t, 0, 0, W, H, 0, contour(g.f, "zbord")), .95, .97, 1, .08)
       return
     end
-    local k = V.unite
+    local m = metres[g.c]
+    local k = (m[5][3] - m[5][1]) / abs(m[4] - m[2])
     local w, h = (g.r[3] - g.r[1]) / k, (g.r[4] - g.r[2]) / k
     g.f = feuille(C.grottes, g.r, w, h)
     local n = #g.p / 7

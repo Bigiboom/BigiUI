@@ -277,35 +277,72 @@ local function quete()
 end
 -- Chemin à pied par les cartes de BigiTools, quand elles sont là : les routes y sont préférées. Le calcul avance par petits morceaux.
 -- L'ancien chemin sert jusqu'à l'arrivée du nouveau. Rend aussi vrai tant que le premier se calcule.
-local travail
+-- Au-delà de PIED mètres, ou quand la cible n'est pas joignable de près, le réseau du continent entier serait décodé : des images de plus d'une seconde.
+-- Aucun chemin n'est alors cherché. « attend » reste vrai : une ligne droite traverserait les murs, le feu follet se cache.
+local PIED = 2000
+-- Trois destinations au plus (guide, repère, quête) : chacune garde son calcul.
+local travaux = {}
 local function chemin(x, y, c, bx, by)
-  local N, t, ici = BigiToolsNav, travail, GetTime()
-  if not t or t.c ~= c or (t.bx - bx) ^ 2 + (t.by - by) ^ 2 > 144 then t = { c = c, bx = bx, by = by, essai = 0, debut = ici } travail = t end
+  local N, ici, t = BigiToolsNav, GetTime(), nil
+  for _, u in ipairs(travaux) do if u.c == c and (u.bx - bx) ^ 2 + (u.by - by) ^ 2 <= 144 then t = u break end end
+  if not t then
+    t = { c = c, bx = bx, by = by, essai = 0 }
+    local k = #travaux + 1
+    if k > 3 then k = 1 for i = 2, 3 do if travaux[i].vu < travaux[k].vu then k = i end end end
+    travaux[k] = t
+  end
+  t.vu = ici
   -- Long trajet : seul le début est détaillé, la suite se calcule en approchant.
   local s = t.suite
   if s and (x - s[1]) ^ 2 + (y - s[2]) ^ 2 < (s[3] or 400) ^ 2 then t.loin, t.suite = true, nil end
-  if t.job or t.pts and not t.loin then return t.pts, not t.pts and ici - t.debut < 8 end
-  if not N or not N.job or InCombatLockdown() or ici < t.essai or (x - bx) ^ 2 + (y - by) ^ 2 < 400 then return t.pts end
+  if t.job or t.pts and not t.loin then return t.pts, not t.pts end
   -- Les cartes se chargent pendant l'écran de chargement, jamais en pleine partie : quinze mégaoctets figent l'image.
-  if not BigiToolsNavData or not BigiToolsNavData[c] then return t.pts end
+  local d = (x - bx) ^ 2 + (y - by) ^ 2
+  if not N or not N.job or d < 400 then return t.pts end
+  if not BigiToolsNavData or not BigiToolsNavData[c] then return t.pts, not t.pts end
+  if InCombatLockdown() or ici < t.essai or d > PIED * PIED or t.echec and (x - t.echec[1]) ^ 2 + (y - t.echec[2]) ^ 2 < min(22500, d * .09) then return t.pts, not t.pts end
   t.essai = ici + (t.pts and 3 or 10)
-  local ok, j = pcall(N.job, c, x, y, bx, by, { horde = UnitFactionGroup("player") == "Horde", mapFrom = lu(C_Map.GetBestMapForUnit, "player") })
-  t.job, t.loin = ok and j or nil, nil
-  return t.pts, t.job and not t.pts and ici - t.debut < 8
+  t.ou = { x, y }
+  t.job, t.loin, t.echec = "à préparer", nil, nil
+  return t.pts, not t.pts
+end
+-- Les cartes du départ et de la cible se lisent par tranches avant tout calcul : d'un trait, l'image se fige.
+local function prepareCalcul(t)
+  local N = BigiToolsNav
+  if N.prepare then
+    local ok, pret = pcall(N.prepare, t.c, t.ou[1], t.ou[2], t.bx, t.by)
+    if ok and not pret then return end
+  end
+  local ok, j = pcall(N.job, t.c, t.ou[1], t.ou[2], t.bx, t.by, { horde = UnitFactionGroup("player") == "Horde", mapFrom = lu(C_Map.GetBestMapForUnit, "player") })
+  -- Départ non reconnu (toit, ponton) : nouvel essai dans dix secondes. Cible reconnue trop loin à pied : seulement après avoir bougé.
+  local lointain = ok and j and j.nearMax
+  t.job, t.echec = ok and j and not lointain and j or nil, lointain and t.ou or nil
+end
+-- Continent quitté : ses calculs et ses cartes lues sont rendus, soit des dizaines de mégaoctets.
+local continent
+local function change(c)
+  if continent and continent ~= c then
+    for i = #travaux, 1, -1 do if travaux[i].c ~= c then table.remove(travaux, i) end end
+    if BigiToolsNav and BigiToolsNav.forget then pcall(BigiToolsNav.forget, continent) end
+  end
+  continent = c
 end
 B.Chemin = chemin
 local function avanceCalcul()
-  local t = travail
-  if not t or not t.job or InCombatLockdown() then return end
+  local t
+  for _, u in ipairs(travaux) do if u.job and GetTime() - u.vu < 3 then t = u break end end
+  if not t or InCombatLockdown() then return end
+  if t.job == "à préparer" then prepareCalcul(t) return end
   local debut = debugprofilestop and debugprofilestop() or 0
   repeat
-    local ok, w, p = pcall(t.job.step, t.job, 200)
-    if not ok or w or p ~= "busy" then t.job = nil if ok and w then t.pts, t.suite, t.essai, t.loin = w.pts, w.refine, GetTime() + 2, nil end return end
+    local ok, w, p = pcall(t.job.step, t.job, 100)
+    -- Cible hors d'atteinte à pied : la recherche passerait au réseau du continent, elle s'arrête là.
+    if not ok or w or p ~= "busy" or t.job.far then t.job = nil if not (ok and w) then t.echec = t.ou end if ok and w then t.pts, t.suite, t.essai, t.loin = w.pts, w.refine, GetTime() + 2, nil end return end
   until not debugprofilestop or debugprofilestop() - debut > 2
 end
 
 B.CheminAvance = avanceCalcul
-function B.CheminLoin(p) if travail and travail.pts == p then travail.loin = true end end
+function B.CheminLoin(p) for _, t in ipairs(travaux) do if t.pts == p then t.loin = true end end end
 
 -- Dessin -----------------------------------------------------------------------------
 local N = 84
@@ -373,7 +410,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     if n == "PLAYER_ENTERING_WORLD" then
       local _, _, _, c = UnitPosition("player")
-      if BigiToolsNav and BigiToolsNav.ensure and (B.db.trainee and B.db.traineeQuete or BIGILUA_DB.guides and BIGILUA_DB.guides[B.CleProfil()] and BIGILUA_DB.guides[B.CleProfil()].guideCurrent) and connu(c) and c and not InCombatLockdown() then pcall(BigiToolsNav.ensure, c) end
+      if BigiToolsNav and BigiToolsNav.ensure and (B.db.trainee or BIGILUA_DB.guides and BIGILUA_DB.guides[B.CleProfil()] and BIGILUA_DB.guides[B.CleProfil()].guideCurrent) and connu(c) and c and not InCombatLockdown() then pcall(BigiToolsNav.ensure, c) end
       return
     end
     if nous then return end
@@ -420,6 +457,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
   -- Quelques fois par seconde : où aller, et par où.
   local function vise(x, y, c)
     but = nil
+    if c ~= continent then change(c) end
     pivot = (PIVOT[race] or 1.8) + (IsMounted and IsMounted() and 1.2 or 0)
     -- Un repère demandé dans l'encyclopédie passe avant tout, jusqu'à l'arrivée.
     local v = B.repereVoulu
@@ -433,14 +471,17 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     local g = B.Guides and B.Guides.But()
     if g and g.c == c then
-      local _, attend = chemin(x, y, c, g.x, g.y)
-      but = { pts = g.pts, x = g.x, y = g.y, c = B.OR, attend = attend }
+      local p, attend = chemin(x, y, c, g.x, g.y)
+      but = { pts = p or g.pts, x = g.x, y = g.y, c = B.OR, attend = attend }
       return
     end
     local r = B.TraceBigiTools and B.TraceBigiTools()
     if r and r.c == c and #r.pts > 1 then
       local z = r.pts[#r.pts]
-      but = { pts = r.pts, x = z[1], y = z[2], c = r.couleur or B.OR }
+      -- Deux points seulement : dernier tronçon, ou BigiTools n'a pas encore de chemin. Le calcul d'ici tranche.
+      local p, attend
+      if #r.pts == 2 and (x - z[1]) ^ 2 + (y - z[2]) ^ 2 > 3600 then p, attend = chemin(x, y, c, z[1], z[2]) end
+      but = { pts = p or r.pts, x = z[1], y = z[2], c = r.couleur or B.OR, attend = attend }
       return
     end
     -- Un repère posé par le joueur passe avant les quêtes. S'il ne le suit plus, la vue n'est pas mesurable et il n'est jamais remplacé : pas de traînée.
@@ -449,6 +490,8 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if lu(C_SuperTrack.IsSuperTrackingUserWaypoint) ~= true then return end
       local bx, by, bc = monde(m, a, b)
       if bx and bc == c then local p, attend = chemin(x, y, c, bx, by) but = { pts = p, x = bx, y = by, c = { .4, .9, 1 }, attend = attend } end
+    -- Un guide est suivi mais son étape n'a pas de point à rejoindre à pied (pierre de foyer, téléportation, autre continent) : rien à montrer.
+    elseif B.Guides and B.Guides.Actif() and not (B.Guides.Etat() or {}).finished or BigiToolsGuideFrame and BigiToolsGuideFrame:IsShown() and not (BigiToolsGuideFini and BigiToolsGuideFini()) then return
     elseif B.db.traineeQuete then
       local id = quete()
       if not id then return end

@@ -50,18 +50,22 @@ function B.Enduit(main)
   return v and true or false, v and (reste or 0) / 1000 or 0
 end
 -- Le menu partage le bas de l'écran avec les sorts : agrandi, il passerait dessus. Il rétrécit seulement.
-function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1) * (place == "menu" and math.min(1, B.Generale()) or B.Generale()) end
+function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1) * (place == "procs" and 1 or place == "menu" and math.min(1, B.Generale()) or B.Generale()) end
 -- Éléments posés sous la minicarte, qui garde sa taille : réduits, ils ne remontent pas dessus.
 local DESSOUS = { suivi = -338, carte = -350 }
 -- Éléments comptés depuis le bord de l'écran où ils sont posés ; les autres le sont depuis le bas, au milieu.
 B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte rappels barres strates"):gmatch("%a+") do B.BORDS[n] = true end
 -- Décalage d'un élément, en pixels d'un écran de 1080 lignes. Avec une échelle générale, ce qui sortirait de l'écran y est ramené.
+-- Les alertes de proc entourent le personnage : réduites ou agrandies, elles restent centrées sur lui, et l'échelle générale ne les touche pas.
+local CENTRES = { procs = 570 }
 function B.Decalage(place, k)
   local d, g = B.db.places[place], B.Generale()
   local x, y = d and d[1] or 0, d and d[2] or 0
+  local centre = CENTRES[place]
+  if centre then y = y + centre * (1 - k) end
   if g == 1 then return x, y end
-  local sous = g < 1 and DESSOUS[place] and DESSOUS[place] * k / g * (1 - g) or 0
-  y = y + sous
+  local sous = centre and centre * (1 - k) or g < 1 and DESSOUS[place] and DESSOUS[place] * k / g * (1 - g) or 0
+  if not centre then y = y + sous end
   for _, p in ipairs(B.poignees) do if p.place == place and not p.sur then
     local W, H, a = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight()), 1080, p.point
     local ancre, l, h = B.BORDS[place] and a or "BOTTOM", p.l * k, p.h * k
@@ -439,6 +443,14 @@ function B.Prepare()
   if d.version < 11 then
     for _, x in pairs(d.profils) do if type(x) == "table" and B.MetAJourDisposition then B.MetAJourDisposition(x) end end
     d.version = 11
+  end
+  -- Avant la 1.0.15, réduire les alertes de proc les faisait descendre : une place choisie pour compenser n'a plus lieu d'être.
+  if d.version < 12 then
+    for _, x in pairs(d.profils) do
+      if type(x) == "table" and type(x.places) == "table" and ((x.tailleProcs or 1) ~= 1 or (x.tailleInterface or 1) ~= 1 or type(x.echelles) == "table" and (x.echelles.procs or 1) ~= 1) then x.places.procs = nil end
+      if type(x) == "table" and type(x.placesMain) == "table" and ((x.tailleProcs or 1) ~= 1 or (x.tailleInterface or 1) ~= 1 or type(x.echellesMain) == "table" and (x.echellesMain.procs or 1) ~= 1) then x.placesMain.procs = nil end
+    end
+    d.version = 12
   end
   B.profil, B.nomProfil = p, nom
   -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.
