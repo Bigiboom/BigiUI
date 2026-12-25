@@ -62,12 +62,14 @@ B.modules[#B.modules + 1] = { "flèche", function()
       vu = B.Vers(vu, (couvert or B.roueVue) and 0 or 1, dt, 14)
       local a = vu * (1 - (B.dialogueVu or 0))
       if B.Guides and B.Guides.Actif() then a = 0 end -- un guide est suivi dans BigiUI : une seule flèche à l'écran
+      a = a * (1 - (B.repereVu or 0))
       if a ~= cadre:GetAlpha() then cadre:SetAlpha(a) end
     end))
   end
   if not G or not G.Style then return end
   local f = BigiToolsGuideFrame
   local c, peint = B.Boussole(f)
+  B.compasBigiTools = c
   local TAILLE = c:GetWidth()
   local retour, fait = B.Bouton(f, 76, 26, "Retour", function() end), B.Bouton(f, 76, 26, "Fait", function() end, true)
   retour:SetPoint("TOPLEFT", 6, -26) fait:SetPoint("TOPRIGHT", -6, -26)

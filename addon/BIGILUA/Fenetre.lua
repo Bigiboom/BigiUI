@@ -36,8 +36,12 @@ local function recu(k)
   if k == "UNKNOWN" or k:find("^[LR]SHIFT") or k:find("^[LR]CTRL") or k:find("^[LR]ALT") or k:find("^[LR]META") then return end
   k = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. k
   if voile.commande ~= "ROUE" and k == B.db.roue then voile.info:SetText(nomTouche(k) .. " ouvre déjà la roue. Choisissez une autre touche.") return end
+  if voile.commande == "ROUE" and k == B.db.soinsTouche then voile.info:SetText(nomTouche(k) .. " sert déjà aux soins d'urgence. Choisissez une autre touche.") return end
+  -- La pêche n'emprunte sa touche que canne en main ; les soins la gardent : jamais la même pour les deux.
+  local autre = voile.commande == "EMPRUNT:soinsTouche" and "pecheTouche" or voile.commande == "EMPRUNT:pecheTouche" and "soinsTouche"
+  if autre and B.db[autre] == k then voile.info:SetText(nomTouche(k) .. " sert déjà " .. (autre == "pecheTouche" and "à la pêche" or "aux soins d'urgence") .. ". Choisissez une autre touche.") return end
   local prise = GetBindingAction(k)
-  if prise and prise ~= "" and prise ~= voile.commande and voile.attend ~= k then
+  if prise and prise ~= "" and prise ~= voile.commande and voile.commande ~= "EMPRUNT:pecheTouche" and voile.attend ~= k then
     voile.attend = k
     voile.info:SetText(nomTouche(k) .. " sert déjà à : " .. (_G["BINDING_NAME_" .. prise] or prise) .. ".\nAppuyez encore dessus pour la remplacer. Échap : annuler.")
     return
@@ -245,8 +249,13 @@ function controles.couleur(r, o)
   return b, function() local c = B.LitOption(o) or o.origine t:SetVertexColor(c[1], c[2], c[3]) end
 end
 function controles.touche(r, o)
-  local b = bouton(r, 150, 32, "", function() capture("Touche de la roue", "ROUE", function(k) B.db.roue = k if B.RoueTouche and not B.Eteint("roue") then B.RoueTouche() end end) end)
-  return b, function() b.t:SetText(nomTouche(B.db.roue)) end
+  local b = bouton(r, 150, 32, "", function()
+    if o.cle ~= "roue" then capture(o.nom, "EMPRUNT:" .. o.cle, function(k) B.db[o.cle] = k if o.suite then o.suite(k) end end) return end
+    capture("Touche de la roue", "ROUE", function(k) B.db.roue = k if B.RoueTouche and not B.Eteint("roue") then B.RoueTouche() end end)
+  end)
+  -- Clic droit : la touche du départ, ou aucune.
+  if o.cle ~= "roue" then b:HookScript("OnMouseUp", function(_, bouton_) if bouton_ == "RightButton" and not InCombatLockdown() then B.db[o.cle] = B.DEFAUTS[o.cle] if o.suite then o.suite(B.db[o.cle]) end B.FenetreMaj() end end) end
+  return b, function() b.t:SetText(nomTouche(B.db[o.cle])) end
 end
 function controles.action(r, o) return bouton(r, 170, 32, o.texte, function() o.action() change() end), function() end end
 
@@ -311,6 +320,7 @@ function speciales.decouvrir(p)
     { "Maj, Ctrl, Alt", "Une de ces touches maintenue : les lames montrent ce qu'elle lance." },
     { "La roue", "Maintenir sa touche, viser une icône, relâcher : l'action part. Sur un sort du grimoire ou un objet des sacs, la même touche l'ajoute." },
     { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. Un feu follet montre la route de la prochaine étape." },
+    { "Encyclopédie", "Dans le bouton de la minicarte : d'où vient un objet, où se trouve une créature, quelles quêtes prendre ici." },
     { "Guides", "Page « Guides », à côté des quêtes : montée en niveau et métiers. L'étape s'affiche en haut de l'écran." },
     { "Menu et fenêtres", "En bas à droite. Personnage, grimoire, talents et quêtes forment un seul écran, avec les onglets en haut." },
     { "Compteur", "Au-dessus du menu, pendant et après le combat. La souris à cet endroit le fait revenir." },

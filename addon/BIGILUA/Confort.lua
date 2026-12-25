@@ -54,18 +54,43 @@ B.modules[#B.modules + 1] = { "rangs", function()
     demande()
   end)
 end }
--- Sorts que le maître de classe peut apprendre à ce niveau précis.
-function B.SortsDuNiveau(niveau)
-  local n = 0
-  for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-    local k = C_SpellBook.GetSpellBookSkillLineInfo(i)
-    if k and not k.isGuild and not k.shouldHide then
-      for j = k.itemIndexOffset + 1, k.itemIndexOffset + k.numSpellBookItems do
-        local s = C_SpellBook.GetSpellBookItemInfo(j, Enum.SpellBookSpellBank.Player)
-        if s and s.itemType == Enum.SpellBookItemType.FutureSpell and C_SpellBook.GetSpellBookItemLevelLearned(j, Enum.SpellBookSpellBank.Player) == niveau then n = n + 1 end
-      end
+-- Sorts du maître de classe pas encore appris, dans l'ordre des niveaux. Le client ne les liste pas : ils viennent de Sorts.lua.
+-- Un sort issu d'un talent n'est proposé que si ce talent est pris. Les arbres du jeu font foi.
+local function talentsPris()
+  local t = {}
+  local config = C_SpecializationInfo.GetCombatConfigIDForSpecGroup and C_SpecializationInfo.GetCombatConfigIDForSpecGroup(C_SpecializationInfo.GetActiveSpecGroup() or 1)
+  local i = config and C_Traits.GetConfigInfo(config)
+  for _, arbre in ipairs(i and i.treeIDs or {}) do for _, n in ipairs(C_Traits.GetTreeNodes(arbre)) do
+    local o = C_Traits.GetNodeInfo(config, n)
+    for _, q in ipairs(o and o.entryIDs or {}) do
+      local x = C_Traits.GetEntryInfo(config, q)
+      local d = x and x.definitionID and C_Traits.GetDefinitionInfo(x.definitionID)
+      local nom = d and d.spellID and C_Spell.GetSpellName(d.spellID)
+      if nom then t[nom] = t[nom] or (o.currentRank or 0) > 0 end
+    end
+  end end
+  return t
+end
+function B.SortsAVenir()
+  local l, liste = {}, B.SORTS and B.SORTS[select(2, UnitClass("player"))]
+  local su = C_SpellBook.IsSpellKnown or IsPlayerSpell
+  if not liste or not su then return l end
+  local ok, pris = pcall(talentsPris)
+  if not ok then pris = {} end
+  local horde = UnitFactionGroup("player") == "Horde"
+  for id, niveau, k in liste:gmatch("(%d+),(%d+),(%w*)") do
+    id = tonumber(id)
+    if not (k == "a" and horde or k == "h" and not horde) and not su(id) and (not tonumber(k) or su(tonumber(k))) and (not C_Spell.DoesSpellExist or C_Spell.DoesSpellExist(id)) then
+      local nom = C_Spell.GetSpellName(id)
+      if nom and pris[nom] ~= false then l[#l + 1] = { id = id, niveau = tonumber(niveau), nom = nom } end
     end
   end
+  return l
+end
+-- Nombre de sorts à acheter à ce niveau précis.
+function B.SortsDuNiveau(niveau)
+  local n = 0
+  for _, s in ipairs(B.SortsAVenir()) do if s.niveau == niveau then n = n + 1 end end
   return n
 end
 

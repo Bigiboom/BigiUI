@@ -231,6 +231,13 @@ B.ModuleFenetre("butin", function()
   end))
 end)
 
+-- Prix relevés chez les maîtres de classe, pour tous les personnages. Le grimoire les affiche. La réputation peut les faire varier un peu.
+local function couts() local d = BIGILUA_DB if type(d.couts) ~= "table" then d.couts = {} end return d.couts end
+function B.CoutSort(nom, niveau) local c = nom and niveau and couts()[nom .. "|" .. niveau] return type(c) == "number" and c or nil end
+local function retient(nom, niveau, cout)
+  if not (IsTradeskillTrainer and IsTradeskillTrainer()) and (niveau or 0) > 0 and (cout or 0) > 0 then couts()[nom .. "|" .. niveau] = cout end
+end
+
 B.ModuleFenetre("maître", function()
   local f, suite, sur, demande, attente = nil, false, nil, nil, nil
   local function services()
@@ -239,6 +246,7 @@ B.ModuleFenetre("maître", function()
       local nom, etat, t, niveau = GetTrainerServiceInfo(i)
       if nom and etat ~= "used" and etat ~= "header" then
         local cout, metier = GetTrainerServiceCost(i)
+        if not metier then retient(nom, niveau, cout) end
         l[#l + 1] = { i = i, nom = nom, t = t, niveau = niveau or 0, cout = cout or 0, metier = metier, ok = etat == "available" }
         if etat == "available" then if metier then metiers = metiers + 1 else prix, possibles = prix + (cout or 0), possibles + 1 end end
       end

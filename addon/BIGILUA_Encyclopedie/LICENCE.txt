@@ -1,0 +1,3 @@
+Données de QuestieDB (https://github.com/Questie/QuestieDB), GPL-3, et des tables du client World of Warcraft lues sur wago.tools.
+Mises en forme par outils/encyclopedie.py. Relevé : 2026-12-24.
+Base distribuée sous GPL-3.0-or-later, comme BigiUI. World of Warcraft et ses textes appartiennent à Blizzard Entertainment.

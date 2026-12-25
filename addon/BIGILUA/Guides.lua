@@ -358,9 +358,9 @@ local abonnes = {}
 function G.Abonne(f) abonnes[#abonnes + 1] = f end
 function G.Change() for _, f in ipairs(abonnes) do f() end end
 -- La direction à suivre et la distance restante, chemin compris.
-function G.Cap()
+function G.Cap(vers)
   local x, y, c = ici()
-  local b = but
+  local b = vers or but
   if not b or not x or c ~= b.c then return nil end
   local p, droit = b.pts, sqrt((b.x - x) ^ 2 + (b.y - y) ^ 2)
   if p and #p > 1 and droit > 25 then

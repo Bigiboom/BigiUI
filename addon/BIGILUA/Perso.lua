@@ -263,6 +263,12 @@ B.ModuleFenetre("personnage", function()
   f.heros:SetFrameLevel(bh:GetFrameLevel() + 3)
   bs:SetFrameLevel(f.heros:GetFrameLevel() + 12) -- le personnage déborde sur les onglets : ils passent devant et gardent leurs clics
   f.heros.x, f.heros.y = 110, -214
+  if B.PagePersos then
+    local bp = f.Bloc(420, 48, "TOPLEFT", 118, -958, { dy = -24, delai = .2 })
+    B.Bouton(bp, 180, 42, "Ensembles", function() if B.PageEnsembles then f.temoin:Hide() B.PageEnsembles() end end):SetPoint("LEFT", 232, 0)
+    B.Bouton(bp, 220, 42, "Mes personnages", function() f.temoin:Hide() B.PagePersos() end):SetPoint("LEFT")
+    bp:SetFrameLevel(f.heros:GetFrameLevel() + 12)
+  end
   -- Animation d'apparition du modèle.
   local jour = CreateFrame("Frame", nil, bh) jour:SetAllPoints(f.heros) jour:SetFrameLevel(f.heros:GetFrameLevel() + 6)
   local fin_, brume = B.Lumiere(jour, "rayon", 700, 960, { 1, 1, 1 }, 1, "OVERLAY"), B.Lumiere(jour, "lueur", 620, 1000, G, 1, "OVERLAY")

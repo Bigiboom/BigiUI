@@ -365,9 +365,11 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
         if b.o < .02 then b:Hide() b.part, b.q, b.y, b.vu, b.but, b.reserve = nil, nil, nil, nil, nil, nil for _, l in ipairs(b.lignes) do l.nom, l.a = nil, nil end blocs[k] = nil libres[#libres + 1] = b end
       elseif b.vu then b.o, b.x, b.y = B.Vers(b.o, 1, dt, 8), B.Vers(b.x, b.dessus and -5 or 0, dt, 11), B.Vers(b.y, b.but, dt, 11) end
       if b.y then
-        b:SetAlpha(b.o) b:SetPoint("TOPRIGHT", b.x, -b.y)
+        if b.o ~= b.o_ then b.o_ = b.o b:SetAlpha(b.o) end
+        -- Un bloc arrivé à sa place n'est plus reposé.
+        if math.abs(b.x - (b.x_ or 99)) > .02 or math.abs(b.y - (b.y_ or -99)) > .02 then b.x_, b.y_ = b.x, b.y b:SetPoint("TOPRIGHT", b.x, -b.y) end
         for _, l in ipairs(b.lignes) do if l:IsShown() then
-          l.v = B.Vers(l.v, l.but or 0, dt, 6) l.jauge:SetWidth(math.max(.01, L * l.v))
+          l.v = B.Vers(l.v, l.but or 0, dt, 6) if math.abs(l.v - (l.v_ or -1)) > .0004 then l.v_ = l.v l.jauge:SetWidth(math.max(.01, L * l.v)) end
           if l.e then l.e = l.e - dt * 1.1 if l.e <= 0 then l.e = nil end l.eclat:SetAlpha((l.e or 0) * .75 * math.min(1, B.LUEUR)) end
         end end
       end

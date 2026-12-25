@@ -58,6 +58,7 @@ module("bulles", function()
   end))
 end)
 
+local BOUTONS = { "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton" }
 module("discussion", function()
   if not B.db.discussion then return end
   local function un(nom)
@@ -82,16 +83,23 @@ module("discussion", function()
   local function tous() for _, n in ipairs(CHAT_FRAMES) do un(n) end end
   tous()
   local e, o, cache = CreateFrame("Frame"), 0, 1
+  local pose, tic, vise = nil, 1, false
   e:RegisterEvent("UPDATE_CHAT_WINDOWS") e:RegisterEvent("PLAYER_ENTERING_WORLD") e:RegisterEvent("CHAT_MSG_WHISPER")
   e:SetScript("OnEvent", B.Garde("discussion", tous))
   -- Les boutons de la discussion n'apparaissent qu'à l'approche. Les messages s'effacent seuls, comme d'origine.
   e:SetScript("OnUpdate", B.Garde("boutons de discussion", function(_, dt)
-    o = B.Vers(o, (not B.db.discussionBoutons or ChatFrame1:IsMouseOver(40, -30, -40, 20)) and 1 or 0, dt, 9)
-    for _, n in ipairs(CHAT_FRAMES) do local b = _G[n .. "ButtonFrame"] if b then b:SetAlpha(o) end end
+    tic = tic + dt
+    if tic > .1 then tic, vise = 0, not B.db.discussionBoutons or ChatFrame1:IsMouseOver(40, -30, -40, 20) end
+    o = B.Vers(o, vise and 1 or 0, dt, 9)
+    if o < .004 then o = 0 elseif o > .996 then o = 1 end
     -- Page plein écran, même translucide en combat : les messages ne se lisent pas au travers du pied de page.
     local v = 1 for _, g in pairs(B.fenetres or {}) do if g.o.scene == "plein" and g.temoin:IsShown() then v = 0 end end
     if v ~= cache then cache = v for _, n in ipairs(CHAT_FRAMES) do if _G[n] then _G[n]:SetAlpha(v) end end end
-    for _, n in ipairs({ "ChatFrameMenuButton", "ChatFrameChannelButton", "QuickJoinToastButton" }) do if _G[n] then _G[n]:SetAlpha(o) end end
+    -- Le jeu peut rendre leur opacité à ces boutons : reposée dix fois par seconde, à chaque image pendant un fondu.
+    if o == pose and tic > 0 then return end
+    pose = o
+    for _, n in ipairs(CHAT_FRAMES) do local b = _G[n .. "ButtonFrame"] if b then b:SetAlpha(o) end end
+    for _, n in ipairs(BOUTONS) do if _G[n] then _G[n]:SetAlpha(o) end end
   end))
 end)
 

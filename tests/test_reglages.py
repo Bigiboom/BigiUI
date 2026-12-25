@@ -82,7 +82,7 @@ for _, g in ipairs({ .6, .8, 1.2, 1.5 }) do for _, d in ipairs(NS.DISPOSITIONS) 
   NS.db.tailleInterface = nil NS.PoseDisposition(d) for _, p in ipairs(NS.poignees) do avant[p.place] = e(p.racine) end
   NS.db.tailleInterface = g NS.Echelles()
   for _, p in ipairs(NS.poignees) do
-    local k = e(p.racine) if math.abs(k - avant[p.place] * g) > .001 then out[#out + 1] = p.place .. ' x' .. k / avant[p.place] end
+    local k = e(p.racine) if math.abs(k - avant[p.place] * (p.place == 'menu' and math.min(1, g) or g)) > .001 then out[#out + 1] = p.place .. ' x' .. k / avant[p.place] end
     if not p.sur then
       local pt = p.racine.points[1] local x, y = pt[4] * k, pt[5] * k local a, q = p.point, NS.BORDS[p.place] and p.point or 'BOTTOM' local l, h = p.l * k, p.h * k
       local gx = (q:find('LEFT') and 0 or q:find('RIGHT') and W or W / 2) + p.x * k + x - (a:find('LEFT') and 0 or a:find('RIGHT') and l or l / 2)

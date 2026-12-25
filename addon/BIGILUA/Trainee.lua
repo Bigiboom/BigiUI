@@ -19,6 +19,11 @@ end
 
 -- incl : inclinaison en radians, positive vers le bas. ecart : angle entre la vue et le personnage. sur : la vue est connue.
 local vue = { ecart = 0, sur = false }
+-- Certaines versions du jeu ne donnent plus la place du repère à l'écran (1.60.2). La vue est alors supposée derrière le personnage :
+-- aucun repère n'est posé, la ligne reste éteinte et le feu follet ne s'éloigne pas, une petite erreur d'angle ne s'y voit guère.
+local PORTEE = 28
+local secret = false
+local function aveugle() return secret or not (C_Navigation and C_Navigation.GetFrame and C_Navigation.WasClampedToScreen) end
 B.vueMonde = vue
 -- Repère -------------------------------------------------------------------------
 -- pin : le repère posé par la traînée { carte, a, b, c, x, y }. Un repère posé par le joueur n'est jamais remplacé.
@@ -122,8 +127,9 @@ local function lecture(f, x, y, c, zoom, pivot, pin, regard)
   local n = lu(C_Navigation.GetFrame)
   if not n then return false end
   if lu(C_Navigation.WasClampedToScreen) ~= false then return false, true end
-  local sx, sy = n:GetCenter()
-  if not connu(sx) or not connu(sy) then return false end
+  local ok, sx, sy = pcall(n.GetCenter, n)
+  if not ok or issecretvalue(sx) or issecretvalue(sy) then secret = not vue.mesuree return false end
+  if not sx then return false end
   local e = n:GetEffectiveScale() / f:GetEffectiveScale()
   local k = focale(f:GetHeight())
   local a, b = (sx * e - f:GetWidth() / 2) / k, (sy * e - f:GetHeight() / 2) / k
@@ -151,6 +157,13 @@ end
 -- Tient la vue à jour. perdue : secondes de caméra en mouvement sans mesure.
 -- Clic droit tenu, la caméra regarde toujours devant le personnage : l'orientation est connue même sans repère.
 local function estime(f, dt, x, y, c, facing, zoom, pivot)
+  if aveugle() then
+    local droit = visee_souris()
+    if droit or not vue.suppose then vue.ecart, vue.perdue = 0, 0
+    elseif IsMouseButtonDown and IsMouseButtonDown("LeftButton") and vue.prise then vue.perdue = 9 end
+    vue.suppose, vue.droit, vue.incl, vue.sur = true, droit, .36, (vue.perdue or 0) < 1.3
+    return
+  end
   local age = GetTime() - pin.depuis
   local lacet, incl = lecture(f, x, y, c, zoom, pivot, pin, facing + vue.ecart)
   vue.muet = lacet and 0 or (vue.muet or 9) + dt
@@ -408,6 +421,16 @@ B.modules[#B.modules + 1] = { "traînée", function()
   local function vise(x, y, c)
     but = nil
     pivot = (PIVOT[race] or 1.8) + (IsMounted and IsMounted() and 1.2 or 0)
+    -- Un repère demandé dans l'encyclopédie passe avant tout, jusqu'à l'arrivée.
+    local v = B.repereVoulu
+    if v then
+      if v.c == c and v.x then
+        local p, attend = chemin(x, y, c, v.x, v.y)
+        v.pts = p
+        but = { pts = p, x = v.x, y = v.y, c = { .4, .9, 1 }, attend = attend }
+        return
+      end
+    end
     local g = B.Guides and B.Guides.But()
     if g and g.c == c then
       local _, attend = chemin(x, y, c, g.x, g.y)
@@ -514,6 +537,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
   -- Le jeu annonce l'arrivée à un repère trop proche : la distance où cela arrive est retenue, et n'est plus approchée.
   local function mini() return BIGILUA_DB.repereMini or 7 end
   local function place(x, y, c, facing, zoom)
+    if aveugle() then if pin then retire() end return end
     local m, a, b = repereActuel()
     if m and not estNotre(m, a, b) then
       local jx, jy, jc = monde(m, a, b)
@@ -742,7 +766,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
       suivi = suivi + dt
       if etalonne(dt, x, y, c, facing, zoom) then suivi = 0 elseif suivi > .1 then suivi = 0 place(x, y, c, facing, zoom) end
     end
-    if facing and pin and releveur.pas == 0 then estime(f, dt, x, y, c, facing, zoom, pivot) end
+    if facing and (pin or aveugle()) and releveur.pas == 0 then estime(f, dt, x, y, c, facing, zoom, pivot) end
     local libre = but and not but.attend and facing and total > 3 and zoom > 2.5 and not InCombatLockdown() and not IsIndoors() and not IsSwimming()
       and not (IsFlying and IsFlying()) and not B.Occupe() and (B.dialogueVu or 0) < .5
     local bon = libre and vue.sur
@@ -762,7 +786,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if ax and bx then corps[1], corps[2], corps[3], corps[4], corps[5] = (ax + bx) / 2, (ay + by) / 2, .62 * cam.k / p, max(8, (by - ay) * .6), p + .3 end
     end
     releve = releve + dt
-    if releve > .12 or np == 0 then releve = 0 trace(c, x, y, total, zoom, facing) end
+    if releve > (B.db.traineeLigne and .12 or .2) or np == 0 then releve = 0 trace(c, x, y, total, zoom, facing) end
     local sol = auSol(c, x, y) or solVu or 0
     -- Vue incertaine, caméra lancée au clic gauche : la ligne s'efface plutôt que de viser à côté.
     doute = B.Vers(doute, vue.droit and 1 or max(0, min(1, 1.7 - (vue.perdue or 0) * 3)), dt, 9)
@@ -773,7 +797,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     local plat = max(.18, sin(vue.incl))
     local k = 0
     local ax, ay, ap = nil, nil, nil
-    for i = 1, B.db.traineeLigne and np or 0 do
+    for i = 1, B.db.traineeLigne and not aveugle() and np or 0 do
       local m = pts[i]
       local bx, by, bp = projette(m[1] - x, m[2] - y, m[3] - sol + .06)
       if ax and bx and k < N and not (ax < -40 and bx < -40 or ax > l + 40 and bx > l + 40 or ay < -40 and by < -40 or ay > h + 40 and by > h + 40) then
@@ -810,7 +834,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
       but_:SetSize(g, g * plat) but_:SetPoint("CENTER", f, "BOTTOMLEFT", ax, ay) but_:SetVertexColor(r[1], r[2], r[3]) but_:SetAlpha(min(1, force * .8)) but_:Show()
     else but_:Hide() end
     n = max(k, 1)
-    volFollets(dt, x, y, sol, total, bout, o * doute * B.db.traineeForce)
+    volFollets(dt, x, y, sol, total, aveugle() and min(bout, PORTEE) or bout, o * doute * B.db.traineeForce)
   end
   f:SetScript("OnUpdate", B.Garde("traînée", image))
   B.traineeEtat = function() return but, vue, n, pts, np, follets[1], follets end

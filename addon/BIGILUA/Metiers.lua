@@ -8,6 +8,7 @@ local DIFFICULTE = { [0] = { 1, .56, .32 }, { .96, .86, .4 }, { .5, .86, .5 }, {
 B.ModuleFenetre("métiers", function()
   local G = B.GLACE
   local f, choisie, filtre, nombre, astres = nil, nil, "", 1, {}
+  local manque, source = false, nil -- « À apprendre » : les recettes que ce personnage n'a pas, et d'où elles viennent
   local function courant()
     local i = TS.GetChildProfessionInfo()
     if not i or i.professionID == 0 then i = TS.GetBaseProfessionInfo() end
@@ -29,22 +30,23 @@ B.ModuleFenetre("métiers", function()
   end
   local function recettes(p)
     local l, cats, vues = {}, {}, {}
-    for _, id in ipairs(TS.GetFilteredRecipeIDs() or {}) do
+    local rang = p.skillLevel or 0
+    for _, id in ipairs((manque and TS.GetAllRecipeIDs or TS.GetFilteredRecipeIDs)() or {}) do
       if not vues[id] and TS.IsRecipeInSkillLine(id, p.professionID) then
         local r = TS.GetRecipeInfo(id)
         vues[id] = true
-        if r and r.learned and not r.isDummyRecipe and (filtre == "" or B.Pli(r.name):find(filtre, 1, true)) then
+        if r and (r.learned or false) ~= manque and not r.isDummyRecipe and (filtre == "" or B.Pli(r.name):find(filtre, 1, true)) then
           local c = r.categoryID and TS.GetCategoryInfo(r.categoryID)
           local nom = c and c.name or "Autres"
           if not cats[nom] then cats[nom] = { nom = nom, ordre = c and c.uiOrder or 999, l = {} } l[#l + 1] = cats[nom] end
-          table.insert(cats[nom].l, { id = id, nom = r.name, image = r.icon, dif = r.relativeDifficulty or 3, n = TS.GetCraftableCount(id) or 0, r = r })
+          table.insert(cats[nom].l, { id = id, nom = r.name, image = r.icon, dif = r.relativeDifficulty or 3, n = manque and 0 or TS.GetCraftableCount(id) or 0, r = r, manque = manque, rang = manque and B.Ency and B.Ency.RangRecette(id) or nil, tot = manque and B.Ency and (B.Ency.RangRecette(id) or 0) > rang or nil })
         end
       end
     end
     table.sort(l, function(a, b) if a.ordre ~= b.ordre then return a.ordre < b.ordre end return a.nom < b.nom end)
     local plat = {}
     for _, c in ipairs(l) do
-      table.sort(c.l, function(a, b) if (a.n > 0) ~= (b.n > 0) then return a.n > 0 end if a.dif ~= b.dif then return a.dif < b.dif end return a.nom < b.nom end)
+      table.sort(c.l, function(a, b) if manque and (a.rang or 0) ~= (b.rang or 0) then return (a.rang or 0) < (b.rang or 0) end if (a.n > 0) ~= (b.n > 0) then return a.n > 0 end if a.dif ~= b.dif then return a.dif < b.dif end return a.nom < b.nom end)
       plat[#plat + 1] = { tete = c.nom, nb = #c.l }
       for _, r in ipairs(c.l) do plat[#plat + 1] = r end
     end
@@ -151,9 +153,9 @@ B.ModuleFenetre("métiers", function()
       revient()
     end
     local n = TS.GetCraftableCount(choisie) or 0
-    local manque = {}
-    for _, x in ipairs(TS.GetRecipeRequirements(choisie) or {}) do manque[#manque + 1] = (x.met and "|cff9fe8b0" or "|cffff8a80") .. x.name .. "|r" end
-    f.besoin:SetText(#manque > 0 and "Il faut : " .. table.concat(manque, ", ") or "")
+    local outils = {}
+    for _, x in ipairs(TS.GetRecipeRequirements(choisie) or {}) do outils[#outils + 1] = (x.met and "|cff9fe8b0" or "|cffff8a80") .. x.name .. "|r" end
+    f.besoin:SetText(#outils > 0 and "Il faut : " .. table.concat(outils, ", ") or "")
     local d = DIFFICULTE[r.relativeDifficulty or 3] or DIFFICULTE[3]
     f.chance:SetText(({ [0] = "Fait progresser à coup sûr", "Fait souvent progresser", "Fait rarement progresser", "Ne fait plus progresser" })[r.relativeDifficulty or 3] or "") f.chance:SetTextColor(d[1], d[2], d[3])
     local desc = TS.GetRecipeDescription(choisie, {}) f.desc:SetText(desc or "")
@@ -165,6 +167,18 @@ B.ModuleFenetre("métiers", function()
     f.faire.eteint = n == 0 or r.disabled or false f.faire.Peint()
     f.toutes.t:SetText("Les " .. n .. " possibles") f.toutes:SetShown(n > 1 and not ench)
     f.ench = ench
+    source = nil
+    if not r.learned then
+      local p = courant()
+      local l, ou, rang
+      if B.Ency then l, ou, rang = B.Ency.Recette(choisie, p and (p.parentProfessionID and p.parentProfessionID ~= 0 and p.parentProfessionID or p.professionID)) end
+      source = ou
+      local tot = rang and p and rang > p.skillLevel
+      f.chance:SetText(rang and rang > 0 and "À apprendre, dès " .. rang or "À apprendre")
+      if tot then f.chance:SetTextColor(1, .54, .5) else f.chance:SetTextColor(.62, .91, .69) end
+      f.desc:SetText(l and table.concat(l, "\n") or "La provenance vient de l'encyclopédie, qui n'est pas chargée.") f.besoin:SetText("")
+      f.compte:Hide() f.toutes:Hide() f.faire.t:SetText("Où la trouver") f.faire.eteint = ou == nil f.faire.Peint()
+    end
   end
   local function maj(_, neuf)
     if TS.IsDataSourceChanging() then return end
@@ -175,7 +189,10 @@ B.ModuleFenetre("métiers", function()
     f.titre:SetText(p and p.professionName or "Métiers")
     f.detail:SetText(p and p.skillLevel .. " / " .. p.maxSkillLevel .. ((p.skillModifier or 0) > 0 and "  |cff9fe8b0+" .. p.skillModifier .. "|r" or "") or #l == 0 and "aucun appris" or "")
     f.Montre(f.liste_, p ~= nil) f.Montre(f.accueil, p == nil) f.Montre(f.barre, p ~= nil)
+    local quitte = p and f.accueil:IsShown()
     f.liste_:SetShown(p ~= nil) f.accueil:SetShown(p == nil) f.passage:SetShown(p ~= nil)
+    -- La carte du métier disparaît sous la souris : le bouton sûr resté dessus recevrait les clics destinés à la liste.
+    if quitte then B.LachePrise() end
     f.vide:SetShown(#l == 0)
     for k, c in ipairs(f.cartes) do
       local d = l[k]
@@ -191,11 +208,13 @@ B.ModuleFenetre("métiers", function()
     local change = not la
     if not la then choisie, nombre = nil, 1 for _, d in ipairs(r) do if d.id then choisie = d.id break end end end
     f.liste.Donne(r, neuf)
-    f.rien:SetShown(#r == 0)
+    f.rien:SetText(manque and filtre == "" and "Toutes les recettes sont apprises." or "Aucune recette.") f.rien:SetShown(#r == 0)
     detail(neuf or change)
   end
   local function fabrique(n)
     if not choisie then return end
+    if source then f.temoin:Hide() B.PageEncyclopedie(source[1], source[2]) return end
+    if manque then return end
     if f.ench then
       -- L'objet à enchanter se choisit dans le jeu : le sort attend un clic sur l'objet.
       TS.CraftRecipe(choisie, 1)
@@ -209,7 +228,13 @@ B.ModuleFenetre("métiers", function()
   local bl = f.Bloc(480, 700, "TOPLEFT", 118, -214, { duree = .3 })
   f.liste_ = bl
   B.Recherche(bl, 420, function(t) filtre = B.Pli(t) maj(nil, true) end):SetPoint("TOPLEFT", 4, 0)
-  f.liste = B.Liste(bl, 480, 636, 40, function(r)
+  local choix = B.Segments(bl, { "Connues", "À apprendre" }, function(i)
+    if (i == 2) == manque then return end
+    manque, choisie, nombre = i == 2, nil, 1
+    if manque and B.Ency then B.Ency.Charge() end
+    maj(nil, true)
+  end, 16, 26) choix:SetPoint("TOPLEFT", 4, -42) choix.Va(1, true)
+  f.liste = B.Liste(bl, 480, 596, 40, function(r)
     r.fond = r:CreateTexture(nil, "BACKGROUND", nil, 1) r.fond:SetTexture(B.IMG .. "fuite") r.fond:SetAllPoints() B.Masque(r, false, r.fond)
     B.Survol(r, nil, .26)
     r.c = B.Case(r, 48, 40) r.c:SetPoint("LEFT")
@@ -221,15 +246,15 @@ B.ModuleFenetre("métiers", function()
   end, function(r, d)
     local t = d.tete ~= nil
     r.c:SetShown(not t) r.d:SetShown(not t) r.fond:SetShown(not t) r:EnableMouse(not t)
-    r.k:SetText(t and d.tete or "") r.k:SetTextColor(.78, .85, .89) r.t:SetText(t and "" or d.nom) r.n:SetText(not t and d.n > 0 and d.n or "")
+    r.k:SetText(t and d.tete or "") r.k:SetTextColor(.78, .85, .89) r.t:SetText(t and "" or d.nom) r.n:SetText(not t and (d.manque and d.rang and d.rang > 0 and d.rang or d.n > 0 and d.n) or "") r.n:SetTextColor(1, d.tot and .54 or 1, d.tot and .5 or 1)
     if t then return end
     r.c.Met(d.image) r.c.i:SetDesaturated(d.n == 0)
     local c = DIFFICULTE[d.dif] or DIFFICULTE[3] r.d.x:SetVertexColor(c[1], c[2], c[3], 1)
     local k = d.n > 0 and 1 or .72 r.t:SetTextColor(k, k, k)
     if d.id == choisie then r.fond:SetVertexColor(G[1], G[2], G[3], .4) else r.fond:SetVertexColor(.03, .045, .06, .8) end
   end, 1, 5, "droit")
-  f.liste:SetPoint("TOPLEFT", 0, -50)
-  f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -70) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.82, .88, .91)
+  f.liste:SetPoint("TOPLEFT", 0, -90)
+  f.rien = B.Texte(bl, 24, "LEFT", "Light") f.rien:SetPoint("TOPLEFT", 6, -110) f.rien:SetText("Aucune recette.") f.rien:SetTextColor(.82, .88, .91)
   -- L'orbite
   f.atelier = f.Bloc(760, 760, "TOPLEFT", 630, -152, { duree = .5 })
   f.ciel = CreateFrame("Frame", nil, f.atelier) f.ciel:SetSize(10, 10) f.ciel:SetPoint("CENTER", 0, 10) f.ciel:SetScale(.84)

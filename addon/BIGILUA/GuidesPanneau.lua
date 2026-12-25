@@ -163,14 +163,121 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     if InCombatLockdown() and not sur then but = math.min(but, B.db.guideCombat) end
     o = B.Vers(o, but, dt, but > o and 6 or 12)
     if o < .01 and but == 0 then o = 0 end
-    f:SetShown(o > 0)
-    f:SetAlpha(o * B.Opacite("guide") * (1 - (B.dialogueVu or 0)))
+    f:SetShown(o > 0 and (B.repereVu or 0) < .99)
+    f:SetAlpha(o * B.Opacite("guide") * (1 - (B.dialogueVu or 0)) * (1 - (B.repereVu or 0)))
     vs = B.Vers(vs, sur and 1 or 0, dt, 12)
     for _, x in ipairs({ retour, fait }) do x:SetShown(vs > .03) x:SetAlpha(vs) end
   end))
 end }
 -- Le cadre du guide affiché, pour ce qui se range autour.
 function B.CadreGuide()
+  if B.cadreRepere and B.cadreRepere:IsShown() then return B.cadreRepere end
   if B.cadreGuide and B.cadreGuide:IsShown() then return B.cadreGuide end
   if BigiToolsGuideFrame and BigiToolsGuideFrame:IsShown() then return BigiToolsGuideFrame end
 end
+
+-- Un lieu demandé par le joueur, sur la carte ou dans l'encyclopédie : la flèche et le feu follet y mènent, puis reviennent au guide.
+-- Chaque personnage garde le sien.
+local function reperes() local d = BIGILUA_DB if type(d.reperes) ~= "table" then d.reperes = {} end return d.reperes end
+function B.VaVers(carte, a, b, nom)
+  C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(carte, a, b))
+  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+  B.repereVoulu = { carte, a, b, nom = nom }
+  reperes()[B.CleProfil()] = { carte, a, b, nom = nom }
+end
+function B.RepereFini(enleve)
+  B.repereVoulu = nil reperes()[B.CleProfil()] = nil
+  if enleve then C_Map.ClearUserWaypoint() end
+end
+B.modules[#B.modules + 1] = { "repère demandé", function()
+  local r = B.Racine("BIGILUARepere", "tailleGuide", "guide")
+  r:SetFrameStrata("MEDIUM")
+  r:SetFrameLevel(60)
+  local f = CreateFrame("Frame", nil, r)
+  f:SetPoint("TOP", 0, -150) f:SetSize(350, 140) f:SetAlpha(0) f:Hide()
+  B.cadreRepere = f
+  local c, peint = B.Boussole(f) c:SetPoint("TOP")
+  local function texte(taille, graisse, y)
+    local t = B.Texte(f, taille, "CENTER", graisse) t:SetWidth(350) t:SetPoint("TOP", 0, y) t:SetShadowColor(0, 0, 0, 1) t:SetShadowOffset(1, -1)
+    t:SetFont(graisse and B.POLICE:gsub("Medium", graisse) or B.POLICE, taille * B.CORPS, B.CONTOURJEU)
+    return t
+  end
+  local dist, nom = texte(21, "SemiBold", -87), texte(17, nil, -114)
+  local b = CreateFrame("Button", nil, f) b:SetSize(82, 82) b:SetPoint("TOP") b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:SetScript("OnEnter", B.Garde("repère, survol", function()
+    GameTooltip:SetOwner(f, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("TOPRIGHT", f, "TOPLEFT", -14, 0)
+    GameTooltip:SetText(B.repereVoulu and B.repereVoulu.nom or "Repère", 1, 1, 1)
+    GameTooltip:AddLine("Clic : sur la carte", .7, .78, .84) GameTooltip:AddLine("Clic droit : retirer le repère", .7, .78, .84)
+    GameTooltip:Show()
+  end))
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnClick", B.Garde("repère, clic", function(_, bouton)
+    local v = B.repereVoulu
+    if not v then return end
+    if bouton == "RightButton" then GameTooltip:Hide() B.RepereFini(true) elseif B.CarteLieu then B.CarteLieu(v[1], v[2], v[3]) end
+  end))
+  local s = reperes()[B.CleProfil()]
+  if type(s) == "table" and s[3] then B.repereVoulu = { s[1], s[2], s[3], nom = s.nom } end
+  local o, tic, couvert, vide = 0, 9, false, 0
+  local abs = math.abs
+  -- La place de la flèche affichée : celle de BigiTools si elle est à l'écran, sinon celle du guide.
+  local surBT
+  local function range()
+    local g = B.compasBigiTools and BigiToolsGuideFrame:IsShown() and not B.Guides.Actif()
+    if g == surBT then return end
+    surBT = g
+    f:ClearAllPoints()
+    if g then f:SetPoint("TOP", B.compasBigiTools, "TOP") r:SetFrameStrata(BigiToolsGuideFrame:GetFrameStrata())
+    else f:SetPoint("TOP", 0, -150) r:SetFrameStrata("MEDIUM") end
+    r:SetFrameLevel(60) f:SetFrameLevel(61) b:SetFrameLevel(64)
+  end
+  local trace
+  -- Le trajet se dessine aussi sur la carte.
+  local function dessine(v)
+    local p = v and v.pts or nil
+    if p == trace then return end
+    trace = p
+    BigiUI.Trace("repere", p and { c = v.c, pts = p, couleur = { .4, .9, 1 } } or nil)
+  end
+  local function veille()
+    local v = B.repereVoulu
+    dessine(v)
+    if not v then return end
+    range()
+    local w = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint()
+    -- À la connexion, le jeu rend le repère après quelques secondes.
+    if not w or not w.position then vide = vide + 1 if vide > 40 or v.vu then B.RepereFini() end return end
+    vide, v.vu = 0, true
+    if w.uiMapID ~= v[1] or abs(w.position.x - v[2]) > 2e-4 or abs(w.position.y - v[3]) > 2e-4 then B.RepereFini() return end
+    if not v.x then
+      local ok, cont, m = pcall(C_Map.GetWorldPosFromMapPos, v[1], CreateVector2D(v[2], v[3]))
+      if ok and B.Connu(m) and m then local x, y = m:GetXY() if B.Connu(x) then v.x, v.y, v.c = x, y, cont end end
+    end
+  end
+  local avant
+  CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("repère demandé", function(_, dt)
+    tic = tic + dt
+    if tic > .25 then tic = 0 veille() couvert = f:IsShown() and B.Couvert(f) end
+    local v = B.repereVoulu
+    if not v and o == 0 then return end
+    o = B.Vers(o, v and 1 or 0, dt, 8)
+    if o < .01 and not v then o = 0 end
+    B.repereVu = o
+    local a = o * (couvert and 0 or 1) * (B.roueVue and 0 or 1) * (1 - (B.dialogueVu or 0)) * (InCombatLockdown() and B.db.guideCombat or 1)
+    f:SetShown(o > 0) f:SetAlpha(a) b:EnableMouse(a > .05)
+    if not v then return end
+    local x, y, reste, px, py = B.Guides.Cap(v)
+    local dit
+    if px then
+      if (v.x - px) ^ 2 + (v.y - py) ^ 2 < 64 and not UnitOnTaxi("player") then
+        if B.Avis then B.Avis("Arrivé : " .. (v.nom or "repère")) end
+        B.RepereFini(true) return
+      end
+      local face = GetPlayerFacing and GetPlayerFacing()
+      if B.Connu(face) and face then peint((math.atan2(y - py, x - px) - face + math.pi) % (2 * math.pi) - math.pi, reste, false) else peint() end
+      dit = reste >= 1000 and ("%.1f km"):format(reste / 1000):gsub("%.", ",") or ("%d m"):format(math.floor(reste + .5))
+    else peint() dit = v.x and "Autre continent" or "" end
+    if dit ~= avant then avant = dit dist:SetText(dit) end
+    if nom.dit ~= (v.nom or "Repère") then nom.dit = v.nom or "Repère" nom:SetText(nom.dit) end
+  end))
+end }

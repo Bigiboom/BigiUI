@@ -101,7 +101,7 @@ local function teinte(l)
 end
 local function tout() for i = 1, nb do charge(lames[i]) teinte(lames[i]) end end
 
-local function changePage(p)
+local function changePage(p) if vue then vue.replie = nil end
   if not pages[p] or not next(pages[p]) then p = "" end
   page = p
   for i = 1, nb do
@@ -206,7 +206,7 @@ local function rempli(slot)
   if slot <= 12 then for p = 7, 10 do if AB.HasAction((p - 1) * 12 + slot) then return true end end end
 end
 -- Les lames viennent des raccourcis du joueur : une par touche seule, puis une page par Maj, Ctrl, Alt.
-local function construit()
+local function construit() vue.replie = nil
   if InCombatLockdown() then B.aRefaire = true return end
   ClearOverrideBindings(tete)
   pages = { [""] = {}, SHIFT = {}, CTRL = {}, ALT = {} }
@@ -339,6 +339,9 @@ local function dessine(_, dt)
     ligne.depuis = (ligne.depuis or 0) + dt
     if ligne.depuis > 10 then B.Note("lames ouvertes au repos", "souris " .. tostring(pres) .. ", objet tenu " .. tostring(tenu) .. ", page « " .. page .. " », présence " .. (B.db.modes.lames or "auto")) end
   else ligne.depuis = 0 end
+  -- Lames repliées, rien ne bouge : le dernier dessin reste juste, inutile de le refaire à chaque image.
+  if ouvert == 0 and veut == 0 and vue.replie == nb then return end
+  vue.replie = ouvert == 0 and nb or nil
   local t, total = GetTime(), -ECART
   for i = 1, nb do
     local l = lames[i]

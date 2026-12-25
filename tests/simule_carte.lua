@@ -83,7 +83,7 @@ C_Map = {
     for k, c in pairs(CARTES) do if c[3] == 3 and c[5] and not (k >= 1453 and k <= 1458) then local a, b = dans(k, u, w) if a > 0 and a < 1 and b > 0 and b < 1 then local q = (a - .5) ^ 2 + (b - .5) ^ 2 if q < d then mieux, d = k, q end end end end
     return mieux and C_Map.GetMapInfo(mieux)
   end,
-  CanSetUserWaypointOnMap = function() return true end, GetUserWaypoint = function() return REPERE end, HasUserWaypoint = function() return REPERE ~= nil end,
+  CanSetUserWaypointOnMap = function() return true end, GetUserWaypoint = function() return REPERE and { uiMapID = REPERE.uiMapID, position = { x = REPERE.position.x, y = REPERE.position.y } } end, HasUserWaypoint = function() return REPERE ~= nil end,
   SetUserWaypoint = function(p) REPERE = p EV("USER_WAYPOINT_UPDATED") return true end, ClearUserWaypoint = function() REPERE = nil EV("USER_WAYPOINT_UPDATED") end,
 }
 C_MapExplorationInfo = { GetExploredMapTextures = function(m)

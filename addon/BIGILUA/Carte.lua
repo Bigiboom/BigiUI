@@ -332,8 +332,7 @@ B.ModuleFenetre("carte", function()
     local m = zoneSous(x, y)
     if not m or not C_Map.CanSetUserWaypointOnMap(m) then return end
     local a, b = dansCarte(m, x, y)
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(m, a, b))
-    sur(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+    B.VaVers(m, a, b)
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
   end
   local function lesPions()
@@ -399,7 +398,7 @@ B.ModuleFenetre("carte", function()
     if filtre("Grottes") then for _, g in ipairs(grottes) do if g.nom then pose({ x = (g.r[1] + g.r[3]) / 2, y = (g.r[2] + g.r[4]) / 2, nom = g.nom, icone = "grotte", c = { .84, .76, .62 }, mini = 9, maxi = 90 / (g.r[3] - g.r[1]), lignes = { "Grotte" }, clic = function() V.Va((g.r[1] + g.r[3]) / 2, (g.r[2] + g.r[4]) / 2, min(EMAX, 700 / (g.r[3] - g.r[1]))) end }) end end end
     local w = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and not B.RepereAuto() and C_Map.GetUserWaypoint()
     if w then
-      local a, b = w.position:GetXY() local x, y = placeCarte(w.uiMapID, a, b)
+      local a, b = w.position.x, w.position.y local x, y = placeCarte(w.uiMapID, a, b)
       if x then pose({ x = x, y = y, nom = "Repère", icone = "epingle", c = { .4, .9, 1 }, plein = true, vif = true, rang = 4, aide = "Clic : l'enlever", clic = function() C_Map.ClearUserWaypoint() end, droit = function() C_Map.ClearUserWaypoint() end }) end
     end
     for _, d in ipairs(V.Destinations and V.Destinations() or {}) do pose(d) end
@@ -520,7 +519,7 @@ B.ModuleFenetre("carte", function()
     local gauche = V.volet and x0 + V.volet / e or x0
     for _, p in ipairs(V.pions) do
       local v = p.x > gauche and p.x < x1 and p.y > y0 and p.y < y1 and e >= (p.mini or 0) and e <= (p.maxi or 1e9)
-      p.b:SetShown(v) if v then place(p.b, p.x, p.y) end
+      if p.b then p.b:SetShown(v) if v then place(p.b, p.x, p.y) end end
     end
     local n, pris = 0, {}
     if not V.plan and filtre("Noms") then
@@ -996,6 +995,11 @@ B.ModuleFenetre("carte", function()
   end
   -- Touche M : ouvre le dernier format utilisé, ou ferme.
   function B.CarteBascule() if petite:IsShown() or grande.temoin:IsShown() then B.CarteFerme() else B.CarteOuvre() end end
+  -- Depuis une autre fenêtre : montrer un point d'une carte du jeu.
+  function B.CarteLieu(m, a, b)
+    B.CarteOuvre("grande")
+    C_Timer.After(.2, B.Garde("lieu sur la carte", function() local x, y = placeCarte(m, a, b) if x then if V.plan and V.Plan then V.Plan() end V.Va(x, y, max(V.e, 14)) end end))
+  end
   -- Depuis une autre fenêtre : montrer une quête.
   function B.CarteQuete(id)
     B.CarteOuvre("grande")

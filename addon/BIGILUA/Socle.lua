@@ -33,11 +33,28 @@ function B.SurDecor(p) surDecor[p] = true end
 local function auDessus(p) while p and p ~= UIParent do if surDecor[p] then return true end p = p:GetParent() end return false end
 -- Échelle générale : elle multiplie toutes les autres. La fenêtre des réglages, la grande carte et les fonds plein écran n'en dépendent pas.
 function B.Generale() return B.db.tailleInterface or 1 end
-function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1) * B.Generale() end
+-- Poison, appât, arme de chaman ou huile posée sur une arme : présent, secondes restantes. Rien si le jeu le cache.
+function B.Enduit(main)
+  if C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo then
+    local ok, x = pcall(C_PaperDollInfo.GetTemporaryEnchantmentInfo, main)
+    if not ok or issecretvalue(x) then return nil end
+    if not x then return false, 0 end
+    if issecretvalue(x.remainingTimeMs) or issecretvalue(x.hasExpirationTime) then return nil end
+    if x.hasExpirationTime == false then return true, math.huge end
+    return true, (x.remainingTimeMs or 0) / 1000
+  end
+  if not GetWeaponEnchantInfo then return nil end
+  local v, reste, _, _, v2, reste2 = GetWeaponEnchantInfo()
+  if main == 17 then v, reste = v2, reste2 end
+  if issecretvalue(v) or issecretvalue(reste) then return nil end
+  return v and true or false, v and (reste or 0) / 1000 or 0
+end
+-- Le menu partage le bas de l'écran avec les sorts : agrandi, il passerait dessus. Il rétrécit seulement.
+function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1) * (place == "menu" and math.min(1, B.Generale()) or B.Generale()) end
 -- Éléments posés sous la minicarte, qui garde sa taille : réduits, ils ne remontent pas dessus.
 local DESSOUS = { suivi = -338, carte = -350 }
 -- Éléments comptés depuis le bord de l'écran où ils sont posés ; les autres le sont depuis le bas, au milieu.
-B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte"):gmatch("%a+") do B.BORDS[n] = true end
+B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte rappels barres"):gmatch("%a+") do B.BORDS[n] = true end
 -- Décalage d'un élément, en pixels d'un écran de 1080 lignes. Avec une échelle générale, ce qui sortirait de l'écran y est ramené.
 function B.Decalage(place, k)
   local d, g = B.db.places[place], B.Generale()
@@ -299,6 +316,9 @@ B.DEFAUTS = {
   degatsCombat = true, compteurLarge = 300, compteurLignes = 7, compteurApres = 8, discussionTaille = 14, discussionBoutons = true, suiviCombat = .6, suiviLarge = 300, suiviMax = 8, suiviTri = "ordre", suiviMasque = false, suiviDistance = true, suiviNiveau = true, tailleSuivi = .9, erreurs = "unique",
   momentLieu = true, momentNiveau = true, momentQuete = true, usureSeuil = 25, veilleCamera = true, repareAuto = false, venteAuto = false, decors = "theme", decorForce = 1, experience = true,
   tailleInterface = 1, tailleLames = .9, tailleRoue = 1, tailleCadres = .8, tailleGroupe = .9, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleGuide = 1, guideCombat = .45, tailleMenu = 1, tailleCompteur = .9,
+  -- Pêche, rappels, donjons
+  pecheTouche = "F", pecheSon = true, pecheForce = 2.5, pecheAppat = true, pecheArmes = true, rappelAvant = 1, donjonsLimite = 5, donjonsAvis = true, encycloBulle = true,
+  rappelRepas = .6, soinsTouche = "", butinRapide = true, sacsSeuil = 2, bijouMonture = false, raresSon = true,
   -- Manette
   manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = .82, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages", manetteRoueNoms = true,
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,

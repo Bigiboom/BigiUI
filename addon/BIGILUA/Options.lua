@@ -66,7 +66,7 @@ function B.Catalogue()
   page("Départ", "disposition", "Disposition", "layout-dashboard", "La place de chaque élément à l'écran.", { speciale = "dispositions",
     titre("Placer à la main"), deplacer })
   page("Départ", "echelle", "Échelle", "ouvre", "Tout d'un coup, ou élément par élément.", {
-    curseur("tailleInterface", "Échelle de l'interface", "Tous les éléments ensemble. La minicarte et cette fenêtre gardent leur taille.", .6, 1.5, .05, "%", true, function() B.Echelles() end),
+    curseur("tailleInterface", "Échelle de l'interface", "Tous les éléments ensemble. Sauf la minicarte et cette fenêtre.", .6, 1.5, .05, "%", true, function() B.Echelles() end),
     titre("Élément par élément"),
     taille("tailleLames", "Lames"), taille("tailleCadres", "Joueur et cible"), taille("tailleGroupe", "Groupe et raid"), taille("tailleCompteur", "Compteur"), taille("tailleQuetes", "Quêtes et dialogues"), taille("tailleSuivi", "Liste des objectifs"), taille("tailleGuide", "Étape du guide"),
     taille("tailleFenetres", "Fenêtres"), taille("tailleMessages", "Messages privés"), taille("tailleMenu", "Menu et sacs"), taille("tailleRoue", "Roue"), taille("tailleProcs", "Alertes de proc"), taille("manetteTaille", "Croix de la manette") })
@@ -93,7 +93,7 @@ function B.Catalogue()
     titre("Propre à la classe"),
     module("ressources de classe", "Points de combo, mana du druide, barre de totems", "Points de combo du voleur et du druide, mana du druide en forme animale, totems du chaman."), presence("combo", "Présence", "Automatique : combat, ou cible attaquable."), taille("tailleCombo", "Taille") })
   page("Combat", "roue", "Roue", "circle-dot-dashed", "Les actions sans touche, réunies sous la souris.", { speciale = "roue",
-    module("roue", "Utiliser la roue"), { t = "touche", nom = "Touche de la roue", aide = "À maintenir pour ouvrir la roue." }, taille("tailleRoue", "Taille") })
+    module("roue", "Utiliser la roue"), { t = "touche", cle = "roue", nom = "Touche de la roue", aide = "À maintenir pour ouvrir la roue." }, taille("tailleRoue", "Taille") })
   page("Combat", "cadres", "Joueur et cible", "heart-pulse", "Vie, ressources, incantations et effets.", {
     module("cadres", "Utiliser ces cadres", "Désactivé : les cadres du joueur et de la cible du jeu restent en place."),
     presence("joueur", "Présence du joueur", "Automatique : combat, cible ou survol."), { t = "curseur", table = "opacites", cle = "joueur", depart = 1, nom = "Opacité du joueur", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true },
@@ -103,7 +103,7 @@ function B.Catalogue()
     choix("cadrePortraits", "Portraits", "Animé : le modèle du personnage réagit aux coups et aux sorts.", { { "anime", "Animés" }, { "image", "Image fixe" }, { "aucun", "Aucun" } }), curseur("cadrePortraitTaille", "Taille des portraits", nil, .5, 1.2, .02, "%"),
     titre("Nombres"),
     choix("cadreValeurs", "Vie et ressource", nil, { { "tout", "3400 / 5000" }, { "actuel", "3400" }, { "aucun", "Aucun" } }, true), choix("cadreNombres", "Écriture", "Abrégés : 3,4 k.", { { "entiers", "Entiers" }, { "courts", "Abrégés" } }, true),
-    case("cadrePct", "Pourcentage de vie"), case("cadreNiveau", "Niveau"), case("cadreBouclier", "Montant du bouclier", "Affiché à l'intérieur de la barre, à l'opposé de la vie."), case("cadreClasse", "Joueurs en couleur de classe", nil, true),
+    case("cadrePct", "Pourcentage de vie"), case("cadreNiveau", "Niveau"), module("pause de la mana", "Pause de la mana", "Un trait se vide sous la mana du joueur pendant les cinq secondes sans récupération, après un sort."), case("cadreBouclier", "Montant du bouclier", "Affiché à l'intérieur de la barre, à l'opposé de la vie."), case("cadreClasse", "Joueurs en couleur de classe", nil, true),
     titre("Effets"),
     case("effetsDiscrets", "Améliorations discrètes en combat", "Elles pâlissent pour laisser ressortir les effets négatifs. Pleines au survol.", true), case("cadreBuffs", "Améliorations"), curseur("cadreTailleBuffs", "Taille des améliorations", nil, 20, 48, 1, "px"), case("cadreDebuffs", "Effets négatifs"), choix("cadreAutres", "Effets des autres joueurs sur la cible", "Au survol : seuls ceux du joueur restent affichés.", { { "survol", "Au survol" }, { "toujours", "Toujours" }, { "jamais", "Jamais" } }), curseur("cadreTailleDebuffs", "Taille des effets négatifs", nil, 20, 48, 1, "px"), case("cadreDurees", "Durée sur les icônes"),
     titre("Incantations et repères"),
@@ -111,6 +111,7 @@ function B.Catalogue()
   page("Combat", "groupe", "Groupe et raid", "users", "Les cadres des alliés, du familier et du focus.", {
     module("groupe et raid", "Utiliser ces cadres", "Désactivé : les cadres de groupe du jeu restent en place."),
     presence("groupe"), opacite("groupe"), taille("tailleGroupe", "Taille"), presence("familier", "Présence du familier"),
+    action("Sorts au clic", "Soigner d'un clic sur le cadre d'un allié. Ouvre le réglage du jeu.", "Ouvrir", function() if B.SortsAuClic() and B.fenetre then B.fenetre:Hide() end end),
     titre("Groupe"),
     curseur("groupeLarge", "Largeur", nil, 120, 320, 5, "px"), curseur("groupeHaut", "Hauteur", nil, 26, 64, 1, "px"), curseur("groupeEcart", "Écart", nil, 6, 60, 1, "px"), choix("groupeSens", "Alignement", nil, { { "colonne", "En colonne" }, { "ligne", "En ligne" } }), case("groupePortraits", "Portraits"),
     titre("Raid"),
@@ -132,6 +133,12 @@ function B.Catalogue()
     curseur("plaqueDebuffs", "Effets du joueur affichés", nil, 0, 10, 1, ""), curseur("plaqueBuffs", "Améliorations de l'ennemi affichées", nil, 0, 8, 1, ""), curseur("plaqueTaille", "Taille des icônes", nil, 16, 44, 1, "px") })
   page("Combat", "procs", "Alertes de proc", "sparkles", "Les ailes autour du personnage quand un sort se libère.", {
     module("procs", "Utiliser ces alertes", "Désactivé : les alertes du jeu restent en place."), opacite("procs"), taille("tailleProcs", "Taille"), deplacer })
+  page("Combat", "rappels", "Rappels", "bell-ring", "L'amélioration ou le poison qui manque, à relancer d'un clic.", {
+    module("rappels", "Utiliser les rappels", "Hors combat, hors des villes et des auberges, à pied."),
+    curseur("rappelRepas", "Manger et boire", "Vie ou mana sous ce seuil, hors combat. À zéro : jamais.", 0, .95, .05, "%", true, function() if B.RappelsMaj then B.RappelsMaj() end end),
+    { t = "touche", cle = "soinsTouche", nom = "Touche de soins d'urgence", aide = "Pierre de soins, puis meilleure potion. Aucune touche au départ. Clic droit : la retirer.", suite = function() if B.SoinsMaj then B.SoinsMaj() end end },
+    curseur("rappelAvant", "Prévenir avant la fin", "À zéro : seulement quand l'effet a disparu.", 0, 10, 1, " min", true, function() if B.RappelsMaj then B.RappelsMaj() end end),
+    deplacer })
   page("Combat", "etats", "États", "heart-pulse", "Souffle, contrôle, usure et rythme des coups.", {
     module("contrôle", "Perte de contrôle", "Étourdissement, peur, silence : l'effet et le temps restant au-dessus du personnage."),
     module("rythme", "Rythme des coups", "Un trait par arme sous l'incantation, visible seulement quand le personnage frappe."),
@@ -211,15 +218,46 @@ function B.Catalogue()
     choix("erreurs", "« Le sort n'est pas encore prêt »…", "Une ligne : le même message ne s'empile plus.", { { "unique", "Une ligne" }, { "jeu", "Ceux du jeu" }, { "aucun", "Masqués" } }),
     titre("Expérience"),
     case("experience", "Expérience et réputation suivie", "Un trait en bas de l'écran, détaillé au survol.", true) })
+  page("Monde", "encyclopedie", "Encyclopédie", "book-open", "Objets, créatures et quêtes du jeu, sans quitter la partie.", {
+    action("Ouvrir l'encyclopédie", "Aussi sur le bouton de la minicarte. Alt + clic sur un objet ouvre sa fiche.", "Ouvrir", function() if B.PageEncyclopedie then if B.fenetre then B.fenetre:Hide() end B.PageEncyclopedie() end end),
+    module("encyclopédie", "Utiliser l'encyclopédie", "Désactivée : ses données ne sont jamais chargées."),
+    case("encycloBulle", "Utilité pour les quêtes dans les infobulles", "« Quête : … » sur un objet encore utile à ce personnage.") })
+  page("Monde", "peche", "Pêche", "fish", "Une seule touche, canne en main : lancer, ferrer, poser l'appât.", {
+    module("pêche", "Pêche à une touche", "Range la canne : la touche reprend son rôle habituel."),
+    { t = "touche", cle = "pecheTouche", nom = "Touche de pêche", aide = "Empruntée seulement canne en main.", suite = function() if B.PecheMaj then B.PecheMaj() end end },
+    case("pecheSon", "Bruit de l'eau au premier plan", "Musique et ambiance baissées pendant la pêche, rendues ensuite.", true),
+    curseur("pecheForce", "Force du bruit", "Par rapport au volume des effets choisi dans le jeu.", 1, 6, .5, " x", true),
+    case("pecheAppat", "Poser l'appât", "Le meilleur des sacs, dès que le précédent s'épuise.", true, function() if B.PecheMaj then B.PecheMaj() end end),
+    case("pecheArmes", "Reprendre les armes en combat", "La même touche échange la canne contre l'arme d'avant.", true),
+    deplacer })
+  page("Monde", "donjons", "Donjons", "castle", "Les entrées de l'heure, les verrous et le journal des passages.", {
+    action("Journal des donjons", "Durée, expérience, or et morts de chaque passage. Verrous de tous les personnages.", "Ouvrir", function() if B.PageDonjons then if B.fenetre then B.fenetre:Hide() end B.PageDonjons() end end),
+    module("donjons", "Suivre les donjons"),
+    case("donjonsAvis", "Compte à l'entrée", "« Instance 3 sur 5 dans l'heure », à chaque nouvelle entrée.", true),
+    curseur("donjonsLimite", "Limite par heure", "Le nombre d'instances que le jeu accepte.", 3, 30, 1, nil, true),
+    action("Vider le journal", "Les verrous restent. Le compte de l'heure repart à zéro.", "Vider", function() if B.Donjons then B.Donjons.Oublie() end end) })
   page("Monde", "confort", "Petites aides", "life-buoy", "Ce que le jeu ne fait pas de lui-même.", {
+    action("Mes personnages", "Niveau, or, repos et sacs de chaque personnage joué.", "Ouvrir", function() if B.PagePersos then if B.fenetre then B.fenetre:Hide() end B.PagePersos() end end),
+    module("personnages", "Relever les personnages"),
+    module("séance", "Expérience par heure", "En bas de l'écran, au survol du trait d'expérience, avec le temps avant le prochain niveau."),
+    module("butin rapide", "Butin rapide", "Avec le ramassage automatique : tout est pris d'un coup."),
+    module("sacs pleins", "Sacs presque pleins", "Une ligne, avec l'objet qui rapporte le moins."),
+    curseur("sacsSeuil", "Prévenir à", nil, 0, 10, 1, " places", true),
     module("rangs", "Nouveaux rangs sur les barres", "Un rang appris remplace le précédent. Un rang plus bas gardé exprès ne bouge pas."),
+    module("barres gardées", "Barres gardées", "Une copie par spécialisation. Si des actions disparaissent, un bouton propose de les remettre."),
+    action("Ensembles d'équipement", "Garder une tenue et la remettre d'un clic. Aussi dans la page Personnage.", "Ouvrir", function() if B.PageEnsembles then if B.fenetre then B.fenetre:Hide() end B.PageEnsembles() end end),
+    module("contenants", "Coquillages et bourses", "Ouverts tout seuls avec le ramassage automatique, jamais un coffre verrouillé."),
+    module("créatures rares", "Créatures rares", "Une annonce quand l'une d'elles est en vue."),
+    case("raresSon", "Son des créatures rares", nil, true),
+    module("notes sur les joueurs", "Notes sur les joueurs", "Clic droit sur un joueur. La note s'affiche dans son infobulle et reste privée."),
+    case("bijouMonture", "Bijou de vitesse à cheval", "La carotte sur un bâton est portée à cheval, puis l'ancien bijou revient.", true, function() if B.BijouMaj then B.BijouMaj() end end),
     module("durée des vols", "Durée des vols", "Apprise au premier trajet, affichée aux suivants."),
     module("munitions", "Munitions basses", "Chasseur : une ligne à 200, puis à 50."),
     module("appels", "Appels dans la barre des tâches", "Invocation, résurrection, groupe : l'icône de Windows clignote si le jeu est caché.") })
   page("Monde", "camera", "Caméra", "camera", "Le recul de la vue.", { case("camera", "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", true, function() B.Camera() end) })
 
   page("Échanges", "discussion", "Discussion", "bulle", "La fenêtre de discussion et les bulles.", {
-    case("discussion", "Discussion épurée"), curseur("discussionTaille", "Taille du texte", "Remplace la taille choisie dans le jeu.", 10, 22, 1, "px"), case("discussionBoutons", "Boutons masqués au repos", nil, true), module("bulles", "Bulles de dialogue habillées") })
+    case("discussion", "Discussion épurée"), curseur("discussionTaille", "Taille du texte", "Remplace la taille choisie dans le jeu.", 10, 22, 1, "px"), case("discussionBoutons", "Boutons masqués au repos", nil, true), module("liens du chat", "Adresses cliquables", "Un clic ouvre l'adresse prête à copier."), module("copie du chat", "Bouton de copie", "Au survol de la discussion : les derniers messages de l'onglet, prêts à copier."), module("bulles", "Bulles de dialogue habillées") })
   page("Échanges", "messages", "Messages privés", "mail", "Une fenêtre par conversation, avec l'historique.", {
     case("messagerie", "Messages privés en fenêtre"), case("messagesCombat", "Fenêtres ouvertes en combat", "Sinon une pastille attend au bord de l'écran.", true), taille("tailleMessages", "Taille") })
 

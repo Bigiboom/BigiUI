@@ -170,6 +170,11 @@ B.ModuleFenetre("groupes", function()
     envoieRoles()
     L.CreateListing({ activityIDs = choix(), newPlayerFriendly = false, generalPlaystyle = Enum.LFGEntryGeneralPlaystyle.None, voiceMode = Enum.LFGVoiceMode and Enum.LFGVoiceMode.None or 0 })
   end) f.proposer:SetPoint("LEFT", 232, 0)
+  -- Entrées de l'heure, verrous et passages.
+  if B.PageDonjons then
+    local bj = f.Bloc(220, 48, "TOPLEFT", 118, -912, { dy = -24, delai = .2 })
+    B.Bouton(bj, 220, 46, "Mes donjons", function() f.temoin:Hide() B.PageDonjons() end):SetPoint("LEFT")
+  end
   f.etat = B.Texte(bb, 18, "LEFT") f.etat:SetPoint("LEFT", 496, 0)
   -- Indicateur de recherche en cours.
   f.balaie = B.Lumiere(bl, "rayon", 420, 800, G, 1, "OVERLAY", 5) f.balaie:SetAlpha(0)

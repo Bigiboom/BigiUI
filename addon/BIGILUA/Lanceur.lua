@@ -14,6 +14,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     { "barres", "Compteur", function() B.Compteur.Bascule() end, function() return B.Compteur end },
     { "bulle", "Messages", function() B.Messages.HistoriqueBascule() end, function() return B.Messages and B.Messages.HistoriqueBascule end, "messages" },
     { "scroll-text", "Quêtes", function() B.Bascule("journal") end, function() return B.fenetres.journal end },
+    { "book-open", "Encyclopédie", function() B.PageEncyclopedie() end, function() return B.PageEncyclopedie end },
     { "navigation", "Guides", function() B.PageGuides() end, function() return B.fenetres.guides end },
     { "cap", "BigiTools", function(b) B.MontreMenu(B.MenuBigiTools(), b) end, function() return B.MenuBigiTools() end, liste = true },
     { "ouvre", "Déplacer les éléments", function() B.Deplacer() end, function() return B.Deplacer end },
@@ -77,6 +78,8 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     -- La colonne descend, ou monte si la minicarte est en bas de l'écran.
     sens = (y * m / e + math.sin(ANGLE) * rayon) > #OUTILS * PAS + 40 and -1 or 1
   end
+  -- Échelle changée : la minicarte garde sa taille, le bouton retrouve son bord.
+  B.echelles[#B.echelles + 1] = situe
   r:SetFrameStrata("MEDIUM") centre:SetFrameLevel(30)
   B.Poignee("lanceur", "Bouton BigiUI", r, "TOPRIGHT", 0, 0, 0, 0) B.poignees[#B.poignees].sur = tete
   tete:SetScript("OnEnter", function() garde = .5 if ouvert == 0 then range() end end)

@@ -15,7 +15,7 @@ rt.globals().MESURE = dessin.mesure
 VISAGE, TIRAGES = 0, []
 def image(nom):
     if len(sys.argv) > 3: TIRAGES.append((nom, sys.argv[3], VISAGE, [dessin.aplatis(o) for o in rt.eval("RENDU()").values()]))
-for n in ("simule", "simule_compteur", "simule_carte", "simule_fenetres", "simule_ecrans", "simule_messages", "charge"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
+for n in ("simule", "simule_compteur", "simule_carte", "simule_fenetres", "simule_ecrans", "simule_messages", "simule_pratique", "charge"): rt.execute((P / f"tests/{n}.lua").read_text(encoding="utf-8"))
 # Un clavier de joueur chargé : 1-6, A E R F, boutons souris, page Maj, touches lettres seules.
 rt.execute("""
 local b = { "1","2","3","4","5","6","A","E","R","F","BUTTON5","BUTTON4" } for i, k in ipairs(b) do LIAISONS["ACTIONBUTTON" .. i] = k end
@@ -183,7 +183,7 @@ ok("courrier : s'efface devant TSM sans couper la session", "APPELS = {} TSMVU =
 rt.execute("PNJ = 'Banquière Ondine' EV('BANKFRAME_OPENED') AVANCE(2)"); image("e-banque")
 ok("banque : retirer, puis fermer", "for _, f in ipairs(CADRES) do if rawget(f, 'sac') == 6 and rawget(f, 'o') and f.shown then f.scripts.OnClick(f, 'RightButton') break end end local a = DERNIER() NS.fenetres.banque.types.Va(2) AVANCE(1) BIGILUAFen_banque:Hide() CloseAllBags() AVANCE(1) return a:find('^sort 6/') and VU('ferme banque') or a")
 ok("métiers : l'accueil lance un métier par le bouton sûr", "PNJ = nil NS.fenetres.metiers.temoin:Show() AVANCE(1.2) local c = NS.fenetres.metiers.cartes[1] c.scripts.OnEnter(c) return BIGILUAPrise.shown and BIGILUAPrise.attrs.type1 == 'spell' and BIGILUAPrise.attrs.spell == 'Couture'"); image("e-metiers-accueil")
-rt.execute("NS.LachePrise() METIER = 1 EV('TRADE_SKILL_SHOW') AVANCE(1.5)"); ok("métiers : la première recette et ses composants sont là", "local f, n = NS.fenetres.metiers, 0 for _, c in ipairs(f.ciel.enfants) do if c.genre == 'Button' and c.shown and c.alpha > .9 then n = n + 1 end end return f.nom.texte ~= nil and f.nom.texte ~= '' and n >= 3 or n")
+rt.execute("METIER = 1 EV('TRADE_SKILL_SHOW') AVANCE(1.5)"); ok("métiers : le bouton sûr s'efface quand la liste s'ouvre", "return not BIGILUAPrise.shown"); ok("métiers : la première recette et ses composants sont là", "local f, n = NS.fenetres.metiers, 0 for _, c in ipairs(f.ciel.enfants) do if c.genre == 'Button' and c.shown and c.alpha > .9 then n = n + 1 end end return f.nom.texte ~= nil and f.nom.texte ~= '' and n >= 3 or n")
 image("e-metiers")
 ok("métiers : fabriquer deux fois", "local f = NS.fenetres.metiers for _, r in ipairs(f.liste.rangs) do if r.donnee and r.donnee.id == 7 then r.scripts.OnClick(r) end end for _, b in ipairs(CADRES) do if type(b.t) == 'table' and b.t.texte == '+' and b.parent == f.compte then ACT(b) end end ACT(f.faire) EV('TRADE_SKILL_CRAFT_BEGIN', 1) AVANCE(1) EV('TRADE_SKILL_ITEM_CRAFTED_RESULT', { itemID = 9 }) AVANCE(1) return VU('fabrique 7x2')")
 ok("métiers : changer de recette pendant une fabrication efface l'empreinte", "local f = NS.fenetres.metiers EV('TRADE_SKILL_CRAFT_BEGIN', 1) AVANCE(.4) if f.moule.alpha < .5 then return 'pas d\\'empreinte' end for _, r in ipairs(f.liste.rangs) do if r.donnee and r.donnee.id == 4 then r.scripts.OnClick(r) end end AVANCE(1) return f.moule.alpha == 0 and f.objet.alpha == 1")

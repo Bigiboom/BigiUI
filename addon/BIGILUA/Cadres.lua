@@ -402,6 +402,7 @@ local function cadre(vue, sec, unite, cote)
   b:SetScript("OnLeave", function() c.survol = false GameTooltip:Hide() end)
   RegisterUnitWatch(b)
   cadres[unite] = c
+  if unite == "player" then B.cadreJoueur = c end
   return c
 end
 

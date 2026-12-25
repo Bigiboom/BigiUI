@@ -19,17 +19,28 @@ B.ModuleFenetre("grimoire", function()
     end
     local n = C_SpellBook.HasPetSpells()
     if n and n > 0 then l[#l + 1] = { nom = "Familier", icone = "paw-print", de = 1, a = n, banque = FAMILIER } end
+    -- Dernier chapitre : ce que le maître de classe peut encore enseigner.
+    local v = B.SortsAVenir()
     for _, k in ipairs(l) do k.n = 0 for i = k.de, k.a do if C_SpellBook.GetSpellBookItemInfo(i, k.banque) and montre(i, k.banque) then k.n = k.n + 1 end end end
+    if #v > 0 then l[#l + 1] = { nom = "À apprendre", de = 1, a = 0, n = #v, avenir = v } end
     return l
+  end
+  -- Sort à apprendre : son niveau, puis son prix s'il a été relevé chez un maître.
+  local function avenir(nom, niveau)
+    local c = B.CoutSort and B.CoutSort(nom, niveau)
+    return (niveau and niveau <= UnitLevel("player") and "Chez le maître" or "Niveau " .. (niveau or "?")) .. (c and "  " .. B.Argent(c) or "")
   end
   local function sorts(fam)
     local l = {}
+    for _, k in ipairs(filtre == "" and { fam[choix] } or fam) do for _, s in ipairs(k.avenir or {}) do
+      if filtre == "" or B.Pli(s.nom):find(filtre, 1, true) then l[#l + 1] = { i = #l + 1, nom = s.nom, icone = C_Spell.GetSpellTexture(s.id), id = s.id, futur = true, sous = avenir(s.nom, s.niveau) } end
+    end end
     for _, k in ipairs(filtre == "" and { fam[choix] } or fam) do
       for i = k.de, k.a do
         local s = C_SpellBook.GetSpellBookItemInfo(i, k.banque)
         if s and s.name and montre(i, k.banque) and (filtre == "" or B.Pli(s.name):find(filtre, 1, true)) then
           local futur = s.itemType == Enum.SpellBookItemType.FutureSpell
-          l[#l + 1] = { i = i, banque = k.banque, nom = s.name, icone = s.iconID, id = s.spellID, menu = s.itemType == Enum.SpellBookItemType.Flyout and s.actionID or nil, passif = s.isPassive, futur = futur, sous = futur and "Niveau " .. (C_SpellBook.GetSpellBookItemLevelLearned(i, k.banque) or "?") or s.isPassive and "Passif" or s.itemType == Enum.SpellBookItemType.Flyout and "Menu de sorts" or s.subName or "" }
+          l[#l + 1] = { i = i, banque = k.banque, nom = s.name, icone = s.iconID, id = s.spellID, menu = s.itemType == Enum.SpellBookItemType.Flyout and s.actionID or nil, passif = s.isPassive, futur = futur, sous = futur and avenir(s.name, C_SpellBook.GetSpellBookItemLevelLearned(i, k.banque)) or s.isPassive and "Passif" or s.itemType == Enum.SpellBookItemType.Flyout and "Menu de sorts" or s.subName or "" }
         end
       end
     end
@@ -160,7 +171,7 @@ B.ModuleFenetre("grimoire", function()
     if neuf and ancien and ancien ~= choix and filtre == "" and f.t > .3 then tourne(choix > ancien and 1 or -1) else remplit() end
     ancien = choix
   end
-  local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) GameTooltip:Show() end
+  local function bulle(r) GameTooltip:SetOwner(r, "ANCHOR_RIGHT") if r.donnee.banque then GameTooltip:SetSpellBookItem(r.donnee.i, r.donnee.banque) else GameTooltip:SetSpellByID(r.donnee.id) end GameTooltip:Show() end
   for k = 1, PAR * 2 do
     local r = CreateFrame("Button", nil, encres[k > PAR and 2 or 1]) cases[k] = r
     local droite, n = k > PAR, (k - 1) % PAR

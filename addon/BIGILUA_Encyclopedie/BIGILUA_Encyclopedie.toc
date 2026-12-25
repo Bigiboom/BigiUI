@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: BigiUI - encyclopédie
+## Notes: Objets, créatures et quêtes du jeu, consultables dans BigiUI. Chargée au premier usage.
+## Version: 1.0.0
+## Author: BigiUI
+## LoadOnDemand: 1
+## Dependencies: BIGILUA
+
+Zones.lua
+Objets.lua
+Creatures.lua
+Choses.lua
+Quetes.lua
+Recettes.lua
+Fin.lua

@@ -21,7 +21,20 @@ C_BattleNet.SendWhisper = function(i, t) APPELS[#APPELS + 1] = "bnet " .. i .. "
 function BNet_GetBNetIDAccount(n) for i = 1, 5 do if C_BattleNet.GetFriendAccountInfo(i).accountName == n then return i end end end
 -- La zone de saisie de Blizzard, réduite à ce que l'addon touche.
 FILTRES = {}
-ChatFrameUtil = { AddMessageEventFilter = function(e, f) FILTRES[e] = f end, ReplyTell = function() end, ReplyTell2 = function() end, InsertLink = function() return false end }
+ChatFrameUtil = { AddMessageEventFilter = function(e, f)
+  -- Comme dans le jeu : les filtres s'enchaînent, le premier qui répond vrai masque le message, un texte rendu remplace le précédent.
+  local avant = FILTRES[e]
+  FILTRES[e] = not avant and f or function(c, n, ...)
+    local r = { avant(c, n, ...) }
+    if r[1] then return true end
+    if r[2] ~= nil then
+      local q = { f(c, n, unpack(r, 2, 20)) }
+      if q[1] or q[2] ~= nil then return unpack(q, 1, 20) end
+      return unpack(r, 1, 20)
+    end
+    return f(c, n, ...)
+  end
+end, ReplyTell = function() end, ReplyTell2 = function() end, InsertLink = function() return false end }
 ChatFrame1EditBox = CreateFrame("EditBox", "ChatFrame1EditBox", UIParent) ChatFrame1EditBox.shown = false
 do local b = ChatFrame1EditBox function b:GetChatType() return b.type_ end function b:GetTellTarget() return b.cible_ end function b:UpdateHeader() end function b:ClearChat() b.type_, b.cible_ = "SAY", nil b.vide_ = (b.vide_ or 0) + 1 b:UpdateHeader() end
   ChatFrameUtil.SendTell = function(n) APPELS[#APPELS + 1] = "chuchote " .. n b.type_, b.cible_ = "WHISPER", n b:UpdateHeader() end

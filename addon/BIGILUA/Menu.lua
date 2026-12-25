@@ -146,7 +146,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
     xp:SetValue(UnitXP("player"), Enum.StatusBarInterpolation.ExponentialEaseOut)
     if xp.avant and UnitXP("player") ~= xp.avant then xp.gain = GetTime() end
     xp.avant = UnitXP("player")
-    txp:SetFormattedText("Niveau %d   %.0f %%   reste %s", UnitLevel("player"), UnitXP("player") / max * 100, BreakUpLargeNumbers(max - UnitXP("player")) .. (bonus > 0 and "   repos " .. BreakUpLargeNumbers(bonus) or "") .. (detail and "        " .. detail or ""))
+    txp:SetFormattedText("Niveau %d   %.0f %%   reste %s", UnitLevel("player"), UnitXP("player") / max * 100, BreakUpLargeNumbers(max - UnitXP("player")) .. (bonus > 0 and "   repos " .. BreakUpLargeNumbers(bonus) or "") .. ((B.SeanceTexte and B.SeanceTexte() and "        " .. B.SeanceTexte() or "") .. (detail and "        " .. detail or "")))
   end
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "UPDATE_FACTION", "UPDATE_EXHAUSTION" }) do e:RegisterEvent(n) end
@@ -156,10 +156,18 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
   B.Garde("expérience", experience)()
 
   local o, reste, ox = 0, 0, 0
+  local pause_, etat_ = 0, nil
   r:SetScript("OnUpdate", B.Garde("dessin du menu", function(_, dt)
     local pres = barre:IsMouseOver(30, -20, -30, 20)
     o = B.Vers(o, pres and .8 or 0, dt, 9)
     fond:SetAlpha(o)
+    -- Souris loin, tout est posé : rien à redessiner. L'expérience garde sa surbrillance, l'icône des sacs son rebond.
+    local bas = select(2, GetCursorPosition()) / r:GetEffectiveScale() < 12
+    local calme = not pres and not bas and not vise and o < .004 and ox < .004 and reste <= 0 and GetTime() - saut > .8 and GetTime() - (xp.gain or -99) > 2.6 and not plateau:IsShown()
+    local etat = calme and (InCombatLockdown() and "c" or "r") .. tostring(B.db.modes.menu) .. tostring(B.apercu) or nil
+    pause_ = etat and etat == etat_ and pause_ + dt or 0
+    etat_ = etat
+    if pause_ > 1.5 then B.menuVise = false return end
     local mx = B.Souris(barre)
     -- Au repos : seulement l'icône des sacs et ses places libres. Le menu se déplie à l'approche.
     local repos = InCombatLockdown() and .25 or .8
