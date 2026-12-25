@@ -19,3 +19,4 @@ function VIDE()
 end
 C_NewItems = { IsNewItem = function(s, i) return s == 0 and i < 4 end, RemoveNewItem = function() end }
 C_Item.IsUsableItem = C_Item.IsUsableItem or function(id) return id % 2 == 0, false end
+C_Item.GetItemInfo = C_Item.GetItemInfo or function() end

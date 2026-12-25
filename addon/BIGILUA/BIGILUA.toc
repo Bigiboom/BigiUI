@@ -3,7 +3,7 @@
 ## IconTexture: Interface\AddOns\BIGILUA\Images\logo
 ## Notes: Interface de remplacement pour World of Warcraft: Forever.
 ## Author: BigiTools
-## Version: 1.0.13
+## Version: 1.0.14
 ## OptionalDeps: BigiTools, WIM, BIGILUA_WIM
 ## SavedVariables: BIGILUA_DB
 
@@ -66,6 +66,7 @@ Historique.lua
 Tchat.lua
 Pratique.lua
 Outils.lua
+Strates.lua
 Sorts.lua
 Moments.lua
 Veille.lua

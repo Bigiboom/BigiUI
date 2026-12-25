@@ -480,7 +480,7 @@ B.ModuleFenetre("talents", function()
     local poses = 0 for _ in pairs(attend) do poses = poses + 1 end
     f.valider.t:SetText(poses > 0 and "Valider (" .. poses .. ")" or "Valider")
     f.valider:SetShown(attente) f.annuler:SetShown(attente)
-    f.activer:SetShown(groupe ~= C_SpecializationInfo.GetActiveSpecGroup())
+    f.activer:SetShown(not f.charge.but and groupe ~= C_SpecializationInfo.GetActiveSpecGroup())
     f.segments:SetShown((GetNumSpecGroups() or 1) > 1)
   end
   f = B.Fen({ cle = "talents", titre = "Talents", scene = "plein", ouvre = function() montre = B.MaSpe() ouvertA = montre or 1 groupe = C_SpecializationInfo.GetActiveSpecGroup() or 1 f.segments.Va(groupe, true) end, maj = B.Garde("talents", maj),
@@ -488,7 +488,53 @@ B.ModuleFenetre("talents", function()
   local bs = f.Bloc(500, 40, "TOPLEFT", 660, -130, { dx = -50, delai = .06 })
   f.segments = B.Segments(bs, { "Principale", "Secondaire" }, function(i) groupe = i maj(nil, true) end)
   f.segments:SetPoint("TOPLEFT")
-  f.activer = B.Bouton(bs, 170, 34, "Activer celle-ci", function() if not InCombatLockdown() then C_SpecializationInfo.SetActiveSpecGroup(groupe) end end, true) f.activer:SetPoint("LEFT", f.segments, "RIGHT", 40, 0)
+  f.activer = B.Bouton(bs, 170, 34, "Activer celle-ci", function() if not InCombatLockdown() and not f.charge.but then f.charge.Commence(groupe) C_SpecializationInfo.SetActiveSpecGroup(groupe) end end, true) f.activer:SetPoint("LEFT", f.segments, "RIGHT", 40, 0)
+  -- Changement de spécialisation : une barre prend la place du bouton pendant l'incantation.
+  -- « but » : la spécialisation demandée ; « sort » : l'incantation reconnue ; « bilan » : la fin est affichée.
+  local ch = CreateFrame("Frame", nil, bs) f.charge = ch
+  ch:SetSize(300, 34) ch:SetPoint("LEFT", f.segments, "RIGHT", 40, 0) ch:Hide()
+  ch.b = B.BarreRonde(ch, G, nil, 30) ch.b:SetSize(300, 34) ch.b:SetPoint("CENTER") ch.b:SetMinMaxValues(0, 1)
+  ch.t = B.Texte(ch.b, 16, "LEFT", "SemiBold") ch.t:SetPoint("LEFT", 20, 0) ch.t:SetDrawLayer("OVERLAY", 7)
+  ch.n = B.Texte(ch.b, 16, "RIGHT", "SemiBold") ch.n:SetPoint("RIGHT", -20, 0) ch.n:SetDrawLayer("OVERLAY", 7)
+  ch.aide = B.Texte(ch, 14, "LEFT") ch.aide:SetPoint("TOPLEFT", ch, "BOTTOMLEFT", 8, -4) ch.aide:SetTextColor(.78, .85, .89)
+  local NOMS = { "Principale", "Secondaire" }
+  local function teinte(c, k) ch.b:SetStatusBarColor(c[1] * k, c[2] * k, c[3] * k) end
+  function ch.Commence(g)
+    ch.but, ch.sort, ch.bilan, ch.quand = g, nil, nil, GetTime()
+    teinte(G, .62) ch.b:SetValue(0) ch.t:SetText("Activation : " .. (NOMS[g] or g)) ch.n:SetText("") ch.aide:SetText("Bouger ou appuyer sur Échap annule.")
+    f.activer:Hide() ch:SetAlpha(1) ch:Show()
+  end
+  function ch.Finit(ok, texte)
+    if not ch.but or ch.bilan then return end
+    ch.bilan = GetTime()
+    teinte(ok and { .45, .85, .6 } or B.ROUGE, .62) ch.b:SetValue(1) ch.t:SetText(texte or ok and (NOMS[ch.but] or ch.but) .. " activée" or "Changement annulé") ch.n:SetText("") ch.aide:SetText("")
+    -- Fenêtre fermée ou non, le bilan s'efface seul.
+    C_Timer.After(1.4, B.Garde("changement de spécialisation", function() if ch.bilan then ch.but, ch.bilan, ch.sort = nil, nil, nil ch:Hide() f.Rafraichit() end end))
+  end
+  ch:SetScript("OnUpdate", B.Garde("changement de spécialisation", function()
+    if ch.bilan or not ch.but then return end
+    if not ch.sort then if GetTime() - ch.quand > 2 then ch.Finit(false, "Impossible pour l'instant") end return end
+    local nom, _, _, debut, fin = UnitCastingInfo("player")
+    if not B.Connu(nom) or not B.Connu(debut) or not B.Connu(fin) or not nom or fin <= debut then return end
+    local reste = math.max(0, fin / 1000 - GetTime())
+    ch.b:SetValue(math.max(0, math.min(1, 1 - reste / ((fin - debut) / 1000)))) ch.n:SetText(("%.1f s"):format(reste):gsub("%.", ",", 1))
+  end))
+  local suit = CreateFrame("Frame")
+  for _, n in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_STOP" }) do suit:RegisterUnitEvent(n, "player") end
+  suit:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+  suit:SetScript("OnEvent", B.Garde("changement de spécialisation", function(_, n, _, sort)
+    if not ch.but or ch.bilan then return end
+    if n == "ACTIVE_TALENT_GROUP_CHANGED" then ch.Finit(true) return end
+    if n == "UNIT_SPELLCAST_START" then ch.sort = ch.sort or sort or true return end
+    -- Seule la fin de cette incantation compte ; une réussite attend le changement lui-même.
+    if not ch.sort or B.Connu(sort) and B.Connu(ch.sort) and sort ~= ch.sort then return end
+    if n == "UNIT_SPELLCAST_SUCCEEDED" then ch.reussi = true ch.b:SetValue(1) ch.n:SetText("")
+      C_Timer.After(1.5, B.Garde("changement de spécialisation", function() ch.reussi = nil if ch.but then ch.Finit(C_SpecializationInfo.GetActiveSpecGroup() == ch.but) end end))
+    elseif ch.reussi then return
+    -- Fin sans précision : l'ordre des annonces n'est pas garanti, la spécialisation active tranche un peu plus tard.
+    elseif n == "UNIT_SPELLCAST_STOP" then C_Timer.After(.6, B.Garde("changement de spécialisation", function() if ch.but and not ch.reussi then ch.Finit(C_SpecializationInfo.GetActiveSpecGroup() == ch.but) end end))
+    else ch.Finit(false) end
+  end))
   f.arbre = f.Bloc(1700, 780, "TOPLEFT", 0, -YN, { duree = .2 })
   f.paliers = {}
   local bvue bvue = B.Bouton(f.Bloc(170, 34, "TOPLEFT", 1570, -132, { dx = 50, delai = .06, coin = 0 }), 170, 34, "", function() B.db.talentsVue = not trois() and "trois" or nil bvue.Nomme() maj(nil, true) end) bvue:SetPoint("TOPLEFT")

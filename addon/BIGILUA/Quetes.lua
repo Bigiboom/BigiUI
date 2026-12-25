@@ -160,7 +160,8 @@ local function objets(liste)
     local q = ITEM_QUALITY_COLORS[qualite or 1]
     c.q:SetVertexColor(q.r, q.g, q.b, 1)
     c.i:SetVertexColor(1, 1, 1)
-    if o[1] ~= "required" and utilisable == false then c.i:SetVertexColor(1, .35, .3) end
+    if o[1] == "required" then B.MarqueObjet(c) else B.MarqueObjet(c, B.Usage(GetQuestItemLink(o[1], o[2]))) end
+    if o[1] ~= "required" and utilisable == false and not c.etat_ then c.i:SetVertexColor(1, .35, .3) end
     local pris = o[1] == "choice" and choix == o[2]
     if pris then c.fond:SetVertexColor(.557, .863, .91, .4) else c.fond:SetVertexColor(1, 1, 1, .06) end
     -- Récompenses garanties séparées des récompenses au choix.

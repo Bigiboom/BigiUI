@@ -16,6 +16,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Compteur | Dégâts, DPS, soins, HPS, menace, absorptions, dégâts subis et évitables, interruptions, dissipations, morts ; détail par sort et par cible, combats précédents, envoi au groupe |
 | Carte | Zoom continu du monde à la vue du ciel, zones inexplorées, grottes, donjons, transports, quêtes, recherche ; petit format déplaçable pendant le jeu ou plein écran |
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
+| Layer | Page et pastille pour l'addon LayerSwap d'Adam5288, à installer à part : état de la demande, changement d'un clic |
 | Groupe et raid | Vie en couleur de classe, ressource, portée, effets et appel de raid. Les cadres suivent les sorts au clic du jeu |
 | Guides | Montée en niveau, métiers (avec la liste des achats), classe, donjons, réputations, collections : choix dans une page, étape et direction à l'écran. Aucune application nécessaire |
 | Feu follet | Il montre la route de la prochaine étape : guide suivi, repère posé sur la carte ou quête suivie. Sa couleur est celle du thème ; taille, vitesse, sillage et nombre se règlent. Une ligne au sol peut s'y ajouter |
@@ -25,11 +26,11 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Dégâts à venir | Part de vie que les effets déjà posés vont encore enlever, sur la cible et les barres de nom ; crâne quand ils suffisent à tuer |
 | Personnage | Modèle 3D, équipement, ensembles à remettre d'un clic, caractéristiques, compétences, réputations, monnaies |
 | Grimoire | Sorts classés par école, rang le plus haut ou tous les rangs, menus de sorts, recherche, glisser vers les barres. Un chapitre montre les sorts à apprendre chez le maître, avec leur niveau et le prix une fois relevé |
-| Talents | Un arbre en grand ou les trois à la fois, talents à prendre signalés, condition du prochain palier, validation ou annulation avant application |
+| Talents | Un arbre en grand ou les trois à la fois, talents à prendre signalés, condition du prochain palier, validation ou annulation avant application, barre de progression pendant un changement de spécialisation |
 | Quêtes | Journal, partage, dialogues et récompenses des PNJ |
 | Suivi des objectifs | Liste sous la minicarte : progression, distance, niveau, objets de quête cliquables |
 | Métiers | Recettes, composants en sac et requis, fabrication en série. Un onglet liste les recettes à apprendre et où les trouver |
-| Sacs et banque | Objets regroupés par usage, en liste ou à places fixes, recherche, dépôt et retrait par clic droit |
+| Sacs et banque | Objets regroupés par usage, en liste ou à places fixes, recherche, dépôt et retrait par clic droit. Une marque signale ce que le personnage ne peut pas utiliser : classe, niveau, compétence, recette déjà apprise |
 | Courrier | Lecture, envoi, ramassage de toute la boîte en un clic (hors contre-remboursement) |
 | Marchand et maître | Achat, rachat, réparation, vente des objets gris, apprentissage groupé ; réparation et vente automatiques au choix |
 | Groupes | Recherche par destination et par rôle, création d'annonce |
@@ -114,7 +115,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.13. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
+Version 1.0.14. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 

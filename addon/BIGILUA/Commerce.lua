@@ -46,7 +46,7 @@ B.ModuleFenetre("marchand", function()
     local l = {}
     for i = GetNumBuybackItems(), 1, -1 do
       local nom, t, prix, nb = GetBuybackItemInfo(i)
-      if nom then local lien = GetBuybackItemLink(i) l[#l + 1] = { i = i, rachat = true, name = nom, texture = t, stackCount = nb, prix = { B.Argent(prix) }, numAvailable = -1, isUsable = true, isPurchasable = true, q = lien and C_Item.GetItemQualityByID(lien) } end
+      if nom then local lien = GetBuybackItemLink(i) l[#l + 1] = { i = i, rachat = true, name = nom, texture = t, stackCount = nb, prix = { B.Argent(prix) }, lien = lien, numAvailable = -1, isUsable = true, isPurchasable = true, q = lien and C_Item.GetItemQualityByID(lien) } end
     end
     return l
   end
@@ -56,9 +56,11 @@ B.ModuleFenetre("marchand", function()
     local v = f.vitrine
     v.o = o
     v.c.Met(o.texture, o.q, o.stackCount)
+    local etat, niv = B.Usage(o.lien)
+    local non = etat == "jamais" and "Interdit à votre classe ou à votre race" or etat == "connu" and "Recette déjà apprise" or etat == "niveau" and "Niveau " .. niv .. " requis" or "Inutilisable par ce personnage"
     v.t:SetText(o.name) v.t:SetTextColor(B.Qualite(o.q))
     v.p:SetText(table.concat(o.prix, "  "))
-    v.s:SetText(o.numAvailable == 0 and "Épuisé" or not o.isUsable and "Inutilisable par ce personnage" or o.numAvailable > 0 and "Il en reste " .. o.numAvailable or "")
+    v.s:SetText(o.numAvailable == 0 and "Épuisé" or (not o.isUsable or etat) and non or o.numAvailable > 0 and "Il en reste " .. o.numAvailable or "")
     local r, g, b = B.Qualite(o.q)
     v.halo:SetVertexColor(r, g, b, .4)
     f.Montre(v, true)
@@ -132,7 +134,7 @@ B.ModuleFenetre("marchand", function()
       GameTooltip:SetOwner(r, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("TOPLEFT", f.ardoise, "TOPLEFT", 592, -400)
       if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
   end, function(r, o)
-    r.c.Met(o.texture, o.q, o.stackCount)
+    r.c.Met(o.texture, o.q, o.stackCount) B.MarqueObjet(r.c, B.Usage(o.lien))
     nomme(r, o.name, o.q)
     r.s:SetText(sur and not o.rachat and sur:gsub("%d+$", "") == signe(o) and "|cffe9bd77Encore un clic|r" or table.concat(o.prix, "  ") .. (o.numAvailable > 0 and "  |cffa9b8c1reste " .. o.numAvailable .. "|r" or ""))
     -- Le nom prend toute la place laissée par le prix.
@@ -209,7 +211,7 @@ B.ModuleFenetre("butin", function()
       StaticPopup_Hide("CONFIRM_LOOT_DISTRIBUTION") LootSlot(d.i) end end)
     r:HookScript("OnEnter", function() if r.donnee and GetLootSlotLink(r.donnee.i) then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetLootItem(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, d)
-    r.c.Met(d.texture, d.q, d.nb) nomme(r, d.nom, d.q)
+    r.c.Met(d.texture, d.q, d.nb) B.MarqueObjet(r.c, B.Usage(GetLootSlotLink(d.i))) nomme(r, d.nom, d.q)
     r.s:SetText(d.quete and "|cffe9bd77Objet de quête|r" or d.bloque and "Réservé au groupe" or "") r.opacite = d.bloque and .5 or 1
     r.t:ClearAllPoints() if d.quete or d.bloque then r.t:SetPoint("TOPLEFT", HB * 1.2 + 12, -HB / 2 + 21) else r.t:SetPoint("LEFT", HB * 1.2 + 10, 0) end
   end, 1, 6, "droit")

@@ -290,7 +290,8 @@ B.modules[#B.modules + 1] = { "roue", function()
   bouton:RegisterForClicks("AnyDown", "AnyUp")
   bouton:SetAttribute("useOnKeyDown", false) -- l'action part au relâchement
   tete:SetFrameRef("roue", roue)
-  -- Appui : la roue s'ouvre sous la souris. Relâchement : l'action visée part. Tout est en code sécurisé, donc valable en combat.
+  -- Appui : la roue s'ouvre sous la souris. Au clavier, elle reste tant que la touche est tenue, chaque clic lance une action, et relâcher la ferme.
+  -- À la manette, relâcher lance l'action visée. Tout est en code sécurisé, donc valable en combat.
   tete:WrapScript(bouton, "OnClick", [[
     local roue = owner:GetFrameRef("roue")
     self:SetAttribute("type", nil)
@@ -306,15 +307,11 @@ B.modules[#B.modules + 1] = { "roue", function()
       roue:Show()
       return
     end
-    local mx, my, large, garde = nil, nil, 28 * 28, nil
-    if self:GetAttribute("manette") then
-      local e = GetGamePadState()
-      local b = e and e.sticks and e.sticks[self:GetAttribute("stick") or 2]
-      if b and b.len > .35 then mx, my, large = b.x * self:GetAttribute("rayon"), b.y * self:GetAttribute("rayon"), 1000000 elseif not PlayerInCombat() then garde = self:GetAttribute("garde") end
-    else
-      mx, my = roue:GetMousePosition()
-      if mx then mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[ end
-    end
+    if not self:GetAttribute("manette") then roue:Hide() return end
+    local mx, my, large, garde = nil, nil, 1000000, nil
+    local e = GetGamePadState()
+    local b = e and e.sticks and e.sticks[self:GetAttribute("stick") or 2]
+    if b and b.len > .35 then mx, my = b.x * self:GetAttribute("rayon"), b.y * self:GetAttribute("rayon") elseif not PlayerInCombat() then garde = self:GetAttribute("garde") end
     local etage = self:GetAttribute("etage")
     if etages and not etage then roue:Hide() return end
     local cx, cy = "x", "y"
@@ -354,14 +351,76 @@ B.modules[#B.modules + 1] = { "roue", function()
     end
     roue:Hide()
   ]])
+  -- Le clic : un bouton invisible couvre la roue et lance l'action sous la souris, sans la fermer.
+  local clic = CreateFrame("Button", "BIGILUARoueClic", roue, "SecureActionButtonTemplate")
+  clic:SetAllPoints(roue)
+  clic:RegisterForClicks("LeftButtonUp")
+  clic:SetAttribute("useOnKeyDown", false)
+  -- Le bouton droit tourne toujours la caméra.
+  if clic.SetPassThroughButtons and not InCombatLockdown() then pcall(clic.SetPassThroughButtons, clic, "RightButton", "MiddleButton", "Button4", "Button5") end
+  tete:SetFrameRef("bouton", bouton)
+  tete:WrapScript(clic, "OnClick", [[
+    self:SetAttribute("type", nil)
+    local liste = owner:GetFrameRef("bouton")
+    if liste:GetAttribute("manette") then return end
+    local mx, my = owner:GetFrameRef("roue"):GetMousePosition()
+    if not mx then return end
+    mx, my = (mx - .5) * ]] .. COTE .. [[, (my - .5) * ]] .. COTE .. [[
+    local mieux, choix = 28 * 28, nil
+    for i = 1, liste:GetAttribute("compte") or 0 do
+      local dx, dy = mx - liste:GetAttribute("x" .. i), my - liste:GetAttribute("y" .. i)
+      local d = dx * dx + dy * dy
+      if d < mieux then mieux, choix = d, i end
+    end
+    if not choix then return end
+    local texte = liste:GetAttribute("c" .. choix)
+    if texte then
+      self:SetAttribute("type", "macro")
+      self:SetAttribute("macrotext", texte)
+    else
+      self:SetAttribute("type", "action")
+      self:SetAttribute("action", liste:GetAttribute("s" .. choix))
+    end
+  ]])
+  local function quantites() for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end end
+  -- Clic reçu : l'icône s'enfonce et s'éclaire, une onde en part, une coche reste jusqu'à la fermeture.
+  -- Une série d'améliorations se suit ainsi sans relire la roue.
+  local function marque(c)
+    if not c.onde then
+      c.eclair = B.Image(c, "rond", nil, "OVERLAY") c.eclair:SetAllPoints() c.eclair:SetDrawLayer("OVERLAY", 3)
+      c.onde = B.Image(c, "anneau", nil, "OVERLAY") c.onde:SetPoint("CENTER") c.onde:SetDrawLayer("OVERLAY", 4) c.onde:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+      c.fait = CreateFrame("Frame", nil, c) c.fait:SetSize(20, 20) c.fait:SetPoint("CENTER", c, "TOPRIGHT", -6, -6)
+      local r = B.Image(c.fait, "rond", 20, "ARTWORK") r:SetPoint("CENTER") r:SetVertexColor(.03, .045, .062, .96)
+      local v = B.Image(c.fait, "check", 13, "OVERLAY") v:SetPoint("CENTER") v:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
+    end
+    c.s = c.base * .9
+    B.Tween(c, "m_clic", 0, 1, .42, function(_, v) c.eclair:SetAlpha(.75 * (1 - v) ^ 2) local l = c.base * (1.3 + 1.1 * v) c.onde:SetSize(l, l) c.onde:SetAlpha(1 - v) end)
+    c.fait:Show() B.Tween(c.fait, "m_pose", .4, 1, .22, function(f_, v) f_:SetScale(v) end)
+  end
+  -- Une potion bue change le nombre affiché.
+  clic:SetScript("PostClick", B.Garde("clic de la roue", function()
+    local c = roue.vise_
+    if c then marque(c) end
+    C_Timer.After(.4, B.Garde("clic de la roue", quantites))
+  end))
+  -- Touche lâchée hors du jeu : le relâchement n'arrive jamais, la roue resterait devant la souris.
+  local function tenue()
+    if not IsKeyDown then return end
+    local k = B.db.roue:match("([^%-]+)$") or B.db.roue
+    local ok, v = pcall(IsKeyDown, k)
+    return ok and v or false
+  end
   roue.pas_ = {} for k = 1, 5 do local p = B.Image(roue, "rond", 5 + k) p:SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3], .35 + k * .12) p:Hide() roue.pas_[k] = p end
-  roue:SetScript("OnShow", function(s) B.roueVue = true s.t, s.vu_, s.occ_ = GetTime(), nil, B.Occupe() for _, l in ipairs({ icones, disques }) do for _, i in ipairs(l) do if i.slot and not i.ecran then i.t:SetTexture(B.IconeAction(i.slot)) end end end for i = 1, compte do icones[i].n:SetText(not icones[i].ecran and AB.IsConsumableAction(icones[i].slot) and AB.GetActionDisplayCount(icones[i].slot) or "") end if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
+  roue:SetScript("OnShow", function(s) B.roueVue = true s.t, s.vu_, s.occ_ = GetTime(), nil, B.Occupe() for _, c in ipairs(icones) do if c.fait then c.fait:Hide() end end for _, l in ipairs({ icones, disques }) do for _, i in ipairs(l) do if i.slot and not i.ecran then i.t:SetTexture(B.IconeAction(i.slot)) end end end quantites() s.tenue_ = nil if InCombatLockdown() then B.Note("roue en combat", "ouverte") end end)
   roue:SetScript("OnUpdate", B.Garde("dessin de la roue", function(s, dt)
     local mx, my = B.Souris(s)
     mx, my = mx - COTE / 2, my - COTE / 2
     local large = 28 * 28
     -- Même source que le bouton sécurisé : en combat, un changement de mode ou de stick n'a pas encore atteint la roue.
     local pad = bouton:GetAttribute("manette")
+    if not pad and not InCombatLockdown() then
+      if tenue() then s.tenue_ = true elseif s.tenue_ then s:Hide() return end
+    end
     if pad then
       local x, y, l = B.Manette.Stick()
       if l > .35 then mx, my, large = x * s.rayon, y * s.rayon, 1e6 else mx, my, large = 0, 0, 1 end
@@ -375,6 +434,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     s:SetAlpha(o)
     local mieux, vise, rang = large, nil, nil
     for i = 1, nombre do local c = liste[i] local d = la(c) and (mx - c.x) ^ 2 + (my - c.y) ^ 2 or 9e9 if d < mieux then mieux, vise, rang = d, c, i end end
+    s.vise_ = vise
     if pad then
       if vise and vise ~= s.avant then B.Manette.Vibre(.3, .015) end
       s.avant = vise
@@ -426,7 +486,7 @@ B.modules[#B.modules + 1] = { "roue", function()
     -- Combat : l'action placée dans la direction de la famille demande une confirmation. Même calcul que le bouton sécurisé : le stick, pas l'icône.
     local ax, ay = mx, my if vise and ax == 0 and ay == 0 then ax, ay = vise.x, vise.y end
     local deux = vise and et and et > 0 and bouton:GetAttribute("neuf") and ax * bouton:GetAttribute("vx") + ay * bouton:GetAttribute("vy") > .87 * s.rayon * (ax ^ 2 + ay ^ 2) ^ .5
-    s.aide:SetText(not pad and "" or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or deux and "Appuyer deux fois" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
+    s.aide:SetText(not pad and (vise and "Clic : lancer" or "") or not vise and (et and et > 0 and #B.familles > 1 and "Stick au centre, appuyer : fermer" or "Incliner le stick pour viser") or et == 0 and "Relâcher pour ouvrir" or deux and "Appuyer deux fois" or et and #B.familles > 1 and "Appuyer pour choisir" or "Relâcher pour choisir")
   end))
   -- Le stick droit vise au lieu de tourner la caméra tant que la roue est ouverte.
   roue:EnableGamePadStick(true)

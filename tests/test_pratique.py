@@ -178,6 +178,33 @@ ok("contenants : ouverts dehors, jamais chez le marchand, ni verrouillés, ni en
   local gnl = GetNumLootItems GetNumLootItems = function() return 0 end EV('MERCHANT_SHOW') EV('BAG_UPDATE_DELAYED') AVANCE(5) local a = n EV('MERCHANT_CLOSED') C_PlayerInteractionManager = C_PlayerInteractionManager or {} local iw = C_PlayerInteractionManager.IsInteractingWithNpcOfType Enum.PlayerInteractionType = { None = 0, Banker = 8 } C_PlayerInteractionManager.IsInteractingWithNpcOfType = function() return true end AVANCE(5) a = a + n C_PlayerInteractionManager.IsInteractingWithNpcOfType = function() return false end verrou = true EV('BAG_UPDATE_DELAYED') AVANCE(3) local b = n verrou, sous = false, 3 EV('BAG_UPDATE_DELAYED') AVANCE(3) local c = n sous = 0 EV('BAG_UPDATE_DELAYED') AVANCE(5) local d = n
   reste, vide = 1, false EV('BAG_UPDATE_DELAYED') AVANCE(40) local e = n GetNumLootItems = gnl CVARS.autoLootDefault = '0' C_Container.GetContainerItemInfo, C_Container.GetContainerNumSlots, C_TooltipInfo.GetBagItem, C_Container.UseContainerItem, C_Item.GetItemInfoInstant, C_Item.GetItemCount, C_Container.GetContainerNumFreeSlots = gi, gs, gt, us, inst, nb, gl
   return a == 0 and b == 0 and c == 0 and d == 1 and e == 4 or table.concat({ a, b, c, d, e }, ' ')""")
+# Layer : un faux LayerSwap, avec les mêmes noms de cadres --------------------------------
+rt.eval("function(s, n) assert(loadstring(s, n))('BIGILUA', NS) end")((client.dessin.ADDON / "Strates.lua").read_text(encoding="utf-8"), "@Strates.lua")
+rt.execute("""local fen = NS.db.fenetres NS.db.fenetres = true for _, m in ipairs(NS.modules) do if m[1] == 'changement de layer' then m[2]() end end NS.db.fenetres = fen
+  function FAUX_LS()
+    CLICS_ = {}
+    local function txt(p, s) local t = p:CreateFontString() t:SetText(s) return t end
+    local function bt(p, nom, s) local b = CreateFrame('Button', nil, p) b.dit = s b.GetText = function() return b.dit end b.IsEnabled = function() return not b.coupe end b:SetScript('OnClick', function() CLICS_[#CLICS_ + 1] = nom end) return b end
+    LayerSwapMini = CreateFrame('Button', 'LayerSwapMini') LayerSwapMini.text = txt(LayerSwapMini, 'Strate') LayerSwapMini.status = txt(LayerSwapMini, '|cffffd100Hôte actif|r') LayerSwapMini.state = 'on'
+    function LayerSwap_PanelKey()
+      if not LayerSwapPanel then
+        local p = CreateFrame('Frame', 'LayerSwapPanel') LayerSwapPanel = p p:Hide()
+        p.layer, p.status, p.hostLine = txt(p, 'Strate lue'), txt(p, 'Prêt'), txt(p, 'Personne pour le moment')
+        p.swapButton, p.hostButton, p.guildButton = bt(p, 'change', 'Changer de strate'), bt(p, 'hote', 'Hôte : |cff40ff40ON|r'), bt(p, 'guilde', 'Demander à la guilde')
+        p.ev = CreateFrame('Frame', nil, p) p.ev.head, p.ev.body, p.ev.tag, p.ev.foot, p.ev.pips = txt(p, 'Changement réussi'), txt(p, 'Vous êtes sur une autre strate.'), txt(p, '0:42'), txt(p, 'Changement 3 sur 10'), {}
+        for i = 1, 10 do local d = p:CreateTexture() d:SetAlpha(i <= 3 and .95 or .18) p.ev.pips[i] = d end
+      end
+      LayerSwapPanel:SetShown(not LayerSwapPanel:IsShown())
+    end
+    function LayerSwap_SwapKey() CLICS_[#CLICS_ + 1] = 'pastille' end
+  end""")
+ok("layer : sans LayerSwap, la page dit où le trouver", "NS.PageStrates() AVANCE(1) local f = NS.fenetres.strates local a = f.sans[1]:IsShown() and not f.change:IsShown() and not NS.strates:IsShown() NS.PageStrates() AVANCE(1) return a")
+ok("layer : la fenêtre de LayerSwap ouvre la page, jamais les deux à la vue", "FAUX_LS() local f = NS.fenetres.strates NS.PageStrates() NS.PageStrates() AVANCE(1) local a = LayerSwapPanel and not LayerSwapPanel:IsShown() LayerSwap_PanelKey() AVANCE(1) local b = f.temoin:IsShown() and LayerSwapPanel:GetAlpha() == 0 and LayerSwapMini:GetAlpha() == 0 return a and b or tostring(a) .. tostring(b)")
+ok("layer : textes repris sans couleur, points comptés", "local f = NS.fenetres.strates local n = 0 for i = 1, 10 do if f.ronds[i]:IsShown() then n = n + 1 end end return f.tete:GetText() == 'Changement réussi' and f.hote.t:GetText() == 'Hôte : actif' and f.pied:GetText() == 'Changement 3 sur 10' and n == 10 or f.hote.t:GetText()")
+ok("layer : un bouton éteint ne part pas", "local f = NS.fenetres.strates CLICS_ = {} f.change.scripts.OnClick(f.change) LayerSwapPanel.swapButton.coupe = true AVANCE(1) f.change.scripts.OnClick(f.change) LayerSwapPanel.swapButton.coupe = nil return #CLICS_ == 1 and CLICS_[1] == 'change' and f.change.eteint == true")
+ok("layer : fermer l'une ferme l'autre", "local f = NS.fenetres.strates LayerSwap_PanelKey() AVANCE(1) local a = not f.temoin:IsShown() NS.PageStrates() AVANCE(1) local b = LayerSwapPanel:IsShown() NS.PageStrates() AVANCE(1) return a and b and not LayerSwapPanel:IsShown()")
+ok("layer : pastille, un clic demande, pas juste après un changement", "local b = NS.strates AVANCE(1) CLICS_ = {} b.scripts.OnClick(b, 'LeftButton') local a = #CLICS_ LayerSwapMini.state = 'swap' LayerSwapMini.status:SetText('Demande') AVANCE(.5) b.scripts.OnClick(b, 'LeftButton') local c = #CLICS_ AVANCE(1) b.scripts.OnClick(b, 'LeftButton') return b:IsShown() and a == 1 and c == 1 and #CLICS_ == 2 and b.t:GetText() == 'Demande' or a .. ' ' .. c .. ' ' .. #CLICS_ .. ' ' .. tostring(b.t:GetText())")
+ok("layer : pastille coupée dans les réglages", "NS.db.stratesPastille = false NS.StratesMaj() local a = not NS.strates:IsShown() NS.db.stratesPastille = true NS.StratesMaj() return a and NS.strates:IsShown()")
 # Barres gardées -------------------------------------------------------------------------
 rt.execute("C_Spell.PickupSpell = function(id) CURSEUR = { 'spell', id } end C_Item.PickupItem = function(id) CURSEUR = { 'item', id } end function ClearCursor() CURSEUR = nil end function GetCursorInfo() if CURSEUR then return CURSEUR[1], CURSEUR[2] end end CONNUS_ = {} local i = C_Spell.GetSpellInfo C_Spell.GetSpellInfo = function(n) local k = tostring(n):match('^Sort(%d+)$') return k and { spellID = tonumber(k) } or i(n) end NS.BarresCopie() AVANT_ = {} for s, a in pairs(ACTIONS) do AVANT_[s] = a end")
 ok("barres : rien à remettre quand tout est là", "return NS.BarresManques() == 0")
@@ -190,4 +217,47 @@ ok("aucune erreur", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR
 # En dernier : cette connexion monte tous les modules une seconde fois.
 ok("pêche : son resté coupé après un plantage, rendu à la connexion", "CVARS.Sound_MusicVolume, CVARS.Sound_AmbienceVolume, CVARS.Sound_DialogVolume = '0.6', '0.5', '0.8' EV('PLAYER_LOGOUT') CVARS.Sound_MusicVolume, CVARS.Sound_AmbienceVolume, CVARS.Sound_DialogVolume = '0', '0', '0.4' EV('PLAYER_LOGIN') return CVARS.Sound_MusicVolume == '0.6' and CVARS.Sound_AmbienceVolume == '0.5' and CVARS.Sound_DialogVolume == '0.8' or CVARS.Sound_MusicVolume")
 ok("pêche : jeu coupé en pleine pêche, rendu à la connexion", "BIGILUA_DB.pecheReglages = { Sound_MusicVolume = { .7, 0 }, Sound_SFXVolume = 3 } CVARS.Sound_MusicVolume = '0' EV('PLAYER_LOGIN') return CVARS.Sound_MusicVolume == '0.7' and BIGILUA_DB.pecheReglages == nil")
+# Marques sur les objets : un mage de niveau 57 et ce que le jeu écrit en rouge dans l'infobulle.
+rt.execute("""AVM = { C_Item.GetItemInfoInstant, C_Item.GetItemInfo, C_TooltipInfo, UnitClass, UnitLevel, C_Container.GetContainerItemQuestInfo, C_Container.GetContainerItemInfo, C_Container.GetContainerNumSlots }
+  local R, W = { r = 1, g = .125, b = .125 }, { r = 1, g = 1, b = 1 }
+  ITEM_SPELL_KNOWN, ITEM_CLASSES_ALLOWED, DURABILITY_TEMPLATE, LOCKED = 'Déjà connu', 'Classes : %s', 'Durabilité %d / %d', 'Verrouillé'
+  -- classe, sous-classe, niveau requis, lignes en plus
+  OBJM = { [101] = { 4, 2, 10 }, [102] = { 4, 1, 60 }, [103] = { 9, 2, 0, { leftText = 'Déjà connu', leftColor = R } }, [104] = { 9, 2, 0, { leftText = 'Couture (225) requis', leftColor = R } },
+    [105] = { 4, 1, 20, { leftText = 'Classes : Prêtre', leftColor = R } }, [106] = { 4, 1, 20, { leftText = 'Durabilité 0 / 40', leftColor = R } }, [107] = { 2, 7, 1, { leftText = 'À une main', rightText = 'Épée', leftColor = W, rightColor = R } },
+    [108] = { 2, 0, 1 }, [109] = { 15, 0, 0, { leftText = 'Verrouillé', leftColor = R } }, [110] = { 4, 1, 5 }, [111] = { 4, 4, 1 }, [112] = { 4, 3, 1 } }
+  CLASSEM, NIVM, LUM = 8, 57, 0
+  C_Item.GetItemInfoInstant = function(x) local o = OBJM[tonumber(x)] if o then return tonumber(x), '', '', '', 1, o[1], o[2] end end
+  C_Item.GetItemInfo = function(x) local o = OBJM[tonumber(x)] if o then return 'Objet ' .. x, '', 1, 1, o[3] end end
+  C_TooltipInfo = { GetItemByID = function(x) LUM = LUM + 1 return { lines = { { leftText = 'Objet', leftColor = W }, { leftText = 'Lié', leftColor = W }, OBJM[x][4] } } end }
+  UnitClass = function() return 'X', 'X', CLASSEM end UnitLevel = function() return NIVM end
+  USAGE = function(i) local e, v = NS.Usage(i) return (e or '-') .. (v or '') end
+  OUBLIE = function() EV('PLAYER_LEVEL_UP') AVANCE(1) end OUBLIE()""")
+ok("objets : cuir, hache et classe étrangère barrés pour un mage", "return USAGE(101) == 'jamais' and USAGE(108) == 'jamais' and USAGE(105) == 'jamais' and USAGE(110) == '-' or USAGE(101) .. USAGE(108) .. USAGE(105) .. USAGE(110)")
+ok("objets : niveau requis, recette connue, métier et maître d'armes", "local r = USAGE(102) .. ' ' .. USAGE(103) .. ' ' .. USAGE(104) .. ' ' .. USAGE(107) return r == 'niveau60 connu bloque bloque' or r")
+ok("objets : une pièce usée ou un coffret verrouillé ne sont pas interdits", "return USAGE(106) == '-' and USAGE(109) == '-'")
+ok("objets : la maille attend le niveau 40 chez le chasseur, jamais chez le voleur", "CLASSEM, NIVM = 3, 30 OUBLIE() local a, b = USAGE(112), USAGE(111) NIVM = 40 OUBLIE() local c = USAGE(112) CLASSEM = 4 OUBLIE() local d = USAGE(112) CLASSEM, NIVM = 8, 57 OUBLIE() local r = a .. ' ' .. b .. ' ' .. c .. ' ' .. d return r == 'niveau40 jamais - jamais' or r")
+ok("objets : une seule lecture par objet, pas de réponse gardée quand l'objet n'est pas chargé", "USAGE(102) local n = LUM USAGE(102) USAGE(102) local un = LUM == n local g = C_Item.GetItemInfo C_Item.GetItemInfo = function() end OUBLIE() local a = USAGE(102) C_Item.GetItemInfo = g local b = USAGE(102) return un and a == '-' and b == 'niveau60' or a .. b")
+rt.execute("""CloseAllBags() AVANCE(1) C_Container.GetContainerNumSlots = function(s) return s == 0 and 12 or 0 end
+  C_Container.GetContainerItemInfo = function(s, i) if s == 0 and OBJM[100 + i] and not (VIDEM and i == 1) then return { itemID = 100 + i, itemName = 'Objet ' .. i, iconFileID = i, quality = 2, stackCount = 1 } end end
+  C_Container.GetContainerItemQuestInfo = function(_, i) return { isQuestItem = false, questID = i == 9 and 12 or nil } end
+  SACM = function(n) for _, b in ipairs(CADRES) do if b._mod == 'ContainerFrameItemButtonTemplate' and b.shown and b.id == n and b.parent.id == 0 then return b end end end
+  NS.db.sacsVue = nil OpenAllBags() AVANCE(1)""")
+ok("sacs : croix sur le cuir du mage, nombre sur l'objet trop haut, « ! » sur l'objet de quête", "local a, b, c, d = SACM(1), SACM(2), SACM(9), SACM(10) return a.vue.marque_.x.shown and b.vue.marque_.n:GetText() == '60' and c.vue.marque_.n:GetText() == '!' and not d.vue.marque_")
+ok("sacs : une case vidée perd sa marque", "local b = SACM(1) VIDEM = true EV('BAG_UPDATE_DELAYED') AVANCE(1) local r = b.vue.etat_ == nil and not (b.shown and b.vue.marque_.shown) VIDEM = nil return r")
+ok("sacs en liste : le niveau en toutes lettres", "NS.db.sacsVue = 'liste' NS.fenetres.sacs.Rafraichit() AVANCE(1) local t = SACM(2).combien:GetText() NS.db.sacsVue = nil return t == 'niv. 60' or t")
+ok("sacs : marques coupées dans les options", "NS.db.marquesObjets = false CloseAllBags() AVANCE(1) OpenAllBags() AVANCE(1) local v = SACM(1).vue.etat_ == nil NS.db.marquesObjets = true NS.fenetres.sacs.Rafraichit() AVANCE(1) return v and SACM(1).vue.etat_ == 'jamais'")
+ok("objets : aucune erreur", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') then return l end end CloseAllBags() AVANCE(1) C_Item.GetItemInfoInstant, C_Item.GetItemInfo, C_TooltipInfo, UnitClass, UnitLevel, C_Container.GetContainerItemQuestInfo, C_Container.GetContainerItemInfo, C_Container.GetContainerNumSlots = unpack(AVM) EV('PLAYER_LEVEL_UP') AVANCE(1) return true")
+# Changement de spécialisation : incantation de 5 secondes suivie dans la fenêtre des talents.
+rt.execute("""AVS = { UnitCastingInfo, C_SpecializationInfo.GetActiveSpecGroup, C_SpecializationInfo.SetActiveSpecGroup } SPEA = 1
+  C_SpecializationInfo.GetActiveSpecGroup = function() return SPEA end
+  C_SpecializationInfo.SetActiveSpecGroup = function() DEB = GetTime() if not MUET then EV('UNIT_SPELLCAST_START', 'player', 'g1', 5) end end
+  UnitCastingInfo = function() if DEB then return 'Activation', 'Activation', 7, DEB * 1000, DEB * 1000 + 5000 end end
+  local f = NS.fenetres.talents f.temoin:Show() AVANCE(1) CHT = f.charge
+  CHANGE = function() f.segments.Va(2) AVANCE(.3) f.activer.scripts.OnClick(f.activer, 'LeftButton') end""")
+ok("spécialisation : la barre avance et donne le temps restant", "CHANGE() local f = NS.fenetres.talents AVANCE(2.5) local v, t = CHT.b:GetValue(), CHT.n:GetText() return CHT.shown and not f.activer.shown and v > .4 and v < .6 and t:find('^2,%d s$') ~= nil or v .. t")
+ok("spécialisation : un autre sort ne la ferme pas, Échap la dit annulée puis rend le bouton", "EV('UNIT_SPELLCAST_FAILED', 'player', 'g9', 5) local a = CHT.bilan DEB = nil EV('UNIT_SPELLCAST_INTERRUPTED', 'player', 'g1', 5) local t = CHT.t:GetText() AVANCE(2) return a == nil and t == 'Changement annulé' and not CHT.shown and NS.fenetres.talents.activer.shown")
+ok("spécialisation : réussie, puis le bouton disparaît", "CHANGE() AVANCE(5) EV('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g1', 5) EV('UNIT_SPELLCAST_STOP', 'player', 'g1', 5) DEB = nil SPEA = 2 EV('ACTIVE_TALENT_GROUP_CHANGED') local t = CHT.t:GetText() AVANCE(2) return t == 'Secondaire activée' and not CHT.shown and not NS.fenetres.talents.activer.shown or t")
+ok("spécialisation : fin annoncée avant la réussite, jamais dite annulée", "SPEA = 1 EV('ACTIVE_TALENT_GROUP_CHANGED') AVANCE(.3) CHANGE() AVANCE(5) EV('UNIT_SPELLCAST_STOP', 'player', 'g1', 5) local a = CHT.bilan EV('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g1', 5) DEB = nil SPEA = 2 EV('ACTIVE_TALENT_GROUP_CHANGED') local t = CHT.t:GetText() AVANCE(2) return a == nil and t == 'Secondaire activée' or t")
+ok("spécialisation : le jeu refuse, la barre ne reste pas", "SPEA, MUET = 1, true EV('ACTIVE_TALENT_GROUP_CHANGED') AVANCE(.3) CHANGE() AVANCE(2.2) local t = CHT.t:GetText() AVANCE(2) MUET, DEB = nil, nil return t == \"Impossible pour l'instant\" and not CHT.shown or t")
+ok("spécialisation : aucune erreur", "UnitCastingInfo, C_SpecializationInfo.GetActiveSpecGroup, C_SpecializationInfo.SetActiveSpecGroup = unpack(AVS) for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') then return l end end return true")
 sys.exit(1 if ko else 0)

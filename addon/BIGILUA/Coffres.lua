@@ -146,7 +146,7 @@ B.ModuleFenetre("courrier", function()
       else
         c:SetAlpha(1)
         local nom, _, image, nb, q = GetInboxItem(i, k)
-        c.k = k c.c.Met(image, q, nb) c.nom, c.image = nom, image
+        c.k = k c.c.Met(image, q, nb) B.MarqueObjet(c.c, B.Usage(GetInboxItemLink and GetInboxItemLink(i, k))) c.nom, c.image = nom, image
         c:SetPoint("TOPLEFT", (n % 8) * 72, -math.floor(n / 8) * 64) c:Show()
         n = n + 1
       end
@@ -485,7 +485,7 @@ B.ModuleFenetre("banque", function()
       local cle, id = x[1] * 1000 + x[2], x[3] and x[3].itemID or 0
       vus[cle] = id
       if not neuf and avant and id ~= 0 and avant[cle] ~= nil and avant[cle] ~= id then B.Tween(b, "m_n", 1, 0, .5, function(_, v) b.halo:SetAlpha(v) end) end
-      if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) b.c.eteint = x[3].isLocked b.c.Eveil(b:IsMouseOver() and 1 or 0) b.l:SetText("") else b.c.Met(nil) b.l:SetText(libres .. "\nlibres") end
+      if x[3] then b.c.Met(x[3].iconFileID, x[3].quality, x[3].stackCount) B.MarqueObjet(b.c, B.UsageSac(x[1], x[2], x[3])) b.c.eteint = x[3].isLocked b.c.Eveil(b:IsMouseOver() and 1 or 0) b.l:SetText("") else b.c.Met(nil) b.l:SetText(libres .. "\nlibres") end
       local v = 1
       -- Apparition des objets du centre vers les bords.
       if neuf then local d = math.abs((k - 1) % COL - (COL - 1) / 2) b:SetAlpha(0) B.Tween(b, "m_e", 0, 1, .2, function(_, e) b:SetAlpha(e * v) b.c:SetPoint("CENTER", ((COL - 1) / 2 - (k - 1) % COL) * 14 * (1 - e), 0) end,  d * .012) else b:SetAlpha(v) end

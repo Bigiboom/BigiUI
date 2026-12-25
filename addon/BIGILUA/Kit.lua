@@ -487,8 +487,9 @@ function B.Case(p, l, h)
   c.nb = B.Texte(c, 15, "RIGHT", "SemiBold")
   c.nb:SetPoint("BOTTOMRIGHT", oblique and -h * B.PENTE - 1 or -3, 3)
   -- « Calme » : icônes atténuées dans les grandes grilles, pleine couleur au survol.
-  function c.Eveil(v) if c.calme then v = math.max(0, math.min(1, v)) c.i:SetDesaturation(c.eteint and 1 or c.calme * (1 - v)) local k = .86 + .14 * v c.i:SetVertexColor(k, k, k) end end
+  function c.Eveil(v) if c.calme then v = math.max(0, math.min(1, v)) c.i:SetDesaturation((c.eteint or c.gris_) and 1 or c.calme * (1 - v)) local k = (.86 + .14 * v) * (c.sombre_ or 1) local r = c.etat_ == "jamais" and .5 or 1 c.i:SetVertexColor(k, k * r, k * r) end end
   function c.Met(image, qualite, nb)
+    if c.etat_ then B.MarqueObjet(c) end
     c.i:SetTexture(image)
     c.i:SetAlpha(image and 1 or 0)
     c.nb:SetText(nb and nb > 1 and nb or "") c.pq:SetShown(nb and nb > 1 or false)
@@ -498,6 +499,44 @@ function B.Case(p, l, h)
     c.g:SetGradient("VERTICAL", CreateColor(r, g, b, .5), CreateColor(r, g, b, 0)) c.g:SetShown(rare and true or false)
   end
   return c
+end
+
+-- Marque posée sur un objet, à lire sans ouvrir l'infobulle :
+--   jamais  : croix rouge, la classe ou la race ne pourra pas s'en servir ;
+--   niveau  : le niveau requis, en ambre ;
+--   bloque  : cadenas ambre, il manque une compétence, un métier ou une réputation ;
+--   connu   : coche, recette déjà apprise ;
+--   quete   : point d'exclamation doré, l'objet donne une quête.
+-- « c » est une case d'objet, ou tout cadre dont l'icône s'appelle « i ».
+B.AMBRE = { 1, .74, .36 }
+function B.MarqueObjet(c, etat, valeur)
+  if etat and not B.db.marquesObjets then etat = nil end
+  if not etat and not c.etat_ then return end
+  local m = c.marque_
+  if not m then
+    m = CreateFrame("Frame", nil, c) m:SetAllPoints(c.i) c.marque_ = m
+    local l = math.max(20, math.min(c:GetHeight() or 50, c.i:GetHeight() > 0 and c.i:GetHeight() or 50))
+    m.voile = B.Image(m, "x", l * .94, "ARTWORK") m.voile:SetPoint("CENTER", 0, -1) m.voile:SetVertexColor(.05, .01, .01, .9)
+    m.x = B.Image(m, "x", l * .86, "OVERLAY") m.x:SetPoint("CENTER") m.x:SetVertexColor(B.ROUGE[1], B.ROUGE[2], B.ROUGE[3])
+    m.pq = B.Carte(m, 6, .02, .028, .04, .9, "ARTWORK", 2) m.pq:ClearAllPoints() m.pq:SetPoint("TOPLEFT", 1, -1)
+    m.coin = B.Image(m, "check", l * .26, "OVERLAY") m.coin:SetPoint("CENTER", m.pq, "CENTER")
+    m.n = B.Texte(m, l > 40 and 14 or 12, "CENTER", "SemiBold") m.n:SetPoint("CENTER", m.pq, "CENTER", 0, 0)
+    m.l_ = l
+  end
+  c.etat_ = etat
+  -- Objet inutile à ce personnage : gris et sombre. Objet pour plus tard : à peine assombri.
+  c.gris_ = etat == "jamais" or etat == "connu" or nil
+  c.sombre_ = etat == "jamais" and .75 or etat == "connu" and .55 or (etat == "niveau" or etat == "bloque") and .72 or nil
+  if c.calme then c.Eveil(0) else local k, r = c.sombre_ or 1, etat == "jamais" and .5 or 1 c.i:SetDesaturation(c.gris_ and 1 or 0) c.i:SetVertexColor(k, k * r, k * r) end
+  m:SetShown(etat ~= nil)
+  if not etat then return end
+  local jamais, texte = etat == "jamais", etat == "niveau" and tostring(valeur) or etat == "quete" and "!" or nil
+  m.voile:SetShown(jamais) m.x:SetShown(jamais)
+  m.pq:SetShown(not jamais) m.coin:SetShown(not jamais and not texte) m.n:SetShown(texte ~= nil)
+  if jamais then return end
+  local t = etat == "connu" and { .62, .9, .7 } or etat == "quete" and { 1, .86, .3 } or B.AMBRE
+  m.pq:SetSize(texte and #texte > 1 and m.l_ * .46 or m.l_ * .36, m.l_ * .36)
+  if texte then m.n:SetText(texte) m.n:SetTextColor(t[1], t[2], t[3]) else m.coin:SetTexture(B.IMG .. (etat == "connu" and "check" or "cadenas")) m.coin:SetVertexColor(t[1], t[2], t[3]) end
 end
 
 -- Zone de texte à défilement.

@@ -318,7 +318,7 @@ function speciales.decouvrir(p)
     { "Écran vide au repos", "Hors combat, l'interface s'efface. La souris, un combat ou une cible font revenir l'élément utile." },
     { "Sorts", "Les lames sortent en bas de l'écran. Elles suivent les touches déjà choisies dans le jeu." },
     { "Maj, Ctrl, Alt", "Une de ces touches maintenue : les lames montrent ce qu'elle lance." },
-    { "La roue", "Maintenir sa touche, viser une icône, relâcher : l'action part. Sur un sort du grimoire ou un objet des sacs, la même touche l'ajoute." },
+    { "La roue", "Maintenir sa touche, cliquer sur une ou plusieurs icônes, relâcher pour fermer. Sur un sort du grimoire ou un objet des sacs, la même touche l'ajoute." },
     { "Quêtes", "Une barre en haut de l'écran. Espace accepte, 1 à 9 choisissent. Un feu follet montre la route de la prochaine étape." },
     { "Encyclopédie", "Dans le bouton de la minicarte : d'où vient un objet, où se trouve une créature, quelles quêtes prendre ici." },
     { "Guides", "Page « Guides », à côté des quêtes : montée en niveau et métiers. L'étape s'affiche en haut de l'écran." },

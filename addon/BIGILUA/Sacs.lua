@@ -3,8 +3,76 @@ local _, B = ...
 -- Les tuiles viennent du modèle officiel : utiliser, vendre, déposer marche aussi en combat.
 local LT, HT, PAS, RANG, COL, LARGEUR = 50, 50, 58, 58, 9, 540
 local FAMILLES = { "Équipement", "Consommables", "Quête", "Matériaux", "Divers", "À vendre", "Clés" }
+-- Ce que ce personnage peut faire d'un objet. Rend « jamais », « connu », « niveau » (et lequel), « bloque », ou rien.
+-- Armes et armures permises par classe : table SkillRaceClassInfo du jeu, un bit par classe.
+local ARMURES = { [2] = 1103, [3] = 71, [4] = 3, [6] = 67, [7] = 2, [8] = 1024, [9] = 64 }
+local ARMES = { [0] = 79, [1] = 71, [2] = 13, [3] = 13, [4] = 1115, [5] = 1091, [6] = 1031, [7] = 399, [8] = 7, [10] = 1493, [13] = 1101, [15] = 1501, [16] = 13, [18] = 13, [19] = 400 }
+local usages = {}
+local function rouge(c)
+  if not B.Connu(c) or type(c) ~= "table" then return false end
+  local r, g, b = c.r, c.g, c.b
+  return B.Connu(r) and B.Connu(g) and B.Connu(b) and r > .9 and g < .3 and b < .3
+end
+local function debute(s, modele) if type(modele) ~= "string" then return false end local p = modele:match("^(.-)%%") return p ~= nil and p ~= "" and s:sub(1, #p) == p end
+local function litUsage(id, classe, sous)
+  local _, _, moi = UnitClass("player")
+  local masque = classe == 4 and ARMURES[sous] or classe == 2 and ARMES[sous]
+  if masque and moi and bit.band(masque, 2 ^ (moi - 1)) == 0 then return "jamais", nil, true end
+  local nom, _, _, _, mini = C_Item.GetItemInfo(id)
+  local sur, etat = nom ~= nil, nil
+  mini = B.Connu(mini) and mini or 0
+  -- La plaque s'apprend au niveau 40, comme la maille des chasseurs et des chamans.
+  if classe == 4 and (sous == 4 or sous == 3 and (moi == 3 or moi == 7)) then mini = math.max(mini, 40) end
+  -- Le reste se lit dans l'infobulle : le jeu y écrit en rouge ce qui manque.
+  local ok, d = pcall(C_TooltipInfo and C_TooltipInfo.GetItemByID or error, id)
+  local lignes = ok and B.Connu(d) and type(d) == "table" and d.lines
+  if type(lignes) ~= "table" or #lignes < 2 then sur = false lignes = {} end
+  for _, l in ipairs(lignes) do
+    local s = l.leftText
+    if not B.Connu(s) then sur = false
+    elseif type(s) == "string" and (rouge(l.leftColor) or rouge(l.rightColor)) then
+      if debute(s, ITEM_CLASSES_ALLOWED) or debute(s, ITEM_RACES_ALLOWED) then return "jamais", nil, true
+      elseif s == ITEM_SPELL_KNOWN then etat = "connu"
+      elseif s ~= LOCKED and not debute(s, DURABILITY_TEMPLATE) then etat = etat or "bloque" end
+    end
+  end
+  local niveau = UnitLevel("player")
+  if etat ~= "connu" and B.Connu(niveau) and niveau < mini then return "niveau", mini, sur end
+  return etat, nil, sur
+end
+function B.Usage(objet)
+  if not objet or objet == "" then return end
+  local id, _, _, _, _, classe, sous = C_Item.GetItemInfoInstant(objet)
+  if not id then return end
+  local u = usages[id]
+  if not u then
+    local etat, valeur, sur = litUsage(id, classe, sous)
+    -- Objet pas encore reçu du jeu : relu au prochain passage.
+    if not sur then return etat, valeur end
+    u = { etat, valeur } usages[id] = u
+  end
+  return u[1], u[2]
+end
+do
+  local e = CreateFrame("Frame")
+  for _, n in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "UPDATE_FACTION", "NEW_RECIPE_LEARNED" }) do e:RegisterEvent(n) end
+  -- Niveau, métier, réputation : ce qui était interdit ne l'est peut-être plus.
+  local prevu
+  e:SetScript("OnEvent", function()
+    usages = {}
+    if prevu then return end
+    prevu = true
+    C_Timer.After(.5, B.Garde("usage des objets", function() prevu = nil usages = {} for _, k in ipairs({ "sacs", "banque" }) do local w = B.fenetres and B.fenetres[k] if w then w.Rafraichit() end end end))
+  end)
+end
+-- Dans un sac, un objet qui donne une quête pas encore prise passe avant tout.
+function B.UsageSac(s, i, o)
+  local q = C_Container.GetContainerItemQuestInfo(s, i)
+  if q and q.questID and not q.isActive then return "quete" end
+  return B.Usage(o.itemID)
+end
 -- Filtres rapides. Chacun reçoit la famille, le sac, la place et l'objet.
-local FILTRES = { { "Tout" }, { "Équipable", function(k, _, _, o) return k == 1 and C_Item.IsUsableItem(o.itemID) and true or false end }, { "Quête", function(k) return k == 3 end }, { "Récents", function(_, s, i) return C_NewItems.IsNewItem(s, i) end }, { "À vendre", function(k) return k == 6 end } }
+local FILTRES = { { "Tout" }, { "Équipable", function(k, _, _, o) return k == 1 and C_Item.IsUsableItem(o.itemID) and not (B.Usage(o.itemID)) end }, { "Quête", function(k) return k == 3 end }, { "Récents", function(_, s, i) return C_NewItems.IsNewItem(s, i) end }, { "À vendre", function(k) return k == 6 end } }
 local LL, HL = 350, 34 -- une ligne de la vue en liste
 local rapide = 1
 local f, parents, cases, bandes, filtre, connus, ordre, refaire = nil, {}, {}, {}, "", nil, nil, 0
@@ -154,9 +222,14 @@ local function maj(_, neuf)
         local cle = x[1] * 1000 + x[2]
         if o then
           b.vue.Met(o.iconFileID, o.quality, not liste and o.stackCount or nil)
+          local etat, valeur = B.UsageSac(x[1], x[2], o)
+          B.MarqueObjet(b.vue, etat, valeur)
           if liste then
             b.titre_:SetText(o.itemName or C_Item.GetItemNameByID(o.itemID) or "") b.titre_:SetTextColor(B.Qualite(o.quality or 1))
-            b.combien:SetText((o.stackCount or 1) > 1 and o.stackCount or "")
+            -- En liste, le niveau requis s'écrit en toutes lettres, à la place du nombre.
+            local niv = etat == "niveau" and B.db.marquesObjets and (o.stackCount or 1) < 2
+            b.combien:SetText(niv and "niv. " .. valeur or (o.stackCount or 1) > 1 and o.stackCount or "")
+            if niv then b.vue.marque_:Hide() b.combien:SetTextColor(B.AMBRE[1], B.AMBRE[2], B.AMBRE[3]) else b.combien:SetTextColor(.82, .88, .91) end
           end
           b.vue.eteint = o.isLocked b.vue.Eveil(b:IsMouseOver() and 1 or 0)
           connus[cle] = o.itemID
@@ -171,7 +244,7 @@ local function maj(_, neuf)
         local b = case(r.vide[1], r.vide[2])
         b.op = liste and 1 or .6
         pose(b, n, y)
-        b.vue.Met(nil) b.libre:SetText(liste and "" or "+") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres)
+        b.vue.Met(nil) b.libre:SetText(liste and "" or "+") b.titre_:SetText("Place libre") b.titre_:SetTextColor(.62, .69, .74) b.combien:SetText(libres) b.combien:SetTextColor(.82, .88, .91)
         if b.Cooldown then b.Cooldown:Hide() end
       end
       y = y + math.ceil(n / colonnes) * pasY + 15

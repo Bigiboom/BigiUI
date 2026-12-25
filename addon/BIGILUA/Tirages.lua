@@ -64,7 +64,7 @@ B.modules[#B.modules + 1] = { "tirages", function()
     local image, nom, nb, qualite, _, besoin, cupide, _, pourquoiB, pourquoiC, _, _, modele = GetLootRollItemInfo(id)
     if nom == nil then return false end
     c.rollID, c.temps_, c.pose_, c.resultat, c.presse = id, temps, GetTime(), nil, nil
-    c.i.Met(image, qualite, nb) c.t:SetText(nom) c.t:SetTextColor(B.Qualite(qualite))
+    c.i.Met(image, qualite, nb) B.MarqueObjet(c.i, B.Usage(GetLootRollItemLink and GetLootRollItemLink(id))) c.t:SetText(nom) c.t:SetTextColor(B.Qualite(qualite))
     c.b:SetMinMaxValues(0, temps) c.b:SetValue(temps) c.b:Show() c.res:SetText("")
     c.besoin.Permet(besoin, _G["LOOT_ROLL_INELIGIBLE_REASON" .. (pourquoiB or 0)])
     c.cupide.Permet(cupide, _G["LOOT_ROLL_INELIGIBLE_REASON" .. (pourquoiC or 0)])

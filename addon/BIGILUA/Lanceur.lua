@@ -15,6 +15,7 @@ B.modules[#B.modules + 1] = { "lanceur", function()
     { "bulle", "Messages", function() B.Messages.HistoriqueBascule() end, function() return B.Messages and B.Messages.HistoriqueBascule end, "messages" },
     { "scroll-text", "Quêtes", function() B.Bascule("journal") end, function() return B.fenetres.journal end },
     { "book-open", "Encyclopédie", function() B.PageEncyclopedie() end, function() return B.PageEncyclopedie end },
+    { "layers", "Layer", function() B.PageStrates() end, function() return B.PageStrates and B.StratesPretes() end },
     { "navigation", "Guides", function() B.PageGuides() end, function() return B.fenetres.guides end },
     { "cap", "BigiTools", function(b) B.MontreMenu(B.MenuBigiTools(), b) end, function() return B.MenuBigiTools() end, liste = true },
     { "ouvre", "Déplacer les éléments", function() B.Deplacer() end, function() return B.Deplacer end },

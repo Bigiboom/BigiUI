@@ -84,7 +84,7 @@ B.ModuleFenetre("journal", function()
         f.prix[i] = b
       end
       b:SetShown(r[i] ~= nil)
-      if r[i] then b.o = r[i] b.c.Met(r[i][1], r[i][2], r[i][3]) b:ClearAllPoints() b:SetPoint("TOPLEFT", (i - 1) * 64, -y) end
+      if r[i] then b.o = r[i] b.c.Met(r[i][1], r[i][2], r[i][3]) B.MarqueObjet(b.c, B.Usage(GetQuestLogItemLink and GetQuestLogItemLink(r[i][4], r[i][5], q.questID))) b:ClearAllPoints() b:SetPoint("TOPLEFT", (i - 1) * 64, -y) end
     end
     if #r > 0 then y = y + 78 end
     f.recit:ClearAllPoints() f.recit:SetPoint("TOPLEFT", 2, -y) f.recit:SetText(recit or "")

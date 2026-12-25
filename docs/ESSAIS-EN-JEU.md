@@ -99,3 +99,9 @@ Deuxième essai à Hyjal : ligne écrasée vers un horizon trop bas. Relevé en 
 Vus en jeu : encyclopédie, sorts et recettes à apprendre, adresses cliquables, copie de la discussion, pause de la mana, ensembles d'équipement (création et suppression), ouverture des sorts au clic.
 
 Simulateur seulement : pêche, entrées de donjon, barres remises, soins d'urgence, butin rapide, coquillages, créatures rares, échange d'un ensemble, bijou de monture, note depuis le menu d'un joueur.
+
+## 1.0.14
+
+Vus en jeu : changement de layer avec LayerSwap, roue ouverte tant que la touche est tenue, ouverture des sacs et des talents.
+
+Simulateur seulement : effet du clic sur la roue, marques sur les objets, barre de changement de spécialisation.

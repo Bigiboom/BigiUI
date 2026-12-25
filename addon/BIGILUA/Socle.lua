@@ -54,7 +54,7 @@ function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (pl
 -- Éléments posés sous la minicarte, qui garde sa taille : réduits, ils ne remontent pas dessus.
 local DESSOUS = { suivi = -338, carte = -350 }
 -- Éléments comptés depuis le bord de l'écran où ils sont posés ; les autres le sont depuis le bas, au milieu.
-B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte rappels barres"):gmatch("%a+") do B.BORDS[n] = true end
+B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte rappels barres strates"):gmatch("%a+") do B.BORDS[n] = true end
 -- Décalage d'un élément, en pixels d'un écran de 1080 lignes. Avec une échelle générale, ce qui sortirait de l'écran y est ramené.
 function B.Decalage(place, k)
   local d, g = B.db.places[place], B.Generale()
@@ -318,7 +318,7 @@ B.DEFAUTS = {
   tailleInterface = 1, tailleLames = .9, tailleRoue = 1, tailleCadres = .8, tailleGroupe = .9, tailleQuetes = 1, tailleFenetres = 1, tailleProcs = 1, tailleGuide = 1, guideCombat = .45, tailleMenu = 1, tailleCompteur = .9,
   -- Pêche, rappels, donjons
   pecheTouche = "F", pecheSon = true, pecheForce = 2.5, pecheAppat = true, pecheArmes = true, rappelAvant = 1, donjonsLimite = 5, donjonsAvis = true, encycloBulle = true,
-  rappelRepas = .6, soinsTouche = "", butinRapide = true, sacsSeuil = 2, bijouMonture = false, raresSon = true,
+  rappelRepas = .6, soinsTouche = "", butinRapide = true, sacsSeuil = 2, bijouMonture = false, raresSon = true, stratesPastille = true, marquesObjets = true,
   -- Manette
   manetteMode = "demande", manetteRetour = 4, manetteSymboles = "auto", manetteCouleurs = true, manetteTaille = .82, manetteRepos = "discrete", manettePetits = true, manetteVie = true, manetteRoue = "auto", manetteRoueVue = "etages", manetteRoueNoms = true,
   manetteVibre = .35, manetteVitesse = 9, manetteLegende = true, manetteBulle = true,

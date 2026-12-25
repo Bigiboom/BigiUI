@@ -93,7 +93,7 @@ function B.Catalogue()
     titre("Propre à la classe"),
     module("ressources de classe", "Points de combo, mana du druide, barre de totems", "Points de combo du voleur et du druide, mana du druide en forme animale, totems du chaman."), presence("combo", "Présence", "Automatique : combat, ou cible attaquable."), taille("tailleCombo", "Taille") })
   page("Combat", "roue", "Roue", "circle-dot-dashed", "Les actions sans touche, réunies sous la souris.", { speciale = "roue",
-    module("roue", "Utiliser la roue"), { t = "touche", cle = "roue", nom = "Touche de la roue", aide = "À maintenir pour ouvrir la roue." }, taille("tailleRoue", "Taille") })
+    module("roue", "Utiliser la roue"), { t = "touche", cle = "roue", nom = "Touche de la roue", aide = "Maintenue, la roue reste ouverte : un clic par action. Relâchée, elle se ferme." }, taille("tailleRoue", "Taille") })
   page("Combat", "cadres", "Joueur et cible", "heart-pulse", "Vie, ressources, incantations et effets.", {
     module("cadres", "Utiliser ces cadres", "Désactivé : les cadres du joueur et de la cible du jeu restent en place."),
     presence("joueur", "Présence du joueur", "Automatique : combat, cible ou survol."), { t = "curseur", table = "opacites", cle = "joueur", depart = 1, nom = "Opacité du joueur", mini = .2, maxi = 1, pas = .05, unite = "%", direct = true },
@@ -254,6 +254,11 @@ function B.Catalogue()
     module("durée des vols", "Durée des vols", "Apprise au premier trajet, affichée aux suivants."),
     module("munitions", "Munitions basses", "Chasseur : une ligne à 200, puis à 50."),
     module("appels", "Appels dans la barre des tâches", "Invocation, résurrection, groupe : l'icône de Windows clignote si le jeu est caché.") })
+  page("Monde", "layer", "Layer", "layers", "Changer de layer avec LayerSwap, présenté par BigiUI.", {
+    action("Ouvrir la page Layer", "La demande, l'état et le compte de l'heure. Aussi sur le bouton de la minicarte.", "Ouvrir", function() if B.PageStrates then if B.fenetre then B.fenetre:Hide() end B.PageStrates() end end),
+    module("changement de layer", "Habiller LayerSwap", "Désactivé : LayerSwap garde sa propre fenêtre."),
+    case("stratesPastille", "Pastille à l'écran", "Clic : changer de layer. Clic droit : le détail.", true, function() if B.StratesMaj then B.StratesMaj() end end),
+    deplacer })
   page("Monde", "camera", "Caméra", "camera", "Le recul de la vue.", { case("camera", "Caméra éloignée au maximum", "Deux fois plus loin que le curseur du jeu.", true, function() B.Camera() end) })
 
   page("Échanges", "discussion", "Discussion", "bulle", "La fenêtre de discussion et les bulles.", {
@@ -261,7 +266,7 @@ function B.Catalogue()
   page("Échanges", "messages", "Messages privés", "mail", "Une fenêtre par conversation, avec l'historique.", {
     case("messagerie", "Messages privés en fenêtre"), case("messagesCombat", "Fenêtres ouvertes en combat", "Sinon une pastille attend au bord de l'écran.", true), taille("tailleMessages", "Taille") })
 
-  local fen = { case("fenetres", "Fenêtres BigiUI", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), titre("Fenêtre par fenêtre") }
+  local fen = { case("fenetres", "Fenêtres BigiUI", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), case("marquesObjets", "Marques sur les objets", "Croix : interdit à la classe. Nombre : niveau requis. Cadenas : compétence ou réputation manquante. Coche : recette déjà apprise. « ! » : donne une quête.", true, function() for _, k in ipairs({ "sacs", "banque", "marchand" }) do if B.fenetres[k] then B.fenetres[k].Rafraichit() end end end), titre("Fenêtre par fenêtre") }
   for _, x in ipairs({ { "personnage", "Personnage" }, { "sacs", "Sacs" }, { "grimoire", "Grimoire" }, { "talents", "Talents" }, { "journal", "Journal de quêtes" }, { "métiers", "Métiers" }, { "groupes", "Donjons et groupes" }, { "social", "Amis et guilde" }, { "collections", "Collections" },
     { "marchand", "Marchand" }, { "butin", "Butin" }, { "maître", "Maître de classe" }, { "banque", "Banque" }, { "courrier", "Courrier" }, { "historique", "Historique des messages" }, { "pause", "Menu Échap" } }) do fen[#fen + 1] = module(x[1], x[2]) end
   fen[#fen + 1] = titre("Autres fenêtres du jeu")
