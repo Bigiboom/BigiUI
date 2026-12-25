@@ -18,7 +18,7 @@ Interface de remplacement pour **World of Warcraft: Forever**. L'addon apparaît
 | Alertes de proc | Ailes et couronne animées autour du personnage, une forme par élément, avec charges et temps restant |
 | Groupe et raid | Vie en couleur de classe, ressource, portée, effets et appel de raid |
 | Guides | Montée en niveau, métiers (avec la liste des achats), classe, donjons, réputations, collections : choix dans une page, étape et direction à l'écran. Aucune application nécessaire |
-| Ligne au sol | Elle mène à la prochaine étape par les routes : guide suivi, repère posé sur la carte ou quête suivie |
+| Ligne au sol | Elle mène à la prochaine étape par les routes : guide suivi, repère posé sur la carte ou quête suivie. Un feu follet la parcourt jusqu'au but |
 | Objets du décor | Aura au sol autour des objets de quête, des coffres, et des plantes ou filons selon le métier |
 | Dégâts à venir | Part de vie que les effets déjà posés vont encore enlever, sur la cible et les barres de nom ; crâne quand ils suffisent à tuer |
 | Personnage | Modèle 3D, équipement, caractéristiques, compétences, réputations, monnaies |

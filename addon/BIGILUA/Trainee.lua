@@ -331,8 +331,19 @@ B.modules[#B.modules + 1] = { "traînée", function()
     fils[i] = s
   end
   local but_ = f:CreateTexture(nil, "BORDER") but_:SetTexture(B.IMG .. "orbite") but_:Hide()
+  -- Feu follet : il part du personnage, suit la ligne jusqu'au but, s'y éteint et repart du personnage.
+  local SILLAGE = 9
+  local function lumiere(img, couche) local x = f:CreateTexture(nil, couche) x:SetTexture(B.IMG .. img) x:SetBlendMode("ADD") x:Hide() return x end
+  local follet = { reste = nil, phase = 0, t = 0, flaque = lumiere("lueur", "BORDER"), halo = lumiere("lueur", "ARTWORK"), coeur = lumiere("point", "OVERLAY"), sillage = {} }
+  for i = 1, SILLAGE do follet.sillage[i] = lumiere("lueur", "ARTWORK") end
+  local function eteint()
+    follet.flaque:Hide() follet.halo:Hide() follet.coeur:Hide()
+    for i = 1, SILLAGE do follet.sillage[i]:Hide() end
+  end
   local n = 0
   local function vide()
+    eteint()
+    follet.reste, follet.vu = nil, false
     if n == 0 then return end
     for i = 1, N do fils[i].bord:Hide() fils[i].fil:Hide() end
     but_:Hide() n = 0
@@ -555,6 +566,54 @@ B.modules[#B.modules + 1] = { "traînée", function()
     local r = ((px - corps[1]) / corps[3]) ^ 2 + ((py - corps[2]) / corps[4]) ^ 2
     return r < 1.7 and max(.1, min(1, r - .7)) or 1
   end
+  -- Point de la ligne à d mètres du personnage : place, hauteur, part visible.
+  local function surLigne(d)
+    local i = 2
+    while i < np and pts[i][4] < d do i = i + 1 end
+    local a, b = pts[i - 1], pts[i]
+    local q = b[4] > a[4] and max(0, min(1, (d - a[4]) / (b[4] - a[4]))) or 0
+    return a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, a[3] + (b[3] - a[3]) * q, a[5] + (b[5] - a[5]) * q
+  end
+  local function volFollet(dt, x, y, sol, total, bout, alpha, r)
+    local q = follet
+    if not B.db.traineeFollet or bout < 6 or np < 2 then eteint() q.reste = nil return end
+    if not q.reste then q.reste, q.phase, q.t = total - 1, 1, 0 end
+    q.t = q.t + dt
+    -- Lent près du personnage, où la vue du dessus ne montre que quelques mètres, puis de plus en plus vite. La place est comptée depuis le but.
+    local vite = min(60, 6 + max(0, total - q.reste) * .9)
+    if q.phase < 3 then q.reste = q.reste - (vite + (lu(GetUnitSpeed, "player") or 0)) * dt end
+    if q.phase == 1 and q.t > .4 then q.phase = 2 end
+    local d = max(1, total - q.reste)
+    if q.phase < 3 and d >= bout - .5 then q.phase, q.t = 3, 0 end
+    if q.phase == 3 then d = bout if q.t > .75 then q.reste = nil eteint() return end end
+    d = min(d, bout)
+    local vie = q.phase == 1 and min(1, q.t / .4) or q.phase == 3 and max(0, 1 - q.t / .45) or 1
+    local eclat = q.phase == 3 and 1 + (1 - vie) * 1.6 or 1
+    local function pose_(o, wx, wy, z, taille, mini_, a, cr, cg, cb, couche)
+      local px, py, p = projette(wx - x, wy - y, z - sol)
+      if not px or a < .02 then o:Hide() return end
+      local g = max(mini_, cam.k / p * taille)
+      a = a * cache(px, py, p)
+      o:SetSize(g, g * (couche or 1)) o:ClearAllPoints() o:SetPoint("CENTER", f, "BOTTOMLEFT", px, py) o:SetVertexColor(cr, cg, cb) o:SetAlpha(min(1, a)) o:Show()
+    end
+    local wx, wy, z, clair = surLigne(d)
+    local a = alpha * vie * max(.3, clair)
+    local h = 1.1 + (B.db.anims and .14 * sin(t * 3.1) or 0)
+    q.d, q.vu = d, true
+    pose_(q.flaque, wx, wy, z + .05, 4.2 * eclat, 30, a * .55, r[1], r[2], r[3], max(.2, sin(max(0, vue.incl))))
+    pose_(q.halo, wx, wy, z + h, 3.4 * eclat, 54, a, r[1] * .6 + .4, r[2] * .6 + .4, r[3] * .6 + .4)
+    pose_(q.coeur, wx, wy, z + h, .62, 12, a, 1, 1, .96)
+    -- Le sillage reste sur la ligne, derrière lui, plus long quand il va vite.
+    for i = 1, SILLAGE do
+      local e = d - i * vite * .016
+      if e < 1 then q.sillage[i]:Hide()
+      else
+        local sx, sy, sz = surLigne(e)
+        local k = 1 - i / (SILLAGE + 1)
+        pose_(q.sillage[i], sx, sy, sz + h * (.55 + .45 * k), 1.9 * k, 30 * k, a * .7 * k, r[1], r[2], r[3])
+      end
+    end
+  end
   -- Relevé d'étalonnage, éteint dans la version publiée : ce que le jeu rend pour des repères de place connue.
   -- Personnage et caméra immobiles une seconde : dix repères à des distances différentes. Le reste du temps, quatre lignes par seconde.
   -- Écrit dans BIGILUA_DB.releve, rien d'autre que des positions et des angles.
@@ -698,9 +757,10 @@ B.modules[#B.modules + 1] = { "traînée", function()
       but_:SetSize(g, g * plat) but_:SetPoint("CENTER", f, "BOTTOMLEFT", ax, ay) but_:SetVertexColor(r[1], r[2], r[3]) but_:SetAlpha(min(1, force * .8)) but_:Show()
     else but_:Hide() end
     n = max(k, 1)
+    volFollet(dt, x, y, sol, total, bout, min(1, o * doute * B.db.traineeForce), r)
   end
   f:SetScript("OnUpdate", B.Garde("traînée", image))
-  B.traineeEtat = function() return but, vue, n, pts, np end
+  B.traineeEtat = function() return but, vue, n, pts, np, follet end
   B.traineeBilan = function()
     if bilan.but < 20 then return end
     B.Note("traînée", ("visible %d %% de %d s, %d coupures"):format(bilan.vus / bilan.but * 100, bilan.but, bilan.coupes))

@@ -181,6 +181,7 @@ function B.Catalogue()
     { t = "case", cle = "trainee", nom = "Ligne au sol", direct = true }, { t = "case", cle = "carteChemin", depart = true, nom = "Sur la carte" } })
   page("Monde", "trainee", "Ligne au sol", "navigation", "Elle montre la route jusqu'à la prochaine étape.", {
     case("trainee", "Ligne au sol", "Elle suit le guide, puis votre repère, puis la quête visée ou la plus proche.", true), case("traineeQuete", "Suivre aussi les quêtes", "Éteint : seulement le guide et votre repère.", true),
+    case("traineeFollet", "Feu follet", "Il court le long de la ligne jusqu'au but, puis repart de vous.", true),
     curseur("traineeLong", "Longueur", "En mètres. Le relief et les murs la cachent parfois avant.", 20, 400, 10, nil, true), curseur("traineeLarge", "Largeur", nil, .5, 2, .05, "%", true), curseur("traineeForce", "Intensité", nil, .3, 1.8, .05, "%", true) })
   page("Monde", "objets", "Objets du décor", "sparkles", "Une aura au sol autour de ce qui se ramasse.", {
     module("objets", "Aura des objets", "L'objet utile le plus proche s'entoure de lumière, plus vive à portée de main."),
