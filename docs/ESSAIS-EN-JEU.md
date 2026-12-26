@@ -112,6 +112,14 @@ Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, aler
 
 Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.
 
+## 1.0.17
+
+Vus en jeu à Orgrimmar, à pied : montée complète de la tour du maître de vol, avec la distance qui baisse jusqu'en haut ; entrée dans l'auberge en quittant le trajet ; rechargement contre un mur ; glissade du haut de la tour jusqu'à la rue.
+
+Simulateur seulement : chute à la verticale depuis un pont ou un rebord, « Sur place » un étage sous la cible, cadre du familier déplacé à la main, profil d'une version passée importé, guide caché derrière une demande du jeu.
+
+Pas encore essayés : donjons, raids, groupe, manette, formes du druide.
+
 ## 1.0.16
 
 Vus en jeu, sur des personnages de niveau 3 à 57 : options dans les cinq thèmes, tailles de l'interface de 0,75 à 1,25 et du suivi de 0,6 à 1,5, sacs, consommables, banque, courrier, marchand, hôtel des ventes, carte des vols, encyclopédie, combats de chasseur, de chaman et de voleur, rechargement en plein combat, mort et retour au corps, pierre de foyer. Dans l'hôtel des ventes d'Orgrimmar, le nombre d'images par seconde est le même avec et sans BigiUI.

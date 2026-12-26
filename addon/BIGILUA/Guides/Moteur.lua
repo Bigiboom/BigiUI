@@ -789,7 +789,7 @@ function S.Route(pts, fx)
     elseif pts and #pts > 0 then -- chemin simple : le dernier point d'abord (parent = la cible), puis en remontant
         for k = #pts, 1, -1 do local n = #X + 1 X[n], Y[n], P[n], Z[n] = pts[k][1], pts[k][2], n - 1, pts[k][3] end
     else return nil end
-    return { X = X, Y = Y, P = P, Z = Z }
+    return { X = X, Y = Y, P = P, Z = Z, pts = pts }
 end
 local ONROUTE, REJOIN = 70, 160 -- mètres : sur le chemin / assez près pour le rejoindre plutôt que filer tout droit
 -- Renvoie le point à viser (X, Y), la distance restante en suivant le chemin, et l'écart au chemin (nil sans chemin).
@@ -799,7 +799,7 @@ function S.Aim(p, t, rt)
     local direct = d(p.X, p.Y, t.X, t.Y)
     -- à un autre étage que la cible, le chemin compte jusqu'au bout (maître de vol en haut de sa tour)
     local function loin(z) return p.z and z and math.abs(z - p.z) or 0 end
-    if not rt or not rt.X or direct < 25 and loin(rt.Z and rt.Z[1]) < 8 then return t.X, t.Y, direct end
+    if not rt or not rt.X or direct < 25 and loin(rt.Z and rt.Z[1]) < 5 then return t.X, t.Y, direct end
     local X, Y, P, n = rt.X, rt.Y, rt.P, #rt.X
     local function at(i) if i == 0 then return t.X, t.Y end return X[i], Y[i] end
     if rt.tx ~= t.X or rt.ty ~= t.Y then -- longueur restante de chaque point jusqu'à la cible (parents d'abord)
@@ -842,6 +842,7 @@ function S.Aim(p, t, rt)
     end
     local e = rt.e
     local bd, qx, qy = proj(e)
+    rt.qx, rt.qy = qx, qy -- point du chemin le plus proche du joueur
     rt.follow, rt.jx, rt.jy = true, nil, nil
     if bd > REJOIN or (bd > ONROUTE and direct < bd * 1.5) then rt.follow = false return t.X, t.Y, direct, bd end
     if bd > ONROUTE then -- à côté du chemin : on le rejoint au plus court

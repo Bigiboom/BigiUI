@@ -345,6 +345,18 @@ end
 
 B.CheminAvance = avanceCalcul
 function B.CheminLoin(p) for _, t in ipairs(travaux) do if t.pts == p then t.loin = true end end end
+-- Un mur entre le joueur et son chemin (entré dans un bâtiment) : un autre se calcule d'ici, une fois par place. ecart : au carré.
+function B.CheminMur(p, c, x, y, qx, qy, ecart)
+  local N, ici = BigiToolsNav, GetTime()
+  if ecart <= 64 or ecart > 3600 or not (N and N.vue) then return end
+  for _, t in ipairs(travaux) do
+    if t.pts == p and ici - (t.murVu or 0) > .5 and not (t.murX and (x - t.murX) ^ 2 + (y - t.murY) ^ 2 < 64) then
+      t.murVu = ici
+      local ok, vu = pcall(N.vue, c, x, y, qx, qy)
+      if ok and not vu then t.loin, t.murX, t.murY = true, x, y end
+    end
+  end
+end
 
 -- Dessin -----------------------------------------------------------------------------
 local N = 84
@@ -523,7 +535,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     if p then
       local k, m, px, py = nil, math.huge, nil, nil
       local r = longueurs(p)
-      local z = BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(continent, x, y)
+      local z = BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(continent, x, y, p)
       local reel = 0
       for i = 2, #p do
         -- Le chemin est retrouvé : inutile de chercher deux cents mètres plus loin.
@@ -538,6 +550,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
         if d < m then reel = brut k, m, px, py = i, d, ax + dx * s, ay + dy * s end
       end
       m = reel
+      if k then B.CheminMur(p, continent, x, y, px, py, m) end
       if m > 900 then B.CheminLoin(p) end -- un autre se calcule d'ici ; en attendant, celui-ci ramène à la route
       if k then
         route[1] = { x, y }

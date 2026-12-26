@@ -379,9 +379,9 @@ function G.Cap(vers)
   if not b or not x or c ~= b.c then return nil end
   local p, droit = b.pts, sqrt((b.x - x) ^ 2 + (b.y - y) ^ 2)
   -- Au pied d'une tour, la cible est tout près à plat mais plus haut : le chemin compte jusqu'au bout.
-  local z = p and BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(c, x, y)
+  local z = p and BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(c, x, y, p)
   local fin = z and p[#p] and p[#p][3]
-  if p and #p > 1 and (droit > 25 or fin and math.abs(fin - z) >= 8) then
+  if p and #p > 1 and (droit > 25 or fin and math.abs(fin - z) >= 5) then
     local k, m, reel, px, py = nil, math.huge, math.huge, nil, nil
     for i = 2, #p do
       local ax, ay, dx, dy = p[i - 1][1], p[i - 1][2], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]
@@ -393,6 +393,7 @@ function G.Cap(vers)
       if d < m then k, m, reel, px, py = i, d, brut, ax + dx * s, ay + dy * s end
     end
     m = reel
+    if B.CheminMur then B.CheminMur(p, c, x, y, px, py, m) end
     if m < 3600 then
       local reste, vx, vy, avance = sqrt(m), nil, nil, 22
       for i = k, #p do
