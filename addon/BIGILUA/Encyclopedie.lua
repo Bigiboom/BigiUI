@@ -124,7 +124,8 @@ end
 -- Fêtes et événements : leurs quêtes n'existent que quelques jours par an.
 local FETES = { [-22] = true, [-284] = true, [-364] = true, [-365] = true, [-366] = true, [-368] = true, [-369] = true, [-370] = true, [-374] = true, [-375] = true, [-376] = true }
 -- Quêtes à prendre dans la zone de cette carte : celles dont le donneur s'y trouve.
-function E.AFaire(carte)
+-- « souffle » : rend la main de temps en temps, car lire toutes les quêtes prend plus d'un dixième de seconde.
+function E.AFaire(carte, souffle)
   local z = base and zonesDe(carte)
   local r = {}
   if not z then return r end
@@ -142,6 +143,7 @@ function E.AFaire(carte)
   end
   for _, bloc in ipairs(base.quete) do
     for id, l in bloc[2]:gmatch("\n(%d+)|([^\n]*)") do
+      if souffle then souffle() end
       local niv, mini = l:match("^[^|]*|(%d+)|(%d+)|")
       niv, mini, id = tonumber(niv) or 0, tonumber(mini) or 0, tonumber(id)
       if mini <= niveau and niv > 0 and not faite(id) and not encours(id) then
@@ -350,7 +352,31 @@ B.ModuleFenetre("fenêtre de l'encyclopédie", function()
     f.liens:ClearAllPoints() f.liens:SetPoint("TOPLEFT", 0, -y) f.liens:SetHeight(math.max(80, 520 - y))
     f.liens.Donne(l, neuf)
   end
+  -- Quêtes à prendre ici : lues quelques millisecondes par image, la liste arrive juste après la fenêtre.
+  local travail, porteur = nil, CreateFrame("Frame")
+  porteur:Hide()
+  porteur:SetScript("OnUpdate", B.Garde("encyclopédie", function()
+    local debut, co = debugprofilestop and debugprofilestop() or 0, travail
+    if not co or not f.temoin:IsShown() then travail = nil porteur:Hide() return end
+    repeat
+      local ok, e = coroutine.resume(co)
+      if not ok then travail = nil porteur:Hide() error(e, 0) end
+    until coroutine.status(co) == "dead" or debugprofilestop and debugprofilestop() - debut > 4
+    if coroutine.status(co) == "dead" and travail == co then travail = nil porteur:Hide() end
+  end))
+  local function aPrendre(carte, neuf)
+    if neuf then f.liste.Donne({}, true) end
+    travail = coroutine.create(function()
+      local k = 0
+      local l = {}
+      for _, q in ipairs(E.AFaire(carte, function() k = k + 1 if k % 40 == 0 then coroutine.yield() end end)) do local v = lien("quete", q.id) if v then v.d = q.niv .. (q.condition and " *" or "") l[#l + 1] = v end end
+      f.rien:SetShown(#l == 0)
+      f.liste.Donne(l, neuf)
+    end)
+    porteur:Show()
+  end
   local function resultats(neuf)
+    travail = nil
     local ok, pourquoi = E.Charge()
     if not ok then f.titreListe:SetText("") f.rien:SetText(InCombatLockdown() and "L'encyclopédie se charge hors combat." or pourquoi == "DISABLED" and "L'addon « BigiUI - encyclopédie » est désactivé dans la liste des addons." or "L'addon « BigiUI - encyclopédie » n'est pas installé.") f.rien:Show() f.liste.Donne({}, neuf) return end
     local l = {}
@@ -361,9 +387,9 @@ B.ModuleFenetre("fenêtre de l'encyclopédie", function()
     else
       local carte = C_Map.GetBestMapForUnit("player")
       local info = connu(carte) and carte and C_Map.GetMapInfo(carte)
-      for _, q in ipairs(connu(carte) and carte and E.AFaire(carte) or {}) do local v = lien("quete", q.id) if v then v.d = q.niv .. (q.condition and " *" or "") l[#l + 1] = v end end
       f.titreListe:SetText("Quêtes à prendre" .. (info and info.name and " : " .. info.name or ""))
       f.rien:SetText("Aucune quête à prendre ici.")
+      if connu(carte) and carte then f.rien:Hide() aPrendre(carte, neuf) return end
     end
     f.rien:SetShown(#l == 0)
     f.liste.Donne(l, neuf)

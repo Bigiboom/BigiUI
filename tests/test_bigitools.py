@@ -85,6 +85,11 @@ ok("flèche : textes à la police de BIGILUA", "for _, o in ipairs(RENDU()) do i
 ok("flèche : « Fait » et « Retour » répondent encore", """local n, vrai, vrai2 = 0, BigiToolsSteps.Done, BigiToolsSteps.Back BigiToolsSteps.Done = function() n = n + 1 end BigiToolsSteps.Back = function() n = n + 10 return true end
 for _, f in ipairs(CADRES) do if f.genre ~= 'Texture' and f.parent == BigiToolsGuideFrame and type(f.t) == 'table' and (f.t.texte == 'Fait' or f.t.texte == 'Retour') then f.scripts.OnClick(f, 'LeftButton') end end
 BigiToolsSteps.Done, BigiToolsSteps.Back = vrai, vrai2 return n == 11 or n""")
+ok("flèche : effacée, elle ne prend plus la souris ; revenue, elle la reprend", """local function b() for _, f in ipairs(CADRES) do if f.genre ~= 'Texture' and f.parent == BigiToolsGuideFrame and type(f.t) == 'table' and f.t.texte == 'Fait' then return f end end end
+b().IsObjectType = function(_, g) return g == 'Button' end NS.roueVue = true AVANCE(1) local a, c = BigiToolsGuideFrame:IsMouseEnabled(), b():IsMouseEnabled() NS.roueVue = nil AVANCE(1)
+return a == false and c == false and BigiToolsGuideFrame:IsMouseEnabled() and b():IsMouseEnabled() or tostring(a) .. tostring(c) .. ' ' .. BigiToolsGuideFrame:GetAlpha() .. tostring(BigiToolsGuideFrame:IsMouseEnabled()) .. tostring(b():IsMouseEnabled())""")
+ok("messages du jeu : sous le guide quand il occupe leur place", """UIErrorsFrame:Hide() AVANCE(3) NS.Avis('essai de place') AVANCE(.5)
+local b = BigiToolsGuideFrame:GetBottom() * BigiToolsGuideFrame:GetEffectiveScale() for _, o in ipairs(RENDU()) do if o.genre == 'texte' and o.texte:find('essai de place') then return o.t <= b + 1 or o.t .. ' / ' .. b end end return 'texte absent'""")
 rt.execute("OBJECTIF.target = { c = POS[3], X = POS[1] + 5, Y = POS[2] + 2 } BigiToolsGuide.Refresh() AVANCE(2)"); image("b-fleche-arrivee")
 rt.execute("OBJECTIF.target = { c = POS[3], X = POS[1] - 300, Y = POS[2] + 200 } BigiToolsGuide.Refresh() AVANCE(2)")
 ok("flèche : carte fermée, un seul envoi par destination, pour la ligne au sol", "return #ENVOIS == 3 or #ENVOIS")

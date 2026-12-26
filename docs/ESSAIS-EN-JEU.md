@@ -111,3 +111,11 @@ Simulateur seulement : effet du clic sur la roue, marques sur les objets, barre 
 Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, alertes de sorts décalées après un changement de taille, vue du ciel décalée sur la carte, feu follet à travers les murs, images figées pendant le calcul d'un long trajet, repères de la carte de BigiTools qui clignotent.
 
 Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.
+
+## 1.0.16
+
+Vus en jeu, sur des personnages de niveau 3 à 57 : options dans les cinq thèmes, tailles de l'interface de 0,75 à 1,25 et du suivi de 0,6 à 1,5, sacs, consommables, banque, courrier, marchand, hôtel des ventes, carte des vols, encyclopédie, combats de chasseur, de chaman et de voleur, rechargement en plein combat, mort et retour au corps, pierre de foyer. Dans l'hôtel des ventes d'Orgrimmar, le nombre d'images par seconde est le même avec et sans BigiUI.
+
+Simulateur seulement : chemin après une chute ou juste après un rechargement, cadre du familier déplacé à la main, profil d'une version passée importé, guide caché derrière une demande du jeu, distance au pied d'une tour.
+
+Pas encore essayés : donjons, raids, groupe, manette, formes du druide.

@@ -1037,6 +1037,14 @@ function B.Couvert(c)
       if f:GetLeft() * e < d and f:GetRight() * e > g and f:GetTop() * e > b and f:GetBottom() * e < h then return true end
     end
   end
+  -- Les demandes du jeu (résurrection, confirmation) s'affichent en haut de l'écran, à la place du guide.
+  for i = 1, 4 do
+    local f = _G["StaticPopup" .. i]
+    if f and f:IsShown() and f:GetLeft() then
+      local e = f:GetEffectiveScale()
+      if f:GetLeft() * e < d and f:GetRight() * e > g and f:GetTop() * e > b and f:GetBottom() * e < h then return true end
+    end
+  end
   return false
 end
 -- Marque de raid. L'indice peut être secret : une valeur secrète existe forcément, et le jeu sait la dessiner.

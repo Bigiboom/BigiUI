@@ -417,7 +417,7 @@ local function valeur(v) if type(v) == "table" then local l = {} for i, x in ipa
 -- Ces réglages dépensent de l'or ou vendent des objets : seul le joueur les active.
 B.PERSONNELS = { repareAuto = true, venteAuto = true }
 function B.ExporteProfil()
-  local l = {}
+  local l = { "version=" .. BIGILUA_DB.version }
   for k, v in pairs(B.profil) do
     if k == "placesMain" or k == "echellesMain" or B.PERSONNELS[k] then -- propres au joueur, jamais partagés
     elseif B.TABLES[k] then for n, x in pairs(v) do l[#l + 1] = k .. "." .. n .. "=" .. valeur(x) end
@@ -474,9 +474,10 @@ end
 function B.ImporteProfil(texte)
   texte = strtrim(texte or "")
   if texte:sub(1, 8) ~= "BigiUI1;" or #texte > 20000 then return nil, "Ce texte n'est pas un profil BigiUI." end
-  local p, n = {}, 0
+  local p, n, version = {}, 0, 12 -- la 1.0.15 et les précédentes n'écrivaient pas leur version
   for m in texte:sub(9):gmatch("[^;]+") do
     local k, s = m:match("^(.-)=(.*)$")
+    if k == "version" then version = tonumber(s) or version end
     local v if k and not B.PERSONNELS[k] then v = controle(k, lit(s)) end
     if v ~= nil then
       local t, cle = k:match("^(%a+)%.(.+)$")
@@ -486,6 +487,8 @@ function B.ImporteProfil(texte)
   end
   -- Un profil partagé depuis une version passée reçoit lui aussi les places actuelles.
   B.MetAJourDisposition(p)
+  if version < 13 then B.Convertit13(p) end
+  if version < 14 then B.Convertit14(p) end
   p.roue, p.manetteMode = B.db.roue, B.db.manetteMode ~= B.DEFAUTS.manetteMode and B.db.manetteMode or nil
   for k in pairs(B.PERSONNELS) do p[k] = B.db[k] or nil end
   return p, n

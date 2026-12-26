@@ -56,7 +56,7 @@ B.modules[#B.modules + 1] = { "flèche", function()
   if BigiToolsGuideFrame then
     local cadre, zone = BigiToolsGuideFrame, CreateFrame("Frame", nil, BigiToolsGuideFrame)
     zone:SetPoint("TOP", cadre, "TOP") zone:SetSize(280, 190)
-    local vu, couvert, tic = 1, false, 0
+    local vu, couvert, tic, souris = 1, false, 0, true
     CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("flèche du guide", function(_, dt)
       tic = tic + dt if tic > .1 then tic = 0 couvert = cadre:IsShown() and B.Couvert(zone) end
       vu = B.Vers(vu, (couvert or B.roueVue) and 0 or 1, dt, 14)
@@ -64,6 +64,13 @@ B.modules[#B.modules + 1] = { "flèche", function()
       if B.Guides and B.Guides.Actif() then a = 0 end -- un guide est suivi dans BigiUI : une seule flèche à l'écran
       a = a * (1 - (B.repereVu or 0))
       if a ~= cadre:GetAlpha() then cadre:SetAlpha(a) end
+      -- Effacée, elle ne prend plus la souris : ni infobulle ni « Fait » cliqué par mégarde sous une fenêtre.
+      if (a > .5) ~= souris then
+        souris = a > .5
+        cadre:EnableMouse(souris)
+        for _, b in ipairs({ cadre:GetChildren() }) do if b:IsObjectType("Button") then b:EnableMouse(souris) end end
+        if not souris and GameTooltip:GetOwner() == cadre then GameTooltip:Hide() end
+      end
     end))
   end
   if not G or not G.Style then return end

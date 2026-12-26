@@ -119,7 +119,7 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     local face = GetPlayerFacing and GetPlayerFacing()
     local s
     local _, v = G.But()
-    if not e or e.finished then s = ""
+    if not e or e.finished and not (G.But() or {}).mort then s = ""
     elseif v and v.now then s = OR .. v.text .. "|r"
     elseif UnitOnTaxi("player") then s = "|cffccdbe6En vol|r"
     elseif not px then
@@ -128,10 +128,10 @@ B.modules[#B.modules + 1] = { "panneau du guide", function()
     else
       local but = G.But()
       local arrive = reste <= math.max(6, math.min(but.r, 15))
-      if e.hunt and not v and reste <= 40 then s = GLACE .. "Zone de chasse|r · " .. e.hunt arrive = true
+      if e.hunt and not v and not but.mort and reste <= 40 then s = GLACE .. "Zone de chasse|r · " .. e.hunt arrive = true
       elseif arrive then s = GLACE .. "Sur place|r"
       else s = reste >= 1000 and ("%.1f km"):format(reste / 1000):gsub("%.", ",") or ("%d m"):format(math.floor(reste + .5)) end
-      if v and v.text then s = s .. "  " .. OR .. v.text .. "|r" end
+      if but.mort then s = s .. "  " .. OR .. but.nom .. "|r" elseif v and v.text then s = s .. "  " .. OR .. v.text .. "|r" end
       if B.Connu(face) and face then
         local a = (math.atan2(y - py, x - px) - face + math.pi) % (2 * math.pi) - math.pi
         peint(a, reste, arrive)

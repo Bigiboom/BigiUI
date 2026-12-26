@@ -295,6 +295,8 @@ local function chemin(x, y, c, bx, by)
   -- Long trajet : seul le début est détaillé, la suite se calcule en approchant.
   local s = t.suite
   if s and (x - s[1]) ^ 2 + (y - s[2]) ^ 2 < (s[3] or 400) ^ 2 then t.loin, t.suite = true, nil end
+  -- Parti d'un autre étage que celui du joueur (toit au-dessus de lui) : recalculé dès que l'étage est reconnu.
+  if t.depart and ici > (t.refait or 0) and N and N.faux and N.faux(c, t.depart) then t.loin, t.depart, t.essai, t.refait = true, nil, 0, ici + 3 end
   if t.job or t.pts and not t.loin then return t.pts, not t.pts end
   -- Les cartes se chargent pendant l'écran de chargement, jamais en pleine partie : quinze mégaoctets figent l'image.
   local d = (x - bx) ^ 2 + (y - by) ^ 2
@@ -337,7 +339,7 @@ local function avanceCalcul()
   repeat
     local ok, w, p = pcall(t.job.step, t.job, 100)
     -- Cible hors d'atteinte à pied : la recherche passerait au réseau du continent, elle s'arrête là.
-    if not ok or w or p ~= "busy" or t.job.far then t.job = nil if not (ok and w) then t.echec = t.ou end if ok and w then t.pts, t.suite, t.essai, t.loin = w.pts, w.refine, GetTime() + 2, nil end return end
+    if not ok or w or p ~= "busy" or t.job.far then t.job = nil if not (ok and w) then t.echec = t.ou end if ok and w then t.pts, t.suite, t.essai, t.loin, t.depart = w.pts, w.refine, GetTime() + 2, nil, w.depart end return end
   until not debugprofilestop or debugprofilestop() - debut > 2
 end
 
@@ -521,6 +523,8 @@ B.modules[#B.modules + 1] = { "traînée", function()
     if p then
       local k, m, px, py = nil, math.huge, nil, nil
       local r = longueurs(p)
+      local z = BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(continent, x, y)
+      local reel = 0
       for i = 2, #p do
         -- Le chemin est retrouvé : inutile de chercher deux cents mètres plus loin.
         if m < 25 and r[k] - r[i] > 200 then break end
@@ -528,8 +532,12 @@ B.modules[#B.modules + 1] = { "traînée", function()
         local l = dx * dx + dy * dy
         local s = l > 0 and max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / l)) or 0
         local d = (ax + dx * s - x) ^ 2 + (ay + dy * s - y) ^ 2
-        if d < m then k, m, px, py = i, d, ax + dx * s, ay + dy * s end
+        local brut, za, zb = d, p[i - 1][3], p[i][3]
+        -- Une rampe repasse au-dessus d'elle-même : le tronçon d'un autre étage compte comme plus loin.
+        if z and za and zb then d = (sqrt(d) + 3 * max(0, abs(za + (zb - za) * s - z) - 3)) ^ 2 end
+        if d < m then reel = brut k, m, px, py = i, d, ax + dx * s, ay + dy * s end
       end
+      m = reel
       if m > 900 then B.CheminLoin(p) end -- un autre se calcule d'ici ; en attendant, celui-ci ramène à la route
       if k then
         route[1] = { x, y }
@@ -704,8 +712,16 @@ B.modules[#B.modules + 1] = { "traînée", function()
     if q.phase < 3 then q.reste = q.reste - (vite + (lu(GetUnitSpeed, "player") or 0)) * dt end
     if q.phase == 1 and q.t > .4 then q.phase = 2 end
     local d = max(1, total - q.reste)
-    if q.phase < 3 and d >= bout - .5 then q.phase, q.t = 3, 0 end
-    if q.phase == 3 then d = bout if q.t > .75 then cacheFollets(q) q.attente = d_.folletPause return end end
+    if q.phase < 3 and d >= bout - .5 then q.phase, q.t, q.coin = 3, 0, nil end
+    -- Un mur le cacherait : il s'éteint à l'angle et repart du personnage. Vérifié sept fois par seconde.
+    q.mur = (q.mur or 0) + dt
+    if q.phase == 2 and d > 8 and q.mur > .14 and q.continent and BigiToolsNav and BigiToolsNav.vue then
+      q.mur = 0
+      local wx, wy = surLigne(d)
+      local ok, vu = pcall(BigiToolsNav.vue, q.continent, x, y, wx, wy)
+      if ok and not vu then q.phase, q.t, q.coin = 3, 0, d end
+    end
+    if q.phase == 3 then d = min(q.coin or bout, bout) if q.t > .75 then cacheFollets(q) q.attente = d_.folletPause return end end
     d = min(d, bout)
     local vie = q.phase == 1 and min(1, q.t / .4) or q.phase == 3 and max(0, 1 - q.t / .45) or 1
     local eclat = q.phase == 3 and d_.folletEclat and 1 + (1 - vie) * 1.6 or 1
@@ -731,7 +747,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
       end
       voulus = k
     end
-    for i = 1, k do follets[i].image.but = but.c vol(follets[i], dt, x, y, sol, total, bout, alpha) end
+    for i = 1, k do follets[i].image.but, follets[i].continent = but.c, continent vol(follets[i], dt, x, y, sol, total, bout, alpha) end
   end
   -- Relevé d'étalonnage, éteint dans la version publiée : ce que le jeu rend pour des repères de place connue.
   -- Personnage et caméra immobiles une seconde : dix repères à des distances différentes. Le reste du temps, quatre lignes par seconde.

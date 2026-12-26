@@ -114,6 +114,15 @@ ok("totems : outil dans les sacs, aucun totem posé, aucune case", """local func
   TOTEMS = { { 0, 0, nil }, { GetTime(), 60, 7 } } EV('PLAYER_TOTEM_UPDATE') AVANCE(1.2) return n() == 1 or n()""")
 ok("lanceur : ouvrir une page replie la colonne, ouvrir le sous-menu la garde", """NS.LanceurOuvre() AVANCE(2) local a = NS.lanceurDeploye local b for _, f in ipairs(CADRES) do if f.outil and f.outil[2] == 'Compteur' then b = f end end
   b.scripts.OnClick(b) AVANCE(1) local c = NS.lanceurDeploye NS.Compteur.Bascule() return a == 1 and c == 0 or a .. ' puis ' .. c""")
+ok("recharges du jeu : invisibles en combat sans être déplacées, rangées après", """local v = CreateFrame('Frame', 'EssentialCooldownViewer', UIParent) COMBAT = true AVANCE(.5) local a, p = v.alpha, v:GetParent() COMBAT = false AVANCE(1.5) local q = v:GetParent() EssentialCooldownViewer = nil
+  return a == 0 and p == UIParent and q ~= UIParent or tostring(a)""")
+ok("banque : l'infobulle suit l'objet qui prend la place de celui retiré", """PNJ = 'Banquière Ondine' EV('BANKFRAME_OPENED') AVANCE(1.5) local vus, vrai = {}, GameTooltip.SetBagItem GameTooltip.SetBagItem = function(_, s, i) vus[#vus + 1] = s .. '/' .. i end
+  local b for _, f in ipairs(CADRES) do if rawget(f, 'Bulle') and f.o and f.shown then b = f break end end if not b then return 'aucune case' end
+  b.scripts.OnEnter(b) local avant = b.o.itemID b.scripts.OnClick(b, 'RightButton') AVANCE(1.5) local n, apres = #vus, b.o and b.o.itemID b.scripts.OnLeave(b) GameTooltip.SetBagItem = vrai CloseAllBags() BIGILUAFen_banque:Hide() AVANCE(1)
+  return n == 2 and avant ~= apres or n .. ' ' .. tostring(avant) .. ' ' .. tostring(apres)""")
+ok("équipement : la pièce portée n'est pas comparée à elle-même", """local n = 0 GameTooltip_HideShoppingTooltips = function() n = n + 1 end NS.Bascule('perso') AVANCE(1.5)
+  for _, f in ipairs(CADRES) do if f.shown and rawget(f, 'lieu_') and f.scripts.OnEnter then COMBAT = true f.scripts.OnEnter(f) f.scripts.OnLeave(f) COMBAT = false break end end
+  GameTooltip_HideShoppingTooltips = nil NS.Bascule('perso') AVANCE(1) return n == 1 or n""")
 ok("banque : pas d'onglet Compte quand le banquier n'y donne pas accès", """local v = C_Bank.CanViewBank C_Bank.CanViewBank = function(t) return t == Enum.BankType.Character end EV('BANKFRAME_OPENED') AVANCE(1)
   local a, b = NS.fenetres.banque.types.boutons[1].shown, NS.fenetres.banque.types.boutons[2].shown EV('BANKFRAME_CLOSED') AVANCE(1) C_Bank.CanViewBank = v EV('BANKFRAME_OPENED') AVANCE(1) local c = NS.fenetres.banque.types.boutons[2].shown EV('BANKFRAME_CLOSED') AVANCE(1) return a and not b and c""")
 ok("portrait : identité secrète d'un monstre, aucun rechargement sans changement de cible", """local g, n, cl = UnitGUID, 0, 0 COMBAT = true UnitGUID = function(u) if u == 'target' then return secret(g(u)) end return g(u) end

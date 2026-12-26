@@ -52,7 +52,7 @@ local function poseCase(e)
   b.usure:SetPoint("BOTTOMLEFT", 156, 2)
   b:RegisterForClicks("LeftButtonUp")
   -- Infobulle sous les caractéristiques, pour ne masquer aucune liste.
-  local function bulle() GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1416, 56) if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() end
+  local function bulle() GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1416, 56) if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() if GameTooltip_HideShoppingTooltips then GameTooltip_HideShoppingTooltips(GameTooltip) end end -- déjà portée : pas de comparaison avec elle-même
   local function prend() if not HandleModifiedItemClick(GetInventoryItemLink("player", id)) then PickupInventoryItem(id) end end
   b:HookScript("OnEnter", function()
     relie(b)

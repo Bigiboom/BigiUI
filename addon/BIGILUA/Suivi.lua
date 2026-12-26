@@ -261,7 +261,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     local t, p = B.Facteur("tailleCadres", "cible"), B.db.places.cible or { 0, 0 }
     local ecran = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight())
     if (252 + B.db.cadreLarge) * t + p[1] > ecran / 2 - (DROITE + L + 12) * e then sommet = math.max(sommet, 332 * t + p[2]) end
-    return math.max(120, math.min(bas, (1080 + HAUT * e / math.min(1, B.Generale()) - sommet) / e - 14))
+    return math.max(120, math.min(bas, (1080 - 304 - sommet) / e - 14))
   end
   B.LimiteSuivi = limite
   B.echelles[#B.echelles + 1] = function() sale = true end

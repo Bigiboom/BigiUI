@@ -298,11 +298,26 @@ local function ici()
   local x, y, _, c = UnitPosition("player")
   if connu(x) and connu(y) and connu(c) and x and y and c then return x, y, c end
 end
+-- Fantôme : le corps passe avant l'étape. Ni pierre de foyer ni vol dans cet état.
+local function corps()
+  if not (UnitIsGhost and UnitIsGhost("player")) then return end
+  local m = lu(C_Map.GetBestMapForUnit, "player")
+  local p = m and lu(C_DeathInfo.GetCorpseMapPosition, m)
+  if not p then return end
+  local c, w = C_Map.GetWorldPosFromMapPos(m, p)
+  if connu(c) and c and w then local x, y = w:GetXY() return { c = c, X = x, Y = y, r = 15 } end
+end
 -- Point à viser : l'étape, ou la première étape du trajet le plus rapide quand elle est loin.
 local viaCle, viaA, viaPour, viaDoute
 local function vise(x, y, c)
   local t = etat and etat.target
   but = nil
+  local mort = x and etat and corps()
+  if mort then
+    via, viaCle = nil, nil
+    if mort.c == c then but = { c = c, x = mort.X, y = mort.Y, r = mort.r, nom = "Votre corps", mort = true, pts = B.Chemin and B.Chemin(x, y, c, mort.X, mort.Y) or nil } end
+    return
+  end
   if not t or not x then via = nil return end
   if c ~= t.c or (x - t.X) ^ 2 + (y - t.Y) ^ 2 > 360000 then
     local cle = t.c .. ":" .. t.X .. ":" .. t.Y
@@ -347,7 +362,7 @@ function G.Lis(rang)
     signature = s
     if but then
       local points = {}
-      for _, m in ipairs(not via and etat.mz or {}) do for _, v in ipairs(m.p) do points[#points + 1] = v end end
+      for _, m in ipairs(not via and not but.mort and etat.mz or {}) do for _, v in ipairs(m.p) do points[#points + 1] = v end end
       trace({ c = but.c, pts = but.pts or {}, points = points[1] and points or nil, but = { but.x, but.y, but.nom }, couleur = B.OR })
     else trace() end
   end
@@ -363,15 +378,21 @@ function G.Cap(vers)
   local b = vers or but
   if not b or not x or c ~= b.c then return nil end
   local p, droit = b.pts, sqrt((b.x - x) ^ 2 + (b.y - y) ^ 2)
-  if p and #p > 1 and droit > 25 then
-    local k, m, px, py = nil, math.huge, nil, nil
+  -- Au pied d'une tour, la cible est tout près à plat mais plus haut : le chemin compte jusqu'au bout.
+  local z = p and BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(c, x, y)
+  local fin = z and p[#p] and p[#p][3]
+  if p and #p > 1 and (droit > 25 or fin and math.abs(fin - z) >= 8) then
+    local k, m, reel, px, py = nil, math.huge, math.huge, nil, nil
     for i = 2, #p do
       local ax, ay, dx, dy = p[i - 1][1], p[i - 1][2], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]
       local l = dx * dx + dy * dy
       local s = l > 0 and max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / l)) or 0
       local d = (ax + dx * s - x) ^ 2 + (ay + dy * s - y) ^ 2
-      if d < m then k, m, px, py = i, d, ax + dx * s, ay + dy * s end
+      local brut, za, zb = d, p[i - 1][3], p[i][3]
+      if z and za and zb then d = (sqrt(d) + 3 * max(0, math.abs(za + (zb - za) * s - z) - 3)) ^ 2 end -- rampe au-dessus d'elle-même
+      if d < m then k, m, reel, px, py = i, d, brut, ax + dx * s, ay + dy * s end
     end
+    m = reel
     if m < 3600 then
       local reste, vx, vy, avance = sqrt(m), nil, nil, 22
       for i = k, #p do

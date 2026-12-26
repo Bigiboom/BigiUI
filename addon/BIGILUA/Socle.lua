@@ -51,21 +51,21 @@ function B.Enduit(main)
 end
 -- Le menu partage le bas de l'écran avec les sorts : agrandi, il passerait dessus. Il rétrécit seulement.
 function B.Facteur(reglage, place) return (reglage and B.db[reglage] or 1) * (place and B.db.echelles[place] or 1) * (place == "procs" and 1 or place == "menu" and math.min(1, B.Generale()) or B.Generale()) end
--- Éléments posés sous la minicarte, qui garde sa taille : réduits, ils ne remontent pas dessus.
-local DESSOUS = { suivi = -338, carte = -350 }
 -- Éléments comptés depuis le bord de l'écran où ils sont posés ; les autres le sont depuis le bas, au milieu.
 B.BORDS = {} for n in ("guide menu groupe raid quetes suivi jauges moments avis controle usure messages carte rappels barres strates"):gmatch("%a+") do B.BORDS[n] = true end
 -- Décalage d'un élément, en pixels d'un écran de 1080 lignes. Avec une échelle générale, ce qui sortirait de l'écran y est ramené.
 -- Les alertes de proc entourent le personnage : réduites ou agrandies, elles restent centrées sur lui, et l'échelle générale ne les touche pas.
-local CENTRES = { procs = 570 }
+-- La fenêtre des messages est posée au-dessus de la discussion : réduite, elle ne descend pas dessus.
+-- Le suivi et la petite carte sont sous la minicarte, qui garde sa taille : réduits ou agrandis, ils restent juste dessous.
+local CENTRES = { procs = 570, messages = 330, carte = -350 }
+local SUIVI = { -338, -304 } -- place dans son dessin, et à l'écran
 function B.Decalage(place, k)
   local d, g = B.db.places[place], B.Generale()
   local x, y = d and d[1] or 0, d and d[2] or 0
   local centre = CENTRES[place]
-  if centre then y = y + centre * (1 - k) end
+  local ecart = centre and centre * (1 - k) or place == "suivi" and SUIVI[2] - SUIVI[1] * k or 0
+  y = y + ecart
   if g == 1 then return x, y end
-  local sous = centre and centre * (1 - k) or g < 1 and DESSOUS[place] and DESSOUS[place] * k / g * (1 - g) or 0
-  if not centre then y = y + sous end
   for _, p in ipairs(B.poignees) do if p.place == place and not p.sur then
     local W, H, a = UIParent:GetWidth() * 1080 / math.max(1, UIParent:GetHeight()), 1080, p.point
     local ancre, l, h = B.BORDS[place] and a or "BOTTOM", p.l * k, p.h * k
@@ -75,7 +75,7 @@ function B.Decalage(place, k)
     if h < H then y = y + math.max(0, -py) - math.max(0, py + h - H) end
     break
   end end
-  return x, y, sous
+  return x, y, ecart
 end
 -- Fin d'un déplacement : la place gardée est celle qui se voit, pas celle que la souris visait hors de l'écran.
 function B.GardePlace(p)
@@ -452,6 +452,15 @@ function B.Prepare()
     end
     d.version = 12
   end
+  -- Une place choisie pour les messages reste où elle se voit, bien que la réduction ne les fasse plus descendre.
+  if d.version < 13 then
+    for _, x in pairs(d.profils) do if type(x) == "table" then B.Convertit13(x) end end
+    d.version = 13
+  end
+  if d.version < 14 then
+    for _, x in pairs(d.profils) do if type(x) == "table" then B.Convertit14(x) end end
+    d.version = 14
+  end
   B.profil, B.nomProfil = p, nom
   -- État au chargement : la fenêtre des réglages sait ainsi ce qui attend un rechargement.
   local charge = {} for k, v in pairs(p) do if type(v) == "table" then local t = {} for a, b in pairs(v) do t[a] = b end charge[k] = t else charge[k] = v end end
@@ -470,6 +479,30 @@ function B.Prepare()
     end,
   })
   if B.PoseTheme then B.PoseTheme() end
+end
+
+-- Messages d'un profil antérieur à la version 13 : la réduction ne les fait plus descendre.
+function B.Convertit13(x)
+  for places, ech in pairs({ places = "echelles", placesMain = "echellesMain" }) do
+    local p = type(x[places]) == "table" and x[places].messages
+    local k = (x.tailleMessages or B.DEFAUTS.tailleMessages or 1) * (x.tailleInterface or 1) * (type(x[ech]) == "table" and x[ech].messages or 1)
+    if type(p) == "table" and tonumber(p[2]) and k ~= 1 then p[2] = math.floor(p[2] - 330 * (1 - k) + .5) end
+  end
+end
+-- Places d'un profil antérieur à la version 14 : le suivi et la petite carte, que leur propre taille faisait descendre, restent où ils se voyaient.
+function B.Convertit14(x)
+  for places, ech in pairs({ places = "echelles", placesMain = "echellesMain" }) do
+    for n, bord in pairs({ suivi = SUIVI, carte = { -350, -350 } }) do
+      local p = type(x[places]) == "table" and x[places][n]
+      local t = (n == "suivi" and (x.tailleSuivi or B.DEFAUTS.tailleSuivi) or 1) * (type(x[ech]) == "table" and x[ech][n] or 1) * math.max(1, x.tailleInterface or 1)
+      if type(p) == "table" and tonumber(p[2]) and math.abs(bord[1] * t - bord[2]) > 1 then p[2] = math.floor(p[2] + bord[1] * t - bord[2] + .5) end
+    end
+    -- Le cadre du familier part de 160 pixels plus à droite : une place choisie à la main ne bouge pas à l'écran.
+    local p = type(x[places]) == "table" and x[places].familier
+    if type(p) == "table" and tonumber(p[1]) and not (places == "places" and x.disposition and B.PlaceDeDisposition and B.PlaceDeDisposition(x.disposition, "familier", p)) then
+      p[1] = math.floor(p[1] - 160 * (x.tailleCadres or B.DEFAUTS.tailleCadres) * (x.tailleInterface or 1) * (type(x[ech]) == "table" and x[ech].familier or 1) + .5)
+    end
+  end
 end
 
 B.modules = {}

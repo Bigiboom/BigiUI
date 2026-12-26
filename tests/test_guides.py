@@ -49,6 +49,10 @@ rt.execute("AVANCE(2)")
 ok("le panneau montre l'étape, la boussole et la distance", "return NS.cadreGuide.shown and VUE_(NS.cadreGuide) and TEXTE(G.Etat().lines[1].text) ~= nil and (TEXTE(' m') ~= nil or TEXTE('Sur place') ~= nil)")
 image("guide-panneau")
 ok("la traînée et la carte prennent la même destination", "local b, but = G.But(), nil AVANCE(1) but = NS.traineeEtat() return but and but.x == b.x and but.y == b.y or tostring(but and but.x)")
+ok("fantôme : le corps passe avant l'étape, puis l'étape revient", """C_DeathInfo = { GetCorpseMapPosition = function() return { x = .5, y = .5, GetXY = function() return .5, .5 end } end }
+  local w = C_Map.GetWorldPosFromMapPos C_Map.GetWorldPosFromMapPos = function() return 1, { x = -900, y = -4000, GetXY = function() return -900, -4000 end } end
+  local avant = G.But().x UnitIsGhost = function() return true end G.Lis() AVANCE(1) local b, _, v = G.But() local vu = TEXTE('Votre corps') ~= nil
+  UnitIsGhost = function() return false end G.Lis() AVANCE(1) C_Map.GetWorldPosFromMapPos = w return b.mort and b.x == -900 and vu and G.But().x == avant or tostring(b.x) .. tostring(vu) .. tostring(G.But() and G.But().x)""")
 ok("prendre la quête fait avancer", """local e = G.Etat() local st for _, s in ipairs(G.Plan().steps) do if s.i == e.i then st = s end end local i = e.i
   for _, a in ipairs(st.a or {}) do if a.t == 'accept' then PRISES[a.q] = 1 end end EV('QUEST_ACCEPTED', 1) AVANCE(1.5) return G.Etat().i ~= i or e.lines[1].text""")
 ok("« Fait » passe à la suite, « Retour » y revient", "local a = G.Etat().i G.Fait() local b = G.Etat().i G.Retour() return b ~= a and G.Etat().i == a or a .. ' ' .. b .. ' ' .. G.Etat().i")
@@ -70,6 +74,8 @@ ok("un joueur simulé va au bout du guide, puis le suivant s'enchaîne", """
   end return 'bloqué à ' .. tostring(G.Etat().i) .. ' ' .. G.Etat().lines[1].text""")
 ok("donjon : la position manque, l'étape reste", "DONJON = true G.Lis() AVANCE(1) local e = G.Etat() DONJON = nil return e ~= nil and G.But() == nil")
 ok("en combat, le panneau s'efface sans disparaître", "COMBAT = true AVANCE(2) local a = NS.cadreGuide.alpha COMBAT = false AVANCE(2) return a > .3 and a < .6 and NS.cadreGuide.alpha > .9 or a")
+ok("une demande du jeu par-dessus le guide : il s'efface, puis revient", """local f, p = NS.cadreGuide, CreateFrame('Frame', 'StaticPopup1', UIParent) AVANCE(1) local avant = f.shown p:SetSize(320, 120) p:SetPoint('TOP', 0, -135) p:Show() AVANCE(1) local a = avant and NS.Couvert(f) and not f.shown
+p:Hide() AVANCE(1) return a and f.shown and f.alpha > .9 or tostring(a) .. ' ' .. tostring(f.alpha)""")
 ok("rechargement : le guide reprend où il était", "local id = BIGILUA_DB.guides[NS.CleProfil()].guideCurrent return id == G.Plan().id")
 ok("autre continent : un transport est proposé", """CONTINENT, MOI_[1], MOI_[2] = 0, 1600, 240 LIEN = 'Nulle part' G.Lis() local _, v = G.But() local e = G.Etat() CONTINENT = 1 return e.target == nil or e.target.c == 0 or v and v.text and v.text ~= '' or 'rien proposé'""")
 ok("aucun vol inconnu n'est proposé", "local n = 0 for _, e in ipairs({ 1 }) do n = n + 1 end CONTINENT = 1 MOI_[1], MOI_[2] = 1600, -4400 G.Lis() local _, v = G.But() return not (v and v.fly)")
@@ -90,6 +96,10 @@ ok("métiers : viser 75 raccourcit la liste et le guide", "local a = #F.achats.d
 ok("métiers : le niveau visé raccourcit la liste même sans suivre", "local id = 'ps-professions-alchemy' G.Arrete() G.MetCible(id, 300) local a = #G.Ouvre(id).steps G.MetCible(id, 75) local b = #G.Ouvre(id).steps G.MetCible(id, 300) return b < a and #G.Ouvre(id).steps == a or a .. ' ' .. b")
 ok("écran de chargement sans entrée en jeu : le guide repart", "G.Suit(DEBUT) G.Lis() EV('LOADING_SCREEN_ENABLED') AVANCE(1) local a = G.Etat().i G.Fait() local fige = G.Etat().i == a EV('LOADING_SCREEN_DISABLED') AVANCE(4) return fige and G.Etat().i ~= a or tostring(fige) .. a .. ' ' .. G.Etat().i")
 ok("guide aux étapes changées : l'ancienne avancée est oubliée", "local s = BIGILUA_DB.guides[NS.CleProfil()] G.Arrete() s.guideRuns['ps-professions-cooking'] = { done = { s1 = true } } s.formes['ps-professions-cooking'] = 'autre' G.Ouvre('ps-professions-cooking') return s.guideRuns['ps-professions-cooking'] == nil")
+ok("au pied d'une tour, la distance suit la rampe au lieu d'annoncer l'arrivée", """local avant, X, Y = BigiToolsNav, MOI_[1], MOI_[2] local but = { c = CONTINENT, x = X + 2, y = Y, r = 8, pts = { { X, Y, 10 }, { X + 40, Y, 20 }, { X + 40, Y + 40, 30 }, { X + 2, Y, 45 } } }
+local z BigiToolsNav = { etage = function() return z end }
+z = 10 local _, _, bas = G.Cap(but) z = 45 local _, _, haut = G.Cap(but) z = nil local _, _, sans = G.Cap(but) BigiToolsNav = avant
+return bas and bas > 100 and haut < 3 and sans < 3 or tostring(bas) .. ' ' .. tostring(haut) .. ' ' .. tostring(sans)""")
 ok("arrêter le guide vide l'écran et la carte", "F.temoin:Hide() G.Arrete() AVANCE(2) return not NS.cadreGuide.shown and G.But() == nil and BIGILUA_DB.guides[NS.CleProfil()].guideCurrent == nil")
 ok("aucune erreur", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') or l:find('BLOQU') then return l end end return true")
 if TIRAGES:

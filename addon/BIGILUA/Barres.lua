@@ -103,14 +103,15 @@ B.modules[#B.modules + 1] = { "recharges du jeu", function()
   if B.db.eteints["lames"] then return end
   local cave, t = CreateFrame("Frame"), 1
   cave:Hide()
-  -- Le jeu replace parfois ses cadres : la vérification se refait chaque seconde.
+  -- Le jeu replace parfois ses cadres : la vérification se refait sans cesse. En combat (rechargement de l'interface compris), ils ne se déplacent pas : ils deviennent invisibles.
   CreateFrame("Frame"):SetScript("OnUpdate", B.Garde("recharges du jeu", function(_, dt)
     t = t + dt
-    if t < 1 or InCombatLockdown() then return end
+    local combat = InCombatLockdown()
+    if t < (combat and .1 or 1) then return end
     t = 0
     for _, n in ipairs({ "EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer" }) do
       local v = _G[n]
-      if v and v:GetParent() ~= cave then v:SetParent(cave) end
+      if v and v:GetParent() ~= cave then if combat then v:SetAlpha(0) else v:SetParent(cave) end end
     end
   end))
 end }

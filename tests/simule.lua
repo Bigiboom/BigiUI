@@ -42,6 +42,8 @@ function M:SetFrameLevel(v) local d = v - self:GetFrameLevel() local function su
 function M:GetParent() return self.parent end
 function M:GetChildren() local l = {} for _, e in ipairs(self.enfants) do if e.genre ~= "Texture" and e.genre ~= "Texte" then l[#l + 1] = e end end return unpack(l) end
 function M:EnableMouse(v) self.souris = v end
+function M:IsMouseEnabled() return self.souris and true or false end
+function M:GetOwner() return self.de end
 function M:SetAllPoints(f) f = type(f) == "table" and f or self.parent self.points = { { "TOPLEFT", f, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0 } } end
 function M:AddMaskTexture() self.rond = true end
 function M:SetThumbTexture(t) self.pouce = nouveau("Texture", nil, self) self.pouce.texture = t end

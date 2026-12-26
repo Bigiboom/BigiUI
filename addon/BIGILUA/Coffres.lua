@@ -432,8 +432,13 @@ B.ModuleFenetre("banque", function()
     b.l = B.Texte(b.c, 17, "CENTER", "SemiBold") b.l:SetPoint("CENTER") b.l:SetTextColor(.82, .88, .91)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp") b:RegisterForDrag("LeftButton")
     local function leve(_, v) b.c:SetScale(1 + .13 * v) b.halo:SetAlpha(.5 * math.max(0, v)) b.trait:SetAlpha(math.max(0, math.min(1, v))) b.c.Eveil(v) end
-    b:SetScript("OnEnter", function() B.Ressort(b.c, "m_z", 1, leve, 420, 20) B.Jumeaux(b.o and b.o.itemID) if b.o then B.BulleAGauche(b, f.ecrin) GameTooltip:SetBagItem(b.sac, b.i) GameTooltip:Show() end end)
-    b:SetScript("OnLeave", function() B.Ressort(b.c, "m_z", 0, leve, 300, 26) B.Jumeaux() GameTooltip:Hide() end)
+    function b.Bulle()
+      b.lu = b.o and b.sac * 1000 + b.i .. ":" .. b.o.itemID or ""
+      B.Jumeaux(b.o and b.o.itemID)
+      if b.o then B.BulleAGauche(b, f.ecrin) GameTooltip:SetBagItem(b.sac, b.i) GameTooltip:Show() else GameTooltip:Hide() end
+    end
+    b:SetScript("OnEnter", function() B.Ressort(b.c, "m_z", 1, leve, 420, 20) b.Bulle() end)
+    b:SetScript("OnLeave", function() B.Ressort(b.c, "m_z", 0, leve, 300, 26) B.Jumeaux() b.lu = nil GameTooltip:Hide() end)
     local function saisit() C_Container.PickupContainerItem(b.sac, b.i) end
     b:SetScript("OnClick", function(_, s)
       -- Un objet retiré fait glisser le suivant sous la souris : le second clic d'un double clic ne le prend pas.
@@ -505,6 +510,8 @@ B.ModuleFenetre("banque", function()
     end
     if vide and filtre == "" then pose({ vide[1], vide[2] }, 1, y, rang) y = y + PAS end
     for k = n + 1, #cases do cases[k]:Hide() end
+    -- Un objet parti laisse la place au suivant sous la souris : l'infobulle suit.
+    for k = 1, n do local b = cases[k] if b.lu and b.lu ~= (b.o and b.sac * 1000 + b.i .. ":" .. b.o.itemID or "") then b.Bulle() end end
     avant = vus
     f.zone.Hauteur(y)
     f.vide:SetShown(total == 0) f.vide:SetText(C_Bank.CanViewBank(quoi) and "Aucun emplacement ici pour l'instant." or "Cette banque n'est pas accessible ici.")
