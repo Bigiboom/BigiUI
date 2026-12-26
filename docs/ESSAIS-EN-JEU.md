@@ -112,6 +112,14 @@ Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, aler
 
 Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.
 
+## 1.0.18
+
+Défaut relevé en jeu dans la 1.0.17 : un effet sur la durée raté ou résisté restait compté dans les dégâts à venir.
+
+Simulateur seulement : correction pour un effet raté, résisté ou relancé, et pour les sorts à projectile.
+
+Limite connue : en groupe et en raid, un saignement raté reste compté.
+
 ## 1.0.17
 
 Vus en jeu à Orgrimmar, à pied : montée complète de la tour du maître de vol, avec la distance qui baisse jusqu'en haut ; entrée dans l'auberge en quittant le trajet ; rechargement contre un mur ; glissade du haut de la tour jusqu'à la rue.

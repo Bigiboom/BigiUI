@@ -139,28 +139,62 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
     end
   end
   B.FatalPeint = peint
-  local function pose(id, cle, points)
+  -- Raté, résisté ou insensible autour du lancer : l'effet n'a pas pris. Le jeu l'annonce parfois juste avant la confirmation du lancer.
+  -- 1 : tous les effets. 0 : les coups physiques seulement, un sort ne s'esquive pas.
+  local RATES = { RESIST = 1, IMMUNE = 1, REFLECT = 1, EVADE = 1, MISS = 1, DODGE = 0, PARRY = 0, DEFLECT = 0 }
+  local AVANT, APRES, VOL = .25, .3, 2.2
+  local COURT = { [1] = .15, raid = .1 }
+  local echecs = {}
+  -- Boule de feu, Explosion pyrotechnique, Morsure de serpent, Flèche noire, Éclair de givrefeu : le résultat n'arrive qu'à l'impact.
+  local VOLANTS = { 133, 11366, 1978, 3674, 401502 }
+  local function vole(nom) for _, id in ipairs(VOLANTS) do if C_Spell.GetSpellName(id) == nom then return true end end return false end
+  -- L'événement ne dit pas qui a lancé : l'école et le moment désignent l'effet. En raid, où les échecs des autres sont nombreux, seul le même instant compte.
+  local function concerne(d, action, ecole)
+    if d.ecole == 1 then return not IsInGroup() and (not connu(ecole) or ecole <= 1) end
+    return RATES[action] == 1 and (not connu(ecole) or ecole == 0 or bit.band(d.ecole, ecole) > 0)
+  end
+  local function pose(id, cle, points, lance)
     local total, duree, coups, pas, ecole, genre = B.LitDuree(id, points)
     if not total then return end
     local nom, t = C_Spell.GetSpellName(id) or id, GetTime()
+    local d = { debut = t, fin = t + coups * pas + .3, total = total, coups = coups, pas = pas, ecole = ecole, genre = genre, vole = vole(nom) }
+    -- L'échec déjà annoncé doit suivre le départ du sort, sinon il appartient au coup précédent.
+    local delai = ecole == 1 and COURT[1] or IsInRaid() and COURT.raid or AVANT
+    for i, r in ipairs(echecs) do
+      if r.cle == cle and not r.pris and not d.vole and t - r.t <= delai and (not lance or r.t >= lance) and concerne(d, r.action, r.ecole) then table.remove(echecs, i) return end
+    end
     actifs[cle] = actifs[cle] or {}
-    actifs[cle][nom] = { debut = t, fin = t + coups * pas + .3, total = total, coups = coups, pas = pas, ecole = ecole, genre = genre }
+    -- Un effet relancé puis raté laisse le précédent en place.
+    d.avant = actifs[cle][nom]
+    if d.avant then d.avant.avant = nil end
+    actifs[cle][nom] = d
     garde = 0 e:Show()
   end
-  -- Raté, résisté ou insensible dans la foulée du lancer : l'effet n'a pas pris.
-  local RATES = { RESIST = 1, IMMUNE = 1, REFLECT = 1, EVADE = 1, MISS = 1, DODGE = 0, PARRY = 0 }
   local function coup(u, action, ecole)
-    -- L'événement ne dit pas qui a lancé : en raid, l'échec d'un autre joueur effacerait un effet bien posé.
-    if not connu(action) or RATES[action] == nil or IsInRaid() then return end
-    local l = actifs[cleDe(u)]
-    if not l then return end
-    for nom, d in pairs(l) do
-      local physique = d.ecole == 1
-      if not physique or not IsInGroup() then
-      -- Un coup blanc esquivé arrive au même moment qu'un saignement : la fenêtre est plus courte.
-      if GetTime() - d.debut < (physique and .15 or .9) and (physique or RATES[action] == 1 and (not connu(ecole) or ecole ~= 1)) then l[nom] = nil end
-      end
+    if not connu(action) or action ~= "WOUND" and RATES[action] == nil then return end
+    local cle, t = cleDe(u), GetTime()
+    local l, choisi = actifs[cle], nil
+    if action == "WOUND" then
+      -- Touché : un échec qui suit vient d'un autre sort. Avec un effet précédent encore en place, le coup peut venir de lui et ne prouve rien.
+      for _, d in pairs(l or {}) do if d.vole and not d.avant and connu(ecole) and bit.band(d.ecole, ecole) > 0 then d.touche = true end end
+      return
     end
+    for i = #echecs, 1, -1 do
+      local r = echecs[i]
+      -- Le même échec arrive deux fois, pour la cible et pour sa barre de nom.
+      if r.cle == cle and r.t == t and r.action == action and r.u ~= u then return end
+      if t - r.t > .5 then table.remove(echecs, i) end
+    end
+    for nom, d in pairs(l or {}) do
+      -- Un coup blanc esquivé arrive au même moment qu'un saignement : la fenêtre est plus courte.
+      local delai = d.ecole == 1 and COURT[1] or IsInRaid() and COURT.raid or d.vole and VOL or APRES
+      if not d.touche and t - d.debut <= delai and concerne(d, action, ecole) and (not choisi or d.debut > l[choisi].debut) then choisi = nom end
+    end
+    if choisi then
+      l[choisi] = l[choisi].avant
+      garde = 0
+    end
+    echecs[#echecs + 1] = { cle = cle, u = u, action = action, ecole = ecole, t = t, pris = choisi ~= nil }
   end
   e:Hide()
   e:SetScript("OnUpdate", B.Garde("dégâts à venir", function(_, dt)
@@ -189,7 +223,7 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
     elseif n == "UNIT_SPELLCAST_SUCCEEDED" then
       if not connu(a) or not connu(b) or not B.DUREES[b] then return end
       local v = visees[a] visees[a] = nil
-      if v then if v.cle then pose(b, v.cle, v.points) end elseif UnitExists("target") and UnitCanAttack("player", "target") then pose(b, cleDe("target"), 5) end
+      if v then if v.cle then pose(b, v.cle, v.points, v.t) end elseif UnitExists("target") and UnitCanAttack("player", "target") then pose(b, cleDe("target"), 5) end
       for k, o in pairs(visees) do if GetTime() - o.t > 15 then visees[k] = nil end end
     elseif n == "UNIT_SPELLCAST_CHANNEL_STOP" then
       -- Canalisation interrompue ou finie : plus rien à venir d'elle.
