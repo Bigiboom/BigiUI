@@ -319,11 +319,13 @@ local function vise(x, y, c)
     return
   end
   if not t or not x then via = nil return end
-  if c ~= t.c or (x - t.X) ^ 2 + (y - t.Y) ^ 2 > 360000 then
+  local sans = c == t.c and B.CheminImpasse and B.CheminImpasse(x, y, c, t.X, t.Y)
+  if c ~= t.c or sans or (x - t.X) ^ 2 + (y - t.Y) ^ 2 > 360000 then
     local cle = t.c .. ":" .. t.X .. ":" .. t.Y
+    if sans then cle = cle .. ":sans" end
     if viaCle ~= cle or not viaA or GetTime() - viaA > 3 then
       viaCle, viaA = cle, GetTime()
-      local ok, v = pcall(D.moteur.Via, { c = c, X = x, Y = y }, t)
+      local ok, v = pcall(D.moteur.Via, { c = c, X = x, Y = y }, t, nil, sans)
       v = ok and v or nil
       -- Même trajet demandé : une autre première étape doit sortir deux fois de suite, sinon la direction oscille en marchant.
       local autre = v and via and viaPour == cle and (v.c ~= via.c or (v.X or 0) ~= (via.X or 0) or (v.Y or 0) ~= (via.Y or 0))
@@ -373,6 +375,7 @@ local abonnes = {}
 function G.Abonne(f) abonnes[#abonnes + 1] = f end
 function G.Change() for _, f in ipairs(abonnes) do f() end end
 -- La direction à suivre et la distance restante, chemin compris.
+local AVANCES = { 22, 12, 6, 3 }
 function G.Cap(vers)
   local x, y, c = ici()
   local b = vers or but
@@ -381,7 +384,10 @@ function G.Cap(vers)
   -- Au pied d'une tour, la cible est tout près à plat mais plus haut : le chemin compte jusqu'au bout.
   local z = p and BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(c, x, y, p)
   local fin = z and p[#p] and p[#p][3]
-  if p and #p > 1 and (droit > 25 or fin and math.abs(fin - z) >= 5) then
+  -- les derniers mètres, tout droit ; mais pas à travers un mur
+  local mur = false
+  if p and droit <= 25 and droit > 4 and BigiToolsNav and BigiToolsNav.vue then local ok, vu = pcall(BigiToolsNav.vue, c, x, y, b.x, b.y, fin, true) mur = ok and not vu end
+  if p and #p > 1 and (droit > 25 or mur or fin and math.abs(fin - z) >= 5) then
     local k, m, reel, px, py = nil, math.huge, math.huge, nil, nil
     for i = 2, #p do
       local ax, ay, dx, dy = p[i - 1][1], p[i - 1][2], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]
@@ -395,13 +401,23 @@ function G.Cap(vers)
     m = reel
     if B.CheminMur then B.CheminMur(p, c, x, y, px, py, m) end
     if m < 3600 then
-      local reste, vx, vy, avance = sqrt(m), nil, nil, 22
-      for i = k, #p do
-        local l = sqrt((p[i][1] - px) ^ 2 + (p[i][2] - py) ^ 2)
-        if not vx then if avance <= l then vx, vy = px + (p[i][1] - px) * avance / l, py + (p[i][2] - py) * avance / l else avance = avance - l end end
-        reste, px, py = reste + l, p[i][1], p[i][2]
+      local reste, qx, qy = sqrt(m), px, py
+      for i = k, #p do reste, px, py = reste + sqrt((p[i][1] - px) ^ 2 + (p[i][2] - py) ^ 2), p[i][1], p[i][2] end
+      -- Le point visé : vingt-deux mètres plus loin sur le chemin, moins quand un mur le cache.
+      local vx, vy
+      for _, avance in ipairs(AVANCES) do
+        vx, vy, px, py = nil, nil, qx, qy
+        for i = k, #p do
+          local l = sqrt((p[i][1] - px) ^ 2 + (p[i][2] - py) ^ 2)
+          if avance <= l then vx, vy = px + (p[i][1] - px) * avance / l, py + (p[i][2] - py) * avance / l break end
+          avance, px, py = avance - l, p[i][1], p[i][2]
+        end
+        vx, vy = vx or b.x, vy or b.y
+        local ok, vu = true, true
+        if BigiToolsNav and BigiToolsNav.vue then ok, vu = pcall(BigiToolsNav.vue, c, x, y, vx, vy, nil, true) end
+        if not ok or vu then break end
       end
-      return vx or b.x, vy or b.y, reste, x, y
+      return vx, vy, reste, x, y
     end
     if B.CheminLoin then B.CheminLoin(p) end -- chemin quitté : un autre se calcule d'ici
   end
@@ -426,7 +442,7 @@ B.modules[#B.modules + 1] = { "guides", function()
     end))
   end
   reprend() -- connexion en combat : les modules démarrent après l'entrée en jeu
-  e:SetScript("OnEvent", B.Garde("guides", function(_, n, a)
+  e:SetScript("OnEvent", B.Garde("guides", function(_, n, a, b)
     if n == "LOADING_SCREEN_ENABLED" then charge(false) return end
     if n == "PLAYER_ENTERING_WORLD" or n == "LOADING_SCREEN_DISABLED" then reprend() return end
     if n == "TAXIMAP_OPENED" then
@@ -463,6 +479,7 @@ B.modules[#B.modules + 1] = { "guides", function()
         salit("professions")
       end
     elseif n == "QUEST_TURNED_IN" then if plan and connu(a) then D.moteur.TurnedIn(a) end
+    elseif n == "QUEST_ACCEPTED" then local q = b or a if plan and connu(q) then D.moteur.Accepted(q) end
     elseif n == "SKILL_LINES_CHANGED" then salit("skills")
     elseif n == "SPELLS_CHANGED" then salit("spells", "taxiMaps")
     elseif n == "UPDATE_FACTION" then salit("reputations")

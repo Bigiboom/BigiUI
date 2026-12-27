@@ -27,10 +27,11 @@ function B.Destinataires(p, champ, l)
   end
   local source = {}
   local function pose()
-    local q, x, n = strtrim(champ:GetText() or ""):lower(), 0, 0
+    local brut = strtrim(champ:GetText() or "")
+    local q, x, n = B.Pli(brut), 0, 0
     liste = {}
     for _, d in ipairs(source) do
-      if d[1]:lower() ~= q and d[1]:lower():sub(1, #q) == q then
+      if d[1]:lower() ~= brut:lower() and B.Pli(d[1]):sub(1, #q) == q then
         local b = bs[n + 1]
         if not b then
           b = CreateFrame("Button", nil, s) b:SetHeight(28) b.f = B.Lamelle(b, .6, .75, .85, .16) B.Survol(b, nil, .3)
@@ -184,7 +185,7 @@ B.ModuleFenetre("courrier", function()
     if tout then total_ = math.max(total_, objets + sommes) pris_ = total_ - objets - sommes end
     f.Montre(f.haut, not ecrire) f.haut:SetShown(not ecrire)
     local places = C_Container.CalculateTotalNumberOfFreeBagSlots()
-    f.gain:SetText(tout and pris_ .. " sur " .. total_ .. (total_ > 1 and " récupérés" or " récupéré") or fini_ and fini_ or a > 0 and (objets > 0 and objets .. (objets > 1 and " objets" or " objet") or "") .. (or_ > 0 and (objets > 0 and "   " or "") .. B.Argent(or_) or "") .. (objets > places and "   |cffff8a80" .. places .. " places dans les sacs|r" or "") or "")
+    f.gain:SetText(tout and pris_ .. " sur " .. total_ .. (total_ > 1 and " récupérés" or " récupéré") or fini_ and fini_ or a > 0 and (objets > 0 and objets .. (objets > 1 and " objets" or " objet") or "") .. (or_ > 0 and (objets > 0 and "   " or "") .. B.Argent(or_) or "") .. (objets > places and "   |cffff8a80" .. places .. (places > 1 and " places" or " place") .. " dans les sacs|r" or "") or "")
     f.tout.t:SetText(tout and "Arrêter" or a > 0 and "Tout ramasser" or "Rien à ramasser")
     f.tout.eteint = not tout and a == 0 f.tout.Peint()
   end
@@ -213,13 +214,14 @@ B.ModuleFenetre("courrier", function()
   end
   -- Le jeu ne traite qu'une demande de courrier à la fois : une lettre en route passe d'abord.
   local function occupe() if parti_ or C_Mail.IsCommandPending() then f.gain:SetText(parti_ and "La lettre envoyée attend encore la réponse du jeu." or "Le jeu termine la demande précédente.") return true end end
+  local arme_ -- chaque demande de confirmation a son propre délai
   local function prend()
     if occupe() then return end
     local i = ici()
     local d = i and lettres()[i]
     if not d then return end
     if sur and gage ~= contenu(i, d) then sur = nil end
-    if d.cr > 0 and sur ~= "paye" then sur, gage = "paye", contenu(i, d) B.Arme() montre(i) C_Timer.After(4, function() if sur == "paye" then sur = nil f.Rafraichit() end end) return end
+    if d.cr > 0 and sur ~= "paye" then sur, gage = "paye", contenu(i, d) B.Arme() montre(i) local jeton = {} arme_ = jeton C_Timer.After(4, function() if arme_ == jeton and sur == "paye" then sur = nil f.Rafraichit() end end) return end
     if d.cr > 0 and B.Double() then return end
     sur = nil
     for k = 1, NB do if HasInboxItem(i, k) then local _, _, image = GetInboxItem(i, k) B.Vol(image, f.pieces[k], (k - 1) * .05) end end
@@ -294,7 +296,7 @@ B.ModuleFenetre("courrier", function()
     if not d then return end
     -- Une lettre qui contient encore quelque chose demande un second clic.
     if sur and gage ~= contenu(i, d) then sur = nil end
-    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur, gage = "jette", contenu(i, d) B.Arme() montre(i) C_Timer.After(4, function() if sur == "jette" then sur = nil f.Rafraichit() end end) return end
+    if (d.nb > 0 or d.argent > 0) and sur ~= "jette" then sur, gage = "jette", contenu(i, d) B.Arme() montre(i) local jeton = {} arme_ = jeton C_Timer.After(4, function() if arme_ == jeton and sur == "jette" then sur = nil f.Rafraichit() end end) return end
     if sur == "jette" and B.Double() then return end
     choisit()
     if InboxItemCanDelete(i) then DeleteInboxItem(i) else ReturnInboxItem(i) end
@@ -365,7 +367,8 @@ B.ModuleFenetre("courrier", function()
     if not cr and n > 0 and arme ~= a .. "|" .. n then
       local cle = a .. "|" .. n
       arme, arme_a = cle, GetTime() f.envoyer.t:SetText("Confirmer") f.avis:SetText("|cffffd15cEnvoyer " .. B.Argent(n) .. " à " .. a .. " ?|r")
-      C_Timer.After(6, function() if arme == cle then desarme() f.avis:SetText("") end end)
+      local quand = arme_a
+      C_Timer.After(6, function() if arme == cle and arme_a == quand then desarme() f.avis:SetText("") end end)
       return
     end
     -- Un double clic ne vaut pas confirmation.
@@ -439,7 +442,7 @@ B.ModuleFenetre("banque", function()
     end
     b:SetScript("OnEnter", function() B.Ressort(b.c, "m_z", 1, leve, 420, 20) b.Bulle() end)
     b:SetScript("OnLeave", function() B.Ressort(b.c, "m_z", 0, leve, 300, 26) B.Jumeaux() b.lu = nil GameTooltip:Hide() end)
-    local function saisit() C_Container.PickupContainerItem(b.sac, b.i) end
+    local function saisit() if SpellIsTargeting() then return end C_Container.PickupContainerItem(b.sac, b.i) end
     b:SetScript("OnClick", function(_, s)
       -- Un objet retiré fait glisser le suivant sous la souris : le second clic d'un double clic ne le prend pas.
       if s == "RightButton" and b.o then
@@ -448,7 +451,7 @@ B.ModuleFenetre("banque", function()
         b.dernier, b.quand = cle, GetTime()
       end
       if b.o and HandleModifiedItemClick(C_Container.GetContainerItemLink(b.sac, b.i)) then return end
-      if s == "RightButton" then if b.o then B.Vol(b.o.iconFileID, b.c) C_Container.UseContainerItem(b.sac, b.i) end else saisit() end
+      if s == "RightButton" then if b.o and not SpellIsTargeting() then B.Vol(b.o.iconFileID, b.c) C_Container.UseContainerItem(b.sac, b.i) end else saisit() end
     end)
     b:SetScript("OnDragStart", saisit) b:SetScript("OnReceiveDrag", saisit)
     b:SetScript("OnMouseWheel", function(_, s) f.zone:GetScript("OnMouseWheel")(f.zone, s) end)
@@ -514,7 +517,8 @@ B.ModuleFenetre("banque", function()
     for k = 1, n do local b = cases[k] if b.lu and b.lu ~= (b.o and b.sac * 1000 + b.i .. ":" .. b.o.itemID or "") then b.Bulle() end end
     avant = vus
     f.zone.Hauteur(y)
-    f.vide:SetShown(total == 0) f.vide:SetText(C_Bank.CanViewBank(quoi) and "Aucun emplacement ici pour l'instant." or "Cette banque n'est pas accessible ici.")
+    local rien = filtre ~= "" and n == 0
+    f.vide:SetShown(total == 0 or rien) f.vide:SetText(total > 0 and rien and "Aucun objet à ce nom." or C_Bank.CanViewBank(quoi) and "Aucun emplacement ici pour l'instant." or "Cette banque n'est pas accessible ici.")
     f.place:SetText(libres .. (libres > 1 and " places libres sur " or " place libre sur ") .. total) f.jauge:SetMinMaxValues(0, math.max(1, total)) B.Tween(f.jauge, "m_v", neuf and 0 or f.jauge.m_v or 0, total - libres, .7, function(_, v) f.jauge:SetValue(v) end)
     local suite = C_Bank.FetchNextPurchasableBankTabData(quoi)
     f.achat:SetText(suite and "Emplacement suivant : " .. B.Argent(suite.tabCost) or "") f.acheter:SetShown(suite ~= nil)

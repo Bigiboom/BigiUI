@@ -156,7 +156,8 @@ B.modules[#B.modules + 1] = { "munitions", function()
     if not GetInventoryItemID("player", INVSLOT_AMMO or 0) then return end
     local n = GetInventoryItemCount("player", INVSLOT_AMMO or 0)
     if not connu(n) then return end
-    if n > 400 then palier = math.huge return end
+    -- Un rachat, même petit, réarme les avis.
+    if n > 250 then palier = math.huge return elseif n > 100 and palier == 50 then palier = 200 end
     for _, p in ipairs({ 50, 200 }) do
       if n <= p then
         if palier > p then palier = p avis("Plus que " .. n .. " munitions") end

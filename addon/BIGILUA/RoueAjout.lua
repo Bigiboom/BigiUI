@@ -35,8 +35,12 @@ function B.RoueDepose()
   if not libre then return false, "Aucune case libre. Retirez une action de la roue ou d'une barre." end
   PlaceAction(libre)
   B.RoueRemplit()
-  if B.roueDoubles and B.roueDoubles[libre] then
-    PickupAction(libre) ClearCursor()
+  local double = B.roueDoubles and B.roueDoubles[libre]
+  -- La roue garde la première case venue : le double peut aussi être celle d'avant.
+  local cle = B.CleAction(libre)
+  if cle then for _, b in ipairs(B.BARRES) do for s = b[2], b[2] + 11 do if s ~= libre and AB.HasAction(s) and B.CleAction(s) == cle then double = true end end end end
+  if double then
+    PickupAction(libre) ClearCursor() B.RoueRemplit()
     return false, "Cette action a déjà une touche ou se trouve déjà dans la roue."
   end
   return true, nil, libre

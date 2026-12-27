@@ -115,7 +115,7 @@ Fenêtres du jeu conservées, avec un habillage :
 
 ## État du projet
 
-Version 1.0.18. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
+Version 1.0.19. Les tests automatiques passent dans le simulateur. Les principaux écrans ont été essayés dans le vrai jeu, sauf les donjons, les raids et la manette : le détail est dans [docs/ESSAIS-EN-JEU.md](docs/ESSAIS-EN-JEU.md).
 
 Signaler un problème : bouton « Signaler un bug » de BigiTools, ou [ticket GitHub](https://github.com/Bigiboom/BigiUI/issues). Une capture d'écran et une phrase suffisent.
 
@@ -134,6 +134,7 @@ python tests/test_manette.py                 # tests du mode manette
 python tests/test_bigitools.py               # tests du raccord avec BigiTools
 python tests/test_abime.py                   # reprise de réglages anciens ou abîmés
 python tests/test_situations.py              # raid en combat, sorts glissés, postures, double clic, écran étroit
+python tests/test_relecture.py              # défauts trouvés à la relecture : molette, double achat, messages, quêtes
 python tests/test_guides.py <pylua> <doc API>  # guides : catalogue, choix, suivi, métiers, page et panneau
 python tests/test_confort.py <pylua> <doc API> # traînée, aura des objets, dégâts à venir, ajout à la roue, petites aides
 python tests/test_pratique.py                # pêche, rappels, donjons, discussion, notes, sorts à apprendre

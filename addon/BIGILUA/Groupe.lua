@@ -33,7 +33,7 @@ local function energie(c)
   local v, m = UnitPower(c.u), UnitPowerMax(c.u)
   if not B.Rendu(v) or not B.Rendu(m) then v, m = 0, 1 end
   c.energie:SetMinMaxValues(0, m)
-  c.energie:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
+  c.energie:SetValue(v, c.saute and Enum.StatusBarInterpolation.Immediate or Enum.StatusBarInterpolation.ExponentialEaseOut)
 end
 local function identite(c)
   local u = c.u
@@ -283,8 +283,9 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
     if n == "PLAYER_FOCUS_CHANGED" or n == "UNIT_PET" then vises() end
     if n == "PLAYER_TARGET_CHANGED" then vises()
     elseif n:find("^READY") then if n == "READY_CHECK" then appel, reponses, enCours = appel + 1, {}, true end fini = n == "READY_CHECK_FINISHED" pret() if n == "READY_CHECK_FINISHED" then local la = appel C_Timer.After(6, function() if la ~= appel then return end enCours = false for _, c in ipairs(tous) do c.pret.Met(nil) end end) end
-    else for _, c in ipairs(tous) do tout(c) if n == "PLAYER_FOCUS_CHANGED" and c == focus or n == "GROUP_ROSTER_UPDATE" then for _, a in ipairs(c.auras) do a:UpdateAllAuras() end end end end
+    else for _, c in ipairs(tous) do if n == "PLAYER_FOCUS_CHANGED" and c == focus or n == "UNIT_PET" and c.u == "pet" then c.vie.neuf, c.saute = true, true end tout(c) c.saute = nil if n == "PLAYER_FOCUS_CHANGED" and c == focus or n == "GROUP_ROSTER_UPDATE" then for _, a in ipairs(c.auras) do a:UpdateAllAuras() end end end end
   end))
+  B.relit[#B.relit + 1] = function() for _, c in ipairs(tous) do tout(c) end end
   C_Timer.NewTicker(.3, B.Garde("portée", function()
     for i = 1, 2 do if groupes[i]:IsShown() then for _, c in ipairs(groupes[i].l) do if UnitExists(c.u) then
       -- Distance non vérifiée par le jeu : le membre n'est pas estompé. Les deux réponses peuvent être secrètes.
@@ -303,6 +304,12 @@ B.modules[#B.modules + 1] = { "groupe et raid", function()
         local but = B.Vise(cle, montre and 1 or 0, survol) * B.Opacite(cle)
         k.o = B.Vers(k.o, but, dt, but > k.o and 12 or 3)
         k:SetAlpha(k.o)
+        -- Un modèle 3D ignore la transparence de son parent : sans cela, le portrait du familier reste seul à l'écran.
+        for _, c in ipairs(k.l) do
+          local p, vu = c.portrait, k.o > .02
+          if p.vu_ ~= vu then p.vu_ = vu p:SetShown(vu and not p.absent) end
+          if p.m and (k.o < 1 or p.m.o_ ~= 1) then p.m.o_ = k.o p.m:SetModelAlpha(k.o) end
+        end
       end
     end
     if outils then oo = B.Vers(oo, outils:IsMouseOver(20, -20, -20, 60) and 1 or 0, dt, 9) outils:SetAlpha(oo) end

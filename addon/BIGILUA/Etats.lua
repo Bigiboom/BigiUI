@@ -24,6 +24,14 @@ module("jauges", function()
     f.d = B.Texte(f, 17, "RIGHT", "SemiBold") f.d:SetPoint("BOTTOMRIGHT", f.b, "TOPRIGHT", -2, 2)
     lignes[i] = f
   end
+  -- Un guide affiché en haut de l'écran : les barres passent dessous, comme les avis. Une place choisie à la main reste.
+  local bas = 0
+  local function place()
+    local b = not B.db.places.jauges and B.SousGuide and B.SousGuide(r) or 0
+    if math.abs(b - bas) < 2 then return end
+    bas = b
+    for i, f in ipairs(lignes) do f:SetPoint("TOP", 0, -190 - bas - (i - 1) * 40) end
+  end
   local function ligne(timer, neuve)
     local libre
     for _, f in ipairs(lignes) do if f.timer == timer then return f end if not f.timer then libre = libre or f end end
@@ -44,10 +52,12 @@ module("jauges", function()
     if not f then return end
     f.timer, f.max_, f.fige, f.avant, f.c = timer, m / 1000, fige and fige ~= 0, nil, nil
     f.b:SetMinMaxValues(0, m / 1000) f.t:SetText(nom or "")
-    peint(f, v)
+    peint(f, v) place()
     if not f:IsShown() then f:Show() B.Tween(f, "m_a", 0, 1, .25, function(_, a) f:SetAlpha(a) end) end
   end
   for _, f in ipairs(lignes) do f:SetScript("OnUpdate", function() if f.timer and not f.fige then local v = GetMirrorTimerProgress(f.timer) if B.Connu(v) then peint(f, v) end end end) end
+  local tic = 0
+  lignes[1]:HookScript("OnUpdate", function(_, dt) tic = tic + dt if tic > .5 then tic = 0 place() end end)
   B.Cacher(MirrorTimerContainer)
   ecoute({ "PLAYER_ENTERING_WORLD", "MIRROR_TIMER_START", "MIRROR_TIMER_STOP", "MIRROR_TIMER_PAUSE" }, "souffle", function(_, n, timer, a, b, _, c, d)
     if n == "PLAYER_ENTERING_WORLD" then

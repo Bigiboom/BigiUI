@@ -254,7 +254,7 @@ local function construit() vue.replie = nil
     end
   end
   for i = n + 1, #lames do
-    lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot = nil
+    lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot, lames[i].p_a, lames[i].p_ta = nil, nil, nil
     lames[i].clic:Hide()
   end
   nb, socle, reserve = n, n, {}
@@ -365,17 +365,17 @@ local function dessine(_, dt)
     local l = lames[i]
     -- L'ouverture part du centre et gagne les bords.
     local o = math.max(0, math.min(1, ouvert * 1.9 - math.abs(i - (nb + 1) / 2) / math.max(1, nb / 2) * .9))
-    l:SetSize(l.l, math.max(.1, (HAUT + math.max(14 * l.z, 5 * l.e)) * o))
-    l:ClearAllPoints()
-    l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5)
+    -- Seules les valeurs qui changent partent vers le jeu : douze mille appels par seconde en combat sinon.
+    local h_ = math.max(.1, (HAUT + math.max(14 * l.z, 5 * l.e)) * o)
+    if l.p_l ~= l.l or l.p_h ~= h_ then l.p_l, l.p_h = l.l, h_ l:SetSize(l.l, h_) end
+    if l.p_x ~= x then l.p_x = x l:ClearAllPoints() l:SetPoint("BOTTOMLEFT", vue, "BOTTOM", x, BAS + 5) end
     local rien = not l.slot or l.vide and not grille
-    l:SetAlpha(rien and 0 or o * op)
-    l:SetFrameLevel(5 + math.floor(10 * math.max(l.z, l.e)))
-    l.lueur:SetAlpha(math.max(B.db.lameEclat and l.e * .38 or 0, l.proc and .24 + .14 * math.sin(t * 5) or 0))
-    l.jet:SetAlpha(math.max(B.db.lameEclat and l.e or 0, l.proc and .8 or 0) * .7) l.jet:SetSize(80, 150)
-    l.touche:ClearAllPoints()
-    l.touche:SetPoint("TOP", vue, "BOTTOM", x + l.l / 2, BAS - 11)
-    l.touche:SetAlpha((rien or not B.db.lameTouches) and 0 or o * .9 * op)
+    local v = rien and 0 or o * op if v ~= l.p_a then l.p_a = v l:SetAlpha(v) end
+    v = 5 + math.floor(10 * math.max(l.z, l.e)) if v ~= l.p_n then l.p_n = v l:SetFrameLevel(v) end
+    v = math.max(B.db.lameEclat and l.e * .38 or 0, l.proc and .24 + .14 * math.sin(t * 5) or 0) if v ~= l.p_lu then l.p_lu = v l.lueur:SetAlpha(v) end
+    v = math.max(B.db.lameEclat and l.e or 0, l.proc and .8 or 0) * .7 if v ~= l.p_j then l.p_j = v l.jet:SetAlpha(v) l.jet:SetSize(80, 150) end
+    v = x + l.l / 2 if v ~= l.p_t then l.p_t = v l.touche:ClearAllPoints() l.touche:SetPoint("TOP", vue, "BOTTOM", v, BAS - 11) end
+    v = (rien or not B.db.lameTouches) and 0 or o * .9 * op if v ~= l.p_ta then l.p_ta = v l.touche:SetAlpha(v) end
     x = x + l.l + ECART
   end
   local w = 190 + (math.max(total, 300) - 190) * ouvert
@@ -409,7 +409,7 @@ B.modules[#B.modules + 1] = { "lames", function()
       construit()
       -- Combat : les vrais boutons sont déjà prêts, il ne manque que leur dessin.
       if InCombatLockdown() then
-        for i = socle + 1, nb do lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot = nil end
+        for i = socle + 1, nb do lames[i]:SetAlpha(0) lames[i].touche:SetAlpha(0) lames[i].slot, lames[i].p_a, lames[i].p_ta = nil, nil, nil end
         nb = socle + (autre(bonus) and extra or 0)
         changePage(page)
       end
@@ -445,9 +445,10 @@ B.modules[#B.modules + 1] = { "lames", function()
   -- Nos propres redirections déclenchent aussi UPDATE_BINDINGS : une seule reconstruction à la fois.
   local encore = false
   local refais
-  local function touches() local s = {} for _, b in ipairs(B.BARRES) do for i = 1, 12 do s[#s + 1] = table.concat({ GetBindingKey(b[1] .. i) }, ",") end end return table.concat(s, ";") end
+  local function touches() local s = { bonus } for _, b in ipairs(B.BARRES) do for i = 1, 12 do s[#s + 1] = table.concat({ GetBindingKey(b[1] .. i) }, ",") end end return table.concat(s, ";") end
   -- Touche changée pendant la reconstruction : une seconde suit. Nos redirections ne changent pas cette liste.
-  local function libere() local lues = touches() C_Timer.After(.2, function() B.enCours = false if encore or lues ~= touches() then encore = false refais() end end) end
+  local posees -- touches à la dernière reconstruction
+  local function libere() local lues = touches() posees = lues C_Timer.After(.2, function() B.enCours = false if encore or lues ~= touches() then encore = false refais() end end) end
   function refais()
     if B.enCours then return end
     B.enCours, B.aRefaire = true, false
@@ -460,6 +461,8 @@ B.modules[#B.modules + 1] = { "lames", function()
       return
     end
     if n == "PLAYER_REGEN_ENABLED" and not GetCursorInfo() then grille = false end
+    -- Une redirection posée ou levée (roue, survol d'un objet) envoie le même évènement sans changer aucune touche.
+    if n == "UPDATE_BINDINGS" and not B.enCours and not B.aRefaire and posees == touches() then return end
     if n == "UPDATE_BINDINGS" or (n == "PLAYER_REGEN_ENABLED" and B.aRefaire) then
       refais()
       if n == "PLAYER_REGEN_ENABLED" then tout() vie() end
@@ -477,7 +480,10 @@ B.modules[#B.modules + 1] = { "lames", function()
     end
   end))
   -- La fin d'une recharge n'envoie pas toujours d'événement.
+  -- Une touche au repos se vérifie une fois par seconde ; une touche déjà en recharge, cinq fois.
+  local tour = 0
   C_Timer.NewTicker(.2, B.Garde("recharges", function()
+    tour = (tour + 1) % 5
     for i = 1, nb do
       local l = lames[i]
       if l.attendImage and l.slot and not l.vide then charge(l) teinte(l) end
@@ -489,7 +495,7 @@ B.modules[#B.modules + 1] = { "lames", function()
         l.loin = loin
         if loin then l.touche:SetTextColor(1, .42, .36) elseif page == "" then l.touche:SetTextColor(1, 1, 1) else l.touche:SetTextColor(1, .88, .54) end
       end
-      if not l.froid and l.slot and not l.vide and enRecharge(reel(l.slot)) then charge(l) teinte(l)
+      if not l.froid and l.slot and not l.vide and (tour == 0 or depuis[reel(l.slot)]) and enRecharge(reel(l.slot)) then charge(l) teinte(l)
       elseif l.froid and not l.vide then
         if not enRecharge(reel(l.slot)) then charge(l) teinte(l) if GetTime() - (l.debut or 0) > 2 then l.eclat = GetTime() - .1 end end
       end

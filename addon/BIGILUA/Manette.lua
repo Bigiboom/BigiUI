@@ -471,9 +471,11 @@ local function mode() return C_InputInterfaceStyle and C_InputInterfaceStyle.Get
 local function disposition() local ok, l = pcall(function() return C_EditMode.GetLayouts() end) return ok and l and l.activeLayout end
 -- Le jeu choisit la disposition « Moderne » en quittant son mode manette : celle du joueur est reprise, minicarte comprise.
 -- Retenue seulement au clavier, et jamais dans les secondes qui suivent un changement : le jeu vient alors d'écrire la sienne.
-local function retient() if not mode() and not B.manette and GetTime() - (M.quitte or -9) > 3 then local t = BIGILUA_DB.manetteDispositions if type(t) ~= "table" then t = {} BIGILUA_DB.manetteDispositions = t end t[B.CleProfil()] = disposition() or t[B.CleProfil()] end end
+local reprise = false -- disposition du joueur à reprendre à la fin du combat
+local function retient() if not reprise and not mode() and not B.manette and GetTime() - (M.quitte or -9) > 3 then local t = BIGILUA_DB.manetteDispositions if type(t) ~= "table" then t = {} BIGILUA_DB.manetteDispositions = t end t[B.CleProfil()] = disposition() or t[B.CleProfil()] end end
 local function rend()
   local d = type(BIGILUA_DB.manetteDispositions) == "table" and BIGILUA_DB.manetteDispositions[B.CleProfil()]
+  reprise = d ~= nil and d ~= false and InCombatLockdown() and disposition() ~= d
   if d and not InCombatLockdown() and disposition() ~= d then C_EditMode.SetActiveLayout(d) B.Note("disposition", "reprise en quittant le mode manette") end
 end
 local function change()
@@ -573,7 +575,7 @@ function M.Ecrans()
 end
 -- Actions déjà posées sur la croix, toutes pages comprises : la roue ne les répète pas.
 function M.Pris(vus)
-  for i = 1, 300 do if sur(C_GamepadUI and C_GamepadUI.IsValidGamepadActionStorageSlotIndex, i) then local t, id = GetActionInfo(i) if t then vus[t .. ":" .. tostring(id)] = true end end end
+  for i = 1, 300 do if sur(C_GamepadUI and C_GamepadUI.IsValidGamepadActionStorageSlotIndex, i) then local cle = B.CleAction(i) if cle then vus[cle] = true end end end
 end
 
 -- Appelé par la page « Manette » après chaque changement.
@@ -625,7 +627,7 @@ B.modules[#B.modules + 1] = { "manette", function()
       if B.manette and B.RoueTouche and M.ToucheRoue() ~= B.roueBouton then if InCombatLockdown() then B.roueARefaire = true else B.RoueTouche() end end
     elseif n:find("^UNIT_") then if B.manette then points() end
     else
-      if n == "PLAYER_ENTERING_WORLD" then M.refus = nil retient() change() elseif n == "PLAYER_REGEN_ENABLED" then if attente then regle() end decide() end
+      if n == "PLAYER_ENTERING_WORLD" then M.refus = nil retient() change() elseif n == "PLAYER_REGEN_ENABLED" then if attente then regle() end if reprise then reprise = false if not B.manette then rend() end end decide() end
       if not B.manette then return end
       if n == "SPELL_UPDATE_COOLDOWN" then releve() end
       -- L'image d'interaction arrive une image plus tard dans le jeu.

@@ -141,9 +141,21 @@ local function relie()
   if prises.PAD1.but ~= but then for _, k in ipairs({ "PAD1", "PAD3" }) do prises[k].but = but prises[k]:SetAttribute("clickbutton", but) end end
 end
 local function memoire(r) return r and r.memo end
+-- Une liste recrée ses données à chaque mise à jour : la même ligne se reconnaît à son rang et à son nom.
+local function pareil(a, b)
+  if a == b then return true end
+  if type(a) ~= "table" or type(b) ~= "table" then return false end
+  local nom = a.nom or a.name
+  return nom ~= nil and nom == (b.nom or b.name) and a.i == b.i and a.rachat == b.rachat
+end
 local function vise(n)
   if not n then return end
-  if cible and cible.n == n.n then cible.g, cible.b, cible.dr, cible.h = n.g, n.b, n.d, n.h return end
+  -- Le même cadre peut montrer autre chose qu'avant : sa bulle est alors relue.
+  if cible and cible.n == n.n and (not n.s or pareil(cible.d, n.n.donnee)) then
+    cible.g, cible.b, cible.dr, cible.h = n.g, n.b, n.d, n.h
+    if n.s then cible.d = n.n.donnee if n.r then n.r.memo = { n.n, cible.d, n.s } end end
+    return
+  end
   quitte()
   local donnee = n.s and n.n.donnee
   cible = { n = n.n, s = n.s, d = donnee, r = n.r, g = n.g, b = n.b, dr = n.d, h = n.h, depuis = GetTime() }
@@ -171,7 +183,7 @@ local function premier(r)
     for _, n in ipairs(noeuds) do if n.r == r and n.n.fond and n.n.i and type(n.n.t) == "table" and n.n.t:GetText() == nom then return n end end
   end
   local m = memoire(r)
-  if m then for _, n in ipairs(noeuds) do if n.r == r and (m[2] ~= nil and n.n.donnee == m[2] or m[2] == nil and n.n == m[1]) then return n end end end
+  if m then for _, n in ipairs(noeuds) do if n.r == r and (m[2] ~= nil and pareil(n.n.donnee, m[2]) or m[2] == nil and n.n == m[1]) then return n end end end
   local mieux, score = nil, 1e9
   local f = r.cadre
   for _, n in ipairs(noeuds) do
@@ -237,7 +249,7 @@ local function dansListe(dy)
   local k
   -- Une ligne attendue compte déjà : la répétition n'attend pas le défilement.
   local de = c.voulu and c.voulu[1] or c.d
-  for i, d in ipairs(s.donnees) do if d == de then k = i break end end
+  for i, d in ipairs(s.donnees) do if pareil(d, de) then k = i break end end
   if not k then return end
   local col, haut, pas = 0, c.n:GetHeight(), nil
   local y0
@@ -306,7 +318,7 @@ local function bouge(dx, dy)
   if dy ~= 0 and cible.s then
     local d = dansListe(dy)
     if d then
-      for _, n in ipairs(noeuds) do if n.s == cible.s and n.n.donnee == d then vise(n) return end end
+      for _, n in ipairs(noeuds) do if n.s == cible.s and pareil(n.n.donnee, d) then vise(n) return end end
       cible.voulu = { d, GetTime() + .4 }
       return
     end
@@ -610,7 +622,7 @@ local function image(_, dt)
       -- La ligne visée suit sa donnée, même quand la liste réutilise ses lignes.
       if c.voulu then
         local fait
-        for _, r in ipairs(c.s.rangs) do if r.donnee == c.voulu[1] and r:IsShown() then collecte() fait = trouve(r) break end end
+        for _, r in ipairs(c.s.rangs) do if pareil(r.donnee, c.voulu[1]) and r:IsShown() then collecte() fait = trouve(r) break end end
         if fait then vise(fait) elseif t > c.voulu[2] then c.voulu = nil end
       end
       c = cible
@@ -619,13 +631,13 @@ local function image(_, dt)
         M.recale = nil
         collecte()
         local n
-        if c.d ~= nil and c.s then for _, x in ipairs(noeuds) do if x.s == c.s and x.n.donnee == c.d then n = x end end end
-        if not n and visible(c.n) and (c.d == nil or c.n.donnee == c.d) then n = trouve(c.n) end
+        if c.d ~= nil and c.s then for _, x in ipairs(noeuds) do if x.s == c.s and pareil(x.n.donnee, c.d) then n = x end end end
+        if not n and visible(c.n) and (c.d == nil or pareil(c.n.donnee, c.d)) then n = trouve(c.n) end
         if apres then M.apres = nil if n then cible.g, cible.b, cible.dr, cible.h = n.g, n.b, n.d, n.h end n = voisin(apres[1], apres[2]) or n end
         if M.neuf then M.neuf = nil n = premier(haute() or {}) or n end
         n = n or proche((c.g + c.dr) / 2, (c.b + c.h) / 2, c.r and not c.r.fixe and c.r or nil) or proche((c.g + c.dr) / 2, (c.b + c.h) / 2)
         local attend = c.voulu
-        if n then vise(n) if attend and cible.d == c.d then cible.voulu = attend end else quitte() end
+        if n then vise(n) if attend and pareil(cible.d, c.d) then cible.voulu = attend end else quitte() end
         relie()
       end
     elseif #noeuds > 0 and not (haute() and haute().neuve) then local h = haute() vise(h and premier(h) or noeuds[1]) end

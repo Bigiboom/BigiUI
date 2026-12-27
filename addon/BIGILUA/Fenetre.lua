@@ -36,7 +36,7 @@ local function recu(k)
   if k == "UNKNOWN" or k:find("^[LR]SHIFT") or k:find("^[LR]CTRL") or k:find("^[LR]ALT") or k:find("^[LR]META") then return end
   k = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. k
   if voile.commande ~= "ROUE" and k == B.db.roue then voile.info:SetText(nomTouche(k) .. " ouvre déjà la roue. Choisissez une autre touche.") return end
-  if voile.commande == "ROUE" and k == B.db.soinsTouche then voile.info:SetText(nomTouche(k) .. " sert déjà aux soins d'urgence. Choisissez une autre touche.") return end
+  if voile.commande ~= "EMPRUNT:soinsTouche" and k == B.db.soinsTouche then voile.info:SetText(nomTouche(k) .. " sert déjà aux soins d'urgence. Choisissez une autre touche.") return end
   -- La pêche n'emprunte sa touche que canne en main ; les soins la gardent : jamais la même pour les deux.
   local autre = voile.commande == "EMPRUNT:soinsTouche" and "pecheTouche" or voile.commande == "EMPRUNT:pecheTouche" and "soinsTouche"
   if autre and B.db[autre] == k then voile.info:SetText(nomTouche(k) .. " sert déjà " .. (autre == "pecheTouche" and "à la pêche" or "aux soins d'urgence") .. ". Choisissez une autre touche.") return end
@@ -130,7 +130,7 @@ function controles.curseur(r, o)
   local plein = CreateFrame("Frame", nil, s) plein:SetPoint("LEFT") plein:SetSize(1, 4) B.Lamelle(plein, B.GLACE[1], B.GLACE[2], B.GLACE[3], 1)
   s:GetThumbTexture():SetVertexColor(B.GLACE[1], B.GLACE[2], B.GLACE[3])
   s:SetMinMaxValues(o.mini, o.maxi) s:SetValueStep(o.pas) s:SetObeyStepOnDrag(true)
-  local function arrondi(n) return math.floor(n / o.pas + .5) * o.pas end
+  local function arrondi(n) return math.floor(math.floor(n / o.pas + .5) * o.pas * 1e4 + .5) / 1e4 end
   local function montre(n)
     plein:SetWidth(math.max(1, 220 * (n - o.mini) / (o.maxi - o.mini)))
     v:SetText(o.unite == "%" and math.floor(n * 100 + .5) .. " %" or o.unite == "x2" and math.floor(n * 200 + .5) .. " %" or (o.pas < 1 and (("%.1f"):format(n):gsub("%.", ",")) or math.floor(n + .5)) .. ((o.unite or "") ~= "" and (o.unite:sub(1, 1) == " " and o.unite or " " .. o.unite) or ""))
@@ -275,7 +275,7 @@ local function ligne(o)
   r:SetSize(LARGE, haut) r.haut = haut
   local voileL = B.Lamelle(r, .7, .82, .9, .07) voileL:SetAlpha(0)
   r.t = B.Texte(r, 17, "LEFT") r.t:SetPoint("LEFT", 14, o.aide and 10 or 0) r.t:SetText(o.nom)
-  if o.aide then r.a = B.Texte(r, 14, "LEFT") r.a:SetPoint("LEFT", 14, -11) r.a:SetSize(LARGE - 400, 18) r.a:SetWordWrap(false) r.a:SetText(o.aide) r.a:SetTextColor(.68, .76, .81) end
+  if o.aide then r.a = B.Texte(r, 14, "LEFT") r.a:SetPoint("LEFT", 14, -11) r.a:SetSize(LARGE - 430, 18) r.a:SetWordWrap(false) r.a:SetText(o.aide) r.a:SetTextColor(.68, .76, .81) end
   -- Pastille : réglage différent de la valeur d'origine.
   r.p = B.Image(r, "rond", 7, "OVERLAY") r.p:SetPoint("LEFT", 2, o.aide and 10 or 0) r.p:SetVertexColor(B.OR[1], B.OR[2], B.OR[3])
   local c, maj = controles[o.t](r, o)
@@ -642,7 +642,7 @@ function speciales.profils(p)
       if not r then
         r = CreateFrame("Button", nil, zone) r:SetSize(LARGE, 46) r:SetPoint("TOPLEFT", 0, -(i - 1) * 50)
         r.fond = B.Lamelle(r, .7, .82, .9, .08) B.Survol(r, 8, .1)
-        r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("LEFT", 18, 0) r.s = B.Texte(r, 14, "LEFT") r.s:SetPoint("LEFT", 260, 0) r.s:SetTextColor(.7, .78, .83)
+        r.t = B.Texte(r, 18, "LEFT") r.t:SetPoint("LEFT", 18, 0) r.t:SetWidth(232) r.t:SetWordWrap(false) r.s = B.Texte(r, 14, "LEFT") r.s:SetPoint("LEFT", 260, 0) r.s:SetTextColor(.7, .78, .83)
         r.x = bouton(r, 110, 30, "Supprimer", function() if not r.sur then
             local ici = {} r.sur = ici B.Arme()
             C_Timer.After(4, function() if r.sur == ici then r.sur = nil change() end end)
@@ -668,7 +668,13 @@ function speciales.profils(p)
   end
   texte(bas, 21, 0, 0, "Nouveau profil")
   local e = B.Recherche(bas, 260, function() end, "Nom du profil") e:SetPoint("TOPLEFT", 0, -34)
-  local function nom() local n = strtrim(e:GetText() or ""):gsub("[;=|]", "") return n ~= "" and n:sub(1, 40) or B.NomComplet() end
+  local function nom()
+    local n = strtrim(e:GetText() or ""):gsub("[;=|]", "")
+    -- La coupe à quarante octets ne laisse jamais une moitié de lettre accentuée.
+    local fin = 40
+    while fin < #n and n:byte(fin + 1) >= 128 and n:byte(fin + 1) < 192 do fin = fin - 1 end
+    return n ~= "" and n:sub(1, fin) or B.NomComplet()
+  end
   bouton(bas, 200, 32, "Copier le profil actuel", function() B.AjouteProfil(nom(), B.CopieProfil(B.profil)) e:SetText("") change() end, true):SetPoint("TOPLEFT", 280, -34)
   bouton(bas, 200, 32, "Partir de zéro", function() B.AjouteProfil(nom(), {}) e:SetText("") change() end):SetPoint("TOPLEFT", 490, -34)
   texte(bas, 21, 0, -96, "Partager")
@@ -718,7 +724,7 @@ local function bati(k)
   if def.speciale then
     local s = CreateFrame("Frame", nil, z.c) s:SetPoint("TOPLEFT") s:SetSize(LARGE, 10)
     -- Une page particulière suivie de réglages : ceux-ci descendent avec elle.
-    s.Haut = function(h) s:SetHeight(math.max(1, h)) if #def > 0 then p.debut = h + 8 pose(p) else z.Hauteur(h + 20) end end
+    s.Haut = function(h) s:SetHeight(math.max(1, h)) if #def > 0 then p.debut = h + 8 if p:IsShown() then pose(p) end else z.Hauteur(h + 20) end end
     local h
     B.Garde("page " .. def.nom, function() h = speciales[def.speciale](s) end)()
     y = (h or 0) + (#def > 0 and 8 or 0)
@@ -749,11 +755,11 @@ local function construit()
   B.Bord(f, 14, 1, 1, 1, .1)
   local rail = B.Aplat(f, 1, 1, 1, .07, "BORDER") rail:ClearAllPoints() rail:SetPoint("TOPLEFT", GAUCHE + 14, -24) rail:SetPoint("BOTTOMLEFT", GAUCHE + 14, 24) rail:SetWidth(1)
   f:SetScript("OnShow", function() f.o = 0 B.Anime(f, "o", 1, 16, function(_, v) f:SetAlpha(v) end) end)
-  f:SetScript("OnHide", function() if menu then menu:Hide() end if palette then palette:Hide() end end)
+  f:SetScript("OnHide", function() if menu then menu:Hide() end if palette then palette:Hide() end f.trouve:Hide() f.cherche:SetText("") end)
   B.fenetre = f
   UISpecialFrames[#UISpecialFrames + 1] = "BIGILUAFenetre" -- Échap ferme la fenêtre
   local nom = B.Texte(f, 30, "LEFT", "Light") nom:SetPoint("TOPLEFT", 26, -18) nom:SetText("BigiUI")
-  local cherche = B.Recherche(f, GAUCHE - 40, function(m) f.Cherche(m) end, "Rechercher un réglage") cherche:SetPoint("TOPLEFT", 26, -60)
+  local cherche = B.Recherche(f, GAUCHE - 40, function(m) f.Cherche(m) end, "Rechercher un réglage") cherche:SetPoint("TOPLEFT", 26, -60) f.cherche = cherche
   f.cherche = cherche
   local x = CreateFrame("Button", nil, f)
   x:SetSize(30, 30)
@@ -790,9 +796,9 @@ local function construit()
   f.voir:HookScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_BOTTOM") GameTooltip:SetText("Maintenir pour voir l'interface", 1, 1, 1) GameTooltip:Show() end) f.voir:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.origine = bouton(f, 170, 30, "Valeurs d'origine", function()
     -- La confirmation ne vaut que pour la page où elle a été demandée.
-    if f.origine.sur ~= courante then local la = courante f.origine.sur = la B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() if f.origine.sur == la then f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end end) return end
+    if f.origine.sur ~= courante then local jeton = {} f.origine.sur, f.origine.jeton = courante, jeton B.Arme() f.origine.t:SetText("Confirmer") C_Timer.After(4, function() if f.origine.jeton == jeton then f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end end) return end
     if B.Double() then return end
-    f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine")
+    f.origine.sur, f.origine.jeton = nil, nil f.origine.t:SetText("Valeurs d'origine")
     for _, o in ipairs(pages[courante].def) do if o.cle and o.t ~= "titre" and o.t ~= "action" and o.t ~= "touche" then B.EcritOption(o, B.DepartOption(o)) end end
     if courante == "themes" then B.db.theme = B.DEFAUTS.theme end
     change()
@@ -888,7 +894,7 @@ function B.Fenetre(k)
   f.titre:SetText(p.def.nom) f.resume:SetText(p.def.resume)
   local reglable = k == "themes"
   for _, o in ipairs(p.def) do if o.cle and o.t ~= "touche" then reglable = true end end
-  if f.origine.sur and f.origine.sur ~= courante then f.origine.sur = nil f.origine.t:SetText("Valeurs d'origine") end
+  if f.origine.sur and f.origine.sur ~= courante then f.origine.sur, f.origine.jeton = nil, nil f.origine.t:SetText("Valeurs d'origine") end
   f.origine:SetShown(reglable)
   f:Show()
   pose(p)

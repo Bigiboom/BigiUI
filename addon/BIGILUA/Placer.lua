@@ -16,7 +16,7 @@ local function construit()
   local d = B.Texte(c, 16, "CENTER") d:SetPoint("CENTER", 0, 34) d:SetText("Clic droit sur un élément : position d'origine.") d:SetTextColor(.7, .77, .82)
   B.Bouton(c, 200, 38, "Terminé", finit, true):SetPoint("CENTER", 0, -10)
   local tout tout = B.Bouton(c, 200, 34, "Tout remettre en place", function()
-    if not tout.sur_ then tout.sur_ = true B.Arme() tout.t:SetText("Confirmer") C_Timer.After(4, function() tout.sur_ = nil tout.t:SetText("Tout remettre en place") end) return end
+    if not tout.sur_ then local jeton = {} tout.sur_ = jeton B.Arme() tout.t:SetText("Confirmer") C_Timer.After(4, function() if tout.sur_ == jeton then tout.sur_ = nil tout.t:SetText("Tout remettre en place") end end) return end
     if B.Double() then return end
     tout.sur_ = nil tout.t:SetText("Tout remettre en place") B.db.places = {}
     -- Les tailles posées par la disposition partent avec elle, celles du joueur restent.
@@ -60,7 +60,9 @@ local function construit()
     zones[i] = z
   end
   voile:SetScript("OnShow", function() for _, p in ipairs(B.poignees) do if p.montre then p.montre(true) end end for _, z in ipairs(zones) do z:Show() end end)
-  voile:SetScript("OnHide", function() for _, p in ipairs(B.poignees) do if p.montre then p.montre(false) end end for _, z in ipairs(zones) do z:SetScript("OnUpdate", nil) z:Hide() end end)
+  voile:SetScript("OnHide", function() for _, p in ipairs(B.poignees) do if p.montre then p.montre(false) end end tout.sur_ = nil tout.t:SetText("Tout remettre en place")
+    -- Un combat peut couper un déplacement en cours : la place atteinte est gardée comme au relâchement.
+    for i, z in ipairs(zones) do if z:GetScript("OnUpdate") then B.GardePlace(B.poignees[i]) end z:SetScript("OnUpdate", nil) z:Hide() end end)
   voile:RegisterEvent("PLAYER_REGEN_DISABLED")
   voile:SetScript("OnEvent", finit)
   voile:Hide()

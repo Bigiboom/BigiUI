@@ -176,7 +176,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     w.eclat_ = B.Lumiere(w.corps, "lueur", 260, 420, B.GLACE, 1, "BACKGROUND", 4) w.eclat_:SetPoint("CENTER", w.corps, "BOTTOMLEFT", 30, 150) w.eclat_:SetAlpha(0)
     w.fil = B.Lumiere(w.corps, "trait", L0, 14, B.GLACE, 1, "OVERLAY", 4) w.fil:SetAlpha(0)
     w.qui_ = B.Texte(w.corps, 30, "LEFT", "Light") w.qui_:SetPoint("TOPLEFT", 24, -14) w.qui_:SetHeight(36) w.qui_:SetWordWrap(false)
-    w.infos = B.Texte(w.corps, 16, "LEFT") w.infos:SetPoint("TOPLEFT", 25, -50) w.infos:SetTextColor(.82, .88, .91)
+    w.infos = B.Texte(w.corps, 16, "LEFT") w.infos:SetPoint("TOPLEFT", 25, -50) w.infos:SetPoint("RIGHT", w.corps, "RIGHT", -24, 0) w.infos:SetWordWrap(false) w.infos:SetTextColor(.82, .88, .91)
     local x = CreateFrame("Button", nil, w.corps) x:SetSize(34, 34) x:SetPoint("TOPRIGHT", -12, -12) x.i = B.Image(x, "x", 18) x.i:SetPoint("CENTER") x.i:SetAlpha(.6)
     x:SetScript("OnEnter", function() x.i:SetAlpha(1) end) x:SetScript("OnLeave", function() x.i:SetAlpha(.6) end) x:SetScript("OnClick", function() w.Ferme() end)
     -- Le haut de la fenêtre la déplace.
@@ -264,7 +264,7 @@ B.modules[#B.modules + 1] = { "messages", function()
         b.e_ = 0
         if not b.moi then w.Alerte() end
         B.Ressort(b, "e_", 1, pose, 260, 20)
-        w.y = -b.haute - 10
+        w.y, w.but_ = -b.haute - 10, 0
         B.Anime(w, "y", 0, 13, pose)
       end
       pose()
@@ -278,7 +278,9 @@ B.modules[#B.modules + 1] = { "messages", function()
     local e = B.Champ(w.corps, 100, "Écrire…", 1000) w.e = e
     e:ClearAllPoints() e:SetPoint("BOTTOMLEFT", 22, 42) e:SetPoint("BOTTOMRIGHT", -22, 42) e:SetHeight(34) B.Lettres(e, 18) e:SetAltArrowKeyMode(false)
     local compte = B.Texte(w.corps, 14, "RIGHT") compte:SetPoint("BOTTOMRIGHT", -34, 16) compte:SetTextColor(.82, .88, .91)
-    e:HookScript("OnTextChanged", function() local k = #(e:GetText() or "") compte:SetText(k > 200 and (k > 255 and math.ceil(k / 255) .. " messages" or 255 - k) or "") end)
+    -- Le compte et le geste rangé à droite partagent la même place.
+    local function dit(s) compte:SetText(s) for _, b in ipairs(w.gestes or {}) do if b.loin_ then b:SetShown(s == "") end end end
+    e:HookScript("OnTextChanged", function() local k = #(e:GetText() or "") dit(k > 200 and (k > 255 and math.ceil(k / 255) .. " messages" or tostring(255 - k)) or "") end)
     e:SetScript("OnEnterPressed", B.Garde("envoyer un message", function()
       local s, cl = strtrim(e:GetText() or ""), w.convs[w.actif]
       if s == "" then e:ClearFocus() return end
@@ -300,8 +302,8 @@ B.modules[#B.modules + 1] = { "messages", function()
     e:SetScript("OnTabPressed", function() if #w.convs > 1 then w.Va(w.actif % #w.convs + 1) e:SetFocus() end end)
     -- Une adresse à copier : le jeu interdit de le faire à la place du joueur.
     local cp = B.Champ(w.corps, 100, "") cp:SetPoint("BOTTOMLEFT", 22, 42) cp:SetPoint("BOTTOMRIGHT", -22, 42) cp:SetHeight(34) cp:Hide()
-    function w.Copie(s) e:Hide() cp:Show() cp:SetText(s) cp:SetFocus() cp:HighlightText() compte:SetText("Ctrl + C pour copier") end
-    local function fini() cp:Hide() e:Show() compte:SetText("") end
+    function w.Copie(s) e:Hide() cp:Show() cp:SetText(s) cp:SetFocus() cp:HighlightText() dit("Ctrl + C pour copier") end
+    local function fini() cp:Hide() e:Show() dit("") end
     cp:SetScript("OnEditFocusLost", fini) cp:SetScript("OnEscapePressed", function() cp:ClearFocus() end) cp:SetScript("OnEnterPressed", function() cp:ClearFocus() end)
     -- Actions rapides.
     w.gestes = {}
@@ -366,7 +368,7 @@ B.modules[#B.modules + 1] = { "messages", function()
         g[#g].loin = true
       end
       local px = 24
-      for k, b in ipairs(w.gestes) do b:SetShown(g[k] ~= nil) if g[k] then b.agit = g[k][2] b.t:SetText(g[k][1]) local lt = (b.t:GetStringWidth() or 60) + 4 if g[k].loin then px = math.max(px, w:GetWidth() - lt - 34) end b:SetWidth(lt) b:SetPoint("BOTTOMLEFT", px, 12) px = px + lt + 18 end end
+      for k, b in ipairs(w.gestes) do b.loin_ = g[k] and g[k].loin b:SetShown(g[k] ~= nil and not (b.loin_ and (compte:GetText() or "") ~= "")) if g[k] then b.agit = g[k][2] b.t:SetText(g[k][1]) local lt = (b.t:GetStringWidth() or 60) + 4 if g[k].loin then px = math.max(px, w:GetWidth() - lt - 34) end b:SetWidth(lt) b:SetPoint("BOTTOMLEFT", px, 12) px = px + lt + 18 end end
       w.but_, w.y = 0, 0
       w.Onglets() w.Compose() M.Signale()
     end
@@ -388,8 +390,8 @@ B.modules[#B.modules + 1] = { "messages", function()
       -- Ouverture depuis le bas.
       B.Ressort(w, "m_w", 1, function(_, v) w.corps:SetAlpha(math.max(0, math.min(1, v * 1.4))) w.corps:SetScale(.97 + .03 * v) end, 300, 22)
     end
-    function w.Ferme() w.but = 0 e:ClearFocus() B.Tween(w, "m_w", w.m_w or 1, 0, .16, function(_, v) w.corps:SetAlpha(math.max(0, v)) w.corps:SetScale(.97 + .03 * v) end, 0, nil, function() if w.but == 0 then w:Hide() end end) M.Signale() end
-    w:SetScript("OnHide", function() if w.but ~= 0 then w.but, w.m_w = 0, 0 M.Signale() end end)
+    function w.Ferme() w.but = 0 t:SetScript("OnUpdate", nil) e:ClearFocus() B.Tween(w, "m_w", w.m_w or 1, 0, .16, function(_, v) w.corps:SetAlpha(math.max(0, v)) w.corps:SetScale(.97 + .03 * v) end, 0, nil, function() if w.but == 0 then w:Hide() end end) M.Signale() end
+    w:SetScript("OnHide", function() t:SetScript("OnUpdate", nil) if w.but ~= 0 then w.but, w.m_w = 0, 0 M.Signale() end end)
     M.fenetres[n] = w
     return w
   end
@@ -566,7 +568,7 @@ B.modules[#B.modules + 1] = { "messages", function()
   local occupe = false
   local function rend(boite) occupe = true pcall(boite.ClearChat or boite.Deactivate, boite) occupe = false end
   local function entete(boite)
-    if occupe or not libre() or not boite.GetChatType then return end
+    if occupe or muet() or not boite.GetChatType then return end
     local g, a = boite:GetChatType(), boite:GetTellTarget()
     if g ~= "WHISPER" and g ~= "BN_WHISPER" or not B.Connu(a) or not a or a == "" then return end
     local deja = boite:GetText() or ""
@@ -578,7 +580,7 @@ B.modules[#B.modules + 1] = { "messages", function()
     rend(boite)
   end
   for i = 1, NUM_CHAT_WINDOWS or 10 do local b = _G["ChatFrame" .. i .. "EditBox"] if b and b.UpdateHeader then hooksecurefunc(b, "UpdateHeader", B.Garde("chuchoter", entete)) end end
-  local function reprend(quoi) return B.Garde("répondre", function() local cle = quoi() if libre() and cle and base[cle] then M.Ouvre(cle, true) end end) end
+  local function reprend(quoi) return B.Garde("répondre", function() local cle = quoi() if not muet() and cle and base[cle] then M.Ouvre(cle, true) end end) end
   if ChatFrameUtil and ChatFrameUtil.ReplyTell then
     hooksecurefunc(ChatFrameUtil, "ReplyTell", reprend(function() return dernierRecu end))
     hooksecurefunc(ChatFrameUtil, "ReplyTell2", reprend(function() return dernierEcrit end))

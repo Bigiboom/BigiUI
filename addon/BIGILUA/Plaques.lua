@@ -116,6 +116,7 @@ local function ajoute(u)
     return
   end
   if not c then c = cree(p) plaques[p] = c end
+  local deja = actives[u] == c and c:IsShown()
   c.unite, c.origine = u, d
   actives[u] = c
   for _, a in ipairs(c.auras) do a:SetUnit(u) end
@@ -125,8 +126,11 @@ local function ajoute(u)
     d:SetAlpha(0)
   end
   if c.repere then c.repere.Met() end -- la barre sert à un nouvel ennemi : rien ne reste des dégâts à venir du précédent
-  c.m_a = 0
-  presence(c, 0)
+  -- Déjà à l'écran (réaction qui change) : elle reste allumée. Sinon la barre sert à un nouvel ennemi.
+  if not deja then
+    c.vie.neuf = true c.m_a = 0 presence(c, 0)
+    if B.DegatsOublie then B.DegatsOublie(p) end
+  end
   c:Show()
   identite(c) vie(c) cible(c) B.Incante(c)
   B.Note("vie des ennemis", "affichée")
@@ -142,8 +146,10 @@ local function placeCoup(f) f:ClearAllPoints() f:SetPoint("LEFT", f.plaque, "CEN
 local function rang(f, v) f.y = v placeCoup(f) end
 local function vieCoup(f, v)
   f:SetAlpha(v > .62 and (1 - v) / .38 or 1)
-  f.echelle = 1 + (f.crit and .55 or .25) * math.max(0, 1 - v / .13)
-  f:SetScale(f.echelle)
+  local k = 1 + (f.crit and .55 or .25) * math.max(0, 1 - v / .13)
+  if k == f.echelle and f.posee then return end
+  f.echelle, f.posee = k, true
+  f:SetScale(k)
   placeCoup(f)
 end
 local function rend(f)
@@ -160,6 +166,7 @@ local function degats(u, action, drapeau, montant, ecole)
     f:SetSize(120, 20) f:SetFrameStrata("LOW") B.SurDecor(f)
     f.chiffre = B.Texte(f, 17, "LEFT", "SemiBold") f.chiffre:SetPoint("LEFT")
   end
+  f.posee = nil
   f.plaque, f.crit, f.y, f.echelle = p, B.Connu(drapeau) and drapeau == "CRITICAL", 0, 1
   f.chiffre:SetFont(B.POLICE:gsub("Medium", "SemiBold"), (f.crit and 23 or 17) * B.CORPS, B.CONTOURJEU)
   local mot = RATES[action] or B.Connu(drapeau) and RATES[drapeau]
@@ -182,6 +189,8 @@ local function degats(u, action, drapeau, montant, ecole)
   B.Tween(f, "v", 0, 1, f.crit and 1.6 or 1.25, vieCoup, 0, lineaire, rend)
 end
 B.Degats = degats
+-- La barre passe à un autre ennemi : les derniers chiffres du précédent s'effacent.
+function B.DegatsOublie(p) for _, f in ipairs(coups) do if f.plaque == p then f:Hide() end end end
 
 -- Sans ce réglage du jeu, aucune barre n'existe au-dessus des monstres : sur un client neuf il est coupé.
 local VOULU = { nameplateShowEnemies = "1", nameplateShowAll = "1", nameplateMaxDistance = "41", nameplateMinAlpha = "1", nameplateMinScale = "1", nameplateMaxScale = "1", nameplateSelectedScale = "1" }
@@ -206,7 +215,7 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
   regle = function() if deja[cle] == B.db.plaqueDistance then return true end local ok = pose(deja[cle] ~= nil) if ok then deja[cle] = B.db.plaqueDistance end return ok end
   local regles = regle()
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED", "QUEST_LOG_UPDATE" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_FACTION", "UNIT_LEVEL", "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED", "QUEST_LOG_UPDATE", "GROUP_ROSTER_UPDATE" }) do e:RegisterEvent(n) end
   for _, n in ipairs(B.EV_SORT) do e:RegisterEvent("UNIT_SPELLCAST_" .. n) end
   local prevu
   e:SetScript("OnEvent", B.Garde("plaques de nom", function(_, n, u)
@@ -218,7 +227,7 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
     if n == "NAME_PLATE_UNIT_ADDED" then ajoute(u) return end
     if n == "PLAYER_REGEN_ENABLED" then if not regles then regles = regle() end return end
     if n == "PLAYER_TARGET_CHANGED" then for _, c in pairs(actives) do cible(c) end return end
-    if n == "RAID_TARGET_UPDATE" then for _, c in pairs(actives) do identite(c, true) end return end
+    if n == "RAID_TARGET_UPDATE" or n == "GROUP_ROSTER_UPDATE" then for _, c in pairs(actives) do identite(c, true) end return end
     -- Une unité amicale devenue hostile (duel, garde) n'a pas encore de barre.
     if n == "UNIT_FACTION" then if B.Connu(u) and type(u) == "string" and u:find("^nameplate") then ajoute(u) end return end
     local c = actives[u]
@@ -231,6 +240,7 @@ B.modules[#B.modules + 1] = { "plaques de nom", function()
     elseif n:find("HEALTH") then vie(c)
     else identite(c, n ~= "UNIT_NAME_UPDATE") end
   end))
+  B.relit[#B.relit + 1] = function() for _, c in pairs(actives) do identite(c, true) cible(c) end end
   -- Blizzard remet parfois la sienne : on la réefface.
   local function reglage()
     for _, k in ipairs({ "floatingCombatTextCombatDamage_v2", "floatingCombatTextCombatDamage" }) do

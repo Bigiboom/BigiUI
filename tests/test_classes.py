@@ -65,6 +65,7 @@ if __name__ == "__main__":
         ok("barre de totems au-dessus des lames", x("local f = MultiCastActionBarFrame if f.parent ~= BIGILUATotems then return 'non placée' end local _, b, _, t = RECT(f) return b >= 128 and t <= 180 or b .. ' ' .. t"))
         ok("remise en place par le jeu en combat : corrigée après", x("local f = MultiCastActionBarFrame f.parent = UIParent EV('EDIT_MODE_LAYOUTS_UPDATED') local a = f.parent == UIParent COMBATTRE(false) return a and f.parent == BIGILUATotems"))
     else: ok("barre de totems laissée au jeu", x("return MultiCastActionBarFrame.parent == UIParent"))
+    if c == "HUNTER": ok("munitions : un petit rachat réarme les avis", x("local n GetInventoryItemID = function() return 1 end GetInventoryItemCount = function() return n end local vus = {} local avis = NS.Avis NS.Avis = function(...) vus[#vus + 1] = n return avis(...) end for _, v in ipairs({ 1000, 190, 45, 44, 300, 190, 45, 130, 40 }) do n = v EV('BAG_UPDATE_DELAYED') AVANCE(.3) end NS.Avis = avis return table.concat(vus, ' ') == '190 45 190 45 40' or table.concat(vus, ' ')"))
     if c == "HUNTER": ok("expérience du familier", x("EV('UNIT_PET_EXPERIENCE') for _, f in ipairs(CADRES) do if f.genre == 'StatusBar' and f.parent == BIGILUAUnite_pet and f.w == 152 and f.t then return f.shown and f.t.texte:find('30 %%') ~= nil or tostring(f.t.texte) end end return 'absente'"))
     x("COMBATTRE(false) AVANCE(2)")
     j = [l[9:300] for l in rt.eval("table.concat(BIGILUA_DB.journal, '\\n')").splitlines() if "ERREUR" in l or "BLOQU" in l]

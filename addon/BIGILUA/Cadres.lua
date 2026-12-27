@@ -167,7 +167,7 @@ local function energie(c)
   local _, type = UnitPowerType(u)
   c.vide = type == "MANA" and blesse(v, m)
   c.energie:SetMinMaxValues(0, m)
-  c.energie:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
+  c.energie:SetValue(v, c.saute and Enum.StatusBarInterpolation.Immediate or Enum.StatusBarInterpolation.ExponentialEaseOut)
   -- Maximum caché par le jeu : le texte se vide de lui-même quand il vaut zéro, un monstre sans mana n'affiche plus « 0 / 0 ».
   local S = C_StringUtil
   if connu(m) or B.db.cadreValeurs == "aucun" then chiffres(c.pe, v, m)
@@ -498,7 +498,9 @@ B.modules[#B.modules + 1] = { "cadres", function()
       if UnitExists("target") then lui.passe(.55) end
       for _, a in ipairs(lui.auras) do a:UpdateAllAuras() end
       suit()
+      lui.vie.neuf, lui.saute = true, true
       tout(lui)
+      lui.saute = nil
       if InCombatLockdown() then B.Note("cible en combat", "cadre mis à jour") end
     elseif n == "PLAYER_ENTERING_WORLD" or n == "PLAYER_LEVEL_UP" then tout(moi) tout(lui)
     else
@@ -507,6 +509,11 @@ B.modules[#B.modules + 1] = { "cadres", function()
       if n == "UNIT_HEALTH" or n == "UNIT_MAXHEALTH" or n == "UNIT_ABSORB_AMOUNT_CHANGED" then vie(c) elseif n:find("POWER_UPDATE") or n == "UNIT_MAXPOWER" then energie(c) else tout(c) end
     end
   end))
+  B.relit[#B.relit + 1] = function()
+    for _, c in pairs(cadres) do if UnitExists(c.unite) then tout(c) end end
+    suit()
+    if not B.db.effetsDiscrets then for _, b in ipairs(replis) do b.clair_ = 1 b:SetAlpha(1) end end
+  end
   C_Timer.NewTicker(1, B.Garde("statut", function() for _, c in pairs(cadres) do if UnitExists(c.unite) then statut(c) end end end))
   C_Timer.NewTicker(.2, B.Garde("cible de la cible", function()
     if UnitExists("targettarget") then 

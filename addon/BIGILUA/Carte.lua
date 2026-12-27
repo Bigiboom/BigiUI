@@ -638,8 +638,11 @@ B.ModuleFenetre("carte", function()
     if V.fondu and V.fondu ~= V.relief then
       V.fondu = V.relief > V.fondu and min(1, V.fondu + dt / .25) or max(0, V.fondu - dt / .25) V.sale = (V.sale or 0) + 1
     end
-    local cle = V.cx * 7 + V.cy * 13000 + V.e * 1e7 + vue:GetWidth() + (V.sale or 0) * .37
-    if cle ~= avant then avant = cle poseTout() end
+    -- Un déplacement plus petit qu'un demi-point ne se voit pas : la carte n'est redessinée qu'au-delà.
+    local x, y, e, l, h, s = floor(V.cx * V.e * 2 + .5), floor(V.cy * V.e * 2 + .5), floor(log(V.e) * 1500 + .5), vue:GetWidth(), vue:GetHeight(), V.sale or 0
+    if not avant or x ~= avant[1] or y ~= avant[2] or e ~= avant[3] or l ~= avant[4] or h ~= avant[5] or s ~= avant[6] then
+      avant = avant or {} avant[1], avant[2], avant[3], avant[4], avant[5], avant[6] = x, y, e, l, h, s poseTout()
+    end
     local facing = sur(GetPlayerFacing)
     if B.Connu(facing) and facing then moi.f:SetRotation(facing) moi.n:SetRotation(facing) end
     local t = (GetTime() % 2.4) / 2.4
@@ -735,6 +738,13 @@ B.ModuleFenetre("carte", function()
   local ev = CreateFrame("Frame")
   for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUESTLINE_UPDATE", "MAP_EXPLORATION_UPDATED", "USER_WAYPOINT_UPDATED", "SUPER_TRACKING_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "AREA_POIS_UPDATED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do sur(ev.RegisterEvent, ev, n) end
   ev:SetScript("OnEvent", B.Garde("événements de la carte", function(_, n)
+    -- Le repère de la traînée change souvent de place et n'est pas affiché : seuls le repère du joueur et la quête visée comptent.
+    if n == "USER_WAYPOINT_UPDATED" or n == "SUPER_TRACKING_CHANGED" then
+      local w = not B.RepereAuto() and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint()
+      local s = (w and w.position and ("%s %.4f %.4f"):format(tostring(w.uiMapID), w.position.x, w.position.y) or "") .. " " .. tostring(B.QueteVisee())
+      if s == ev.repere then return end
+      ev.repere = s
+    end
     if n == "MAP_EXPLORATION_UPDATED" then for _, z in ipairs(zones) do exploration(z) end end
     if (n == "ZONE_CHANGED_NEW_AREA" or n == "PLAYER_ENTERING_WORLD") and vue:IsShown() and geographie() then
       local auto = V.plan and V.auto == V.plan
@@ -798,6 +808,7 @@ B.ModuleFenetre("carte", function()
   end
   local function choisitP() if not B.db.places.carte then B.db.places.carte = { -ecart * B.Facteur(nil, "carte"), 0 } coinP(0) end end
   local function placeP() local k = B.Facteur(nil, "carte") local x, y = B.Decalage("carte", k) rp:ClearAllPoints() rp:SetPoint("BOTTOM", UIParent, "BOTTOM", x / k, y / k) end
+  function B.CarteOrigine() petite:SetSize(470, 340) placeP() coinP(0) rangeP() end
   titreP:SetScript("OnDragStart", function()
     choisitP() placeP()
     local x0, y0 = GetCursorPosition() local d, e = B.db.places.carte, rp:GetEffectiveScale() / B.Facteur(nil, "carte")
@@ -841,10 +852,11 @@ B.ModuleFenetre("carte", function()
   local liste, chercher, mot = nil, nil, ""
   grande = B.Fen({ cle = "carte", titre = "Carte", scene = "plein",
     ouvre = function(f)
-      petite:Hide()
+      petite:Hide() C_Timer.After(.5, B.CarteDecale)
       f.hote:SetScale(1) f.hote:Show()
       V.maj, V.survol, V.surPlan = f.Textes, f.Survol, f.PlanChange
       montre(f.hote, 22, B.db.carteZoomGrand or max(V.Zoom(), 9))
+      f.PlanChange() -- plan quitté depuis le petit format
       B.db.carteFormat = "grande"
     end,
     ferme = function(f) B.db.carteZoomGrand = V.Zoom() if vue:GetParent() == f.hote and not petite:IsShown() then V.quitte = true end end,
@@ -926,7 +938,8 @@ B.ModuleFenetre("carte", function()
   end
   function V.Zone(id) local r = R[id] if not r then return V.Ile(id) end if V.plan then V.Plan() end V.Va((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, min(vue:GetWidth() / (r[3] - r[1]), vue:GetHeight() / (r[4] - r[2])) * (f.temoin:IsShown() and .92 or 1)) end
   -- Ce que la carte montre.
-  local bf = f.Bloc(1000, 40, "BOTTOMRIGHT", -40, 30, { dy = -20 })
+  local bas = f.Bloc(1000, 40, "BOTTOMRIGHT", -40, 30, { dy = -20 })
+  local bf = CreateFrame("Frame", nil, bas) bf:SetSize(1000, 40) bf:SetPoint("BOTTOMRIGHT")
   local x = 0
   for _, o in ipairs({ { "Inconnu", "Zones inexplorées" }, { "Noms", "Noms" }, { "Relief", "Vue du ciel" }, { "Grottes", "Grottes" }, { "Vols", "Transports" }, { "Donjons", "Donjons" }, { "Quetes", "Quêtes" }, { "Chemin", "Itinéraire" } }) do
     local b = CreateFrame("Button", nil, bf) b.t = B.Texte(b, 16, "LEFT") b.t:SetPoint("RIGHT") b.t:SetText(o[2])
@@ -937,7 +950,21 @@ B.ModuleFenetre("carte", function()
     b:SetScript("OnClick", function() B.db["carte" .. o[1]] = not filtre(o[1]) PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) peint() if o[1] == "Inconnu" then for _, z in ipairs(zones) do exploration(z) end end rebatit() end)
     peint()
   end
-  local bg = f.Bloc(120, 240, "TOPRIGHT", -40, -120, { dx = 30 })
+  local cote = f.Bloc(120, 240, "TOPRIGHT", -40, -120, { dx = 30 })
+  local bg = CreateFrame("Frame", nil, cote) bg:SetSize(120, 240) bg:SetPoint("TOPRIGHT")
+  -- Sacs ouverts par-dessus la carte : la légende et les boutons se rangent à leur gauche.
+  function B.CarteDecale()
+    local s = B.fenetres.sacs
+    for _, p in ipairs({ { bf, bas, "BOTTOMRIGHT" }, { bg, cote, "TOPRIGHT" } }) do
+      local d = 0
+      if s and s.temoin:IsShown() and s:GetLeft() and p[2]:GetRight() then
+        local e = p[2]:GetEffectiveScale()
+        local g, dr = s:GetLeft() * s:GetEffectiveScale() / e, p[2]:GetRight()
+        if g < dr and s:GetRight() * s:GetEffectiveScale() / e > dr - 300 then d = dr - g + 16 end
+      end
+      p[1]:ClearAllPoints() p[1]:SetPoint(p[3], -d, 0)
+    end
+  end
   local function bouton(i, nom, titre, action)
     local b = icone(bg, nom, 20, titre, action) b:SetSize(44, 44) b:SetPoint("TOPRIGHT", 0, -(i - 1) * 48)
     local n = B.Image(b, "rond", 36, "BACKGROUND") n:SetPoint("CENTER") n:SetVertexColor(.03, .045, .062, .9)

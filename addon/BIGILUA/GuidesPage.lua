@@ -99,6 +99,7 @@ B.ModuleFenetre("page des guides", function()
     if vue ~= 2 then f.complet:Hide() end
     f.suivre.t:SetText(suivi and "Arrêter ce guide" or G.Commence(choisi) and "Reprendre ce guide" or "Suivre ce guide")
     f.depuis:SetShown(vue == 1 and etape ~= nil)
+    if f.zero.sur and f.zero.sur ~= choisi then f.zero.sur, f.zero.jeton = nil, nil f.zero.t:SetText("Reprendre à zéro") end
     f.zero:SetShown(G.Commence(choisi) or false)
   end
   function maj(_, neuf)
@@ -218,11 +219,12 @@ B.ModuleFenetre("page des guides", function()
   f.zero = B.Bouton(f.actions, 190, 40, "Reprendre à zéro", function()
     -- Les étapes validées à la main ne se retrouvent pas : second clic demandé.
     if f.zero.sur ~= choisi then
-      f.zero.sur = choisi f.zero.t:SetText("Effacer l'avancée ?")
-      C_Timer.After(3, function() f.zero.sur = nil f.zero.t:SetText("Reprendre à zéro") end)
+      local jeton = {} f.zero.sur, f.zero.jeton = choisi, jeton B.Arme() f.zero.t:SetText("Effacer l'avancée ?")
+      C_Timer.After(3, function() if f.zero.jeton == jeton then f.zero.sur, f.zero.jeton = nil, nil f.zero.t:SetText("Reprendre à zéro") end end)
       return
     end
-    f.zero.sur = nil f.zero.t:SetText("Reprendre à zéro") G.Recommence(choisi) maj()
+    if B.Double() then return end
+    f.zero.sur, f.zero.jeton = nil, nil f.zero.t:SetText("Reprendre à zéro") G.Recommence(choisi) maj()
   end) f.zero:SetPoint("LEFT", 218, 0)
   f.depuis = B.Bouton(f.actions, 240, 40, "Commencer à cette étape", function() if etape then G.Aller(choisi, etape) etape = nil maj() end end) f.depuis:SetPoint("RIGHT", -10, 0)
 end)

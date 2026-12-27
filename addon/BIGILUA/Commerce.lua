@@ -68,10 +68,11 @@ B.ModuleFenetre("marchand", function()
     v.passe(.7)
   end
   -- Deux articles peuvent porter le même nom : la confirmation vaut pour une ligne, un prix et une quantité.
-  local function signe(o) return table.concat({ o.i, o.name, o.lien, table.concat(o.prix, "/"), o.stackCount or 1, "" }, "|") end
+  local function signe(o) return table.concat({ o.i, o.name, o.lien or "", table.concat(o.prix, "/"), o.stackCount or 1, "" }, "|") end
   local refuse = 0 -- un double clic sur une ligne qui vient de changer n'achète pas le remplaçant
   local dernier -- ligne et article du dernier clic
   local rachete = 0 -- la liste des rachats glisse après chaque achat : un double clic viserait l'objet suivant
+  local arme_ -- chaque demande de confirmation a son propre délai
   local function achete(o)
     if HandleModifiedItemClick(o.rachat and GetBuybackItemLink(o.i) or GetMerchantItemLink(o.i)) then return end
     if o.rachat then if GetTime() - rachete < .5 or GetBuybackItemInfo(o.i) ~= o.name then return end rachete = GetTime() BuybackItem(o.i) return end
@@ -84,7 +85,7 @@ B.ModuleFenetre("marchand", function()
     local n = nombre > 1 and not o.hasExtendedCost and math.min(nombre, GetMerchantItemMaxStack(o.i) or 1) or nil
     local total = (o.price or 0) * (n and math.ceil(n / math.max(1, o.stackCount or 1)) or 1)
     local cle = signe(o) .. (n or 0)
-    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then sur = cle B.Arme() maj() C_Timer.After(4, function() if sur == cle then sur = nil f.Rafraichit() end end) return end
+    if (o.hasExtendedCost or total >= 50000) and sur ~= cle then local jeton = {} sur, arme_ = cle, jeton B.Arme() maj() C_Timer.After(4, function() if arme_ == jeton and sur == cle then sur = nil f.Rafraichit() end end) return end
     if sur == cle and B.Double() then return end
     sur = nil
     B.Vol(o.texture, f.liste.vise and f.liste.vise.c, 0, 1.3)
@@ -93,7 +94,9 @@ B.ModuleFenetre("marchand", function()
   function maj(_, neuf)
     local rachat = f.segments.choisi == 2
     f.titre:SetText(UnitName("npc") or "Marchand")
-    f.liste.Donne(rachat and rachats() or achats(), neuf)
+    local l = rachat and rachats() or achats()
+    f.liste.Donne(l, neuf)
+    if #l == 0 and f.vitrine then f.vitrine.o = nil f.Montre(f.vitrine, false) end
     f.nombre:SetShown(not rachat) f.xt:SetShown(not rachat)
     -- L'argent est déjà affiché dans les sacs quand ils sont ouverts.
     f.or_:SetText(B.SacsOuverts and B.SacsOuverts() and "" or B.Argent(GetMoney()))
@@ -117,7 +120,7 @@ B.ModuleFenetre("marchand", function()
   B.Ombre(ar, .9) f.ardoise = ar
   ar.i = ar:CreateTexture(nil, "BACKGROUND", nil, 0) ar.i:SetTexture(B.IMG .. "ardoise") ar.i:SetAllPoints()
   local bs = f.Bloc(700, 40, "TOPLEFT", 516, -200, { delai = .08 }) bs:SetFrameLevel(bs:GetFrameLevel() + 20)
-  f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
+  f.segments = B.Segments(bs, { "Acheter", "Racheter" }, function() f.vitrine.o = nil f.Montre(f.vitrine, false) GameTooltip:Hide() maj(nil, true) end) f.segments:SetPoint("LEFT") f.segments.Va(1, true)
   local quantites = { 1, 5, 10, 20 }
   f.xt = B.Texte(bs, 18, "LEFT") f.xt:SetPoint("LEFT", 262, 0) f.xt:SetText("Par clic") f.xt:SetTextColor(.78, .85, .89)
   f.nombre = B.Segments(bs, { "1", "5", "10", "20" }, function(i) nombre = quantites[i] if sur then sur = nil f.Rafraichit() end end) f.nombre:SetPoint("LEFT", 338, 0) f.nombre.Va(1, true)
@@ -129,10 +132,12 @@ B.ModuleFenetre("marchand", function()
     -- Trait entre le nom et le prix.
     r.craie = r:CreateTexture(nil, "BACKGROUND", nil, 2) r.craie:SetColorTexture(.8, .86, .86, .22) r.craie:SetHeight(1) r.craie:SetPoint("BOTTOMLEFT", 82, 5) r.craie:SetPoint("BOTTOMRIGHT", -12, 5)
     r:SetScript("OnClick", function() if r.donnee then achete(r.donnee) end end)
-    r:HookScript("OnEnter", function() local o = r.donnee if not o then return end f.liste.vise = r montre(o)
+    function r.presente(o) if not o then return end f.liste.vise = r montre(o)
+      r.vu = signe(o) .. o.numAvailable
       -- Sous l'article présenté : la bulle ne cache ni la liste, ni le marchand.
       GameTooltip:SetOwner(r, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("TOPLEFT", f.ardoise, "TOPLEFT", 592, -400)
-      if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end)
+      if o.rachat then GameTooltip:SetBuybackItem(o.i) else GameTooltip:SetMerchantItem(o.i) end GameTooltip:Show() end
+    r:HookScript("OnEnter", function() r.presente(r.donnee) end)
   end, function(r, o)
     r.c.Met(o.texture, o.q, o.stackCount) B.MarqueObjet(r.c, B.Usage(o.lien))
     nomme(r, o.name, o.q)
@@ -140,7 +145,9 @@ B.ModuleFenetre("marchand", function()
     -- Le nom prend toute la place laissée par le prix.
     r.t:SetWidth(math.max(230, 540 - 82 - 12 - 14 - math.min(150, r.s:GetUnboundedStringWidth())))
     r.opacite = (o.numAvailable == 0 or not o.isPurchasable) and .6 or 1
-    if o.isUsable then r.c.i:SetVertexColor(1, 1, 1) else r.c.i:SetVertexColor(1, .35, .3) end
+    if not o.isUsable then r.c.i:SetVertexColor(1, .35, .3) end
+    -- L'article acheté laisse sa ligne au suivant : la présentation suit la souris.
+    if GameTooltip:GetOwner() == r and r:IsMouseOver() and r.vu ~= signe(o) .. o.numAvailable then r.presente(o) end
   end, 1, 6, "droit")
   f.liste:SetPoint("TOPLEFT")
   local v = f.Bloc(230, 420, "TOPLEFT", 1080, -290, { delai = .12 })
@@ -212,6 +219,8 @@ B.ModuleFenetre("butin", function()
     r:HookScript("OnEnter", function() if r.donnee and GetLootSlotLink(r.donnee.i) then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetLootItem(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, d)
     r.c.Met(d.texture, d.q, d.nb) B.MarqueObjet(r.c, B.Usage(GetLootSlotLink(d.i))) nomme(r, d.nom, d.q)
+    -- L'objet pris laisse sa ligne au suivant : l'info-bulle le suit.
+    if GameTooltip:GetOwner() == r and r:IsMouseOver() then if GetLootSlotLink(d.i) then GameTooltip:SetLootItem(d.i) GameTooltip:Show() else GameTooltip:Hide() end end
     r.s:SetText(d.quete and "|cffe9bd77Objet de quête|r" or d.bloque and "Réservé au groupe" or "") r.opacite = d.bloque and .5 or 1
     r.t:ClearAllPoints() if d.quete or d.bloque then r.t:SetPoint("TOPLEFT", HB * 1.2 + 12, -HB / 2 + 21) else r.t:SetPoint("LEFT", HB * 1.2 + 10, 0) end
   end, 1, 6, "droit")
@@ -220,15 +229,16 @@ B.ModuleFenetre("butin", function()
   -- Attribution par le maître du butin : fenêtre du jeu, enfant de celle qui vient d'être cachée.
   local attribue = MasterLooterFrame
   if attribue then attribue:SetParent(UIParent) attribue:SetFrameStrata("DIALOG") end
-  local e, ouvert = CreateFrame("Frame"), false
+  local e, ouvert, cadavre = CreateFrame("Frame"), false, 0
   e:RegisterEvent("LOOT_OPENED") e:RegisterEvent("LOOT_CLOSED")
   e:SetScript("OnEvent", B.Garde("butin", function(_, n, auto)
-    ouvert = n == "LOOT_OPENED"
+    ouvert = n == "LOOT_OPENED" cadavre = cadavre + 1
     if not ouvert then f.temoin:Hide() if attribue then attribue:Hide() end
     elseif auto then
       -- Ramassage automatique : pas de fenêtre, les objets filent du centre de l'écran vers le sac. Elle ne s'ouvre que s'il reste quelque chose.
       for k, d in ipairs(contenu()) do if k <= 6 then B.Vol(d.texture, nil, (k - 1) * .09) end end
-      C_Timer.After(.6, B.Garde("reste du butin", function() if ouvert and GetNumLootItems() > 0 then f.temoin:Show() end end))
+      local celui = cadavre
+      C_Timer.After(.6, B.Garde("reste du butin", function() if ouvert and celui == cadavre and GetNumLootItems() > 0 then f.temoin:Show() end end))
     else f.temoin:Show() end
   end))
 end)
@@ -281,7 +291,7 @@ B.ModuleFenetre("maître", function()
       end
     end
   end
-  f = B.Fen({ cle = "maitre", titre = "Maître", scene = "cote", ferme = function() suite, sur = false, nil CloseTrainer() end, maj = B.Garde("maître", maj), evs = { "TRAINER_UPDATE", "PLAYER_MONEY" },
+  f = B.Fen({ cle = "maitre", titre = "Maître", scene = "cote", ferme = function() suite, sur = false, nil CloseTrainer() end, maj = B.Garde("maître", maj), evs = { "TRAINER_UPDATE", "TRAINER_SERVICE_INFO_NAME_UPDATE", "PLAYER_MONEY" },
     ouvre = function() f.hote.Montre() f.hote.Tourne() f.socle.Nait() end })
   hote(f)
   local bl = f.Bloc(640, 680, "TOPLEFT", 480, -216, { duree = .3 }) bl:SetFrameLevel(bl:GetFrameLevel() + 20)
@@ -292,10 +302,15 @@ B.ModuleFenetre("maître", function()
       if not o or not o.ok or o.cout > GetMoney() then return end
       if o.metier and sur ~= o.nom then sur = o.nom B.Arme() maj() return end
       if o.metier and B.Double() then return end
+      -- Le sort acheté quitte la liste, le suivant monte sous la souris : le second clic d'un double clic l'achèterait.
+      if GetTime() - (f.achat or 0) < .6 then return end
+      f.achat = GetTime()
       sur, suite = nil, false BuyTrainerService(o.i)
     end)
     r:HookScript("OnEnter", function() if r.donnee then GameTooltip:SetOwner(r, "ANCHOR_RIGHT") GameTooltip:SetTrainerService(r.donnee.i) GameTooltip:Show() end end)
   end, function(r, o)
+    -- Le sort appris laisse sa ligne au suivant : l'info-bulle le suit.
+    if GameTooltip:GetOwner() == r and r:IsMouseOver() then GameTooltip:SetTrainerService(o.i) GameTooltip:Show() end
     r.c.Met(o.t) r.c.i:SetDesaturated(not o.ok) r.t:SetText(o.nom) r.opacite = o.ok and 1 or .5
     r.s:SetText(sur == o.nom and "|cffe9bd77Nouveau métier : cliquez à nouveau pour confirmer|r" or (o.cout > 0 and (o.cout > GetMoney() and "|cfff16d76" or "|cffb4c4d0") .. B.Argent(o.cout) .. "|r" or "Gratuit") .. (o.ok and "" or o.niveau > UnitLevel("player") and "   |cfff16d76niveau " .. o.niveau .. "|r" or "   |cfff16d76prérequis manquant|r"))
   end, 1, 6, "droit")

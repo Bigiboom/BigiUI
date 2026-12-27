@@ -19,6 +19,7 @@ local function ecrire(o, v, retour)
   if v == o.depart then v = nil end
   if o.table then B.db[o.table][o.cle] = v else B.db[o.cle] = v end
   if o.suite then o.suite(v) end
+  if o.direct then for _, relit in ipairs(B.relit) do B.Garde("réglage appliqué", relit)() end end
 end
 B.LitOption, B.EcritOption = lire, ecrire
 -- Changement de plusieurs réglages à la fois : « rend » remet l'état d'avant.
@@ -175,7 +176,7 @@ function B.Catalogue()
     titre("Contenu"),
     { t = "case", cle = "carteInconnu", depart = true, nom = "Zones inexplorées" }, { t = "case", cle = "carteNoms", depart = true, nom = "Noms des lieux" }, { t = "case", cle = "carteRelief", depart = true, nom = "Vue du ciel" }, { t = "case", cle = "carteGrottes", depart = true, nom = "Grottes" },
     { t = "case", cle = "carteVols", depart = true, nom = "Transports" }, { t = "case", cle = "carteDonjons", depart = true, nom = "Donjons" }, { t = "case", cle = "carteQuetes", depart = true, nom = "Quêtes" }, { t = "case", cle = "carteChemin", depart = true, nom = "Itinéraire du guide" },
-    action("Taille de la petite carte", "Le coin en bas à droite de la carte se tire à la souris.", "Taille d'origine", function() B.db.carteTaille = nil B.db.places.carte = nil end) })
+    action("Taille de la petite carte", "Le coin en bas à droite de la carte se tire à la souris.", "Taille d'origine", function() B.db.carteTaille = nil B.db.places.carte = nil if B.CarteOrigine then B.CarteOrigine() end end) })
   page("Monde", "quetes", "Quêtes", "scroll-text", "La barre de dialogue et la liste des objectifs.", {
     module("quêtes", "Barre de dialogue", "Désactivé : les fenêtres de quête du jeu reviennent."), taille("tailleQuetes", "Taille de la barre"),
     titre("Liste des objectifs"),
@@ -266,7 +267,7 @@ function B.Catalogue()
   page("Échanges", "messages", "Messages privés", "mail", "Une fenêtre par conversation, avec l'historique.", {
     case("messagerie", "Messages privés en fenêtre"), case("messagesCombat", "Fenêtres ouvertes en combat", "Sinon une pastille attend au bord de l'écran.", true), taille("tailleMessages", "Taille") })
 
-  local fen = { case("fenetres", "Fenêtres BigiUI", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), case("marquesObjets", "Marques sur les objets", "Croix : interdit à la classe. Nombre : niveau requis. Cadenas : compétence ou réputation manquante. Coche : recette déjà apprise. « ! » : donne une quête.", true, function() for _, k in ipairs({ "sacs", "banque", "marchand" }) do if B.fenetres[k] then B.fenetres[k].Rafraichit() end end end), titre("Fenêtre par fenêtre") }
+  local fen = { case("fenetres", "Fenêtres BigiUI", "Désactivé : toutes les fenêtres du jeu reviennent."), taille("tailleFenetres", "Taille"), case("marquesObjets", "Marques sur les objets", "Croix : classe. Nombre : niveau. Cadenas : compétence ou réputation. Coche : recette connue. « ! » : quête.", true, function() for _, k in ipairs({ "sacs", "banque", "marchand" }) do if B.fenetres[k] then B.fenetres[k].Rafraichit() end end end), titre("Fenêtre par fenêtre") }
   for _, x in ipairs({ { "personnage", "Personnage" }, { "sacs", "Sacs" }, { "grimoire", "Grimoire" }, { "talents", "Talents" }, { "journal", "Journal de quêtes" }, { "métiers", "Métiers" }, { "groupes", "Donjons et groupes" }, { "social", "Amis et guilde" }, { "collections", "Collections" },
     { "marchand", "Marchand" }, { "butin", "Butin" }, { "maître", "Maître de classe" }, { "banque", "Banque" }, { "courrier", "Courrier" }, { "historique", "Historique des messages" }, { "pause", "Menu Échap" } }) do fen[#fen + 1] = module(x[1], x[2]) end
   fen[#fen + 1] = titre("Autres fenêtres du jeu")
@@ -490,6 +491,7 @@ function B.ImporteProfil(texte)
   if version < 13 then B.Convertit13(p) end
   if version < 14 then B.Convertit14(p) end
   p.roue, p.manetteMode = B.db.roue, B.db.manetteMode ~= B.DEFAUTS.manetteMode and B.db.manetteMode or nil
+  p.soinsTouche, p.pecheTouche = B.db.soinsTouche, B.db.pecheTouche -- comme la roue : les touches du joueur restent
   for k in pairs(B.PERSONNELS) do p[k] = B.db[k] or nil end
   return p, n
 end

@@ -41,6 +41,7 @@ function M:GetFrameStrata() local f = self while f do if f.strate then return f.
 function M:SetFrameLevel(v) local d = v - self:GetFrameLevel() local function suit(f) for _, e in ipairs(f.enfants) do if e._niv then e._niv = e._niv + d suit(e) end end end suit(self) self._niv = v end
 function M:GetParent() return self.parent end
 function M:GetChildren() local l = {} for _, e in ipairs(self.enfants) do if e.genre ~= "Texture" and e.genre ~= "Texte" then l[#l + 1] = e end end return unpack(l) end
+function M:GetNumChildren() return select('#', self:GetChildren()) end
 function M:EnableMouse(v) self.souris = v end
 function M:IsMouseEnabled() return self.souris and true or false end
 function M:GetOwner() return self.de end

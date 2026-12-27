@@ -27,15 +27,15 @@ B.modules[#B.modules + 1] = { "annexes", function()
     for i = 1, 4 do
       local a, _, debut, duree, image = GetTotemInfo(i)
       local connu = B.Connu(a)
-      -- Le jeu répond « présent » dès que l'outil est dans les sacs : sans durée, aucun totem n'est posé.
-      if a == nil or connu and not a or B.Connu(duree) and duree <= 0 then if cases[i] then cases[i]:Hide() end
+      local reste = GetTotemTimeLeft and GetTotemTimeLeft(i)
+      -- Le jeu répond « présent » dès que l'outil est dans les sacs : sans durée, aucun totem n'est posé. En combat il cache la durée, pas le temps restant.
+      if a == nil or connu and not a or B.Connu(duree) and duree <= 0 or not connu and B.Connu(reste) and (reste or 0) <= 0 then if cases[i] then cases[i]:Hide() end
       else
         local c = case(i) c.totem = i
         -- En combat le jeu peut cacher ces valeurs à l'addon : il les affiche alors lui-même.
         if connu then c.c.Met(image) c:SetAlpha(1) else c.c.i:SetTexture(image) c.c.i:SetAlpha(1) local o = GetTotemDuration and GetTotemDuration(i) if o and o.IsActive then c:SetAlphaFromBoolean(o:IsActive(), 1, 0) else c:SetAlphaFromBoolean(a, 1, 0) end end
         if B.Connu(debut) and B.Connu(duree) then if duree > 0 then c.cd:SetCooldown(debut, duree) else c.cd:Clear() end elseif GetTotemDuration and c.cd.SetCooldownFromDurationObject then local o = GetTotemDuration(i) if o then c.cd:SetCooldownFromDurationObject(o) end end
         -- SetFormattedText accepte une valeur secrète, l'addon n'a pas à la lire.
-        local reste = GetTotemTimeLeft and GetTotemTimeLeft(i)
         if B.Connu(reste) and reste >= 60 then c.t:SetText(math.ceil(reste / 60) .. " min") elseif reste ~= nil then c.t:SetFormattedText("%.0f s", reste) else c.t:SetText("") end
         if B.Connu(reste) and reste < 10 then c.t:SetTextColor(1, .54, .5) else c.t:SetTextColor(.86, .91, .94) end
         c:Show()
@@ -52,7 +52,7 @@ B.modules[#B.modules + 1] = { "annexes", function()
         c.c.Met(GetInventoryItemTexture("player", x[4]), nil, B.Connu(x[3]) and x[3] or nil)
         if B.Connu(x[2]) then
           local s = (x[2] or 0) / 1000
-          c.t:SetText(s >= 60 and math.ceil(s / 60) .. " min" or math.ceil(s) .. " s")
+          c.t:SetText(s >= 60 and math.ceil(s / 60) .. " min" or s > 0 and math.ceil(s) .. " s" or "") -- sans fin annoncée : pas de « 0 s »
           -- Dernière minute en rouge.
           if s < 60 then c.t:SetTextColor(1, .54, .5) else c.t:SetTextColor(.86, .91, .94) end
         end

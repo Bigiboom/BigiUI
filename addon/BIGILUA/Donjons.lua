@@ -141,6 +141,7 @@ B.ModuleFenetre("journal des donjons", function()
     f.total:SetText(#l > 0 and #l .. (#l > 1 and " passages, " or " passage, ") .. D.Duree(tt) .. (tx > 0 and ", " .. BreakUpLargeNumbers(tx) .. " XP" or "") or "")
   end
   f = B.Fen({ cle = "passages", titre = "Donjons", l = 1010, h = 620, y = 20, maj = B.Garde("donjons", maj), evs = { "UPDATE_INSTANCE_INFO" }, ouvre = function() if RequestRaidInfo then RequestRaidInfo() end end })
+  C_Timer.NewTicker(10, f.Rafraichit) -- le compte de l'heure et l'attente avancent, fenêtre ouverte
   local dos = CreateFrame("Frame", nil, f) dos:SetPoint("TOPLEFT", -34, 26) dos:SetPoint("BOTTOMRIGHT", 34, -30) dos:SetFrameLevel(math.max(1, f:GetFrameLevel() - 1)) dos:EnableMouse(true)
   local om = dos:CreateTexture(nil, "BACKGROUND", nil, -8) om:SetTexture(B.IMG .. "nuit") om:SetPoint("TOPLEFT", -60, 46) om:SetPoint("BOTTOMRIGHT", 60, -70) om:SetVertexColor(0, 0, 0, .8)
   B.Carte(dos, 14, .03, .045, .062, .96) B.Bord(dos, 14, 1, 1, 1, .1)

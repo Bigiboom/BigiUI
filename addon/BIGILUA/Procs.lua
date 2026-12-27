@@ -147,7 +147,7 @@ B.modules[#B.modules + 1] = { "procs", function()
     end
     a:SetUnit("player")
     a:SetEnabled(true)
-    B.Note("procs", #effets .. " effets suivis")
+    B.Note("procs", "effets suivis : " .. #effets)
   end)() end
 
   for _, e in ipairs(REACTIONS[classe] or {}) do

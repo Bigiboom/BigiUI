@@ -99,6 +99,50 @@ function B.sol(c, x, y)
   return t or g
 end
 
+-- Le relief est plus fin que les cartes de marche : il l'emporte quand les deux disent le même sol. En pente, les cartes s'en écartent
+-- davantage (jusqu'à trois mètres mesurés) ; à plat, un écart d'un mètre et demi est déjà un plancher ou un ponton.
+function B.solFin(c, x, y, h, t)
+  t = t or B.terrain(c, x, y)
+  if not t or not h then return h or t end
+  local e = math.abs(t - h)
+  if e < 1.2 then return t elseif e > 4 then return h end
+  local a, b, d, f = B.terrain(c, x - 4, y), B.terrain(c, x + 4, y), B.terrain(c, x, y - 4), B.terrain(c, x, y + 4)
+  if not (a and b and d and f) then return h end
+  local px, py = (b - a) / 8, (f - d) / 8
+  local pente = math.sqrt(px * px + py * py)
+  if e >= 1.2 + 3 * pente then return h end
+  -- Une terrasse au-dessus d'une pente reste plate : c'est un ouvrage. Le même sol, lui, penche comme le terrain.
+  local N = BigiToolsNav
+  if N and N.sol then
+    local ma, mb, md, mf = N.sol(c, x - 4, y, h), N.sol(c, x + 4, y, h), N.sol(c, x, y - 4, h), N.sol(c, x, y + 4, h)
+    if ma and mb and md and mf and math.sqrt(((mb - ma) / 8 - px) ^ 2 + ((mf - md) / 8 - py) ^ 2) > .6 * pente then return h end
+  end
+  return t
+end
+
+-- Hauteurs d'un tracé dont le chemin donne la sienne (pts[i][6]) : à chaque pas, le sol qui prolonge le précédent et reste près du chemin.
+-- pause : appelée à chaque point, pour répartir le calcul sur plusieurs images.
+-- z0 : hauteur du personnage. Aucun étage n'est deviné : ponts, tunnels et planchers viennent du chemin.
+function B.poseChemin(c, pts, n, z0, pause)
+  local N, avant, d0 = BigiToolsNav, z0 or pts[1][6], 0
+  for i = 1, n do
+    local p = pts[i]
+    local vers, pente = p[6] or avant, (p[4] - d0) * .9
+    local t, h, prix = B.terrain(c, p[1], p[2]), nil, 6
+    local function essaie(s)
+      if not s then return end
+      local k = .5 * math.max(0, math.abs(s - avant) - pente) + math.abs(s - vers)
+      if k < prix then h, prix = s, k end
+    end
+    -- Le terrain seul ne sert que hors des cartes de marche : sous une maison ou une terrasse, il passe sous le plancher.
+    local s = N and N.sol and N.sol(c, p[1], p[2], vers)
+    if s then essaie(s) essaie(N.sol(c, p[1], p[2], avant)) else essaie(t) end
+    p[3] = h and h ~= t and B.solFin(c, p[1], p[2], h, t) or h or vers
+    avant, d0 = p[3], p[4]
+    if pause then pause() end
+  end
+end
+
 -- Hauteurs d'un tracé : pts[i] = { x, y, hauteur, distance }. Entre terrain et ouvrage, la suite la plus régulière l'emporte :
 -- un pont est suivi parce qu'on y monte à pied, une cime au-dessus du chemin ne l'est pas.
 local A, G, coutT, coutG, deT, deG, choix = {}, {}, {}, {}, {}, {}, {}

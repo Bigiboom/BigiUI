@@ -56,6 +56,7 @@ ok("fantôme : le corps passe avant l'étape, puis l'étape revient", """C_Death
 ok("prendre la quête fait avancer", """local e = G.Etat() local st for _, s in ipairs(G.Plan().steps) do if s.i == e.i then st = s end end local i = e.i
   for _, a in ipairs(st.a or {}) do if a.t == 'accept' then PRISES[a.q] = 1 end end EV('QUEST_ACCEPTED', 1) AVANCE(1.5) return G.Etat().i ~= i or e.lines[1].text""")
 ok("« Fait » passe à la suite, « Retour » y revient", "local a = G.Etat().i G.Fait() local b = G.Etat().i G.Retour() return b ~= a and G.Etat().i == a or a .. ' ' .. b .. ' ' .. G.Etat().i")
+ok("commencer à une étape laissée en route : elle redevient à faire", "local p = G.Plan() local v = p.steps[30].i G.Aller(p.id, v) local r = NS.Guides_ or BIGILUA_DB.guides[NS.CleProfil()].guideRuns[p.id] r.behind['s' .. v] = 1 G.Aller(p.id, v) local ok_ = next(r.behind) == nil G.Recommence(p.id) return ok_")
 ok("commencer à une étape choisie, puis reprendre à zéro", "local p = G.Plan() local v = p.steps[30].i G.Aller(p.id, v) local a = G.Etat().i G.Recommence(p.id) return a >= v and a < v + 12 and G.Etat().i < v or a .. ' ' .. v .. ' ' .. G.Etat().i")
 ok("un joueur simulé va au bout du guide, puis le suivant s'enchaîne", """
   G.Recommence(DEBUT) local vus, dernier = 0, nil

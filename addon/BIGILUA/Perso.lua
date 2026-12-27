@@ -53,12 +53,12 @@ local function poseCase(e)
   b:RegisterForClicks("LeftButtonUp")
   -- Infobulle sous les caractéristiques, pour ne masquer aucune liste.
   local function bulle() GameTooltip:SetOwner(b, "ANCHOR_NONE") GameTooltip:ClearAllPoints() GameTooltip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1416, 56) if not GameTooltip:SetInventoryItem("player", id) then GameTooltip:SetText(_G[e[1]:upper()] or e[2]) end GameTooltip:Show() if GameTooltip_HideShoppingTooltips then GameTooltip_HideShoppingTooltips(GameTooltip) end end -- déjà portée : pas de comparaison avec elle-même
-  local function prend() if not HandleModifiedItemClick(GetInventoryItemLink("player", id)) then PickupInventoryItem(id) end end
+  local function prend() if SpellIsTargeting() then return end if not HandleModifiedItemClick(GetInventoryItemLink("player", id)) then PickupInventoryItem(id) end end
   b:HookScript("OnEnter", function()
     relie(b)
     if InCombatLockdown() then bulle() return end
     -- Clic droit : utiliser l'objet équipé (bijou, cape…).
-    B.Prise(b, { type2 = "item", item = tostring(id), entre = function() B.Allume(b, 1) relie(b) bulle() end, sort = function() B.Allume(b, 0) delie(b) GameTooltip:Hide() end, glisse = function() PickupInventoryItem(id) end, recoit = function() PickupInventoryItem(id) end, clic = function(c) if c == "LeftButton" then prend() end end })
+    B.Prise(b, { type2 = "item", item = tostring(id), cible = true, entre = function() B.Allume(b, 1) relie(b) bulle() end, sort = function() B.Allume(b, 0) delie(b) GameTooltip:Hide() end, glisse = function() if not SpellIsTargeting() then PickupInventoryItem(id) end end, recoit = function() PickupInventoryItem(id) end, clic = function(c) if c == "LeftButton" then prend() end end })
   end)
   b:HookScript("OnLeave", function() if InCombatLockdown() then delie(b) GameTooltip:Hide() end end)
   b:SetScript("OnClick", prend)
@@ -88,7 +88,10 @@ local function equipement()
   end
 end
 -- Le jeu calcule et rédige chaque statistique lui-même ; on ne fait que la lire.
+local releve
 local function stats()
+  -- En combat le client masque ces valeurs, et la moitié des lignes disparaît : celles d'avant le combat restent.
+  if releve and InCombatLockdown() then return releve end
   local l = {}
   for _, c in ipairs(PAPERDOLL_STATCATEGORIES) do
     if c.unit == nil or c.unit == "player" then
@@ -118,6 +121,7 @@ local function stats()
       end
     end
   end
+  if not InCombatLockdown() then releve = l end
   return l
 end
 
@@ -148,7 +152,7 @@ local function poseJauge(r, d)
   if d.max then
     r.j:SetMinMaxValues(0, math.max(1, d.max))
     -- La jauge se remplit à l'arrivée de la ligne.
-    if d ~= r.vue and B.db.anims then B.Tween(r, "m_j", 0, 1, .9, function(_, v) if r.donnee == d then r.j:SetValue(d.n * v) end end, .15) else r.j:SetValue(d.n) end
+    if (not r.vue or r.vue.nom ~= d.nom) and B.db.anims then B.Tween(r, "m_j", 0, 1, .9, function(_, v) if r.donnee == d then r.j:SetValue(d.n * v) end end, .15) else r.j:SetValue(d.n) end
     local c = d.couleur or B.GLACE
     r.j:SetStatusBarColor(c[1], c[2], c[3])
   end
@@ -349,6 +353,16 @@ B.ModuleFenetre("personnage", function()
   grain:SetAlpha(0) tache:SetAlpha(0)
   local e = CreateFrame("Frame")
   e:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+  -- Dernier instant où le jeu donne encore les valeurs : la page ouverte pendant le combat montre celles-ci.
+  local garde = CreateFrame("Frame") garde:RegisterEvent("PLAYER_REGEN_DISABLED")
+  garde:SetScript("OnEvent", B.Garde("statistiques avant combat", function()
+    local vieux = releve
+    if not vieux or InCombatLockdown() then return end
+    local l = stats()
+    local sur = #l >= #vieux - 3
+    for _, x in ipairs(l) do if issecretvalue(x.val) then sur = false end end
+    if not sur then releve = vieux end
+  end))
   e:SetScript("OnEvent", B.Garde("matérialisation", function(_, _, id, vide)
     if vide or not B.db.anims or not f.temoin:IsShown() or (f.segments.choisi or 1) ~= 1 then return end
     for _, b in ipairs(objets) do if b.id == id then

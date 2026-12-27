@@ -171,6 +171,12 @@ local function traite(f, genre)
     teinte(f:GetCheckedTexture()) if f.GetNormalTexture and f:GetNormalTexture() then f:GetNormalTexture():SetDesaturated(true) end
     return
   end
+  -- Champ de saisie d'une confirmation : sa bordure dorée laisse place à un fond plat.
+  if genre == "EditBox" and nom:find("^StaticPopup%d+") then
+    for _, x in ipairs({ f, f.NineSlice }) do for _, t in ipairs({ x:GetRegions() }) do if t:GetObjectType() == "Texture" then fait[t] = true efface(t) end end end
+    B.Lamelle(f, .6, .75, .85, .12, "BACKGROUND", -7)
+    return
+  end
   if genre == "Button" and f.SelectedTexture and f.NormalTexture and f.Lines then categorie(f) return end
   if genre == "Button" or genre == "CheckButton" or genre == "ItemButton" or genre == "DropdownButton" then
     -- Un bouton « Fermer » écrit en toutes lettres reste un bouton de texte.
@@ -181,7 +187,7 @@ local function traite(f, genre)
       -- Sur les macros et les choix d'icône, l'image du bouton est l'icône elle-même.
       if f.GetNormalTexture and f:GetNormalTexture() ~= icone then efface(f:GetNormalTexture()) end
       if f.IconBorder or f.Count then B.Carte(f, 6, 1, 1, 1, .06, "BACKGROUND", -8) if icone.SetTexCoord and not icone:GetAtlas() then icone:SetTexCoord(.07, .93, .07, .93) end end
-    elseif genre == "Button" and (f.Left and (f.Right or f.Middle) or f.LeftActive or nom:find("^StaticPopup%d+%a*Button%d*$")) then boutonTexte(f)
+    elseif genre == "Button" and (f.Left and (f.Right or f.Middle) or f.LeftActive or nom:find("^StaticPopup%d+%a*Button%d*$") and not nom:find("Money")) then boutonTexte(f) -- les pièces d'un prix sont aussi des boutons
     end
     return
   end
@@ -226,29 +232,47 @@ module("fenêtres", function()
   local EXCLUES = { WorldMapFrame = true, QuestFrame = true, GossipFrame = true, CinematicFrame = true, EditModeManagerFrame = true }
   -- Une fenêtre que nos écrans remplacent reste ouverte, invisible : inutile de l'habiller.
   local function cachee(w) return (w:GetEffectiveAlpha() or 1) < .01 end
-  local passe = B.Garde("fenêtre du jeu", function(w) parcourt(w, 0) end)
+  local ajustes = {}
+  local passe = B.Garde("fenêtre du jeu", function(w) parcourt(w, 0) if ajustes[w] then ajustes[w]() end end)
   local function prend(nom, w)
     w = w or _G[nom]
     if EXCLUES[nom] or suivies[nom] or type(w) ~= "table" or not w.HookScript or w:IsForbidden() then return end
     suivies[nom] = w
-    B.Ombre(w)
-    B.Carte(w, 14, FOND[1], FOND[2], FOND[3], .97, "BACKGROUND", -7)
+    local ombre, carte = B.Ombre(w), B.Carte(w, 14, FOND[1], FOND[2], FOND[3], .97, "BACKGROUND", -7)
+    -- Une confirmation garde cent pixels de haut pour les bordures du jeu, même avec une ligne et un bouton : le fond s'arrête sous le contenu.
+    local s = w
+    if nom:find("^StaticPopup%d+$") then
+      s = CreateFrame("Frame", nil, w) s:SetPoint("TOPLEFT") s:SetPoint("TOPRIGHT") s:SetHeight(math.max(1, w:GetHeight()))
+      ombre:SetPoint("TOPLEFT", s, -36, 26) ombre:SetPoint("BOTTOMRIGHT", s, 36, -30) carte:SetAllPoints(s)
+      ajustes[w] = function()
+        local haut, h, bas = w:GetTop(), w:GetHeight(), nil
+        if not B.Connu(haut) or not B.Connu(h) or not haut then return end
+        for _, c in ipairs({ w:GetChildren() }) do
+          local b = c ~= s and c ~= s.jeu and c ~= w.BG and not c:IsForbidden() and c:IsShown() and c:GetBottom()
+          if b and B.Connu(b) and (not bas or b < bas) then bas = b end
+        end
+        s:SetHeight(bas and math.max(40, math.min(h, haut - bas + 16)) or h)
+      end
+    end
     -- Même traitement que les écrans BIGILUA : lueur de fond, filet supérieur, reflet à l'ouverture.
-    local j = CreateFrame("Frame", nil, w) j:SetAllPoints() j:SetFrameLevel(math.min(9000, w:GetFrameLevel() + 60)) j:EnableMouse(false)
-    local fond = B.Lumiere(w, "lueur", 10, 10, B.GLACE, .1, "BACKGROUND", -6) fond:ClearAllPoints() fond:SetAllPoints()
-    local filet = B.Lumiere(j, "fuite", 10, 2, B.GLACE, .9, "OVERLAY") filet:SetPoint("TOPLEFT", 14, 0)
+    local j = CreateFrame("Frame", nil, w) s.jeu = s ~= w and j or nil j:SetAllPoints(s) j:SetFrameLevel(math.min(9000, w:GetFrameLevel() + 60)) j:EnableMouse(false)
+    local fond = B.Lumiere(w, "lueur", 10, 10, B.GLACE, .1, "BACKGROUND", -6) fond:ClearAllPoints() fond:SetAllPoints(s)
+    local filet = B.Lumiere(j, "fuite", 10, 2, B.GLACE, .9, "OVERLAY")
+    -- Au repos le filet tient aux deux bords : il suit la fenêtre, même quand elle s'ouvre avant d'avoir sa taille.
+    local function tendu() filet:ClearAllPoints() filet:SetPoint("TOPLEFT", 14, 0) filet:SetPoint("TOPRIGHT", -14, 0) end
+    tendu()
     local lame = B.Lumiere(j, "rayon", 10, 10, B.GLACE, .5, "OVERLAY", 2) lame:SetAlpha(0)
     local coupe = j:CreateMaskTexture() B.ImageMasque(coupe, B.BLANC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") coupe:SetAllPoints() B.Decoupe(lame, coupe)
     local function eclaire()
-      local l, h = w:GetWidth(), w:GetHeight()
+      local l, h = s:GetWidth(), s:GetHeight()
       if not B.Connu(l) or l < 60 then return end
-      lame:SetSize(h * .7, h * 1.4)
+      lame:SetSize(h * .7, h * 1.4) filet:ClearAllPoints() filet:SetPoint("TOPLEFT", 14, 0)
       B.Tween(j, "m_e", 0, 1, .7, function(_, v)
         filet:SetWidth(math.max(1, (l - 28) * v)) fond:SetAlpha(.1 * v)
         lame:SetPoint("CENTER", j, "LEFT", -h * .3 + (l + h * .6) * v, 0) lame:SetAlpha(math.sin(v * math.pi) * .4)
-      end, 0, B.Douce)
+      end, 0, B.Douce, tendu)
     end
-    local function montre() if cachee(w) then return end eclaire() passe(w) C_Timer.After(.05, function() passe(w) end) if not vues[nom] then vues[nom] = true B.Note("fenêtre " .. nom, "habillée") end end
+    local function montre() if cachee(w) then return end if ajustes[w] then ajustes[w]() end eclaire() passe(w) C_Timer.After(.05, function() passe(w) end) if not vues[nom] then vues[nom] = true B.Note("fenêtre " .. nom, "habillée") end end
     w:HookScript("OnShow", montre)
     if w:IsShown() then montre() end
   end
@@ -268,8 +292,13 @@ module("fenêtres", function()
   -- Les listes se remplissent après l'ouverture : une passe légère, hors combat, tant que la fenêtre est ouverte.
   -- Boîtes de dialogue sans nom connu (changement de monde, avis du serveur) : reconnues à leur bordure et à leurs boutons.
   local COUCHES, vus = { DIALOG = true, FULLSCREEN = true, FULLSCREEN_DIALOG = true }, setmetatable({}, { __mode = "k" })
+  -- La liste des enfants de l'écran ne se relit que si leur nombre change, ou toutes les dix secondes.
+  local enfants, nombre, tours = {}, -1, 0
   local function dialogues()
-    for _, w in ipairs({ UIParent:GetChildren() }) do
+    local n = UIParent:GetNumChildren()
+    tours = tours + 1
+    if n ~= nombre or tours >= 25 then enfants, nombre, tours = { UIParent:GetChildren() }, n, 0 end
+    for _, w in ipairs(enfants) do
       if not vus[w] and not w:IsForbidden() and COUCHES[w:GetFrameStrata()] and w:IsVisible() then
         vus[w] = true
         local n = w:GetName() or ""

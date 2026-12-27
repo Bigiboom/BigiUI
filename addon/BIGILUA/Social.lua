@@ -144,8 +144,10 @@ B.ModuleFenetre("social", function()
   local function maj(_, neuf)
     local vue = f.segments.choisi
     local l = SOURCES[vue]()
-    local en = 0
-    for _, d in ipairs(l) do local m, o = d.prof and d.prof:gsub("\n", ", "), (d.note or "") d.info = m and (o ~= "" and m .. "   " .. o or m) or o if d.en then en = en + 1 end if choisi and choisi.cle == d.cle then choisi = d end end
+    local en, la = 0
+    for _, d in ipairs(l) do local m, o = d.prof and d.prof:gsub("\n", ", "), (d.note or "") d.info = m and (o ~= "" and m .. "   " .. o or m) or o if d.en then en = en + 1 end if choisi and choisi.cle == d.cle then choisi, la = d, true end end
+    -- Parti du raid ou de la liste : sa fiche se ferme. Une liste vide peut n'être pas encore arrivée.
+    if choisi and not la and (vue == 4 or #l > 0) then choisi = nil end
     local g = vue == 2 and GetGuildInfo("player")
     f.titre:SetText(vue == 2 and (g or "Guilde") or ({ "Amis", "", "Recherche", "Raid", "Ignorés", "Messages" })[vue])
     f.detail:SetText(vue == 6 and #l .. (#l > 1 and " conversations" or " conversation") or vue == 5 and #l or vue == 3 and (#l > 0 and #l .. " trouvés" or "") or #l > 0 and en .. " en ligne sur " .. #l or "")

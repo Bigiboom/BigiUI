@@ -114,6 +114,10 @@ elif partie == "nav2":
       vole('PAD1') AVANCE(.05) local a = TOUCHES.PAD1 vole('PAD2') AVANCE(.3) local b = TOUCHES.PAD2
       local n, vrai = 0, GetBindingAction GetBindingAction = function() n = n + 1 return 'AUTRE' end AVANCE(3) GetBindingAction = vrai AVANCE(3)
       EV('MERCHANT_CLOSED') AVANCE(.8) return a == 'BIGILUAPad_PAD1' and b == 'BIGILUAPad_PAD2' and n < 200 or tostring(a) .. ' ' .. tostring(b) .. ' ' .. n"""))
+    ok("liste rafraîchie : l'anneau reste sur l'article et relit celui qui le remplace", x("""local L = { 'Vieux', 'Milieu', 'Recent' } GetNumBuybackItems = function() return #L end GetBuybackItemInfo = function(i) if L[i] then return L[i], 1, 100, 1 end end GetBuybackItemLink = function() end
+      PNJ = 'Kauth' EV('MERCHANT_SHOW') AVANCE(1.2) local f = NS.fenetres.marchand f.segments.Va(2) AVANCE(1) local r = f.liste.rangs[1] for _ = 1, 12 do if VISE().donnee then break end TAPE('PADDDOWN') AVANCE(.3) end
+      local v = VISE() if not v.donnee then return 'pas dans la liste' end local lu, vrai = 0, v.scripts.OnEnter v.scripts.OnEnter = function(...) lu = lu + 1 return vrai(...) end
+      EV('MERCHANT_UPDATE') AVANCE(.5) local a, meme = lu, VISE() == v L = { 'Autre', 'Encore', 'Neuf' } EV('MERCHANT_UPDATE') AVANCE(.5) local b = lu v.scripts.OnEnter = vrai EV('MERCHANT_CLOSED') AVANCE(.8) return a == 0 and meme and b == 1 or a .. ' ' .. tostring(meme) .. ' ' .. b"""))
     ok("infobulles coupées", x("NS.db.manetteBulle = false OpenAllBags() AVANCE(.6) TAPE('PADDRIGHT') local a = GameTooltip.shown NS.db.manetteBulle = true CloseAllBags() AVANCE(.4) return not a"))
     ok("colonne du lanceur", x("BIGILUAPadOutils:Click() AVANCE(1) local a = CLE() AVANCE(5) local b = CLE() TAPE('PAD2') AVANCE(1.5) return a == 'outils' and b == 'outils' and REND() or tostring(a) .. tostring(b)"))
     ok("aucune erreur", erreurs(rt))

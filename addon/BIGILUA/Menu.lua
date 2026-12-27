@@ -154,6 +154,7 @@ B.modules[#B.modules + 1] = { "menu et sacs", function()
   B.Garde("places", places)()
   B.Garde("touches des fenêtres", B.Raccourcis)()
   B.Garde("expérience", experience)()
+  B.relit[#B.relit + 1] = experience
 
   local o, reste, ox = 0, 0, 0
   local pause_, etat_ = 0, nil

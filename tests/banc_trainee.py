@@ -1,21 +1,26 @@
 # Banc de la traînée : une course de deux minutes sur les vraies cartes de marche, caméra tenue comme par un joueur.
-# Usage : python tests/banc_trainee.py <pylua> <doc API> <dossier AddOns qui contient BigiTools et BigiTools_Nav_Kalimdor> [graine] [lieu]
+# Usage : python tests/banc_trainee.py <pylua> <doc API> <dossier AddOns qui contient BigiTools et BigiTools_Nav_Kalimdor> [graine] [lieu] [plafond]
+# plafond : la caméra est rapprochée par un obstacle, de 4 m à la distance choisie, sans que le jeu le dise.
 # Lieux : tarides, hyjal, reflet, pointes (relief croissant). Le sol du jeu simulé est le vrai terrain, au quart de mètre.
 # Graine à partir de 10 : grands écarts hors de la route et jeu lent à déplacer le repère. À partir de 20 : caméra presque à la verticale.
 # Mesure la part du temps où la traînée est visible, les coupures, l'erreur de visée et la part dessinée hors du chemin.
 import pathlib, sys, zlib
 ADDONS, GRAINE = pathlib.Path(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 1
 LIEU = sys.argv[5] if len(sys.argv) > 5 else "tarides"
+PLAFOND = "true" if len(sys.argv) > 6 else "false"
 sys.argv = sys.argv[:3]
 src = (pathlib.Path(__file__).resolve().parent / "test_confort.py").read_text(encoding="utf-8").split("# --- La roue")[0]
 
 exec(src)
-rt.globals().ZINFLATE = lambda s: zlib.decompress(s if isinstance(s, bytes) else s.encode("latin-1")).decode("latin-1")
-def charge(f): rt.execute(f.read_bytes().decode("latin-1"))
+# Octets quelconques : passés en hexadécimal, le banc Lua travaille en texte.
+rt.globals().ZINFLATE = lambda s: zlib.decompress(bytes.fromhex(s if isinstance(s, str) else s.decode()))
+rt.execute("NAVNS = {}")
+def charge(f): rt.execute('local f = assert(io.open("%s", "rb")) local s = f:read("*a") f:close() assert((loadstring or load)(s, "@%s"))("BigiTools", NAVNS)' % (f.as_posix(), f.name))
 # Relief : chargé par le Lua lui-même, sans conversion de texte.
 def charge_brut(f): rt.execute('local f = assert(io.open("%s", "rb")) local s = f:read("*a") f:close() assert((loadstring or load)(s))()' % f.as_posix())
-charge(ADDONS / "BigiTools" / "Nav.lua")
-rt.execute("BigiToolsNav.inflate = function(s) return ZINFLATE(s) end")
+rt.execute("local d = C_EncodingUtil C_EncodingUtil = setmetatable({ DecompressString = function(s) return ZINFLATE((s:gsub('[%z\\1-\\255]', function(c) return ('%02x'):format(c:byte()) end))) end }, { __index = d }) Enum.CompressionMethod = { Deflate = 0, Zlib = 1 }")
+for l in (ADDONS / "BigiTools" / "BigiTools.toc").read_text(encoding="utf-8").splitlines():
+    if l.startswith("Nav3D") or l.strip() == "Nav.lua": charge(ADDONS / "BigiTools" / l.strip().replace("\\", "/"))
 d = ADDONS / "BigiTools_Nav_Kalimdor"
 for l in (d / "BigiTools_Nav_Kalimdor.toc").read_text(encoding="utf-8").splitlines():
     if l.strip().endswith(".lua"): charge(d / l.strip())
@@ -24,13 +29,14 @@ for l in (d / "BIGILUA_Relief_Kalimdor.toc").read_text(encoding="utf-8").splitli
     if l.strip().endswith(".lua"): charge_brut(d / l.strip())
 # Octets quelconques : passés en hexadécimal, le banc Lua travaille en texte.
 rt.globals().ZHEX = lambda s: zlib.decompress(bytes.fromhex(s if isinstance(s, str) else s.decode())).hex()
-rt.execute("NS.deplie = function(s) return (ZHEX((s:gsub('.', function(c) return string.format('%%02x', c:byte()) end))):gsub('%%x%%x', function(h) return string.char(tonumber(h, 16)) end)) end GRAINE, LIEU = %d, '%s'" % (GRAINE, LIEU))
+rt.execute("NS.deplie = function(s) return (ZHEX((s:gsub('.', function(c) return string.format('%%02x', c:byte()) end))):gsub('%%x%%x', function(h) return string.char(tonumber(h, 16)) end)) end GRAINE, LIEU, PLAFOND = %d, '%s', %s" % (GRAINE, LIEU, PLAFOND))
 print(rt.execute(r"""
 local N, S = BigiToolsNav, 17000
 local L = ({ tarides = { -450, -2650, -960, -3680 }, hyjal = { 5000, -2200, 5400, -2700 }, reflet = { 7950, -2500, 7700, -2300 }, pointes = { -5400, -2400, -5100, -2100 } })[LIEU]
 local DEP, ARR = { L[1], L[2] }, { L[3], L[4] }
 local AUTRE = { L[1] - 650, L[2] + 150 }                       -- une deuxième quête suivie, dans une autre direction
-local vrai = N.walk(1, DEP[1], DEP[2], ARR[1], ARR[2], { horde = true }).pts
+local trajet, refus = N.walk(1, DEP[1], DEP[2], ARR[1], ARR[2], { horde = true })
+local vrai = assert(trajet, refus).pts
 local h = GRAINE * 7919 % 2147483647
 local function alea() h = h * 16807 % 2147483647 return h / 2147483647 end
 for i = 1, #vrai do for dx = -60, 60, 60 do for dy = -60, 60, 60 do NS.terrain(1, vrai[i][1] + dx, vrai[i][2] + dy) end end AVANCE(.2) end
@@ -60,7 +66,8 @@ local function repere()
   -- Règles relevées dans le jeu (releve_camera.txt), écrites ici sans passer par l'addon : repère à la hauteur du personnage,
   -- angle vertical de 54 degrés. Le pivot diffère un peu de celui que l'addon suppose.
   local cl, sl, ci, si = math.cos(VUE_.lacet), math.sin(VUE_.lacet), math.cos(VUE_.incl), math.sin(VUE_.incl)
-  local px, py, pz = place[1] - MOI_[1] + VUE_.zoom * ci * cl, place[2] - MOI_[2] + VUE_.zoom * ci * sl, -(2 + VUE_.zoom * si)
+  local dv = VUE_.vrai or VUE_.zoom
+  local px, py, pz = place[1] - MOI_[1] + dv * ci * cl, place[2] - MOI_[2] + dv * ci * sl, -(2 + dv * si)
   local prof, foc, a, b = px * ci * cl + py * ci * sl - pz * si, g / 2 / math.tan(math.rad(27)), nil, nil
   if prof > 1 then a, b = l / 2 + (px * sl - py * cl) / prof * foc, g / 2 + (px * si * cl + py * si * sl + pz * ci) / prof * foc end
   borne = not a or a < 20 or a > l - 20 or b < 20 or b > g - 20
@@ -111,6 +118,7 @@ for i = 1, 60 * 124 do
   if droit then ecart = 0 elseif gauche then ecart = ecart + (but_ecart - ecart) * .06 end
   if phase ~= "libre" then VUE_.incl = VUE_.incl + (incl_v - VUE_.incl) * .04 end
   VUE_.lacet = cap + ecart
+  if PLAFOND then if t > (fin_plafond or 0) then but_vrai, fin_plafond = alea() < .4 and VUE_.zoom or 4 + alea() * (VUE_.zoom - 4), t + 2 + alea() * 5 end VUE_.vrai = (VUE_.vrai or VUE_.zoom) + (but_vrai - (VUE_.vrai or VUE_.zoom)) * .15 end
   repere()
   local c0 = os.clock() AVANCE(1 / 60) local c1 = (os.clock() - c0) * 1000 temps, pointe = temps + c1, math.max(pointe, c1)
   if t > 4 then
@@ -119,6 +127,14 @@ for i = 1, 60 * 124 do
     local oui = n > 0
     if oui then
       vus = vus + 1
+      -- Écart à l'écran d'un point du sol à huit mètres devant, entre la vue supposée et la vraie.
+      if NS.Projection then
+        local cx, cy, l, g = math.cos(VUE_.lacet) * 8, math.sin(VUE_.lacet) * 8, UIParent:GetWidth(), UIParent:GetHeight()
+        local s_ = NS.sondeCamera
+        NS.Projection.prepare(VUE_.lacet, VUE_.incl, VUE_.vrai or VUE_.zoom, l, g, 2) local x1, y1 = NS.Projection.projette(cx, cy, 0)
+        NS.Projection.prepare(MOI_.face + v.ecart, v.incl or 0, VUE_.zoom * (s_ and s_.part or 1), l, g, 2) local x2, y2 = NS.Projection.projette(cx, cy, 0)
+        if x1 and x2 then local q = math.sqrt((x1 - x2) ^ 2 + (y1 - y2) ^ 2) ec_, en_, eg_ = (ec_ or 0) + q, (en_ or 0) + 1, (eg_ or 0) + (q > 60 and 1 or 0) end
+      end
       local d = math.abs((MOI_.face + v.ecart - VUE_.lacet + math.pi) % (2 * math.pi) - math.pi) + math.abs((v.incl or 0) - VUE_.incl)
       somme, pire = somme + d, math.max(pire, d) if d > .2 then grave = grave + 1 local q = phase .. (math.abs((MOI_.face + v.ecart - VUE_.lacet + math.pi) % (2 * math.pi) - math.pi) > .1 and ' lacet' or ' incl') ou_ = ou_ or {} ou_[q] = (ou_[q] or 0) + 1 end
       if b and not b.pts then droite = droite + 1 end
@@ -131,6 +147,6 @@ for i = 1, 60 * 124 do
 end
 local det = "" for q, x in pairs(ou_ or {}) do det = det .. " " .. q .. " " .. x end
 local r = math.deg(somme / math.max(1, vus))
-return string.format("visible %d %% | coupures %d | erreur de visée moyenne %.1f°, pire %.0f°, au-delà de 11° %d %% | en ligne droite %d %% | destination changée %d fois | %d poses | ligne à %.1f m de la route en moyenne, %.0f au pire, longue de %.0f m | hauteur fausse de %.2f m en moyenne, %.1f au pire | arrivées annoncées %d | %.2f ms par image, pointe %.0f |%s",
-  vus / images * 100, coupes, r, math.deg(pire), grave / math.max(1, vus) * 100, droite / math.max(1, vus) * 100, sauts, poses, cumul / math.max(1, nq_ or 0), loin, (longs_ or 0) / math.max(1, nl_ or 0), (hs_ or 0) / math.max(1, hn_ or 0), hp_ or 0, arrivees_ or 0, temps / (60 * 124), pointe, det .. (quand or ''))
+return string.format("visible %d %% | coupures %d | erreur de visée moyenne %.1f°, pire %.0f°, au-delà de 11° %d %% | en ligne droite %d %% | destination changée %d fois | %d poses | ligne à %.1f m de la route en moyenne, %.0f au pire, longue de %.0f m | hauteur fausse de %.2f m en moyenne, %.1f au pire | arrivées annoncées %d | %.2f ms par image, pointe %.0f | sol à 8 m décalé de %.0f pixels en moyenne, de plus de 60 %d %% du temps |%s",
+  vus / images * 100, coupes, r, math.deg(pire), grave / math.max(1, vus) * 100, droite / math.max(1, vus) * 100, sauts, poses, cumul / math.max(1, nq_ or 0), loin, (longs_ or 0) / math.max(1, nl_ or 0), (hs_ or 0) / math.max(1, hn_ or 0), hp_ or 0, arrivees_ or 0, temps / (60 * 124), pointe, (ec_ or 0) / math.max(1, en_ or 0), (eg_ or 0) / math.max(1, en_ or 0) * 100, det .. (quand or ''))
 """))

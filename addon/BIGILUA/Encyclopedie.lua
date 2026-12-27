@@ -401,7 +401,7 @@ B.ModuleFenetre("fenêtre de l'encyclopédie", function()
     PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
     f.liste.Donne(f.liste.donnees) montre(true)
   end
-  f = B.Fen({ cle = "encyclopedie", titre = "Encyclopédie", l = 1010, h = 640, y = 20, maj = B.Garde("encyclopédie", function(_, neuf) resultats(neuf) montre(neuf) end) })
+  f = B.Fen({ cle = "encyclopedie", titre = "Encyclopédie", l = 1010, h = 640, y = 20, maj = B.Garde("encyclopédie", function(_, neuf) resultats(neuf) montre(neuf) end), evs = { "ZONE_CHANGED_NEW_AREA", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_REGEN_ENABLED" } })
   local dos = CreateFrame("Frame", nil, f) dos:SetPoint("TOPLEFT", -34, 26) dos:SetPoint("BOTTOMRIGHT", 34, -30) dos:SetFrameLevel(math.max(1, f:GetFrameLevel() - 1)) dos:EnableMouse(true)
   local om = dos:CreateTexture(nil, "BACKGROUND", nil, -8) om:SetTexture(B.IMG .. "nuit") om:SetPoint("TOPLEFT", -60, 46) om:SetPoint("BOTTOMRIGHT", 60, -70) om:SetVertexColor(0, 0, 0, .8)
   B.Carte(dos, 14, .03, .045, .062, .96) B.Bord(dos, 14, 1, 1, 1, .1)
@@ -416,7 +416,7 @@ B.ModuleFenetre("fenêtre de l'encyclopédie", function()
     attente = attente + 1 local la = attente
     C_Timer.After(.18, B.Garde("encyclopédie", function() if la == attente and f.temoin:IsShown() then choisie, passe = nil, {} resultats(true) montre(true) end end))
   end, "Objet, créature, quête…") cherche:SetPoint("TOPLEFT", 0, -62)
-  local genres = B.Segments(f, { "Tout", "Objets", "Créatures", "Quêtes", "Monde" }, function(i) genre = ({ nil, "objet", "creature", "quete", "chose" })[i] if i == 1 then genre = nil end resultats(true) end, 15, 16) genres:SetPoint("TOPLEFT", 0, -100) genres.Va(1, true)
+  local genres = B.Segments(f, { "Tout", "Objets", "Créatures", "Quêtes", "Monde" }, function(i) genre = ({ nil, "objet", "creature", "quete", "chose" })[i] if i == 1 then genre = nil end resultats(true) montre(true) end, 15, 16) genres:SetPoint("TOPLEFT", 0, -100) genres.Va(1, true)
   f.titreListe = B.Texte(f, 14, "LEFT") f.titreListe:SetPoint("TOPLEFT", 2, -140) f.titreListe:SetSize(340, 18) f.titreListe:SetWordWrap(false) f.titreListe:SetTextColor(.7, .78, .83)
   local function rangee(large)
     return function(r)
@@ -470,7 +470,7 @@ B.ModuleFenetre("fenêtre de l'encyclopédie", function()
   f.vide:SetText("Tapez un nom, même incomplet, sans accent s'il le faut.\nD'où vient un objet, à quelle quête il sert, où se tient un personnage, ce que donne une créature.\n\nÀ gauche : les quêtes que ce personnage peut prendre ici.")
   function B.PageEncyclopedie(g, id)
     if g then passe = {} choisie = { genre = g, id = id } end
-    if f.temoin:IsShown() then if g then f.Rafraichit() else f.temoin:Hide() end else f.temoin:Show() end
+    if f.temoin:IsShown() then if g then f.Rafraichit() montre(true) else f.temoin:Hide() end else f.temoin:Show() end
   end
   -- Alt + clic sur un objet des sacs, du marchand ou de l'équipement : sa fiche.
   if hooksecurefunc and HandleModifiedItemClick then hooksecurefunc("HandleModifiedItemClick", function(l)

@@ -1,6 +1,6 @@
 # Contrat entre BigiUI et BigiTools
 
-Version 1, BigiUI 1.0.18 et BigiTools 1.0.18. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
+Version 1, BigiUI 1.0.19 et BigiTools 1.0.19. L'addon de BigiUI s'appelle `BIGILUA` dans le dossier `AddOns`.
 
 But : les deux addons fonctionnent seuls, ensemble, et aucune fonction de BigiTools ne disparaît quand BigiUI est installé.
 
@@ -34,7 +34,7 @@ Le dossier `addon/BIGILUA/Guides` est écrit par BigiTools (`engine/tools/guides
 ```lua
 BigiUI.Trace("bigitools", {
   c = 1,                                   -- continent, comme UnitPosition
-  pts = { { nord, ouest }, ... },          -- sortie de BigiToolsSteps.Trail, telle quelle
+  pts = { { nord, ouest }, ... },          -- sortie de BigiToolsSteps.Trail, telle quelle ; troisième valeur facultative : la hauteur
   points = { nord, ouest, nord, ouest },   -- facultatif : lieux d'apparition (state.mz[].p mis bout à bout)
   but = { nord, ouest, "Nom de l'étape" }, -- facultatif : épingle d'arrivée
   couleur = { 1, .82, .2 },                -- facultatif

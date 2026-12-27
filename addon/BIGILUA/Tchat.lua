@@ -70,7 +70,8 @@ local function cadre()
   return f
 end
 function B.Copie(texte, dit)
-  if not texte or texte == "" or InCombatLockdown() then return end
+  if not texte or texte == "" then return end
+  if InCombatLockdown() then UIErrorsFrame:AddMessage("BigiUI : la copie se fait hors combat.", 1, .5, .4) return end
   cadre()
   f.texte_ = texte
   -- Une seule adresse : un petit cadre suffit.

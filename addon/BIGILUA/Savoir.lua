@@ -78,7 +78,7 @@ B.ModuleFenetre("grimoire", function()
     -- Nom d'école long : lettres réduites, son nombre de sorts reste visible.
     -- Police nommée ici : juste après le lancement du jeu, elle n'est pas chargée et GetFont ne rend rien.
     local police = B.POLICE:gsub("Medium", "Light")
-    local corps = 36 repeat r.t:SetFont(police, corps * B.CORPS, "") r.t:SetText(d.nom) corps = corps - 2 until corps < 22 or (r.t:GetUnboundedStringWidth() or 0) < 210
+    local corps = 36 repeat r.t:SetFont(police, corps * B.CORPS, B.CONTOUR) r.t:SetText(d.nom) corps = corps - 2 until corps < 22 or (r.t:GetUnboundedStringWidth() or 0) < 210
     r.n:SetText(d.n)
     B.Ressort(r, "m_s", k == choix and filtre == "" and 1 or 0, r.Choix)
   end, 1, 6)
@@ -216,7 +216,7 @@ B.ModuleFenetre("talents", function()
   for i = 1, 3 do COULEURS[i] = select(2, B.Spe(i)) end
   -- Décor lié à la spécialisation : change au clic sur un arbre ou à l'ajout d'un point, pas au survol.
   local montre
-  local function lieu(i) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.Fond(e, 0, c, true) end
+  local function lieu(i) if montre == i then return end montre = i local e, c = B.Spe(i) e[2] = .46 B.FondLieu(e, 0, c, true) end
   local f, noeuds, traits, courants, groupe = nil, {}, {}, {}, 1
   -- Un arbre en grand, avec le nom de chaque talent ; les deux autres en résumé. La vue des trois arbres reste au choix.
   local ouvertA, GRAND, PETIT = 1, 582, 96
@@ -330,7 +330,7 @@ B.ModuleFenetre("talents", function()
       for _, x in ipairs({ terre, t.ouvert, t.bord }) do x:SetHeight(h - 18) end
       for _, x in ipairs(t.filets) do x:SetHeight(h - 18) end
       t.petit = petit sombre(petit) nomme:SetSize(petit and 1560 or 180, petit and h - 18 or 130)
-      t.n:SetFont(B.POLICE:gsub("Medium", "Light"), (petit and 52 or 68) * B.CORPS, "") t.n:SetPoint("LEFT", 118, petit and 16 or 44) t.t:SetPoint("LEFT", 122, petit and -24 or -4)
+      t.n:SetFont(B.POLICE:gsub("Medium", "Light"), (petit and 52 or 68) * B.CORPS, B.CONTOUR) t.n:SetPoint("LEFT", 118, petit and 16 or 44) t.t:SetPoint("LEFT", 122, petit and -24 or -4)
       t.aide:SetShown(petit) t.manque:SetAlpha(petit and 0 or 1) t.ouvert:SetAlpha(petit and .7 or 1) t.bord:SetAlpha(petit and 0 or 1)
     end
     t.aide = B.Texte(t, 15, "RIGHT") t.aide:SetPoint("RIGHT", t, "LEFT", X0 + LARGE - 5, 0) t.aide:SetText("Ouvrir cet arbre") t.aide:SetTextColor(t.c[1] * .5 + .5, t.c[2] * .5 + .5, t.c[3] * .5 + .5)

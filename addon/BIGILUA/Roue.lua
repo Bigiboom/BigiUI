@@ -125,14 +125,14 @@ function B.RoueRemplit()
     B.Manette.Pris(vus)
   else for _, p in pairs(B.pages or {}) do for _, e in pairs(p) do
     pris[e.slot] = true
-    local t, id = GetActionInfo(e.slot)
-    if t then vus[t .. ":" .. tostring(id)] = true end
+    local cle = B.CleAction(e.slot)
+    if cle then vus[cle] = true end
   end end end
   for _, b in ipairs(B.BARRES) do
     for s = b[2], b[2] + 11 do
       if not pris[s] and AB.HasAction(s) then
-        local t, id = GetActionInfo(s)
-        local cle = tostring(t) .. ":" .. tostring(id)
+        local cle, t, id = B.CleAction(s)
+        cle = cle or "nil"
         if not vus[cle] then
           vus[cle] = true
           local f = famille(s)
@@ -172,7 +172,7 @@ function B.RoueRemplit()
   for _, f in ipairs(ordre) do
     signe[#signe + 1] = f
     for _, s in ipairs(fam[f]) do
-      if type(s) == "table" then signe[#signe + 1] = s.clic else local t, id = GetActionInfo(s) signe[#signe + 1] = s .. tostring(t) .. tostring(id) end
+      if type(s) == "table" then signe[#signe + 1] = s.clic else signe[#signe + 1] = s .. tostring((B.CleAction(s))) end
     end
   end
   signe = table.concat(signe, ";")
@@ -418,8 +418,8 @@ B.modules[#B.modules + 1] = { "roue", function()
     local large = 28 * 28
     -- Même source que le bouton sécurisé : en combat, un changement de mode ou de stick n'a pas encore atteint la roue.
     local pad = bouton:GetAttribute("manette")
-    if not pad and not InCombatLockdown() then
-      if tenue() then s.tenue_ = true elseif s.tenue_ then s:Hide() return end
+    if not pad then
+      if tenue() then s.tenue_ = true elseif s.tenue_ and not InCombatLockdown() then s:Hide() return end
     end
     if pad then
       local x, y, l = B.Manette.Stick()
@@ -507,9 +507,11 @@ B.modules[#B.modules + 1] = { "roue", function()
   local prevu
   if B.Eteint("lames") then e:RegisterEvent("ACTIONBAR_SLOT_CHANGED") end
   if B.Eteint("lames") or not B.db.vu then e:RegisterEvent("UPDATE_BINDINGS") end
+  -- Sort appris : un menu de sorts déjà dans la roue le reçoit.
+  for _, n in ipairs({ "SPELLS_CHANGED", "SPELL_FLYOUT_UPDATE" }) do pcall(e.RegisterEvent, e, n) end
   e:SetScript("OnEvent", B.Garde("roue", function(_, n)
     if n == "UPDATE_BINDINGS" then if InCombatLockdown() then B.roueARefaire = true else verifieTouche() end if not B.Eteint("lames") then return end end
-    if n == "ACTIONBAR_SLOT_CHANGED" or n == "UPDATE_BINDINGS" then
+    if n == "ACTIONBAR_SLOT_CHANGED" or n == "UPDATE_BINDINGS" or n == "SPELLS_CHANGED" or n == "SPELL_FLYOUT_UPDATE" then
       if InCombatLockdown() then B.roueARefaire = true elseif not prevu then prevu = true C_Timer.After(.5, B.Garde("roue", function() prevu = false if InCombatLockdown() then B.roueARefaire = true else B.RoueRemplit() end end)) end
       return
     end

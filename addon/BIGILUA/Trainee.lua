@@ -10,6 +10,9 @@ local hauteur = B.sol
 -- Sous le personnage : l'étage retenu par le dernier tracé (pont, plancher).
 local pieds = {}
 local function auSol(c, x, y)
+  local N = BigiToolsNav
+  local e = N and N.etage and N.etage(c, x, y)
+  if e then return B.solFin(c, x, y, N.sol and N.sol(c, x, y, e) or e) end
   if pieds.z and pieds.c == c and (pieds.x - x) ^ 2 + (pieds.y - y) ^ 2 < 25 then
     local t = B.terrain(c, x, y)
     return t and not pieds.bati and t or pieds.z
@@ -87,6 +90,9 @@ local function pose(c, x, y)
   if not a then return end
   if not pin then local q = lu(C_SuperTrack.GetSuperTrackedQuestID) if q and q > 0 then visee = q end end
   nous = true
+  -- Noté avant : le jeu prévient les autres pages pendant l'appel.
+  local ancien = BIGILUA_DB.repereAuto
+  BIGILUA_DB.repereAuto = { carte = carte, a = a, b = b }
   local pris = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(carte, a, b))
   if pris then
     pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
@@ -96,8 +102,7 @@ local function pose(c, x, y)
     vue.hors = 0
     pin.x, pin.y = monde(carte, a, b)
     if not pin.x then pin.x, pin.y = x, y end
-    BIGILUA_DB.repereAuto = { carte = carte, a = a, b = b }
-  end
+  else BIGILUA_DB.repereAuto = ancien end
   nous = false
 end
 
@@ -215,8 +220,9 @@ local function estime(f, dt, x, y, c, facing, zoom, pivot)
   if droit then
     vue.ecart = 0
     vue.incl = vue.incl or .42
-    vue.perdue = pin and pin.joueur and 0 or min(vue.perdue or 9, 1) + dt * .12
-  elseif not vue.mesuree then vue.perdue = 9
+    vue.perdue = pin and pin.joueur and 0 or (vue.muet or 9) > 1.5 and 9 or min(vue.perdue or 9, 1) + dt * .12
+  -- Repère invisible depuis une seconde alors qu'il est reposé là où il devrait se voir : la vue retenue est fausse, elle est cherchée de nouveau.
+  elseif not vue.mesuree or (vue.muet or 9) > 1 then vue.perdue = 9
   elseif bouge() then vue.perdue = (vue.perdue or 9) + dt end
   -- Tant que rien n'a été mesuré, l'inclinaison est inconnue : rien n'est dessiné.
   vue.sur = vue.mesuree and vue.incl ~= nil and (vue.perdue or 9) < 1.3
@@ -238,7 +244,42 @@ local function projette(x, y, z)
   if p < 1 then return nil end
   return cam.l + (x * cam.rx + y * cam.ry) / p * cam.k, cam.h + (x * cam.ux + y * cam.uy + z * cam.uz) / p * cam.k, p
 end
-B.Projection = { prepare = prepare, projette = projette, resout = resout, focale = focale }
+-- Distance réelle de la caméra ---------------------------------------------------
+-- Le jeu donne la distance choisie par le joueur. Un plafond, un mur ou un arbre rapproche la caméra sans le dire : 7 m au lieu de 25 dans une
+-- auberge, et tout ce qui est dessiné au sol se décale. Le repère est donc posé un instant tout près, sur le côté, puis remis au loin :
+-- l'écart entre ses deux places à l'écran donne la distance. Mesuré en jeu : le repère suit à l'image suivante, une pose coûte 0,07 ms.
+local sonde = { attente = 0, cote = 1, saute = 0 }
+B.sondeCamera = sonde
+-- Distance qui explique les deux places : loin et pres = { a, b (écart au centre en focales), gx, gy (depuis le personnage), face }.
+local function distanceVraie(loin, pres, zoom, l, h, pivot)
+  local k = focale(h)
+  local plat, tourne = sqrt(loin.gx ^ 2 + loin.gy ^ 2), tour(pres.face - loin.face)
+  local function ecart(d)
+    local mieux, ml, mi = math.huge, nil, nil
+    for cas = 1, plat < d + 2 and 4 or 1 do
+      local lacet, incl = resout(loin.gx, loin.gy, 0, loin.a, loin.b, d, pivot, cas % 2 == 1 and 1 or -1, cas > 2)
+      if incl and incl < 1.56 and incl > -.8 then
+        prepare(lacet + tourne, incl, d, l, h, pivot)
+        local px, py = projette(pres.gx, pres.gy, 0)
+        local q = px and (px - l / 2 - pres.a * k) ^ 2 + (py - h / 2 - pres.b * k) ^ 2
+        if q and q < mieux then mieux, ml, mi = q, lacet, incl end
+      end
+    end
+    return mieux, ml, mi
+  end
+  local d, e, n = zoom, ecart(zoom), 18
+  for i = 1, n do local v = zoom ^ (1 - i / n) local q = ecart(v) if q < e then d, e = v, q end end
+  local pas = zoom ^ (1 / n)
+  local bas, haut = d / pas, min(zoom, d * pas)
+  for _ = 1, 9 do
+    local m1, m2 = bas + (haut - bas) * .382, bas + (haut - bas) * .618
+    if ecart(m1) < ecart(m2) then haut = m2 else bas = m1 end
+  end
+  d = (bas + haut) / 2
+  local q, lacet, incl = ecart(d)
+  return d, sqrt(q), lacet, incl
+end
+B.Projection = { distance = distanceVraie, prepare = prepare, projette = projette, resout = resout, focale = focale }
 
 -- Destination ---------------------------------------------------------------------
 -- Dans l'ordre : le guide suivi dans BigiUI, l'itinéraire de BigiTools, la quête visée, puis la quête suivie la plus proche.
@@ -246,10 +287,18 @@ B.Projection = { prepare = prepare, projette = projette, resout = resout, focale
 local places = {}
 local function placeQuete(id)
   local carte = lu(C_Map.GetBestMapForUnit, "player")
-  if carte then for _, q in ipairs(lu(C_QuestLog.GetQuestsOnMap, carte) or {}) do if q.questID == id and connu(q.x) and q.x > 0 then
-    local x, y, c = monde(carte, q.x, q.y)
-    if x then places[id] = { x, y, c, GetTime() } end
-  end end end
+  -- En ville, la carte ne connaît que ses propres quêtes : celle qui la contient est lue ensuite.
+  for _ = 1, 3 do
+    if not carte then break end
+    local vu
+    for _, q in ipairs(lu(C_QuestLog.GetQuestsOnMap, carte) or {}) do if q.questID == id and connu(q.x) and q.x > 0 then
+      local x, y, c = monde(carte, q.x, q.y)
+      if x then places[id], vu = { x, y, c, GetTime() }, true end
+    end end
+    if vu then break end
+    local i = C_Map.GetMapInfo and lu(C_Map.GetMapInfo, carte)
+    carte = i and i.mapType and i.mapType > 2 and i.parentMapID and i.parentMapID > 0 and i.parentMapID or nil
+  end
   local p = places[id]
   if p and GetTime() - p[4] < 30 then return p[1], p[2], p[3] end
 end
@@ -277,9 +326,7 @@ local function quete()
 end
 -- Chemin à pied par les cartes de BigiTools, quand elles sont là : les routes y sont préférées. Le calcul avance par petits morceaux.
 -- L'ancien chemin sert jusqu'à l'arrivée du nouveau. Rend aussi vrai tant que le premier se calcule.
--- Au-delà de PIED mètres, ou quand la cible n'est pas joignable de près, le réseau du continent entier serait décodé : des images de plus d'une seconde.
--- Aucun chemin n'est alors cherché. « attend » reste vrai : une ligne droite traverserait les murs, le feu follet se cache.
-local PIED = 2000
+-- Sans chemin à pied (île, porte fermée), « attend » reste vrai : une ligne droite traverserait les murs, le feu follet se cache.
 -- Trois destinations au plus (guide, repère, quête) : chacune garde son calcul.
 local travaux = {}
 local function chemin(x, y, c, bx, by)
@@ -292,33 +339,29 @@ local function chemin(x, y, c, bx, by)
     travaux[k] = t
   end
   t.vu = ici
-  -- Long trajet : seul le début est détaillé, la suite se calcule en approchant.
-  local s = t.suite
-  if s and (x - s[1]) ^ 2 + (y - s[2]) ^ 2 < (s[3] or 400) ^ 2 then t.loin, t.suite = true, nil end
   -- Parti d'un autre étage que celui du joueur (toit au-dessus de lui) : recalculé dès que l'étage est reconnu.
   if t.depart and ici > (t.refait or 0) and N and N.faux and N.faux(c, t.depart) then t.loin, t.depart, t.essai, t.refait = true, nil, 0, ici + 3 end
   if t.job or t.pts and not t.loin then return t.pts, not t.pts end
-  -- Les cartes se chargent pendant l'écran de chargement, jamais en pleine partie : quinze mégaoctets figent l'image.
+  -- Les cartes se chargent pendant l'écran de chargement ; ici seulement si elles n'ont pas pu l'être (connexion en combat, feu follet allumé depuis).
   local d = (x - bx) ^ 2 + (y - by) ^ 2
-  if not N or not N.job or d < 400 then return t.pts end
-  if not BigiToolsNavData or not BigiToolsNavData[c] then return t.pts, not t.pts end
-  if InCombatLockdown() or ici < t.essai or d > PIED * PIED or t.echec and (x - t.echec[1]) ^ 2 + (y - t.echec[2]) ^ 2 < min(22500, d * .09) then return t.pts, not t.pts end
+  if not N or not N.job or d < 9 then return t.pts end
+  -- De près, tout droit suffit, sauf quand un mur, une rambarde ou un étage sépare du but. Revu à chaque pas, une fois par seconde au plus sur place.
+  if d < 400 then
+    local v = t.droit
+    if not v or ici > v.t or (x - v.x) ^ 2 + (y - v.y) ^ 2 > 2 then
+      local ok, vu = true, true
+      if N.vue then ok, vu = pcall(N.vue, c, x, y, bx, by, nil, true) end
+      v = { x = x, y = y, t = ici + 1, libre = not ok or vu ~= false } t.droit = v
+    end
+    if v.libre then return t.pts end
+  end
+  if not (BigiToolsNavData and BigiToolsNavData[c]) and not (N.ensure and N.ensure(c)) then return t.pts, not t.pts end
+  if InCombatLockdown() or ici < t.essai or t.echec and (x - t.echec[1]) ^ 2 + (y - t.echec[2]) ^ 2 < min(22500, d * .09) then return t.pts, not t.pts end
   t.essai = ici + (t.pts and 3 or 10)
   t.ou = { x, y }
-  t.job, t.loin, t.echec = "à préparer", nil, nil
+  local ok, j = pcall(N.job, c, x, y, bx, by, { horde = UnitFactionGroup("player") == "Horde", mapFrom = lu(C_Map.GetBestMapForUnit, "player") })
+  t.job, t.loin, t.echec = ok and j or nil, nil, nil -- pas de calcul possible (place hors des cartes) : nouvel essai dans dix secondes
   return t.pts, not t.pts
-end
--- Les cartes du départ et de la cible se lisent par tranches avant tout calcul : d'un trait, l'image se fige.
-local function prepareCalcul(t)
-  local N = BigiToolsNav
-  if N.prepare then
-    local ok, pret = pcall(N.prepare, t.c, t.ou[1], t.ou[2], t.bx, t.by)
-    if ok and not pret then return end
-  end
-  local ok, j = pcall(N.job, t.c, t.ou[1], t.ou[2], t.bx, t.by, { horde = UnitFactionGroup("player") == "Horde", mapFrom = lu(C_Map.GetBestMapForUnit, "player") })
-  -- Départ non reconnu (toit, ponton) : nouvel essai dans dix secondes. Cible reconnue trop loin à pied : seulement après avoir bougé.
-  local lointain = ok and j and j.nearMax
-  t.job, t.echec = ok and j and not lointain and j or nil, lointain and t.ou or nil
 end
 -- Continent quitté : ses calculs et ses cartes lues sont rendus, soit des dizaines de mégaoctets.
 local continent
@@ -330,16 +373,20 @@ local function change(c)
   continent = c
 end
 B.Chemin = chemin
+-- Cibles sans chemin à pied, et d'où : le guide y cherche un vol ou un portail.
+local impasses = {}
+function B.CheminImpasse(x, y, c, bx, by)
+  local i = impasses[c .. ":" .. floor(bx) .. ":" .. floor(by)]
+  return i and (x - i[1]) ^ 2 + (y - i[2]) ^ 2 < 40000 or false
+end
 local function avanceCalcul()
   local t
   for _, u in ipairs(travaux) do if u.job and GetTime() - u.vu < 3 then t = u break end end
   if not t or InCombatLockdown() then return end
-  if t.job == "à préparer" then prepareCalcul(t) return end
   local debut = debugprofilestop and debugprofilestop() or 0
   repeat
     local ok, w, p = pcall(t.job.step, t.job, 100)
-    -- Cible hors d'atteinte à pied : la recherche passerait au réseau du continent, elle s'arrête là.
-    if not ok or w or p ~= "busy" or t.job.far then t.job = nil if not (ok and w) then t.echec = t.ou end if ok and w then t.pts, t.suite, t.essai, t.loin, t.depart = w.pts, w.refine, GetTime() + 2, nil, w.depart end return end
+    if not ok or w or p ~= "busy" then t.job = nil if not (ok and w) then t.echec = t.ou if ok and p == BigiToolsNav.SANS then impasses[t.c .. ":" .. floor(t.bx) .. ":" .. floor(t.by)] = t.ou end else impasses[t.c .. ":" .. floor(t.bx) .. ":" .. floor(t.by)] = nil t.pts, t.essai, t.loin, t.depart = w.pts, GetTime() + 2, nil, w.depart end return end
   until not debugprofilestop or debugprofilestop() - debut > 2
 end
 
@@ -392,7 +439,8 @@ function B.FolletPeint(q, ou, a, eclat, pas, t, couche, serre)
     if a_ < .02 then o:Hide() return end
     local x, y, m, clair = ou(e, z)
     if not x then o:Hide() return end
-    local g = max(mini * serre, m * taille) * d.folletTaille
+    -- Route derrière le personnage : le feu passe près de la caméra. Il n'y devient pas une tache qui couvre l'interface.
+    local g = max(mini * serre, min(m, 50 * serre) * taille) * d.folletTaille
     o:SetSize(g, g * (plat or 1)) o:ClearAllPoints() o:SetPoint("CENTER", q.cadre, "BOTTOMLEFT", x, y) o:SetVertexColor(cr, cv, cb) o:SetAlpha(min(1, a_ * clair)) o:Show()
   end
   local h = d.folletHaut + (d.anims and .14 * d.folletFlotte * sin(t * 3.1) or 0)
@@ -419,7 +467,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     if n == "PLAYER_LOGOUT" then B.traineeBilan() retire() return end
     if n == "NAVIGATION_DESTINATION_REACHED" then
       local x, y = UnitPosition("player")
-      if pin and not pin.joueur and connu(x) then BIGILUA_DB.repereMini = min(24, max(BIGILUA_DB.repereMini or 7, sqrt((pin.x - x) ^ 2 + (pin.y - y) ^ 2) + 2)) end
+      if pin and not pin.joueur and not sonde.loin and connu(x) then BIGILUA_DB.repereMini = min(24, max(BIGILUA_DB.repereMini or 7, sqrt((pin.x - x) ^ 2 + (pin.y - y) ^ 2) + 2)) end
       return
     end
     if n == "PLAYER_ENTERING_WORLD" then
@@ -533,7 +581,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     route = {}
     local apres = 0
     if p then
-      local k, m, px, py = nil, math.huge, nil, nil
+      local k, m, px, py, pz = nil, math.huge, nil, nil, nil
       local r = longueurs(p)
       local z = BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(continent, x, y, p)
       local reel = 0
@@ -547,20 +595,20 @@ B.modules[#B.modules + 1] = { "traînée", function()
         local brut, za, zb = d, p[i - 1][3], p[i][3]
         -- Une rampe repasse au-dessus d'elle-même : le tronçon d'un autre étage compte comme plus loin.
         if z and za and zb then d = (sqrt(d) + 3 * max(0, abs(za + (zb - za) * s - z) - 3)) ^ 2 end
-        if d < m then reel = brut k, m, px, py = i, d, ax + dx * s, ay + dy * s end
+        if d < m then reel = brut k, m, px, py, pz = i, d, ax + dx * s, ay + dy * s, za and zb and za + (zb - za) * s end
       end
       m = reel
       if k then B.CheminMur(p, continent, x, y, px, py, m) end
       if m > 900 then B.CheminLoin(p) end -- un autre se calcule d'ici ; en attendant, celui-ci ramène à la route
       if k then
-        route[1] = { x, y }
+        route[1] = { x, y, z }
         -- Rejoint l'itinéraire un peu plus loin que son point le plus proche, sans angle droit.
-        local avance = min(40, sqrt(m))
+        local avance, pres = min(40, sqrt(m)), { px, py, pz }
         for i = k, #p do
           local l = sqrt((p[i][1] - px) ^ 2 + (p[i][2] - py) ^ 2)
           if avance <= l then
             local s = l > 0 and avance / l or 0
-            route[2] = { px + (p[i][1] - px) * s, py + (p[i][2] - py) * s }
+            route[2] = { px + (p[i][1] - px) * s, py + (p[i][2] - py) * s, pz and p[i][3] and pz + (p[i][3] - pz) * s }
             -- Seule la partie proche est recopiée ; la suite ne compte que pour sa longueur.
             for j = i, #p do
               route[#route + 1] = p[j] apres = r[j]
@@ -568,13 +616,18 @@ B.modules[#B.modules + 1] = { "traînée", function()
             end
             break
           end
-          avance, px, py = avance - l, p[i][1], p[i][2]
+          avance, px, py, pz = avance - l, p[i][1], p[i][2], p[i][3]
         end
         if #route < 2 then route[2] = { but.x, but.y } end
+        -- Un mur sur ce raccourci : le chemin se rejoint au plus près.
+        if m > 1 and BigiToolsNav and BigiToolsNav.vue then
+          local ok, vu = pcall(BigiToolsNav.vue, continent, x, y, route[2][1], route[2][2], route[2][3], true)
+          if ok and not vu then table.insert(route, 2, pres) end
+        end
       end
     end
     if #route < 2 then route[1], route[2] = { x, y }, { but.x, but.y } end
-    -- Virages arrondis sur la partie visible : chaque angle est coupé deux fois.
+    -- Virages arrondis sur la partie visible : chaque angle est coupé deux fois, d'un mètre à peine. Plus large, la lumière traverserait l'angle des murs.
     for _ = 1, 2 do
       local r, vus = { route[1] }, 0
       for i = 2, #route - 1 do
@@ -583,9 +636,9 @@ B.modules[#B.modules + 1] = { "traînée", function()
         vus = vus + l1
         if vus > 140 or l1 < .5 or l2 < .5 then r[#r + 1] = m
         else
-          local k1, k2 = min(.32, 5 / l1), min(.32, 5 / l2)
-          r[#r + 1] = { m[1] + (a[1] - m[1]) * k1, m[2] + (a[2] - m[2]) * k1 }
-          r[#r + 1] = { m[1] + (z[1] - m[1]) * k2, m[2] + (z[2] - m[2]) * k2 }
+          local k1, k2 = min(.32, 1.2 / l1), min(.32, 1.2 / l2)
+          r[#r + 1] = { m[1] + (a[1] - m[1]) * k1, m[2] + (a[2] - m[2]) * k1, m[3] and a[3] and m[3] + (a[3] - m[3]) * k1 }
+          r[#r + 1] = { m[1] + (z[1] - m[1]) * k2, m[2] + (z[2] - m[2]) * k2, m[3] and z[3] and m[3] + (z[3] - m[3]) * k2 }
         end
       end
       r[#r + 1] = route[#route]
@@ -653,27 +706,35 @@ B.modules[#B.modules + 1] = { "traînée", function()
   local corps, refait, suivi, doute, bilan = {}, 0, 0, 1, { vus = 0, but = 0, coupes = 0 }
   -- Points de la ligne dans le monde, relevés huit fois par seconde : place, hauteur, distance, part cachée par le relief.
   local pts, np, releve, solVu, solC = {}, 0, 9, nil, nil
+  -- longueur : trajet restant quand les points ont été relevés. Le personnage a avancé depuis, la différence dit de combien.
+  local reserve, longueur, travail, tranche, debut = {}, 0, nil, 1, 0
+  local function pause() if debugprofilestop and debugprofilestop() - debut > tranche then coroutine.yield() end end
+  local function ecrit(p, n, total) reserve, pts, np, longueur = pts, p, n, total end
   local function trace(c, x, y, total, zoom, facing)
+    local pts, np, route, regard, incl = reserve, 0, route, facing + vue.ecart, vue.incl
     if solC ~= c then solVu, solC = nil, c end -- autre continent : l'ancienne hauteur ne vaut plus rien
     local sol = auSol(c, x, y) or solVu
     solVu = sol
+    local solEtage = sol
     -- Sans relief connu, le lointain serait faux.
     local loin = min(sol and B.db.traineeLong or 45, total)
     local d, s, fait = 0, 2, 0
     local l = sqrt((route[2][1] - route[1][1]) ^ 2 + (route[2][2] - route[1][2]) ^ 2)
-    np = 0
     while np <= N do
       while d > fait + l and s < #route do fait, s = fait + l, s + 1 l = sqrt((route[s][1] - route[s - 1][1]) ^ 2 + (route[s][2] - route[s - 1][2]) ^ 2) end
       local a = l > 0 and max(0, min(1, (d - fait) / l)) or 0
+      local za, zb = route[s - 1][3] or solEtage, route[s][3]
       local wx, wy = route[s - 1][1] + (route[s][1] - route[s - 1][1]) * a, route[s - 1][2] + (route[s][2] - route[s - 1][2]) * a
       np = np + 1
       local p = pts[np] or {} pts[np] = p
       local pas = max(.9, d * .052)
-      p[1], p[2], p[3], p[4], p[5] = wx, wy, sol or 0, d, 1
+      p[1], p[2], p[3], p[4], p[5], p[6] = wx, wy, sol or 0, d, 1, za and zb and za + (zb - za) * a
       if d >= loin then break end
       d = min(loin, d + pas)
     end
-    if sol and B.poseTrace(c, pts, np) then
+    local e = total < 25 and BigiToolsNav and BigiToolsNav.etage and BigiToolsNav.etage(c, x, y) -- tout près : le même sol, de proche en proche
+    if sol and (pts[np][6] or e) then B.poseChemin(c, pts, np, sol, pause)
+    elseif sol and B.poseTrace(c, pts, np) then
       local z = pts[1][3]
       local terrain = B.terrain(c, x, y)
       pieds.c, pieds.x, pieds.y, pieds.z, pieds.bati = c, x, y, z, terrain and z - terrain > 3 or false
@@ -681,8 +742,7 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     -- Une colline entre la caméra et le point le cache.
     if sol then
-      local v = facing + vue.ecart
-      local cx, cy, cz = x - cos(v) * zoom * cos(vue.incl), y - sin(v) * zoom * cos(vue.incl), sol + pivot + zoom * sin(vue.incl)
+      local cx, cy, cz = x - cos(regard) * zoom * cos(incl), y - sin(regard) * zoom * cos(incl), sol + pivot + zoom * sin(incl)
       for i = 1, np do
         local p = pts[i]
         if p[4] > 14 then
@@ -691,9 +751,33 @@ B.modules[#B.modules + 1] = { "traînée", function()
             local h = B.terrain(c, cx + (p[1] - cx) * a, cy + (p[2] - cy) * a)
             if h and h > cz + (p[3] + .5 - cz) * a + .8 then p[5] = .08 break end
           end
+          pause()
         end
       end
     end
+    ecrit(pts, np, total)
+  end
+  -- Le relevé se calcule à côté, par tranches d'un vingtième d'image, puis remplace le précédent d'un coup : aucun à-coup.
+  -- Rien n'a bougé : il reste valable deux secondes.
+  local fait = {}
+  local function releveTrace(dt, c, x, y, total, zoom, facing)
+    if travail and fait.c ~= c then travail = nil end
+    if not travail then
+      local v = facing + vue.ecart
+      if np > 0 and solVu and fait.c == c and fait.pts == but.pts and fait.x == x and fait.y == y and abs(fait.total - total) < .5 and abs(tour(fait.v - v)) < .02 and abs(fait.incl - vue.incl) < .02 and abs(fait.zoom - zoom) < .3 and t - fait.t < 2 then return end
+      fait.c, fait.pts, fait.x, fait.y, fait.total, fait.v, fait.incl, fait.zoom, fait.t = c, but.pts, x, y, total, v, vue.incl, zoom, t
+      travail = coroutine.create(trace)
+    end
+    tranche, debut = max(.5, dt * 50), debugprofilestop and debugprofilestop() or 0
+    local ok, err = coroutine.resume(travail, c, x, y, total, zoom, facing)
+    if not ok or coroutine.status(travail) == "dead" then travail = nil end
+    if not ok then error(err, 0) end
+  end
+  -- Hauteur sous le personnage : relue seulement quand il bouge, ou trois fois par seconde.
+  local ici = { t = -9 }
+  local function solIci(c, x, y)
+    if ici.x ~= x or ici.y ~= y or ici.c ~= c or t - ici.t > .3 then ici.x, ici.y, ici.c, ici.t, ici.z = x, y, c, t, auSol(c, x, y) end
+    return ici.z
   end
   -- Passe derrière le personnage : la lumière s'efface là où elle le cacherait.
   local function cache(px, py, p)
@@ -702,19 +786,32 @@ B.modules[#B.modules + 1] = { "traînée", function()
     return r < 1.7 and max(.1, min(1, r - .7)) or 1
   end
   -- Point de la ligne à d mètres du personnage : place, hauteur, part visible.
+  local avance = 0 -- mètres parcourus depuis le relevé
   local function surLigne(d)
+    d = d + avance
     local i = 2
     while i < np and pts[i][4] < d do i = i + 1 end
     local a, b = pts[i - 1], pts[i]
     local q = b[4] > a[4] and max(0, min(1, (d - a[4]) / (b[4] - a[4]))) or 0
     return a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, a[3] + (b[3] - a[3]) * q, a[5] + (b[5] - a[5]) * q
   end
+  -- Un bâtiment entre la caméra et ce point, alors que le personnage, lui, le voit. Le relief est déjà compté à part.
+  local oeil = {}
+  local function masque(c, wx, wy, wz)
+    local N = BigiToolsNav
+    if not (N and N.batiment) or not oeil.x or not wz or oeil.haut > 9 then return false end
+    local ok, ax, ay, bx, by = pcall(N.batiment, c, oeil.x, oeil.y, oeil.z, wx, wy, wz)
+    if not ok or not ax then return false end
+    local l = sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local h0, h1 = B.terrain(c, ax, ay), B.terrain(c, ax + (bx - ax) * 3 / l, ay + (by - ay) * 3 / l)
+    return not (h0 and h1 and abs(h1 - h0) > 2.5) -- pente raide : une colline, pas un mur
+  end
   local function vol(q, dt, x, y, sol, total, bout, alpha)
     local d_ = B.db
     if not q.reste then
       q.attente = q.attente - dt
       if q.attente > 0 then B.FolletCache(q.image) q.vu = false return end
-      q.reste, q.phase, q.t = total - 1, 1, 0
+      q.reste, q.phase, q.t, q.tenu, q.elan = total - 1, 1, 0, false, 1
     end
     -- Autre destination, ou route recalculée : il continue d'où il est, sans revenir ni sauter au bout.
     if q.total and abs(total - q.total) > 30 then q.reste = total - (q.d or 1) end
@@ -722,30 +819,63 @@ B.modules[#B.modules + 1] = { "traînée", function()
     q.t = q.t + dt
     -- Lent près du personnage, où la vue du dessus ne montre que quelques mètres, puis de plus en plus vite. La place est comptée depuis le but.
     local vite = min(60, 6 + max(0, total - q.reste) * .9) * d_.folletVitesse
-    if q.phase < 3 then q.reste = q.reste - (vite + (lu(GetUnitSpeed, "player") or 0)) * dt end
+    -- Un mur le cacherait plus loin : il attend à l'angle, allumé, et repart dès que la suite se voit. Vérifié sept fois par seconde.
+    -- Le personnage s'est décalé et le mur est passé entre eux : il revient jusqu'au dernier endroit visible, en général la porte.
+    q.mur = (q.mur or 0) + dt
+    if q.phase == 2 and q.mur > .14 then
+      q.mur = 0
+      local d = total - q.reste
+      local avant = q.voile
+      q.tenu, q.cache, q.voile = false, false, false
+      if d > 4 and q.continent and BigiToolsNav and BigiToolsNav.vue then
+        local wx, wy, wz = surLigne(min(bout, d + max(1.5, vite * .2)))
+        local ok, vu = pcall(BigiToolsNav.vue, q.continent, x, y, wx, wy, pts[2] and pts[2][6] and wz or nil)
+        q.tenu = ok and not vu or masque(q.continent, wx, wy, wz)
+        if q.tenu then
+          wx, wy, wz = surLigne(d)
+          ok, vu = pcall(BigiToolsNav.vue, q.continent, x, y, wx, wy, pts[2] and pts[2][6] and wz or nil)
+          q.voile = ok and not vu or masque(q.continent, wx, wy, wz)
+        elseif d > 5 and pts[2] and pts[2][6] then
+          -- Rampe autour d'une tour, escalier tournant : au-delà d'un quart de tour, la caméra le verrait à travers le mur.
+          local cx, cy, cz = surLigne(d)
+          local terrain = B.terrain(q.continent, cx, cy)
+          if terrain and cz - terrain > 3 then
+            local ax, ay = surLigne(0)
+            local bx, by = surLigne(2)
+            local ex, ey = surLigne(d + 1.5)
+            local v = abs(tour(atan2(ey - cy, ex - cx) - atan2(by - ay, bx - ax)))
+            q.tenu, q.voile = v > .9, v > 1.3
+          end
+        end
+        if q.tenu then -- deux fois de suite : un poteau frôlé ne le fait pas reculer
+          q.cache = q.voile and avant
+        end
+      end
+    end
+    q.elan = B.Vers(q.elan, q.tenu and 0 or 1, dt, q.tenu and 14 or 5)
+    if q.phase < 3 then q.reste = q.reste - (vite + (lu(GetUnitSpeed, "player") or 0)) * q.elan * dt end
+    q.recul = B.Vers(q.recul or 0, q.cache and q.phase == 2 and 1 or 0, dt, 10)
+    -- De loin il revient plus vite : à 9 m/s, il resterait plusieurs secondes visible à travers le mur.
+    if q.recul > .01 and q.phase == 2 then q.reste = min(total - 3, q.reste + max(9, (total - q.reste) * .4) * q.recul * dt) end
     if q.phase == 1 and q.t > .4 then q.phase = 2 end
     local d = max(1, total - q.reste)
-    if q.phase < 3 and d >= bout - .5 then q.phase, q.t, q.coin = 3, 0, nil end
-    -- Un mur le cacherait : il s'éteint à l'angle et repart du personnage. Vérifié sept fois par seconde.
-    q.mur = (q.mur or 0) + dt
-    if q.phase == 2 and d > 8 and q.mur > .14 and q.continent and BigiToolsNav and BigiToolsNav.vue then
-      q.mur = 0
-      local wx, wy = surLigne(d)
-      local ok, vu = pcall(BigiToolsNav.vue, q.continent, x, y, wx, wy)
-      if ok and not vu then q.phase, q.t, q.coin = 3, 0, d end
-    end
-    if q.phase == 3 then d = min(q.coin or bout, bout) if q.t > .75 then cacheFollets(q) q.attente = d_.folletPause return end end
+    if q.phase < 3 and d >= bout - .5 then q.phase, q.t = 3, 0 end
+    if q.phase == 3 then d = bout if q.t > .75 then cacheFollets(q) q.attente = d_.folletPause return end end
     d = min(d, bout)
     local vie = q.phase == 1 and min(1, q.t / .4) or q.phase == 3 and max(0, 1 - q.t / .45) or 1
     local eclat = q.phase == 3 and d_.folletEclat and 1 + (1 - vie) * 1.6 or 1
-    local _, _, _, clair = surLigne(d)
+    local fx, fy, fz, clair = surLigne(d)
     q.d, q.vu = d, true
+    -- Sorti de l'écran (la route part sur le côté, ou la vue tourne) : il repart du personnage au lieu de finir son trajet hors de vue.
+    local ex, ey = projette(fx - x, fy - y, fz + d_.folletHaut - sol)
+    q.dehors = (not ex or ex < 0 or ey < 0 or ex > cam.l * 2 or ey > cam.h * 2) and (q.dehors or 0) + dt or 0
+    if q.dehors > .15 and q.phase == 2 then cacheFollets(q) q.attente, q.dehors = d_.folletPause, 0 return end
     B.FolletPeint(q.image, function(e, z)
       if e and e > d - 1 then return end
       local wx, wy, wz = surLigne(d - (e or 0))
       local px, py, p = projette(wx - x, wy - y, wz + z - sol)
       if px then return px, py, cam.k / p, cache(px, py, p) end
-    end, alpha * vie * max(.3, clair), eclat, vite * .016, t + q.rang * 1.7, max(.2, sin(max(0, vue.incl))), 1)
+    end, alpha * vie * max(.3, clair), eclat, vite * max(.7, q.elan) * .016, t + q.rang * 1.7, max(.2, sin(max(0, vue.incl))), 1)
   end
   local function volFollets(dt, x, y, sol, total, bout, alpha)
     if bout < 6 or np < 2 then eteint() return end
@@ -813,8 +943,72 @@ B.modules[#B.modules + 1] = { "traînée", function()
     end
     return true
   end
+  local function centre()
+    if lu(C_Navigation.WasClampedToScreen) ~= false then return nil end
+    local n = lu(C_Navigation.GetFrame)
+    if not n then return nil end
+    local ok, sx, sy = pcall(n.GetCenter, n)
+    if not ok or not connu(sx) or not connu(sy) or not sx then return nil end
+    local e, k = n:GetEffectiveScale() / f:GetEffectiveScale(), focale(f:GetHeight())
+    return (sx * e - f:GetWidth() / 2) / k, (sy * e - f:GetHeight() / 2) / k
+  end
+  -- Vrai tant que le repère est occupé à mesurer la distance : la vue garde sa dernière valeur, trois images environ.
+  local function mesureDistance(dt, x, y, c, facing, zoom)
+    local q = sonde
+    if q.loin then
+      q.images = q.images + 1
+      local a, b = centre()
+      -- Le personnage et la caméra bougent aussi : seul un vrai saut d'une image à l'autre annonce la nouvelle place.
+      local vu = a and pin and abs(a - q.a) + abs(b - q.b) > .08
+      if a then q.a, q.b = a, b end
+      if not vu and q.images < 12 then return true end
+      if vu then
+        local d, e, lacet, incl = distanceVraie(q.loin, { a = a, b = b, gx = pin.x - x, gy = pin.y - y, face = facing }, zoom, f:GetWidth(), f:GetHeight(), pivot)
+        if e < 14 then
+          q.d, q.rates = d < zoom * .93 and d or nil, 0
+          -- Deux places lèvent aussi l'ambiguïté d'une vue mal devinée.
+          local v = tour(lacet - q.loin.face)
+          if not visee_souris() and abs(tour(v - vue.ecart)) > .15 then vue.ecart = v end
+          if abs(incl - vue.incl) > .15 then vue.incl = incl end
+        else q.rates = (q.rates or 0) + 1 end
+      else q.rates = (q.rates or 0) + 1 end
+      -- Pas vu : l'autre côté, puis derrière, au cas où la vue supposée serait retournée.
+      if q.rates > 0 then q.cote = q.cote % 4 + 1 end
+      if q.rates > 5 then q.d = nil end
+      local l = q.loin
+      q.loin = nil
+      vue.muet = 9 -- la place d'à côté ne sert pas à lire la vue
+      if pin and pin.c == c then pose(c, l.x, l.y) pin.depuis, q.saute = l.depuis, 1 end
+      vue.muet = .06 -- une lecture ratée juste après ne fait pas perdre la vue
+      return true
+    end
+    if q.saute > 0 then q.saute = q.saute - 1 return true end
+    q.attente = q.attente - dt
+    if q.attente > 0 or not pin or pin.joueur or pin.c ~= c or not vue.sur or (vue.muet or 9) > 0 or zoom < 3 or not facing or releveur.pas > 0 then return false end
+    local a, b = centre()
+    if not a then return false end
+    -- Vue tournée à la souris : la mesure attend un moment calme.
+    if IsMouseButtonDown and IsMouseButtonDown("LeftButton") and vue.prise then
+      local calme = q.pa and abs(a - q.pa) + abs(b - q.pb) < .012
+      q.pa, q.pb = a, b
+      if not calme then return false end
+    end
+    local loin = { a = a, b = b, gx = pin.x - x, gy = pin.y - y, face = facing, x = pin.x, y = pin.y, depuis = pin.depuis }
+    -- Vue plongeante : seul un point presque à côté du personnage reste à l'écran.
+    local s = vue.incl > .9 and 1 or .6
+    local r, v = max(mini() + 2.5, 9.5), facing + vue.ecart + (q.cote == 1 and s or q.cote == 2 and -s or q.cote == 3 and pi - s or pi + s)
+    local avant = pin
+    pose(c, x + cos(v) * r, y + sin(v) * r)
+    -- Souvent en mouvement, une fois par seconde à l'arrêt.
+    local bouge = not q.x or (x - q.x) ^ 2 + (y - q.y) ^ 2 > .04 or abs(tour(facing + vue.ecart - q.v)) + abs(vue.incl - q.i) > .02 or zoom ~= q.zoom
+    q.x, q.y, q.v, q.i, q.zoom, q.attente = x, y, facing + vue.ecart, vue.incl, zoom, bouge and .3 or 1
+    if pin ~= avant then q.loin, q.images, q.a, q.b = loin, 0, a, b return true end
+    return false
+  end
   local function image(_, dt)
     t = t + dt
+    -- Repère disparu en pleine mesure (mort, vol, repère du joueur) : la mesure est abandonnée, sinon plus rien ne se pose.
+    if sonde.loin and not pin then sonde.loin, sonde.saute = nil, 0 end
     if not B.db.trainee then if pin then retire() end vide() return end
     local dehors = not IsInInstance() and not UnitOnTaxi("player") and not UnitIsDeadOrGhost("player")
     if not dehors then if pin then retire() end vide() o = 0 return end
@@ -827,7 +1021,14 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if not but then if pin then retire() end end
     end
     avanceCalcul()
-    local zoom = lu(GetCameraZoom) or 0
+    local choisie = lu(GetCameraZoom) or 0
+    -- La caméra ne peut pas être plus loin que ce que le joueur a choisi ; plus près, c'est la dernière mesure.
+    local vraie = sonde.d and min(choisie, sonde.d) or choisie
+    if aveugle() then sonde.d, vraie = nil, choisie end
+    -- Guidé par le repère du joueur, rien ne se mesure : dehors, l'ancienne distance ne vaut plus.
+    if pin and pin.joueur and sonde.d and not IsIndoors() then sonde.d, vraie = nil, choisie end
+    sonde.part = B.Vers(sonde.part or 1, choisie > 0 and vraie / choisie or 1, dt, 14)
+    local zoom = choisie * sonde.part
     -- L'itinéraire est refait dix fois par seconde ; entre deux, seul son départ suit le personnage.
     refait = refait + dt
     local total = 0
@@ -836,10 +1037,10 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if refait > .1 or tic == 0 or #route < 2 then refait = 0 reste(x, y) else route[1][1], route[1][2] = x, y end
       total = route.suite + sqrt((route[2][1] - x) ^ 2 + (route[2][2] - y) ^ 2)
       suivi = suivi + dt
-      if etalonne(dt, x, y, c, facing, zoom) then suivi = 0 elseif suivi > .1 then suivi = 0 place(x, y, c, facing, zoom) end
+      if etalonne(dt, x, y, c, facing, zoom) then suivi = 0 elseif suivi > .1 and not sonde.loin then suivi = 0 place(x, y, c, facing, zoom) end
     end
-    if facing and (pin or aveugle()) and releveur.pas == 0 then estime(f, dt, x, y, c, facing, zoom, pivot) end
-    local libre = but and not but.attend and facing and total > 3 and zoom > 2.5 and not InCombatLockdown() and not IsIndoors() and not IsSwimming()
+    if facing and (pin or aveugle()) and releveur.pas == 0 and not (pin and not aveugle() and mesureDistance(dt, x, y, c, facing, choisie)) then estime(f, dt, x, y, c, facing, zoom, pivot) end
+    local libre = but and not but.attend and facing and total > 3 and zoom > 2.5 and not InCombatLockdown() and (not IsIndoors() or but.pts and but.pts[1] and but.pts[1][3]) and not IsSwimming()
       and not (IsFlying and IsFlying()) and not B.Occupe() and (B.dialogueVu or 0) < .5
     local bon = libre and vue.sur
     if libre then
@@ -858,8 +1059,10 @@ B.modules[#B.modules + 1] = { "traînée", function()
       if ax and bx then corps[1], corps[2], corps[3], corps[4], corps[5] = (ax + bx) / 2, (ay + by) / 2, .62 * cam.k / p, max(8, (by - ay) * .6), p + .3 end
     end
     releve = releve + dt
-    if releve > (B.db.traineeLigne and .12 or .2) or np == 0 then releve = 0 trace(c, x, y, total, zoom, facing) end
-    local sol = auSol(c, x, y) or solVu or 0
+    if travail or releve > (B.db.traineeLigne and .12 or .2) or np == 0 then releve = 0 releveTrace(dt, c, x, y, total, zoom, facing) end
+    avance = longueur - total
+    if abs(avance) > 30 then avance = 0 end -- autre route : son relevé arrive
+    local sol = solIci(c, x, y) or solVu or 0
     -- Vue incertaine, caméra lancée au clic gauche : la ligne s'efface plutôt que de viser à côté.
     doute = B.Vers(doute, vue.droit and 1 or max(0, min(1, 1.7 - (vue.perdue or 0) * 3)), dt, 9)
     teinte_[1], teinte_[2], teinte_[3] = B.FolletTeinte(but.c)
@@ -906,7 +1109,10 @@ B.modules[#B.modules + 1] = { "traînée", function()
       but_:SetSize(g, g * plat) but_:SetPoint("CENTER", f, "BOTTOMLEFT", ax, ay) but_:SetVertexColor(r[1], r[2], r[3]) but_:SetAlpha(min(1, force * .8)) but_:Show()
     else but_:Hide() end
     n = max(k, 1)
-    volFollets(dt, x, y, sol, total, aveugle() and min(bout, PORTEE) or bout, o * doute * B.db.traineeForce)
+    local v, recul = facing + vue.ecart, zoom * cos(vue.incl)
+    oeil.x, oeil.y, oeil.z, oeil.haut = x - cos(v) * recul, y - sin(v) * recul, sol, pivot + zoom * sin(vue.incl)
+    if aveugle() then oeil.x = nil end
+    volFollets(dt, x, y, sol, total, aveugle() and min(bout - avance, PORTEE) or bout - avance, o * doute * B.db.traineeForce)
   end
   f:SetScript("OnUpdate", B.Garde("traînée", image))
   B.traineeEtat = function() return but, vue, n, pts, np, follets[1], follets end

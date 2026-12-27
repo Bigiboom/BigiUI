@@ -74,6 +74,10 @@ local function pose(titre, niveau, texte, r2, g2, b2)
   f.nom:SetText(UnitName("questnpc") or UnitName("npc") or "")
   f.titre:SetText(titre)
   f.niveau:SetText(niveau or "")
+  -- Un titre long s'arrête avant « Lire le texte » et le bouton.
+  f.titre:SetWidth(0)
+  local place = L - 272 - (V + 18) - 24 - (f.niveau:GetStringWidth() or 0)
+  if (f.titre:GetStringWidth() or 0) > place then f.titre:SetWidth(place) end
   f.objectif:SetText(net(texte))
   f.objectif:SetTextColor(r2 or .86, g2 or .9, b2 or .93)
   f.gain:SetText("")
@@ -195,7 +199,8 @@ local function recompenses()
   objets(l)
 end
 
-local function offre()
+local jcj -- quête dont l'activation du JcJ attend le second clic : un redessin en cours de route ne l'oublie pas
+local function offre(suite)
   mode = "offre"
   recit = GetQuestText()
   local auto = QuestGetAutoAccept()
@@ -204,7 +209,9 @@ local function offre()
   if auto then boutons("D'accord", function() AcknowledgeAutoAcceptQuest() f:Hide() end)
   elseif QuestFlagsPVP() then
     -- Accepter cette quête active le JcJ : on demande une seconde fois, dans le bouton.
-    boutons("Accepter (JcJ)", function() B.Arme() boutons("Oui, activer le JcJ", function() if not B.Double() then AcceptQuest() end end, "Refuser", true) end, "Refuser")
+    local function confirme() boutons("Oui, activer le JcJ", function() if not B.Double() then AcceptQuest() end end, "Refuser", true) end
+    if suite and jcj and jcj == GetQuestID() then confirme()
+    else jcj = nil boutons("Accepter (JcJ)", function() B.Arme() jcj = GetQuestID() confirme() end, "Refuser") end
   else boutons("Accepter", AcceptQuest, "Refuser") end
 end
 local function encours()
@@ -343,7 +350,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
 
   local x, l = V + 18, L - V - 18 - 196
   f.nom = B.Texte(f, 13, "LEFT") f.nom:SetPoint("TOPLEFT", x, -7) f.nom:SetTextColor(.6, .68, .74)
-  f.titre = B.Texte(f, 21, "LEFT") f.titre:SetPoint("TOPLEFT", x, -21)
+  f.titre = B.Texte(f, 21, "LEFT") f.titre:SetPoint("TOPLEFT", x, -21) f.titre:SetWordWrap(false)
   f.niveau = B.Texte(f, 14, "LEFT") f.niveau:SetPoint("LEFT", f.titre, "RIGHT", 14, -1)
   f.objectif = B.Texte(f, 16, "LEFT") f.objectif:SetPoint("TOPLEFT", x, -50) f.objectif:SetSize(l, 40) f.objectif:SetJustifyV("TOP")
   f.oui = B.Bouton(f, 170, 44, "", function() if main then main() end end, true) f.oui:SetPoint("TOPRIGHT", -12, -8)
@@ -409,7 +416,7 @@ B.modules[#B.modules + 1] = { "quêtes", function()
     elseif n == "PLAYER_REGEN_DISABLED" then if f.clavier then f:SetPropagateKeyboardInput(true) f:EnableKeyboard(false) f.clavier = false f.aide:Hide() end
     elseif n == "QUEST_ITEM_UPDATE" then
       -- Les objets arrivent parfois après l'ouverture : on redessine sans perdre le choix.
-      if mode == "offre" then offre() elseif mode == "rendre" then rendre() elseif mode == "encours" and not (IsQuestCompletable() and (GetQuestMoneyToGet() or 0) == 0) then encours() end
+      if mode == "offre" then offre(true) elseif mode == "rendre" then rendre() elseif mode == "encours" and not (IsQuestCompletable() and (GetQuestMoneyToGet() or 0) == 0) then encours() end
     else ouvre(n) B.Note("barre de quête", "ouverte par " .. n) end
   end))
   QuestFrame:UnregisterAllEvents()

@@ -118,8 +118,21 @@ function cleDe(u)
   for n in pairs(B.plaquesActives or {}) do local meme = UnitIsUnit(n, "target") if connu(meme) and meme then return n end end
   return "target"
 end
+-- Hors combat, le jeu dit combien d'effets du joueur porte l'ennemi. Moins que d'effets suivis : il s'en est débarrassé en rentrant chez lui. En combat, ce nombre est refusé.
+local function verifie(u, l, t)
+  if InCombatLockdown() or not C_UnitAuras.GetUnitAuraInstanceIDs then return end
+  local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, u, "HARMFUL|PLAYER")
+  if not ok or not connu(ids) or type(ids) ~= "table" then return end
+  local sur = {}
+  -- Le temps que l'effet arrive et que le jeu l'annonce, il garde le bénéfice du doute. Une canalisation au sol ne pose rien sur l'ennemi.
+  for nom, d in pairs(l) do if not d.genre:find("c") and t - d.debut > (d.vole and 2.6 or .8) then sur[#sur + 1] = nom end end
+  if #sur <= #ids then return end
+  table.sort(sur, function(a, b) return l[a].debut > l[b].debut end)
+  for i = 1, #sur - #ids do l[sur[i]] = nil end
+end
 function B.DegatsAVenir(u)
   local l, s, t = actifs[cleDe(u)], 0, GetTime()
+  if l then verifie(u, l, t) end
   for nom, d in pairs(l or {}) do if t >= d.fin then l[nom] = nil else s = s + reste(d, t) end end
   if l and not next(l) then actifs[cleDe(u)] = nil end
   return s

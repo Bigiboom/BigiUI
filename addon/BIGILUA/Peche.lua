@@ -17,7 +17,12 @@ local function pose(l)
     if a and not d.pecheReglages[k] then
       if type(v) == "function" then v = math.floor(v(a) * 100 + .5) / 100 end
       -- Valeur d'origine, puis valeur posée : la seconde sert à reconnaître un changement du joueur.
-      if math.abs(a - v) > .005 then d.pecheReglages[k] = { a, v } pcall(C_CVar.SetCVar, k, tostring(v)) end
+      if math.abs(a - v) > .005 then 
+        pcall(C_CVar.SetCVar, k, tostring(v))
+        -- Refusé par le jeu en combat : rien n'est noté, la fin du combat le reposera.
+        local mis = tonumber(lit(k))
+        if mis and math.abs(mis - v) < .01 then d.pecheReglages[k] = { a, v } end
+      end
     end
   end
 end
@@ -143,7 +148,8 @@ B.modules[#B.modules + 1] = { "pêche", function()
     local rang, maxi, plus = niveau()
     f.nom:SetText("Pêche" .. (connu(rang) and rang and "   " .. rang .. (connu(plus) and plus and plus > 0 and " + " .. plus or "") .. " / " .. maxi or ""))
     f.prises:SetText(prises > 0 and prises .. (prises > 1 and " prises" or " prise") or "")
-    f.geste:SetText("|cffffffff" .. nomTouche() .. "|r   " .. (MOTS[arme] or ""))
+    -- En combat, la touche ne change plus : son annonce non plus.
+    if not InCombatLockdown() then f.geste:SetText("|cffffffff" .. nomTouche() .. "|r   " .. (MOTS[arme] or "")) end
     local a = appatEnMain()
     f.appat:SetText(a and ("Appât " .. (a >= 60 and math.ceil(a / 60) .. " min" or math.ceil(a) .. " s")) or "")
   end
@@ -155,10 +161,10 @@ B.modules[#B.modules + 1] = { "pêche", function()
       if not InCombatLockdown() then armes[16], armes[17] = GetInventoryItemLink("player", 16), GetInventoryItemLink("player", 17) end
     end
     if la then suis() end
-    if la == pret then if pret then arrange() ecrit() end return end
+    if la == pret then if pret then if not InCombatLockdown() then pose(GESTES) end arrange() ecrit() end return end
     pret = la
     refus, essai = {}, nil
-    if pret then prises = 0 pose(GESTES) f:Show() else bouchon = false f:Hide() B.PecheRend() end
+    if pret then prises = 0 pose(GESTES) if InCombatLockdown() then f.geste:SetText("") end f:Show() else bouchon = false f:Hide() B.PecheRend() end
     arrange() ecrit()
   end
   B.PecheMaj = function() arrange() ecrit() end

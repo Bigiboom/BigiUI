@@ -21,12 +21,12 @@ local function lisRendu(id)
     local s = l.leftText
     if connu(s) and type(s) == "string" then
       n = n + 1
-      s = s:gsub("\194\160", ""):gsub("\226\128\175", ""):gsub("(%d) (%d%d%d)", "%1%2"):gsub("(%d)[.,](%d%d%d)", "%1%2"):lower()
+      s = s:gsub("\194\160", " "):gsub("\226\128\175", " "):gsub("(%d) (%d%d%d)", "%1%2"):gsub("(%d)[.,](%d%d%d)", "%1%2"):lower()
       for v in s:gmatch("(%d+) points? de vie") do r.vie = math.max(r.vie, tonumber(v)) end
       for v in s:gmatch("(%d+) points? de mana") do r.mana = math.max(r.mana, tonumber(v)) end
       for v in s:gmatch("(%d+) health") do r.vie = math.max(r.vie, tonumber(v)) end
       for v in s:gmatch("(%d+) mana") do r.mana = math.max(r.mana, tonumber(v)) end
-      if s:find("nourri", 1, true) or s:find("well fed", 1, true) then r.festin = true end
+      if (s .. " "):find("nourri[^t]") or s:find("well fed", 1, true) then r.festin = true end
     end
   end
   -- Infobulle pas encore reçue : relue au prochain passage.

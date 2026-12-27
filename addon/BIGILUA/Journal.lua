@@ -103,6 +103,7 @@ B.ModuleFenetre("journal", function()
     -- Animation relancée au changement de quête.
     local change = neuf or montree ~= choisie
     montree = choisie
+    if change then f.zone.Haut() end
     if change and not neuf then B.Tween(f.fiche, "vu", 0, 1, .3, function() f.sale = true end) end
     detail(courante, change)
     local _, nb = C_QuestLog.GetNumQuestLogEntries()
@@ -124,11 +125,11 @@ B.ModuleFenetre("journal", function()
       local q = r.donnee
       if q.titre then if q.replie then ExpandQuestHeader(q.index) else CollapseQuestHeader(q.index) end maj() return end
       if IsShiftKeyDown() then if q.suivie then C_QuestLog.RemoveQuestWatch(q.questID) else C_QuestLog.AddQuestWatch(q.questID) end end
-      choisie, sur = q.questID, false f.zone.Haut() maj()
+      choisie, sur = q.questID, false maj()
     end)
   end, function(r, q)
     r.t:ClearAllPoints()
-    r.t:SetFont(q.titre and B.POLICE:gsub("Medium", "Light") or B.POLICE, q.titre and 24 or 18, "")
+    r.t:SetFont(q.titre and B.POLICE:gsub("Medium", "Light") or B.POLICE, (q.titre and 24 or 18) * B.CORPS, B.CONTOUR)
     r.t:SetWidth(q.titre and 400 or 330)
     r.t:SetText((q.suivie and "|cff8edce8•|r " or "") .. (q.titre or q.title))
     if q.titre then r.m_s = 0 r.Choix(nil, 0) r.t:SetPoint("LEFT", 4, -4) r.t:SetTextColor(.82, .88, .91) r.n:SetText(q.replie and "+" or "")

@@ -92,6 +92,8 @@ ok("courrier : un refus répété n'est pas retenté sans fin", COURRIER + """
 local n = 0 TakeInboxMoney = function() n = n + 1 end C_Mail.IsCommandPending = function() return false end L = { lettre('a', 500), lettre('b', 0) } EV('MAIL_SHOW') f.temoin:Show() AVANCE(1) EV('MAIL_INBOX_UPDATE') AVANCE(1) f.tout.scripts.OnClick(f.tout) AVANCE(6) return n == 5 or n""")
 ok("courrier : une lettre commencée avant la confirmation reste", COURRIER + """
 EV('MAIL_SHOW') f.temoin:Show() AVANCE(1) f.segments.Va(2) AVANCE(1) SendMail = function() end f.a:SetText('Elyan') f.suj:SetText('Un') f.envoyer.scripts.OnClick(f.envoyer, 'LeftButton') f.a:SetText('Brakk') f.suj:SetText('Deux') EV('MAIL_SEND_SUCCESS') AVANCE(1) return f.suj:GetText() == 'Deux' or tostring(f.suj:GetText())""")
+ok("carte : sacs ouverts, la légende se range à leur gauche", """local f, s = NS.fenetres.carte, NS.fenetres.sacs local function droite() local b for _, c in ipairs(CADRES) do if type(c.t) == 'table' and rawget(c.t, 'texte') == 'Zones inexplorées' then b = c end end return b:GetRight() * b:GetEffectiveScale() end
+f.temoin:Show() AVANCE(1.5) local a = droite() s.temoin:Show() AVANCE(1.5) local b, g = droite(), s:GetLeft() * s:GetEffectiveScale() s.temoin:Hide() AVANCE(1.5) local c = droite() f.temoin:Hide() AVANCE(1) return b < g and a > g and math.abs(a - c) < 1 or a .. ' ' .. b .. ' ' .. g .. ' ' .. c""")
 ok("profil : places des fenêtres, familles repliées et texte des quêtes voyagent", """NS.profil.places = { fen_sacs = { 12, 40 } } NS.profil.sacsPlies = { f6 = true } NS.profil.queteTexte = true
 local p = NS.ImporteProfil(NS.ExporteProfil()) return p.places.fen_sacs[1] == 12 and p.sacsPlies.f6 == true and p.queteTexte == true""")
 ok("petite carte : à gauche des objectifs, et fondue sous une fenêtre", """NS.CarteOuvre('petite') EV('QUEST_LOG_UPDATE') AVANCE(3) local g = NS.SuiviBord() if not g then return 'pas de liste' end
@@ -111,7 +113,9 @@ ok("portrait : image fixe pendant le chargement du modèle", """GROUPE = nil loc
   MODELE_ATTENDU = true p.Maj(true) local attend = p.image.shown MODELE_ATTENDU = nil p.Maj() return attend and not p.image.shown and p.m.shown""")
 ok("réglages : aucun sous-titre ne passe sous les boutons", """for _, p in ipairs(NS.Catalogue()) do if #(p.resume or ''):gsub('[\\128-\\191]', '') > 68 then return p.resume end end return true""")
 ok("totems : outil dans les sacs, aucun totem posé, aucune case", """local function n() local v = 0 for _, f in ipairs(CADRES) do if f.totem and f.shown and f.alpha ~= 0 then v = v + 1 end end return v end
-  TOTEMS = { { 0, 0, nil }, { GetTime(), 60, 7 } } EV('PLAYER_TOTEM_UPDATE') AVANCE(1.2) return n() == 1 or n()""")
+  TOTEMS = { { 0, 0, nil }, { GetTime(), 60, 7 } } EV('PLAYER_TOTEM_UPDATE') AVANCE(1.2) local avant = n()
+  TOTEMS, OUTILS, COMBAT = {}, true, true EV('PLAYER_TOTEM_UPDATE') AVANCE(1.2) local combat = n() TOTEMS = { { GetTime(), 60, 7 } } AVANCE(1.2) local pose = n() OUTILS, COMBAT, TOTEMS = nil, false, {} AVANCE(1.2)
+  return avant == 1 and combat == 0 and pose == 1 or avant .. ' ' .. combat .. ' ' .. pose""")
 ok("lanceur : ouvrir une page replie la colonne, ouvrir le sous-menu la garde", """NS.LanceurOuvre() AVANCE(2) local a = NS.lanceurDeploye local b for _, f in ipairs(CADRES) do if f.outil and f.outil[2] == 'Compteur' then b = f end end
   b.scripts.OnClick(b) AVANCE(1) local c = NS.lanceurDeploye NS.Compteur.Bascule() return a == 1 and c == 0 or a .. ' puis ' .. c""")
 ok("recharges du jeu : invisibles en combat sans être déplacées, rangées après", """local v = CreateFrame('Frame', 'EssentialCooldownViewer', UIParent) COMBAT = true AVANCE(.5) local a, p = v.alpha, v:GetParent() COMBAT = false AVANCE(1.5) local q = v:GetParent() EssentialCooldownViewer = nil
@@ -140,6 +144,11 @@ ok("journal : une zone repliée masque ses quêtes, la fiche ouverte reste", """
 ok("focus : le repère de cible suit le changement de focus", """FOCUS = true CIBLE = true local uu, ue, foc = UnitIsUnit, UnitExists, false
   UnitExists = function(u) if u == 'focus' then return foc end return ue(u) end UnitIsUnit = function(a, b) if a == 'focus' and b == 'target' then return foc end return uu(a, b) end
   local x for _, f in ipairs(CADRES) do if f.u == 'focus' and type(f.vise) == 'table' then x = f end end EV('PLAYER_TARGET_CHANGED') foc = true EV('PLAYER_FOCUS_CHANGED') AVANCE(.3) return x.vise.shown and true or 'absent'""")
+ok("focus et cible : une autre personne n'a rien perdu, mana et vie posés d'un coup", """local ue = UnitExists UnitExists = function(u) return u == 'focus' or ue(u) end CIBLE = true local f, c
+  for _, x in ipairs(CADRES) do if rawget(x, 'u') == 'focus' and type(rawget(x, 'vie')) == 'table' then f = x end if rawget(x, 'unite') == 'target' and type(rawget(x, 'energie')) == 'table' then c = x end end
+  local vus = {} for k, b in pairs({ focus = f.vie, mana = c.energie }) do local vrai = b.SetValue b.SetValue = function(s, v, i) vus[k] = i or 'direct' return vrai(s, v, i) end end
+  local ug = UnitGUID UnitGUID = function() return nil end EV('PLAYER_FOCUS_CHANGED') EV('PLAYER_TARGET_CHANGED') local E = Enum.StatusBarInterpolation local a, b = vus.focus, vus.mana EV('UNIT_POWER_UPDATE', 'target') EV('UNIT_POWER_FREQUENT', 'target') UnitGUID, UnitExists = ug, ue
+  return a == 'direct' and b == E.Immediate and vus.mana == E.ExponentialEaseOut or tostring(a) .. ' ' .. tostring(b) .. ' ' .. tostring(vus.mana)""")
 ok("plaque : une unité amicale devenue hostile reçoit sa barre", """local att = false UnitCanAttack = function() return att end PLAQUE.UnitFrame = PLAQUE.UnitFrame or CreateFrame('Frame', nil, PLAQUE) local d = PLAQUE.UnitFrame
   EV('NAME_PLATE_UNIT_ADDED', 'nameplate3') AVANCE(.5) att = true EV('UNIT_FACTION', 'nameplate3') AVANCE(.5) return d.alpha == 0 or tostring(d.alpha)""")
 ok("quête en cours : l'objet demandé se complète à l'arrivée de ses données", """local pret, n = false, 0 IsQuestCompletable = function() return false end GetNumQuestItems = function() return 1 end IsQuestItemHidden = function() return 0 end
@@ -162,8 +171,12 @@ ok("habillage : l'icône d'une macro reste, un bouton « Fermer » écrit garde 
   local n = {} local vrai = NS.Image NS.Image = function(p, i, ...) if i == 'x' then n[p] = true end return vrai(p, i, ...) end NS.HabilleFenetre('FenetreEssai', w) AVANCE(1) NS.Image = vrai
   if m.Icon.alpha == 0 then return 'icône effacée' end if n[c] then return 'croix sur le texte' end return n[x] == true""")
 ok("habillage : confirmation du jeu, bordure et boutons compris", """local w = CreateFrame('Frame', 'StaticPopup7', UIParent) w:SetSize(320, 90) local g = CreateFrame('Frame', nil, w) w.bord = g:CreateTexture() w.bord.atlas = 'UI-DiamondDialogBox-Border'
-  local b = CreateFrame('Button', 'StaticPopup7Button1', w) b.normale = b:CreateTexture() local e = CreateFrame('Button', 'StaticPopup7ExtraButton', w) e.normale = e:CreateTexture() NS.HabilleFenetre('StaticPopup7', w) AVANCE(1)
+  local b = CreateFrame('Button', 'StaticPopup7Button1', w) b.normale = b:CreateTexture() local e = CreateFrame('Button', 'StaticPopup7ExtraButton', w) e.normale = e:CreateTexture() local z = CreateFrame('EditBox', 'StaticPopup7EditBox', w) z.dore = z:CreateTexture() z.NineSlice = CreateFrame('Frame', nil, z) z.NineSlice.coin = z.NineSlice:CreateTexture()
+  local or_ = CreateFrame('Button', 'StaticPopup7MoneyFrameGoldButton', w) or_.normale = or_:CreateTexture() NS.HabilleFenetre('StaticPopup7', w) AVANCE(1) if or_.normale.alpha == 0 then return 'pièce effacée' end if z.dore.alpha ~= 0 or z.NineSlice.coin.alpha ~= 0 then return 'champ doré' end
   return w.bord.alpha == 0 and b.normale.alpha == 0 and e.normale.alpha == 0 or tostring(w.bord.alpha) .. ' ' .. tostring(b.normale.alpha) .. ' ' .. tostring(e.normale.alpha)""")
+ok("habillage : le fond d'une confirmation s'arrête sous ses boutons", """local w = CreateFrame('Frame', 'StaticPopup8', UIParent) w:SetSize(320, 100) w:SetPoint('TOP', 0, -135) w.BG = CreateFrame('Frame', nil, w) w.BG:SetAllPoints()
+  local b = CreateFrame('Frame', nil, w) b:SetSize(200, 21) b:SetPoint('TOP', 0, -37) NS.HabilleFenetre('StaticPopup8', w) AVANCE(1) local fond for _, c in ipairs(w.enfants) do if c.jeu then fond = c end end if not fond then return 'pas de fond' end
+  local court = fond:GetHeight() b:SetPoint('TOP', 0, -70) w:SetSize(320, 130) AVANCE(1) local long = fond:GetHeight() return math.abs(court - 74) < 1 and math.abs(long - 107) < 1 or court .. ' ' .. long""")
 REFUS = """local J = {} print = function(t) J[#J + 1] = tostring(t) end local M = METHODES_CADRE
   local om = M.SetMinMaxValues M.SetMinMaxValues = function(s, a, b) if b == nil then error('maximum absent') end return om(s, a, b) end local ov = M.SetValue M.SetValue = function(s, a, ...) if a == nil then error('valeur absente') end return ov(s, a, ...) end
   local function refuse() for _, n in ipairs({ 'UnitHealth', 'UnitHealthMax', 'UnitPower', 'UnitPowerMax', 'UnitPowerType', 'UnitCastingInfo', 'UnitChannelInfo', 'UnitGUID', 'UnitHealthPercent', 'UnitGetTotalAbsorbs', 'UnitGetIncomingHeals' }) do local o = _G[n] _G[n] = function(u, ...) if u == 'player' then return o(u, ...) end end end end
@@ -248,6 +261,9 @@ ok("maître : un nouveau métier ne compte ni dans le prix ni dans le bouton", M
 ok("marchand : un double clic ne rachète qu'un objet", """local L, fait = { 'Vieux', 'Milieu', 'Recent' }, {} GetNumBuybackItems = function() return #L end GetBuybackItemInfo = function(i) if L[i] then return L[i], 1, 100, 1 end end GetBuybackItemLink = function() end
   BuybackItem = function(i) fait[#fait + 1] = table.remove(L, i) EV('MERCHANT_UPDATE') end EV('MERCHANT_SHOW') AVANCE(1) local f = NS.fenetres.marchand f.segments.Va(2) AVANCE(1) local r = f.liste.rangs[1] r.scripts.OnClick(r, 'LeftButton') AVANCE(.15) r.scripts.OnClick(r, 'LeftButton') AVANCE(1)
   local un = table.concat(fait, ',') r.scripts.OnClick(r, 'LeftButton') return un == 'Recent' and table.concat(fait, ',') == 'Recent,Milieu' or table.concat(fait, ',')""")
+ok("marchand : après un rachat, l'objet présenté est celui de la ligne", """local L = { 'Vieux', 'Milieu', 'Recent' } GetNumBuybackItems = function() return #L end GetBuybackItemInfo = function(i) if L[i] then return L[i], 1, 100, 1 end end GetBuybackItemLink = function() end
+  BuybackItem = function(i) table.remove(L, i) EV('MERCHANT_UPDATE') end EV('MERCHANT_SHOW') AVANCE(1) local f = NS.fenetres.marchand f.segments.Va(2) AVANCE(1) local r = f.liste.rangs[1] r.survol = true r.scripts.OnEnter(r) GameTooltip.de = r local a = f.vitrine.t:GetText() r.scripts.OnClick(r, 'LeftButton') AVANCE(1)
+  local b = f.vitrine.t:GetText() L = {} EV('MERCHANT_UPDATE') AVANCE(1) r.survol, GameTooltip.de = nil, nil local vide = f.vitrine.o == nil EV('MERCHANT_CLOSED') AVANCE(1) return a == 'Recent' and b == 'Milieu' and vide or a .. ' ' .. b .. ' ' .. tostring(vide)""")
 ok("grimoire : la case change sous la souris, l'ancien sort n'est plus lancé", """local f = NS.fenetres.grimoire f.temoin:Show() AVANCE(1.5) local r = f.sorts.rangs[1] local champ for _, c in ipairs(CADRES) do if c.genre == 'EditBox' and VISIBLE(c) then champ = c end end
   r.scripts.OnEnter(r) local a = r.donnee.id if not BIGILUAPrise.shown then return 'sans bouton' end champ:SetText('Blizzard') champ.scripts.OnTextChanged(champ) AVANCE(.5) return r.donnee.id ~= a and not BIGILUAPrise.shown or a .. ' ' .. r.donnee.id""")
 ok("collections : jouet changé sous la souris, l'ancien n'est plus utilisé", """local f = NS.fenetres.collections f.temoin:Show() AVANCE(1.5) f.segments.Va(3) AVANCE(1) f.agir.scripts.OnEnter(f.agir) if not BIGILUAPrise.shown then return 'sans bouton' end local a, l = f.agir.d.id, f.liste.donnees
@@ -305,6 +321,8 @@ ok("talents : un lien déclaré dans les deux sens n'est tracé qu'une fois", ""
   NS.Bascule('talents') AVANCE(1) local avant = fleches() NS.Bascule('talents') AVANCE(1)
   local G = C_Traits.GetNodeInfo C_Traits.GetNodeInfo = function(c, i) local n = G(c, i) local a = i > 3 and G(c, i - 3) for _, e in ipairs(a and a.visibleEdges or {}) do if e.targetNode == i then n.visibleEdges[#n.visibleEdges + 1] = { targetNode = i - 3, isActive = false } end end return n end
   NS.Bascule('talents') AVANCE(1) local apres = fleches() C_Traits.GetNodeInfo = G NS.Bascule('talents') return avant > 0 and apres == avant or avant .. ' puis ' .. apres""")
+ok("personnage : les caractéristiques restent en combat", """local f = NS.fenetres.perso NS.Bascule('perso') AVANCE(1.5) local avant = #f.stats.donnees COMBAT = true local garde = {} for k, v in pairs(PAPERDOLL_STATINFO) do garde[k] = v.updateFunc v.updateFunc = function() error('valeur masquée') end end
+  f.Rafraichit() AVANCE(1) local pendant = #f.stats.donnees for k, v in pairs(garde) do PAPERDOLL_STATINFO[k].updateFunc = v end COMBAT = false f.Rafraichit() AVANCE(1) NS.Bascule('perso') AVANCE(1.5) return avant > 3 and pendant == avant or avant .. '/' .. pendant""")
 ok("personnage : ni statistique vide, ni point décimal anglais", """NS.Bascule('perso') AVANCE(1.5) local vide, point, titres = 0, 0, 0 for _, f in ipairs(CADRES) do local d = rawget(f, 'donnee') if type(d) == 'table' and VISIBLE(f) and d.nom ~= nil and not d.titre then if (d.nom or '') == '' then vide = vide + 1 end if tostring(d.val):find('%d%.%d') then point = point + 1 end titres = titres + 1 end end
   return titres > 5 and vide == 0 and point == 0 or titres .. ' lignes, ' .. vide .. ' vides, ' .. point .. ' points'""")
 ok("social : sans niveau ni rang, le nom et le lieu prennent la place libre", """NS.Bascule('social') AVANCE(1.5) local avec, sans, n = 0, 0, 0 for _, f in ipairs(CADRES) do local d = rawget(f, 'donnee') if type(d) == 'table' and rawget(f, 'q') and rawget(f, 's') and VISIBLE(f) and d.nom then n = n + 1 if d.niv then avec = math.max(avec, f.t:GetWidth()) else sans = math.max(sans, f.t:GetWidth()) end end end
@@ -401,4 +419,35 @@ ok("messages : cachés sous une page plein écran, rendus ensuite", """CHAT_FRAM
 os.environ["BIGILUA_REGLAGES"] = "BIGILUA_DB = {}"
 ok("roue : raccourcis reçus en combat, vérifiés dès la fin du combat", """AVANCE(5) LIAISONS.JUMP = 'T' COMBAT = true EV('UPDATE_BINDINGS') AVANCE(1) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(1) return NS.db.roue ~= 'T' and TOUCHES[NS.db.roue] == 'BIGILUARoue' or tostring(NS.db.roue)""")
 del os.environ["BIGILUA_REGLAGES"]
+# Roue, lames et manette : relecture du 27/12/2026.
+MANETTE = (ici / "simule_manette.lua").read_text(encoding="utf-8")
+LIBRES = """local LIB = {} for b = 2, #NS.BARRES do for i = 1, 12 do local s = NS.BARRES[b][2] + i - 1 if not ACTIONS[s] and not GetBindingKey(NS.BARRES[b][1] .. i) then LIB[#LIB + 1] = s end end end
+local function dans(s) for _, g in ipairs(NS.roueContenu) do for _, x in ipairs(g.l) do if x == s then return true end end end return false end """
+ok("roue : deux macros qui lancent le même sort y sont toutes les deux", LIBRES + """function GetActionInfo(s) local a = ACTIONS[s] if a then return a[1], a[2], a[3] end end
+function GetActionText(s) return ACTIONS[s] and ACTIONS[s][4] end
+ACTIONS[LIB[1]] = { 'macro', 2061, 'spell', 'Un' } ACTIONS[LIB[2]] = { 'macro', 2061, 'spell', 'Deux' } NS.RoueRemplit() return dans(LIB[1]) and dans(LIB[2])""", avant=MANETTE)
+ok("roue : touche lâchée hors du jeu pendant un combat, elle se ferme à la fin du combat", """AVANCE(3) COMBAT = true EV('PLAYER_REGEN_DISABLED') PAD('T', true) AVANCE(.5) local a = BIGILUACadreRoue.shown TENUS.T = nil AVANCE(1)
+COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(1) return a and not BIGILUACadreRoue.shown""", avant=MANETTE)
+ok("roue : touche tenue jusqu'après le combat, elle reste ouverte", """AVANCE(3) COMBAT = true EV('PLAYER_REGEN_DISABLED') PAD('T', true) AVANCE(1) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(1)
+local a = BIGILUACadreRoue.shown PAD('T', false) return a and not BIGILUACadreRoue.shown""", avant=MANETTE)
+ok("roue : un sort appris rejoint aussitôt son menu de sorts", LIBRES + """SUS = 2 GetFlyoutInfo = function() return 'Portails', '', 4, true end GetFlyoutSlotInfo = function(_, i) return 9000 + i, 9000 + i, i <= SUS, 'Portail ' .. i end
+ACTIONS[LIB[1]] = { 'flyout', 250 } NS.RoueRemplit() local function c() local k = 0 for i = 1, BIGILUARoue.attrs.compte do local t = BIGILUARoue.attrs['c' .. i] if t and t:find('/cast Portail') then k = k + 1 end end return k end
+local av = c() SUS = 3 EV('SPELLS_CHANGED') AVANCE(3) return av == 2 and c() == 3 or av .. ' puis ' .. c()""", avant=MANETTE)
+ok("lames : une touche temporaire posée au survol ne les reconstruit pas", """AVANCE(3) local n, vrai = 0, NS.RoueRemplit NS.RoueRemplit = function() n = n + 1 return vrai() end
+for i = 1, 5 do EV('UPDATE_BINDINGS') AVANCE(.7) end local a = n LIAISONS.ACTIONBUTTON3 = 'F9' EV('UPDATE_BINDINGS') AVANCE(2) NS.RoueRemplit = vrai return a == 0 and n > 0 or a .. ' puis ' .. n""", avant=MANETTE)
+ok("manette : la disposition d'origine revient même si un combat commence en la quittant", """DISPO = 3 NS.db.manetteMode = 'auto' EV('GAME_PAD_CONNECTED') EV('GAME_PAD_ACTIVE_CHANGED', true) AVANCE(5) local m = NS.manette
+NS.db.manetteMode = 'clavier' NS.ManetteMaj() AVANCE(.1) COMBAT = true EV('PLAYER_REGEN_DISABLED') AVANCE(3) COMBAT = false EV('PLAYER_REGEN_ENABLED') AVANCE(10) return m and not NS.manette and DISPO == 3 or tostring(DISPO)""", avant=MANETTE)
+ok("suivi : en marchant, la distance change sans relire tout le journal, et l'ordre suit", """SUIVI_ORDRE = { 1, 3, 4 } NS.db.suiviTri = 'proche' NS.db.suiviDistance = true EV('QUEST_LOG_UPDATE') AVANCE(3)
+local loin = { [1] = 200, [3] = 400, [4] = 900 } C_QuestLog.GetDistanceSqToQuest = function(q) return loin[q] ^ 2, true end EV('QUEST_LOG_UPDATE') AVANCE(2)
+local function blocs() local l = {} for _, f in ipairs(CADRES) do if f.q and f.q.index and f.shown and f.but then l[#l + 1] = f end end table.sort(l, function(a, b) return a.but < b.but end) return l end
+local lus, vrai = 0, C_QuestLog.GetQuestObjectives C_QuestLog.GetQuestObjectives = function(...) lus = lus + 1 return vrai(...) end
+local l = blocs() if #l ~= 3 or not l[1].info.texte:find('200') then return #l .. ' ' .. tostring(l[1] and l[1].info.texte) end
+loin[1] = 150 AVANCE(1.2) local a, n = l[1].info.texte, lus loin[4] = 20 AVANCE(1.5) local b = blocs()[1].q.id
+return a:find('150') ~= nil and n <= 3 and b == 4 or a .. ' / ' .. n .. ' / ' .. b""")
+OPTION = """local function met(cle, v) for _, p in ipairs(NS.Catalogue()) do for _, o in ipairs(p) do if o.cle == cle then NS.EcritOption(o, v) return end end end error('option absente : ' .. cle) end
+local function texte(f, m) for _, r in ipairs(CADRES) do if r.texte == m and VISIBLE(r) then return true end end return false end """
+ok("réglage immédiat : la vie écrite et l'expérience suivent aussitôt, sans événement du jeu", OPTION + """AVANCE(3) local n = 0 for i, f in ipairs(NS.relit) do NS.relit[i] = function() n = n + 1 return f() end end
+met('cadreValeurs', 'aucun') local a = n met('groupePct', 'toujours') local e = pcall(met, 'plaqueMenace', false) for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') then return l end end return #NS.relit >= 4 and a == #NS.relit and n == 3 * a and e or #NS.relit .. ' ' .. a .. ' ' .. n""")
+ok("journal : une autre quête s'ouvre en haut de sa fiche", """local f = NS.fenetres.journal NS.JournalQuete(1) AVANCE(1) local n, vrai = 0, f.zone.Haut f.zone.Haut = function() n = n + 1 return vrai() end NS.JournalQuete(3) AVANCE(.5) local a = n f.Rafraichit() AVANCE(.5) return a == 1 and n == 1 or a .. ' ' .. n""")
+ok("donjons : l'attente d'une place avance, fenêtre ouverte", """local f = NS.fenetres.passages f.temoin:Show() AVANCE(1) local n, vrai = 0, f.verrous.Donne f.verrous.Donne = function(...) n = n + 1 return vrai(...) end AVANCE(25) local a = n f.temoin:Hide() AVANCE(1) n = 0 AVANCE(25) return a >= 2 and n == 0 or a .. ' ' .. n""")
 sys.exit(1 if ko else 0)

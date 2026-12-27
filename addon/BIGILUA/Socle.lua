@@ -209,6 +209,13 @@ function B.Souris(cadre)
 end
 function B.Vers(a, b, dt, v) return a + (b - a) * (1 - math.exp(-dt * v)) end
 
+-- Identité d'une action. Le jeu donne à une macro le numéro du sort qu'elle montre, commun à d'autres macros : son nom la distingue.
+function B.CleAction(s)
+  local t, id = GetActionInfo(s)
+  if t == "macro" then local n = C_ActionBar.GetActionText(s) if B.Connu(n) and n and n ~= "" then id = n end end
+  return t and t .. ":" .. tostring(id), t, id
+end
+
 -- Image d'une action. Juste après un chargement, le jeu ne connaît pas encore celle d'un objet : elle se lit alors sur l'objet.
 function B.IconeAction(s)
   local t = C_ActionBar.GetActionTexture(s)
@@ -506,6 +513,7 @@ function B.Convertit14(x)
 end
 
 B.modules = {}
+B.relit = {} -- redessins demandés quand un réglage immédiat change
 local function lance()
   for _, m in ipairs(B.modules) do if B.db.eteints[m[1]] then B.Note("module éteint", m[1]) else B.Garde(m[1], m[2])() end end
   if B.Generale() ~= 1 then B.Echelles() end -- les zones de déplacement sont connues maintenant : rien ne sort de l'écran

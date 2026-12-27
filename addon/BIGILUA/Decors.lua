@@ -113,7 +113,8 @@ function B.Paysage(decor)
   local la, t, px, py, orage, etoile, genre = 1, 0, 0, 0, 4, 3, GRAINS.poussiere
   local actuel, bas_, haut__ = nil, 260, 980
   -- « doux » : on était déjà là, seule la lumière change.
-  function B.Fond(e, sens, c, doux)
+  local force
+  function B.FondLieu(e, sens, c, doux)
     -- Fond uni : la couleur du thème, sans lieu ni particules.
     if uni() then
       actuel = nil
@@ -125,7 +126,12 @@ function B.Paysage(decor)
       return
     end
     if c and decor.Teinte then decor.Teinte(c) end
-    if actuel and actuel[1] == e[1] and actuel[3] == e[3] then return end
+    -- Même lieu : seule sa clarté peut changer d'un écran à l'autre.
+    if actuel and actuel[1] == e[1] and actuel[3] == e[3] then
+      local k, w = e[2] * B.db.decorForce, e[3] or { 1, 1, 1 }
+      if k ~= force then force = k couches[la].im:SetVertexColor(k * w[1], k * w[2], k * w[3]) end
+      return
+    end
     actuel = e
     local d = LIEUX[e[1]]
     couches[la].but = 0
@@ -133,6 +139,7 @@ function B.Paysage(decor)
     c = couches[la]
     c.d, c.age, c.but, c.sens = d, B.db.anims and not doux and 0 or 9, 1, sens or 0
     local k, w = e[2] * B.db.decorForce, e[3] or { 1, 1, 1 }
+    force = k
     c.im:SetTexture([[Interface\AddOns\BIGILUA\Decors\]] .. e[1]) c.im:SetVertexColor(k * w[1], k * w[2], k * w[3])
     for i, l in ipairs(c.lum) do local q = d.foyers and d.foyers[i] l:SetShown(q ~= nil) if q then l:SetVertexColor(q[4][1], q[4][2], q[4][3]) l:SetSize(q[3], q[3]) end end
     for _, n in ipairs(c.nues) do n:SetShown(d.brume ~= nil) if d.brume then n:SetVertexColor(d.brume[1], d.brume[2], d.brume[3]) end end

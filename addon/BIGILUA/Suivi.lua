@@ -177,17 +177,38 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
     b:SetScript("OnLeave", function(x) x.dessus = false GameTooltip:Hide() end)
     return b
   end
-  -- Remplit un bloc et rend sa hauteur.
-  local function pose(b, q)
-    local neuf = b.q == nil
-    b.q = q
+  -- Première ligne d'un bloc : titre, distance, niveau.
+  local function entete(b, q)
     local decale = q.finie and 21 or 0
-    b.coche:SetShown(q.finie or false)
     local info = {}
     if B.db.suiviDistance and q.loin then info[#info + 1] = q.loin >= 1000 and ("%.1f km"):format(q.loin / 1000):gsub("%.", ",") or math.max(5, math.floor(q.loin / 5 + .5) * 5) .. " m" end
     if B.db.suiviNiveau and q.niveau and q.niveau > 0 then local c = GetQuestDifficultyColor(q.niveau) info[#info + 1] = ("|cff%02x%02x%02x%d|r"):format(c.r * 255, c.g * 255, c.b * 255, q.niveau) end
     b.info:SetText(table.concat(info, "  ")) b.info:SetTextColor(.72, .79, .84)
     b.titre:SetPoint("TOPLEFT", decale, 0) b.titre:SetWidth(L - decale - (#info > 0 and b.info:GetStringWidth() + 12 or 0))
+  end
+  -- Une fois par seconde, seule la distance change : elle s'écrit sans relire tout le journal.
+  local function pas(m) return m and (m >= 1000 and math.floor(m / 100 + .5) * 100 or math.floor(m / 5 + .5) * 5) end
+  local function distances()
+    local rang, proche = -1, B.db.suiviTri == "proche"
+    for _, b in ipairs(ordre) do
+      local q = b.q
+      if q and q.index and C_QuestLog.GetDistanceSqToQuest then
+        local d2, ici = C_QuestLog.GetDistanceSqToQuest(q.id)
+        local m = ici and B.Connu(d2) and d2 and math.sqrt(d2) or nil
+        local avant = pas(q.loin) q.loin = m
+        if pas(m) ~= avant then entete(b, q) end
+        local n = math.floor((m or 1e6) / 40)
+        if proche and n < rang then sale = true return end -- l'ordre change : la liste se refait
+        rang = n
+      end
+    end
+  end
+  -- Remplit un bloc et rend sa hauteur.
+  local function pose(b, q)
+    local neuf = b.q == nil
+    b.q = q
+    b.coche:SetShown(q.finie or false)
+    entete(b, q)
     b.titre:SetText(q.titre)
     if q.finie then b.titre:SetTextColor(OR[1], OR[2], OR[3]) else b.titre:SetTextColor(1, 1, 1) end
     local vise = q.suivie and GLACE or q.finie and OR
@@ -247,6 +268,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
         o.i:SetTexture(x[2]) o.n:SetText(x[3] and x[3] > 1 and x[3] or "")
         o:SetAttribute("item", x[1] and x[1]:match("(item:[%-%d:]+)") or nil)
         o:ClearAllPoints() o:SetPoint("TOPRIGHT", r, "TOPRIGHT", -DROITE - L - 18, HAUT - b.but + 2)
+        if GetQuestLogSpecialItemCooldown and o.index then local a, d = GetQuestLogSpecialItemCooldown(o.index) if B.Connu(a) and B.Connu(d) and a and d then o.cd:SetCooldown(a, d) else o.cd:Clear() end end
         o:Show()
       end
     end
@@ -268,10 +290,14 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   local function fige() for _, o in ipairs(objets) do if o:IsShown() then return true end end end
   local plus = B.Texte(zone, 13.5, "RIGHT") plus:SetTextColor(.72, .79, .84)
   local plancher -- en combat, bas des lignes déjà placées
+  local vieux, ailleurs = 0, false -- secondes depuis la dernière lecture ; autres suivis que des quêtes, sans évènement à eux
   local function maj()
-    sale = false
+    sale, vieux = false, 0
     local l = {}
-    quetes(l) autres(l)
+    quetes(l)
+    local n = #l
+    autres(l)
+    ailleurs = #l > n
     -- Combat : les objets de quête ne peuvent pas suivre, la liste garde donc son ordre.
     if InCombatLockdown() and fige() then
       local rang = {}
@@ -321,7 +347,7 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   B.SuiviMaj = maj
 
   zone:EnableMouseWheel(true)
-  zone:SetScript("OnMouseWheel", function(_, d) local n = #ordre if n > 1 and not (InCombatLockdown() and fige()) then debut = math.max(1, math.min(n, debut - d)) sale = true end end)
+  zone:SetScript("OnMouseWheel", function(_, d) local n = #ordre if d < 0 and n > 0 and ordre[n].vu then return end if n > 1 and not (InCombatLockdown() and fige()) then debut = math.max(1, math.min(n, debut - d)) sale = true end end)
   local e, tic = CreateFrame("Frame"), 0
   for _, n in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_TURNED_IN", "QUEST_AUTOCOMPLETE", "QUEST_POI_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN" }) do pcall(e.RegisterEvent, e, n) end
   -- Combat de boss avec DBM : ses barres occupent la place de la liste, qui s'efface jusqu'à la fin. Le survol la ramène.
@@ -336,6 +362,8 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
       return
     end
     if n == "PLAYER_REGEN_ENABLED" and not reste then return end
+    -- Le repère de la traînée change souvent de place : la liste ne se refait que si la quête visée change.
+    if n == "SUPER_TRACKING_CHANGED" then local v = B.QueteVisee() or 0 if v == e.visee then return end e.visee = v end
     sale = true
   end))
   local function range() if s:GetParent() ~= r.cave and not InCombatLockdown() then s:SetParent(r.cave) end end
@@ -346,7 +374,11 @@ B.modules[#B.modules + 1] = { "suivi de quêtes", function()
   function B.SuiviBord() if zone.nuit:IsShown() and r:IsVisible() and zone:GetLeft() and B.db.modes.suivi ~= "survol" then return zone:GetLeft() * zone:GetEffectiveScale(), zone:GetRight() * zone:GetEffectiveScale() end end
   e:SetScript("OnUpdate", B.Garde("suivi, image", function(_, dt)
     tic = tic + dt
-    if tic > 1 then tic = 0 sale = true range() end
+    if tic > 1 then
+      tic, vieux = 0, vieux + 1
+      range()
+      if vieux >= 5 or ailleurs or B.fenetre and B.fenetre:IsShown() then sale = true elseif not sale then distances() end
+    end
     if sale then maj() end
     vu_ = vu_ - dt
     if vu_ <= 0 then vu_, survol, cachee = .1, zone:IsMouseOver(16, -16, -60, 16), B.Couvert(zone) end

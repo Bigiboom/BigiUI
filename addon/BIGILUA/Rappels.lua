@@ -3,14 +3,15 @@ local _, B = ...
 -- En combat, le jeu cache les effets aux addons : la ligne disparaît d'elle-même.
 local connu = B.Connu
 -- Par classe : des familles de sorts équivalents. Un seul actif suffit. Le dernier utilisé est proposé.
+-- « mien » : l'aura d'un coéquipier ne remplace pas la sienne.
 local FAMILLES = {
   MAGE = { { 1459, 23028 }, { 6117, 7302, 168 } },
   PRIEST = { { 1243, 21562 }, { 588 }, { 14752, 27681 } },
   DRUID = { { 1126, 21849 }, { 467 } },
   WARLOCK = { { 706, 687 } },
   SHAMAN = { { 324 }, { arme = true, 8232, 8024, 8033, 8017 } },
-  PALADIN = { { 19740, 19742, 20217, 19977, 20911, 1038, 25782, 25894, 25898, 25895, 25890, 25899 }, { 465, 7294, 19746, 19876, 19888, 19891, 20218 } },
-  HUNTER = { { 13165, 13163, 13161, 5118, 13159, 20043 } },
+  PALADIN = { { 19740, 19742, 20217, 19977, 20911, 1038, 25782, 25894, 25898, 25895, 25890, 25899 }, { mien = true, 465, 7294, 19746, 19876, 19888, 19891, 20218 } },
+  HUNTER = { { mien = true, 13165, 13163, 13161, 5118, 13159, 20043 } },
   ROGUE = { { arme = true, poisons = { 20844, 8985, 8984, 2893, 2892, 8928, 8927, 8926, 6950, 6949, 6947, 10922, 10921, 10920, 10918, 3776, 3775, 9186, 6951, 5237 } } },
 }
 local COTE, ECART, N = 34, 10, 4
@@ -45,8 +46,8 @@ B.modules[#B.modules + 1] = { "rappels", function()
   local function nom(id) local n = noms[id] if not n then n = C_Spell.GetSpellName(id) or nil noms[id] = n end return n end
   -- Un nom ne répond que si le sort est dans le grimoire.
   local function su(n) local i = n and C_Spell.GetSpellInfo(n) return i and connu(i.spellID) and i.spellID or nil end
-  local function actif(n)
-    local a = C_UnitAuras.GetAuraDataBySpellName("player", n, "HELPFUL")
+  local function actif(n, mien)
+    local a = C_UnitAuras.GetAuraDataBySpellName("player", n, mien and "HELPFUL|PLAYER" or "HELPFUL")
     if not a then return end
     if not connu(a.expirationTime) or a.expirationTime == 0 then return math.huge end
     return a.expirationTime - GetTime()
@@ -69,7 +70,7 @@ B.modules[#B.modules + 1] = { "rappels", function()
     else
       for _, id in ipairs(x) do
         local n = nom(id)
-        local reste = n and actif(n)
+        local reste = n and actif(n, x.mien)
         if reste then if su(n) then memoire[k] = id end if reste > B.db.rappelAvant * 60 then return end x.bientot = true break end
         x.bientot = nil
       end
@@ -160,7 +161,9 @@ B.modules[#B.modules + 1] = { "rappels", function()
       local v = part(quoi) < B.db.rappelRepas
       if v == bas[quoi] then return end
       bas[quoi] = v
-    elseif n == "BAG_UPDATE_DELAYED" then stock = nil end
+    elseif n == "BAG_UPDATE_DELAYED" then stock = nil
+    -- Rien n'est suivi pendant le combat : les seuils repartent de zéro.
+    elseif n == "PLAYER_REGEN_ENABLED" then bas.vie, bas.mana = nil, nil end
     sale = true
   end))
   local tic, t = 0, 0
@@ -201,7 +204,7 @@ end
 local function manques(c)
   local l = {}
   for s, x in pairs(c.l or {}) do
-    if not GetActionInfo(s) and (x[1] ~= "spell" or C_Spell.GetSpellInfo(C_Spell.GetSpellName(x[2]) or "")) then l[#l + 1] = s end
+    if not GetActionInfo(s) and (x[1] ~= "spell" or C_Spell.GetSpellInfo(C_Spell.GetSpellName(x[2]) or "")) and (x[1] ~= "macro" or GetMacroIndexByName and GetMacroIndexByName(x[2]) > 0) then l[#l + 1] = s end
   end
   table.sort(l)
   return l

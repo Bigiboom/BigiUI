@@ -18,8 +18,16 @@ B.ModuleFenetre("métiers", function()
     local l, p = {}, { GetProfessions() }
     for k = 1, 7 do
       if p[k] then
-        local nom, image, rang, max, _, _, ligne, plus = GetProfessionInfo(p[k])
-        if nom then l[#l + 1] = { nom = nom, image = image, rang = rang or 0, max = max or 0, ligne = ligne, plus = plus or 0 } end
+        local nom, image, rang, max, n, de, ligne, plus = GetProfessionInfo(p[k])
+        if nom then
+          -- Le premier sort ouvre le métier ; les autres (désenchanter, par exemple) ne figurent nulle part ailleurs, pas même au grimoire.
+          local autres = {}
+          for i = 2, n or 0 do
+            local s = C_SpellBook.GetSpellBookItemInfo(de + i, Enum.SpellBookSpellBank.Player)
+            if s and s.spellID and not s.isPassive and s.spellID ~= SORTS[ligne] and s.name ~= nom then autres[#autres + 1] = { i = de + i, id = s.spellID, icone = s.iconID } end
+          end
+          l[#l + 1] = { nom = nom, image = image, rang = rang or 0, max = max or 0, ligne = ligne, plus = plus or 0, autres = autres }
+        end
       end
     end
     return l
@@ -88,7 +96,8 @@ B.ModuleFenetre("métiers", function()
   local function moule(duree)
     f.cuisson:SetMinMaxValues(0, 1)
     B.Tween(f.cuisson, "m_o", 0, 1, math.max(.3, duree), function(_, v) f.cuisson:SetValue(v) f.cuisson:SetAlpha(1) f.reste:SetText((string.format("%.1f s", math.max(0, duree * (1 - v))):gsub("%.", ","))) end, 0, function(x) return x end)
-    local s = TS.GetRecipeOutputItemData(choisie)
+    -- Fabrication en série pendant une recherche sans résultat : aucune recette n'est affichée.
+    local s = choisie and TS.GetRecipeOutputItemData(choisie)
     f.empreinte:SetTexture(s and s.icon) f.moule:SetScale(1)
     B.Tween(f.moule, "m_o", 0, 1, math.max(.3, duree), function(_, v) f.voit:SetHeight(math.max(1, 330 * v)) f.moule:SetAlpha(math.min(1, v * 5)) local y = 2 * v - 1 f.front:SetWidth(math.max(1, 300 * math.sqrt(math.max(0, 1 - y * y)))) f.front:SetAlpha(.55) f.objet:SetAlpha(1 - .4 * math.min(1, v * 4)) end, 0, function(x) return x end)
   end
@@ -104,7 +113,7 @@ B.ModuleFenetre("métiers", function()
   end
   local function detail(neuf)
     local r = choisie and TS.GetRecipeInfo(choisie)
-    f.Montre(f.atelier, r ~= nil) f.Montre(f.etabli, r ~= nil) f.Montre(f.agir, r ~= nil) f.agir:SetShown(r ~= nil)
+    f.Montre(f.atelier, r ~= nil) f.Montre(f.etabli, r ~= nil and not (B.fenetres.sacs and B.fenetres.sacs.temoin:IsShown())) f.Montre(f.agir, r ~= nil) f.agir:SetShown(r ~= nil)
     if not r then return end
     local s = TS.GetRecipeSchematic(choisie, false)
     local sortie = TS.GetRecipeOutputItemData(choisie)
@@ -163,7 +172,7 @@ B.ModuleFenetre("métiers", function()
     nombre = math.max(1, math.min(nombre, math.max(1, n)))
     f.nb:SetText(nombre)
     f.compte:SetShown(not ench)
-    f.faire.t:SetText(n == 0 and "Il manque des composants" or ench and "Enchanter" or nombre > 1 and "Fabriquer " .. nombre .. " fois" or "Fabriquer 1")
+    f.faire.t:SetText(n == 0 and "Il manque des composants" or ench and (SpellIsTargeting() and "Cliquez sur l'objet" or "Enchanter") or nombre > 1 and "Fabriquer " .. nombre .. " fois" or "Fabriquer 1")
     f.faire.eteint = n == 0 or r.disabled or false f.faire.Peint()
     f.toutes.t:SetText("Les " .. n .. " possibles") f.toutes:SetShown(n > 1 and not ench)
     f.ench = ench
@@ -185,7 +194,7 @@ B.ModuleFenetre("métiers", function()
     local p = courant()
     local l = appris()
     -- Décor propre au métier.
-    if f.temoin:IsShown() then local e = B.Atelier(p) B.Fond(e, 0, nil, true) f.fer:SetTexture(B.IMG .. (e[1] == "couture" and "tambour" or "cadran")) end
+    if f.temoin:IsShown() then local e = B.Atelier(p) B.FondLieu(e, 0, nil, true) f.fer:SetTexture(B.IMG .. (e[1] == "couture" and "tambour" or "cadran")) end
     f.titre:SetText(p and p.professionName or "Métiers")
     f.detail:SetText(p and p.skillLevel .. " / " .. p.maxSkillLevel .. ((p.skillModifier or 0) > 0 and "  |cff9fe8b0+" .. p.skillModifier .. "|r" or "") or #l == 0 and "aucun appris" or "")
     f.Montre(f.liste_, p ~= nil) f.Montre(f.accueil, p == nil) f.Montre(f.barre, p ~= nil)
@@ -197,6 +206,7 @@ B.ModuleFenetre("métiers", function()
     for k, c in ipairs(f.cartes) do
       local d = l[k]
       c:SetShown(d ~= nil) c.d = d
+      for i, a in ipairs(c.autres) do a.d = d and d.autres[i] a:SetShown(a.d ~= nil) if a.d then a.c.Met(a.d.icone) end end
       if d then c.c.Met(d.image) c.t:SetText(d.nom) c.n:SetText(d.rang .. " / " .. d.max) c.j:SetMinMaxValues(0, math.max(1, d.max)) if neuf then B.Tween(c, "m_j", 0, d.rang, 1, function(_, v) c.j:SetValue(v) end, .15 + k * .06) else c.j:SetValue(d.rang) end end
     end
     for k, c in ipairs(f.onglets) do local d = l[k] c.d = d c:SetShown(d ~= nil) if d then c.c.Met(d.image) c.vif = p and d.nom == p.professionName c:SetAlpha(c.vif and 1 or .5) end end
@@ -218,10 +228,11 @@ B.ModuleFenetre("métiers", function()
     if f.ench then
       -- L'objet à enchanter se choisit dans le jeu : le sort attend un clic sur l'objet.
       TS.CraftRecipe(choisie, 1)
-      f.besoin:SetText("|cffe9bd77Cliquez sur l'objet à enchanter, dans les sacs ou sur le personnage.|r")
+      -- Sans le bâtonnet requis, rien n'est lancé : la page garde alors ce qui manque.
+      C_Timer.After(.1, function() if f.temoin:IsShown() and SpellIsTargeting() then OpenAllBags() detail() end end)
     else TS.CraftRecipe(choisie, n) end
   end
-  f = B.Fen({ cle = "metiers", titre = "Métiers", scene = "plein", maj = B.Garde("métiers", maj), evs = { "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_DETAILS_UPDATE", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" },
+  f = B.Fen({ cle = "metiers", titre = "Métiers", scene = "plein", maj = B.Garde("métiers", maj), evs = { "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_DETAILS_UPDATE", "CURRENT_SPELL_CAST_CHANGED", "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" },
     ouvre = function() f.atelier.vu, f.etabli.vu, f.agir.vu = 0, 0, 0 f.atelier.but, f.etabli.but, f.agir.but = false, false, false end, ferme = function() f.Quitte() end })
   f.barre = f.Bloc(470, 20, "TOPLEFT", 122, -186, { dx = -60, delai = .06 })
   f.barre.j = B.BarreRonde(f.barre, G, nil, 40) f.barre.j:SetSize(420, 7) f.barre.j:SetPoint("LEFT")
@@ -341,6 +352,28 @@ B.ModuleFenetre("métiers", function()
     o.n = B.Texte(o, grand and 23 or 19, "RIGHT") o.n:SetPoint("TOPRIGHT", -64, grand and -36 or -24) o.n:SetTextColor(.82, .88, .91)
     o.j = B.BarreRonde(o, G, nil, 18) o.j:SetSize(l - xt - 60, grand and 6 or 4) o.j:SetPoint("BOTTOMLEFT", xt, grand and 36 or 26) o.j.fond:SetVertexColor(1, .9, .8, .14)
     o:HookScript("OnEnter", function() if o.d then ouvrable(o, o.d, nil, function() B.Allume(o, 0) end) end end)
+    -- Sorts du métier : posés au-dessus du bouton sûr de la carte, chacun prend le sien sous la souris.
+    o.autres = {}
+    for i = 1, 2 do
+      local a = CreateFrame("Button", nil, o) o.autres[i] = a
+      local t = grand and 48 or 38
+      a:SetSize(t, t) a:SetPoint("RIGHT", o, "TOPRIGHT", (grand and -186 or -160) - (i - 1) * (t + 10), grand and -50 or -34) a:SetFrameStrata("TOOLTIP") a:SetFrameLevel(50) a:Hide()
+      a.c = B.Case(a, t) a.c:SetPoint("CENTER")
+      local function prend() if a.d and not InCombatLockdown() then C_SpellBook.PickupSpellBookItem(a.d.i, Enum.SpellBookSpellBank.Player) end end
+      local function bulle() GameTooltip:SetOwner(a, "ANCHOR_RIGHT") GameTooltip:SetSpellByID(a.d.id) GameTooltip:Show() end
+      local function leve(_, v) a.c:SetScale(1 + .1 * v) end
+      a:SetScript("OnEnter", function()
+        if not a.d then return end
+        if InCombatLockdown() then bulle() return end
+        local id = a.d.id
+        local posee = B.Prise(a, { type1 = "spell", spell = id, juste = function() return a.d and a.d.id == id end, glisse = prend,
+          entre = function() B.Ressort(a, "m_z", 1, leve, 420, 22) bulle() B.RoueSurvol({ genre = "spell", id = id, icone = a.d.icone, prend = prend, bulle = bulle }) end,
+          sort = function() a:EnableMouse(true) B.Ressort(a, "m_z", 0, leve) B.RoueSurvol(nil) GameTooltip:Hide() end,
+          clic = function() if SpellIsTargeting() then B.LachePrise() f.temoin:Hide() OpenAllBags() end end })
+        if posee then a:EnableMouse(false) end
+      end)
+      a:SetScript("OnLeave", function() if InCombatLockdown() then GameTooltip:Hide() end end)
+    end
     f.cartes[k] = o
   end
   B.Relais(f, { cadre = function() return ProfessionsFrame end, tsm = "CRAFTING", ferme = function() TS.CloseTradeSkill() if ProfessionsFrame and ProfessionsFrame:IsShown() and not InCombatLockdown() then HideUIPanel(ProfessionsFrame) end end })

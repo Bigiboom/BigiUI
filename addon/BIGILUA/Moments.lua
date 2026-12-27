@@ -22,8 +22,11 @@ B.modules[#B.modules + 1] = { "moments", function()
   local grains = {}
   for i = 1, 40 do grains[i] = B.Lumiere(f, "point", 12, 12, B.GLACE, 1, "OVERLAY") grains[i]:SetAlpha(0) end
   local file = {}
+  local retard
   local function suivant()
     local o = table.remove(file, 1)
+    -- Un combat commencé entre deux titres : la suite attend sa fin.
+    while o and not o.fete and InCombatLockdown() do retard = retard or o o = table.remove(file, 1) end
     if not o then f.libre = true f:Hide() return end
     f.libre = false
     -- Sous la flèche du guide si elle est à sa place d'origine : les deux se lisent.
@@ -73,7 +76,6 @@ B.modules[#B.modules + 1] = { "moments", function()
     end, 0, function(x) return math.min(1, x) end, suivant)
   end
   f.libre = true
-  local retard
   function B.Moment(o)
     -- Jamais en combat, sauf un niveau gagné. La dernière annonce attend la fin du combat.
     if InCombatLockdown() and not o.fete then retard = o return end
@@ -97,16 +99,16 @@ B.modules[#B.modules + 1] = { "moments", function()
     local premiere, neuve = zone == nil, z ~= zone
     zone, sous = z, s
     if premiere or not B.db.momentLieu then return end
-    if neuve then B.Moment({ grand = z, haut = s ~= "" and s ~= z and s or nil, bas = territoire(), c = B.GLACE })
+    if neuve then B.Moment({ grand = z, haut = s ~= "" and s ~= z and s or nil, bas = territoire(), c = B.GLACE, lieu = z .. s })
     -- Un quartier déjà annoncé il y a peu ne revient pas : passer une porte ne doit pas remplir l'écran.
-    elseif s ~= "" and s ~= z and GetTime() - (vus[s] or -999) > 300 then B.Moment({ haut = z, grand = s, bas = territoire(true), c = B.GLACE, tient = 1.1 }) end
+    elseif s ~= "" and s ~= z and GetTime() - (vus[s] or -999) > 300 then B.Moment({ haut = z, grand = s, bas = territoire(true), c = B.GLACE, tient = 1.1, lieu = z .. s }) end
     if s ~= "" then vus[s] = GetTime() end
   end
   local e = CreateFrame("Frame")
   for _, n in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "QUEST_TURNED_IN" }) do e:RegisterEvent(n) end
   e:SetScript("OnEvent", B.Garde("moments", function(_, n, a, b, c)
     if n == "PLAYER_LEVEL_UP" then if B.db.momentNiveau then local n = B.SortsDuNiveau(a) B.Moment({ haut = "Niveau", grand = tostring(a), bas = n == 0 and "Niveau supérieur atteint." or n == 1 and "Un nouveau sort chez le maître de classe." or n .. " nouveaux sorts chez le maître de classe.", c = B.OR, fete = true, tient = 1.9 }) end
-    elseif n == "PLAYER_REGEN_ENABLED" then local o = retard retard = nil if o then C_Timer.After(1, function() B.Moment(o) end) end
+    elseif n == "PLAYER_REGEN_ENABLED" then local o = retard retard = nil if o then C_Timer.After(1, function() if not o.lieu or o.lieu == zone .. sous then B.Moment(o) end end) end
     elseif n == "QUEST_TURNED_IN" then
       if not B.db.momentQuete then return end
       local t = C_QuestLog.GetTitleForQuestID(a)

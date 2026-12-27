@@ -48,9 +48,10 @@ local cases = C_Container.GetContainerNumSlots C_Container.GetContainerNumSlots 
 C_Container.UseContainerItem = function(s, i) note("sort " .. s .. "/" .. i) SACS[s][i] = nil EV("BAG_UPDATE_DELAYED") end C_Container.PickupContainerItem = function(s, i) note("saisit " .. s .. "/" .. i) end C_Container.SortBankBags = function() note("range banque") end C_Container.SortAccountBankBags = C_Container.SortBankBags
 C_Bank = { CanViewBank = function() return true end, FetchPurchasedBankTabIDs = function(t) return t == 0 and { 6, 7, 8, 9 } or {} end, FetchNextPurchasableBankTabData = function() return { tabCost = 100000, canAfford = true } end, DoesBankTypeSupportAutoDeposit = function(t) return t == 0 end, DoesBankTypeSupportMoneyTransfer = function(t) return t == 2 end, FetchDepositedMoney = function() return 4500000 end, CloseBankFrame = function() note("ferme banque") EV("BANKFRAME_CLOSED") end, AutoDepositItemsIntoBank = function() note("dépose") end }
 -- Métiers
+SORT_VISE = false function SpellIsTargeting() return SORT_VISE end
 rawset(Enum, "CraftingReagentType", { Modifying = 0, Basic = 1, Finishing = 2, Automatic = 3 }) rawset(Enum, "TradeskillRecipeType", { Item = 1, Salvage = 2, Enchant = 3, Gathering = 4 })
 local PROF = { { "Couture", 11, 214, 225, 197 }, { "Enchantement", 23, 198, 225, 333 }, { "Premiers soins", 41, 150, 225, 129 }, { "Pêche", 37, 88, 150, 356 }, { "Cuisine", 29, 120, 150, 185 } }
-function GetProfessions() return 1, 2, 3, 4, 5 end function GetProfessionInfo(i) local p = PROF[i] return p[1], p[2], p[3], p[4], 1, 0, p[5], 0 end
+function GetProfessions() return 1, 2, 3, 4, 5 end function GetProfessionInfo(i) local p = PROF[i] return p[1], p[2], p[3], p[4], p[5] == 333 and 2 or 1, 100, p[5], 0 end
 METIER = nil
 CATS, RECETTES = { "Étoffes", "Robes", "Sacs" }, {}
 for i, n in ipairs({ "Rouleau de soie", "Rouleau de tisse-mage", "Rouleau de laine", "Robe d'érudit", "Robe du crépuscule", "Capuche étoilée", "Gants de lin blanc", "Bottes de soie", "Mante de cendre", "Sac en soie", "Sac en tisse-mage", "Petite sacoche" }) do RECETTES[i] = { nom = n, cat = i < 4 and 1 or i < 10 and 2 or 3, dif = (i * 3) % 4, n = ({ 12, 0, 4, 1, 2, 0, 7, 0, 0, 3, 0, 9 })[i], comp = i % 4 + 2 } end
@@ -105,7 +106,7 @@ function M:GetEffectiveAlpha() local a, f = 1, self while f do a = a * (f.alpha 
 
 -- Ce que le jeu accroche à ses propres cadres : totems, enchantements d'arme, véhicule, humeur du familier.
 TOTEMS, ARMES, VOL, HUMEUR = {}, nil, false, 3
-function GetTotemInfo(i) local t = TOTEMS[i] if COMBAT and t then return secret(true), secret("Totem"), secret(t[1]), secret(t[2]), secret(t[3]) end if t then return true, "Totem", t[1], t[2], t[3] end return false, "", 0, 0, 0 end
+function GetTotemInfo(i) local t = TOTEMS[i] if COMBAT and t then return secret(true), secret("Totem"), secret(t[1]), secret(t[2]), secret(t[3]) end if t then return true, "Totem", t[1], t[2], t[3] end if OUTILS and COMBAT then return secret(true), secret(""), secret(0), secret(0), secret(0) end return OUTILS or false, "", 0, 0, 0 end
 function DestroyTotem(i) TOTEMS[i] = nil end
 function GetWeaponEnchantInfo() if ARMES then return true, ARMES[1] * 1000, 40, 1, ARMES[2] ~= nil, (ARMES[2] or 0) * 1000, 0, 2 end return false end
 function CanExitVehicle() return VOL ~= false end
@@ -115,7 +116,7 @@ function VehicleExit() APPELS[#APPELS + 1] = "descend" end
 function HasPetUI() return true, true end
 C_PetInfo = C_PetInfo or {} C_PetInfo.GetPetHappiness = function() return HUMEUR, 125, 1 end C_PetInfo.GetPetFoodTypes = function() return { "Viande", "Poisson" } end
 C_ActionBar = C_ActionBar or {} C_ActionBar.GetVehicleBarIndex = function() return 16 end C_ActionBar.GetOverrideBarIndex = function() return 18 end
-function GetTotemTimeLeft(i) local t = TOTEMS[i] local v = t and t[1] + t[2] - GetTime() or 0 if COMBAT then return secret(v) end return v end
+function GetTotemTimeLeft(i) local t = TOTEMS[i] local v = t and t[1] + t[2] - GetTime() or 0 return v end -- lisible même en combat (relevé en jeu le 27/12)
 
 -- États : souffle, contrôle, rythme, tirages, vols.
 for _, n in ipairs({ "MirrorTimerContainer", "LossOfControlFrame", "GroupLootContainer", "DurabilityFrame", "SwingTimerManagerFrame", "SwingTimerMainHandFrame", "SwingTimerOffHandFrame", "SwingTimerRangedFrame" }) do _G[n] = _G[n] or CreateFrame("Frame", n, UIParent) end

@@ -18,10 +18,9 @@ B.modules[#B.modules + 1] = { "avis", function()
   end
   -- Un guide affiché en haut de l'écran, à la même place : les lignes passent juste dessous. Une place choisie à la main reste.
   local bas = 0
-  local function place()
-    bas = 0
-    if B.db.places.avis then return end
-    local k = r:GetEffectiveScale()
+  -- Descente nécessaire, en points de r, pour passer sous le guide affiché.
+  function B.SousGuide(r)
+    local bas, k = 0, r:GetEffectiveScale()
     local haut, milieu = UIParent:GetTop() * UIParent:GetEffectiveScale() - 128 * k, UIParent:GetCenter() * UIParent:GetEffectiveScale()
     for _, g in ipairs({ B.cadreGuide or false, BigiToolsGuideFrame or false }) do
       local x, y, l, h = nil, nil, nil, nil
@@ -31,7 +30,9 @@ B.modules[#B.modules + 1] = { "avis", function()
         if y * e < haut and (y + h) * e > haut - 52 * k and x * e < milieu + 160 * k and (x + l) * e > milieu - 160 * k then bas = math.max(bas, math.min(300, (haut - y * e) / k + 8)) end
       end
     end
+    return bas
   end
+  local function place() bas = B.db.places.avis and 0 or B.SousGuide(r) end
   local function dit(f, s)
     if not lignes[1]:IsShown() and not lignes[2]:IsShown() then place() end
     if s ~= f.s or f.o < .05 then f.s = s f.t:SetText(s) f.nait = GetTime() end

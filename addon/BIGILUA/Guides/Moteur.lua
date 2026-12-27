@@ -147,7 +147,8 @@ local function bagInfo()
     return cached("me", "bags", function()
         local C, out = NS("C_Container"), { free = 0, junk = 0 }
         for b = 0, 4 do
-            out.free = out.free + (R(C.GetContainerNumFreeSlots, b) or 0)
+            local n, genre = R(C.GetContainerNumFreeSlots, b)
+            if (genre or 0) == 0 then out.free = out.free + (n or 0) end -- carquois, sac d'âmes, sac de métier : pas de place pour le butin
             for s = 1, R(C.GetContainerNumSlots, b) or 0 do
                 local it = R(C.GetContainerItemInfo, b, s)
                 if type(it) == "table" and not issecret(it.quality) and it.quality == 0 and it.itemID then
@@ -185,16 +186,16 @@ local function Open(guide)
     run = c.guideRuns[plan.id]
     -- « revenir » ou « recommencer » dans l'app depuis : elle a le dernier mot
     if type(run) ~= "table" then run = { t = time() } end
-    run.done, run.undone, run.hist = run.done or {}, run.undone or {}, run.hist or {}
+    run.done, run.undone, run.hist, run.behind = run.done or {}, run.undone or {}, run.hist or {}, run.behind or {} -- behind : étapes laissées en route
     if plan.at then
-        for _, l in ipairs({ run.done, run.undone }) do for k, t in pairs(l) do if (tonumber(t) or 0) <= plan.at then l[k] = nil end end end
+        for _, l in ipairs({ run.done, run.undone, run.behind }) do for k, t in pairs(l) do if (tonumber(t) or 0) <= plan.at then l[k] = nil end end end
     end
     c.guideRuns[plan.id] = run
     c.guideCurrent = plan.id
 end
 -- clé du tableau sauvegardé : texte (« s12 »), pour que l'app ne le lise pas comme une liste à trous
 local function K(i) return "s" .. i end
-local function isDone(st) return run.done[K(st.i)] ~= nil or (st.d and not run.undone[K(st.i)]) or false end
+local function isDone(st) return run.done[K(st.i)] ~= nil or (st.d and not ((run.undone[K(st.i)] or 0) > (tonumber(st.d) or 0))) or false end
 local function finish(st, why)
     if run.done[K(st.i)] then return end
     run.done[K(st.i)] = time()
@@ -284,14 +285,14 @@ local pos -- { c, X, Y } : continent, nord, ouest (yards)
 local function dist(a) if not pos or not a or a.c ~= pos.c then return huge end local x, y = a.X - pos.X, a.Y - pos.Y return sqrt(x * x + y * y) end
 -- passage sur un lieu : arrivé, resté au moins 5 s, reparti = fait (pour ce que le jeu ne peut pas confirmer)
 local DWELL = 5
-local function visit(k, d, r, now)
+local function visit(k, d, r, now, vol) -- vol : l'étape est de prendre un vol d'ici, en être parti en vol suffit
     local v = visited[k]
     if v and v.left then return end
     if d < r then
         if not v then v = { first = now } visited[k] = v end
         v.last, v.here = now, true
     elseif v and v.here and d > 30 then
-        if v.last - v.first >= DWELL then v.left = true v.here = nil else visited[k] = nil end
+        if v.last - v.first >= DWELL or vol and UnitOnTaxi and UnitOnTaxi("player") then v.left = true v.here = nil else visited[k] = nil end
     end
 end
 local function qname(q) local x = plan.quests and plan.quests[q] return x and x.n or R(NS("C_QuestLog").GetTitleForQuestID, q) or ("quête " .. q) end
@@ -360,6 +361,15 @@ local function evalAct(st, a, n)
         end
     elseif t == "complete" then
         local o = obj(q, a.o or 1)
+        if not a.o then -- la quête entière : tous ses objectifs comptent, le premier qui manque est montré
+            for k, x in ipairs(objs(q)) do
+                if x and not x.done then
+                    if k > 1 and x.text and x.text ~= "" then e.text = x.text:gsub("%s*:?%s*%d+/%d+%s*", " "):gsub("%s+$", "") end
+                    o = x
+                    break
+                end
+            end
+        end
         done(turned(q) or complete(q) or (o and o.done))
         if o and o.need > 0 then e.prog = o end
         if not e.done and a.mz then
@@ -511,8 +521,8 @@ local function leftBehind(idx, st, acts, tg)
             if ahead then there = any(locs, function(l) return apart(l) and dist(l) <= 600 end) end
         end
     end
-    if ahead and there then visited[st.i .. ">"] = { here = true } end
-    local known = visited[st.i .. ">"] ~= nil
+    if ahead and there and not run.behind[K(st.i)] then run.behind[K(st.i)] = time() end
+    local known = run.behind[K(st.i)] ~= nil
     if not (ahead and (there or known)) then return false end
     return all(pend, function(e) local l = e.at or tg return not l or dist(l) > (known and 200 or 600) end)
 end
@@ -521,7 +531,7 @@ end
 --  - étapes enregistrées faites : la plus loin ;
 --  - reprise (guide pas suivi jusqu'ici, mais des quêtes déjà faites) : la quête faite la plus loin qui en a une autre, à une autre
 --    étape, parmi les 20 d'avant, si au moins 15 % des quêtes jusque-là sont faites (mêmes seuils que l'app).
-local function progress()
+local function progress() -- 3e valeur : fin de la reprise seule
     local top = -1
     for _, st in ipairs(plan.steps) do if st.i > top and isDone(st) then top = st.i end end
     local ek, first, last = plan.ek or {}, -1, -1
@@ -540,15 +550,24 @@ local function progress()
     if last >= 0 then
         local upto, done = 0, 0
         for j = 1, n do if at[j] <= last then upto = upto + 1 if ok[j] then done = done + 1 end end end
-        if done / upto >= 0.15 and top < first then return first, max(last, top) end
+        if done / upto >= 0.15 and top < first then return first, max(last, top), last end
     end
-    return -1, top
+    return -1, top, -1
+end
+-- étape « en même temps que… jusqu'à X » : derrière le joueur seulement une fois X passée
+local function limite(idx, st)
+    if not st.cw or st.cw == "next" then return st.i end
+    if st.cwi == nil then
+        st.cwi = st.i
+        for j = idx + 1, #plan.steps do if plan.steps[j].lb == st.cw then st.cwi = plan.steps[j].i break end end
+    end
+    return st.cwi
 end
 
 S.Progress = function() return progress() end -- diagnostic (tests)
 local function walk(now)
     local side, notYet, leftQ, jumpTo = {}, {}, {}, nil
-    local engagedFrom, behindTo = progress()
+    local engagedFrom, behindTo, engagedTo = progress()
     behindS = {}
     for idx, st in ipairs(plan.steps) do
         local i = st.i
@@ -558,7 +577,7 @@ local function walk(now)
             local sh = shown(st)
             if sh == "skip" then finish(st, "condition du guide remplie") break end
             if sh then break end
-            if i < behindTo and i ~= S.reopened then -- derrière la progression du joueur : seules les quêtes encore à faire et ce que le jeu peut vérifier restent
+            if (i < engagedTo or limite(idx, st) < behindTo) and i ~= S.reopened then -- derrière la progression du joueur : seules les quêtes encore à faire et ce que le jeu peut vérifier restent
                 local ok = true
                 for n, a in ipairs(st.a or {}) do
                     if qidOf(a) and QACT[a.t] then if not questDone(a, i) then ok = false end
@@ -590,7 +609,7 @@ local function walk(now)
             if anyMiss and allMiss then if allExpl then finish(st, "ne concerne pas ce personnage") end break end
             local later = {}
             for k = #acts, 1, -1 do
-                if acts[k].notYet then later[#later + 1] = acts[k].missing end
+                if acts[k].notYet then later[#later + 1] = acts[k] end
                 if acts[k].text == "" then table.remove(acts, k) end
             end
             local vendorOnly, other = false, false
@@ -600,7 +619,7 @@ local function walk(now)
                 for n, e in ipairs(acts) do
                     if e.at and not e.check and not e.info and not e.done then
                         local vk = i .. "#" .. n
-                        visit(vk, dist(e.at), max(12, e.at.r or 10), now)
+                        visit(vk, dist(e.at), max(12, e.at.r or 10), now, e.act == "fly")
                         if visited[vk] and visited[vk].left then e.done = true end
                     end
                 end
@@ -608,13 +627,13 @@ local function walk(now)
             local best = firstOpen(acts)
             local tg = best and best.at or st.g
             if not tg then for _, e in ipairs(acts) do if e.at then tg = e.at break end end end
-            if tg and pos then visit(i .. "", dist(tg), max(10, tg.r or 8), now) end
+            if tg and pos then visit(i .. "", dist(tg), max(10, tg.r or 8), now, any(acts, function(e) return e.act == "fly" end)) end
             local pureGoto = true
             for _, e in ipairs(acts) do if not e.info and not e.travel then pureGoto = false end end
             local v = visited[i .. ""]
             if not tg and pos then -- sans point sur la carte (pierre de foyer, vol…) : faite une fois loin d'où elle a été montrée
                 if not visited[i .. "@"] then visited[i .. "@"] = { c = pos.c, X = pos.X, Y = pos.Y }
-                elseif dist(visited[i .. "@"]) > 150 then v = { left = true } visited[i .. ""] = v end
+                elseif dist(visited[i .. "@"]) > (any(acts, function(e) return e.hs end) and hearthLeft() == 0 and bind() ~= subzone() and 800 or 150) then v = { left = true } visited[i .. ""] = v end
             end
             local left, hereNow = v and v.left or false, v ~= nil
             local moneyDone, allDone = false, true
@@ -627,7 +646,7 @@ local function walk(now)
             end
             if pureGoto then allDone = hereNow or not tg end
             if moneyDone or allDone or vendorSkip then
-                for _, q in ipairs(later) do deferred[q] = true end
+                for _, e in ipairs(later) do deferred[e.missing] = e.a.pre or true end
                 finish(st, pureGoto and "arrivé sur place" or "fait")
                 for k = #side, 1, -1 do -- « en même temps que » : fini avec celle-ci
                     if side[k].until_ == "next" or (st.lb and side[k].until_ == st.lb) then finish(side[k].st, "fait en chemin") table.remove(side, k) end
@@ -716,7 +735,7 @@ function S.Tick(now, p)
     local st, tg, main, waiting, ready, feeder = cur.st, cur.tg, {}, nil, nil, nil
     for _, e in ipairs(cur.acts) do if not e.info and not e.done then main[#main + 1] = e if e.kind == "money" then if e.ready then ready = e else waiting = e end end end end
     if waiting or ready then for _, s in ipairs(cur.side) do if s.tg and any(s.acts, function(e) return e.kind == "mob" end) then feeder = s break end end end
-    local out = { i = st.i, guide = plan.title, total = #plan.steps, index = cur.idx, lines = {}, also = {}, notes = {}, route = st.rt, funnel = st.fx, nt = st.nt, zone = st.z }
+    local out = { i = st.i, guide = plan.title, total = #plan.steps, index = cur.idx, lines = {}, also = {}, notes = {}, route = st.rt, nt = st.nt, zone = st.z }
     local seen = {}
     local function add(t, e) if e.text ~= "" and not seen[e.text] then seen[e.text] = true t[#t + 1] = line(e) end end
     local extra -- consigne ajoutée à la fin
@@ -724,7 +743,7 @@ function S.Tick(now, p)
         local mobs, names = mobsOf(feeder.st)
         local c = questCounting(cur.idx, mobs)
         if c and not c.done and c.turn and tg and c.turn.c == tg.c and sqrt((c.turn.X - tg.X) ^ 2 + (c.turn.Y - tg.Y) ^ 2) < 80 then
-            tg, out.route, out.funnel, out.nt, out.zone = feeder.tg, nil, nil, nil, feeder.st.z
+            tg, out.route, out.nt, out.zone = feeder.tg, nil, nil, feeder.st.z
             add(out.lines, { text = ("Terminer « %s » : tuer encore des %s"):format(qname(c.q), table.concat(names, ", ")), prog = c.o, act = "complete", quest = c.q })
             add(out.lines, { text = "Ensuite : rendre la quête et vendre le butin au même endroit" })
             main = {}
@@ -739,14 +758,14 @@ function S.Tick(now, p)
             cur.vu = s2 -- « Fait » porte sur l'étape montrée
             st, tg, main, feeder = s2, best and best.at or s2.g, {}, nil
             cur.side, cur.acts = {}, acts
-            out.i, out.route, out.funnel, out.nt, out.zone, out.promoted = s2.i, s2.rt, s2.fx, s2.nt, s2.z, true
+            out.i, out.route, out.nt, out.zone, out.promoted = s2.i, s2.rt, s2.nt, s2.z, true
             for _, e in ipairs(acts) do if not e.info and not e.done then main[#main + 1] = e end end
             extra = { text = ("Ensuite, tuer : %s. Ils compteront pour « %s » et leur butin paiera les sorts."):format(table.concat(names, ", "), qname(q)) }
         end
     end
     if #out.lines > 0 then -- déjà rempli
     elseif feeder then -- il manque de l'argent : d'abord les monstres indiqués « en chemin »
-        tg, out.route, out.funnel, out.nt, out.zone = feeder.tg, nil, nil, nil, feeder.st.z
+        tg, out.route, out.nt, out.zone = feeder.tg, nil, nil, feeder.st.z
         for _, e in ipairs(feeder.acts) do if e.kind == "mob" then add(out.lines, e) end end
         add(out.lines, waiting)
         for _, e in ipairs(main) do if e ~= waiting then add(out.lines, e) end end
@@ -762,13 +781,13 @@ function S.Tick(now, p)
     -- objectif de chasse en tête : la flèche vise le point d'apparition le plus proche, et la minicarte montre la zone
     if not feeder then
         local hb = firstOpen(cur.acts)
-        if hb and hb.hunt then tg, out.hunt, out.mz, out.route, out.funnel, out.nt = hb.at, hb.hunt, hb.a.mz, nil, nil, nil end
+        if hb and hb.hunt then tg, out.hunt, out.mz, out.route, out.nt = hb.at, hb.hunt, hb.a.mz, nil, nil end
     end
     if tg then out.target = { c = tg.c, X = tg.X, Y = tg.Y, r = tg.r or 8 } end
     -- quêtes laissées plus tôt faute de niveau ou de quête préalable, prenables maintenant
-    for q in pairs(deferred) do
+    for q, pre in pairs(deferred) do
         if onQ(q) or turned(q) then deferred[q] = nil
-        else local x = plan.quests and plan.quests[q] if x and (not x.l or level() >= x.l) then out.notes[#out.notes + 1] = ("Disponible maintenant (laissée plus tôt) : « %s »"):format(x.n) end end
+        else local x = plan.quests and plan.quests[q] if x and (not x.l or level() >= x.l) and not (type(pre) == "table" and any(pre, function(p) return not turned(p) and not onQ(p) end)) then out.notes[#out.notes + 1] = ("Disponible maintenant (laissée plus tôt) : « %s »"):format(x.n) end end
     end
     if #cur.notYet > 0 then out.notes[#out.notes + 1] = "Pas encore disponible, le guide y reviendra : " .. table.concat(cur.notYet, ", ", 1, min(3, #cur.notYet)) end
     if #cur.left > 0 then out.notes[#out.notes + 1] = "Laissée en route : " .. table.concat(cur.left, ", ", 1, min(3, #cur.left)) end
@@ -778,17 +797,13 @@ function S.Tick(now, p)
     return out
 end
 
--- Chemins de l'étape, calculés par l'app. Deux formes, rendues en un arbre de points qui mène à la cible :
---  fx : arbre de tous les chemins vers la cible, à plat { x, y, parent, ... } (parent 0 = la cible, toujours avant ses enfants) ;
---  pts : un seul chemin, depuis le lieu de l'étape d'avant { {x, y}, ... } (plans d'avant l'arbre).
+-- Chemin vers la cible : pts = { {x, y, hauteur ou nil}, ... }, calculé en jeu (Nav.lua) ou par l'app depuis le lieu de l'étape d'avant.
 -- La flèche prend le tronçon le plus proche du joueur, vise le point suivant vers la cible, puis la cible.
-function S.Route(pts, fx)
+function S.Route(pts)
     local X, Y, P, Z = {}, {}, {}, {}
-    if fx and #fx >= 3 then
-        for k = 1, #fx - 2, 3 do local n = #X + 1 X[n], Y[n], P[n] = fx[k], fx[k + 1], fx[k + 2] end
-    elseif pts and #pts > 0 then -- chemin simple : le dernier point d'abord (parent = la cible), puis en remontant
-        for k = #pts, 1, -1 do local n = #X + 1 X[n], Y[n], P[n], Z[n] = pts[k][1], pts[k][2], n - 1, pts[k][3] end
-    else return nil end
+    if not pts or #pts == 0 then return nil end
+    -- le dernier point d'abord (parent = la cible, 0), puis en remontant
+    for k = #pts, 1, -1 do local n = #X + 1 X[n], Y[n], P[n], Z[n] = pts[k][1], pts[k][2], n - 1, pts[k][3] end
     return { X = X, Y = Y, P = P, Z = Z, pts = pts }
 end
 local ONROUTE, REJOIN = 70, 160 -- mètres : sur le chemin / assez près pour le rejoindre plutôt que filer tout droit
@@ -799,7 +814,8 @@ function S.Aim(p, t, rt)
     local direct = d(p.X, p.Y, t.X, t.Y)
     -- à un autre étage que la cible, le chemin compte jusqu'au bout (maître de vol en haut de sa tour)
     local function loin(z) return p.z and z and math.abs(z - p.z) or 0 end
-    if not rt or not rt.X or direct < 25 and loin(rt.Z and rt.Z[1]) < 5 then return t.X, t.Y, direct end
+    -- les derniers mètres, tout droit ; mais pas à travers un mur (cible dans une maison, derrière une palissade)
+    if not rt or not rt.X or direct < 25 and loin(rt.Z and rt.Z[1]) < 5 and (direct < 4 or not p.vue or p.vue(t.X, t.Y, rt.Z and rt.Z[1])) then return t.X, t.Y, direct end
     local X, Y, P, n = rt.X, rt.Y, rt.P, #rt.X
     local function at(i) if i == 0 then return t.X, t.Y end return X[i], Y[i] end
     if rt.tx ~= t.X or rt.ty ~= t.Y then -- longueur restante de chaque point jusqu'à la cible (parents d'abord)
@@ -825,24 +841,29 @@ function S.Aim(p, t, rt)
         return dd + 3 * max(0, math.abs(za + (zb - za) * k - p.z) - 3)
     end
     -- tronçon le plus proche, recherché après un déplacement ; à quelques mètres près, celui qui reste le plus court jusqu'à la cible
-    -- (un chemin qui repasse près de lui-même ne renvoie pas en arrière)
+    -- (un chemin qui repasse près de lui-même ne renvoie pas en arrière), sauf si un mur ou une marche trop haute l'en sépare
     if not rt.e or not rt.lx or d(p.X, p.Y, rt.lx, rt.ly) > 4 then
         local D, lo = {}, math.huge
         for i = 1, n do local dd = ecart(i) D[i] = dd if dd < lo then lo = dd end end
-        local best, score
+        local best, score, pres
         for i = 1, n do
             if D[i] <= lo + 8 then
-                local _, qx, qy = proj(i)
+                local dd, qx, qy, k = proj(i)
                 local px, py = at(P[i])
                 local s = d(qx, qy, px, py) + R[P[i]]
-                if not best or s < score then best, score = i, s end
+                local z = rt.Z and rt.Z[i]
+                if z then z = z + ((rt.Z[P[i]] or z) - z) * k end
+                if D[i] == lo then pres = i end
+                if (not best or s < score) and (dd < 1.5 or not p.vue or p.vue(qx, qy, z)) then best, score = i, s end
             end
         end
+        best = best or pres
         rt.e, rt.lx, rt.ly = best, p.X, p.Y
     end
     local e = rt.e
-    local bd, qx, qy = proj(e)
-    rt.qx, rt.qy = qx, qy -- point du chemin le plus proche du joueur
+    local bd, qx, qy, qk = proj(e)
+    local za, zb = rt.Z and rt.Z[e], rt.Z and rt.Z[P[e]]
+    rt.qx, rt.qy, rt.qz = qx, qy, za and za + ((zb or za) - za) * qk -- point du chemin le plus proche du joueur
     rt.follow, rt.jx, rt.jy = true, nil, nil
     if bd > REJOIN or (bd > ONROUTE and direct < bd * 1.5) then rt.follow = false return t.X, t.Y, direct, bd end
     if bd > ONROUTE then -- à côté du chemin : on le rejoint au plus court
@@ -852,20 +873,39 @@ function S.Aim(p, t, rt)
     end
     local i = P[e]
     local x, y = at(i)
-    while i ~= 0 and d(p.X, p.Y, x, y) < 14 and loin(rt.Z and rt.Z[i]) < 4 do i = P[i] x, y = at(i) end
+    -- un peu à côté du chemin, et le prochain virage derrière un obstacle : le chemin d'abord, trois mètres plus loin si l'on y va droit
+    if bd > 0.3 and p.vue and not p.vue(x, y, rt.Z and rt.Z[max(1, i)]) then
+        local reste = d(qx, qy, x, y)
+        rt.jx, rt.jy = qx, qy
+        local f = min(1, 3 / max(reste, 0.01))
+        local vx, vy = qx + (x - qx) * f, qy + (y - qy) * f
+        if bd > 1.5 and not p.vue(vx, vy, rt.qz) then vx, vy = qx, qy end
+        return vx, vy, bd + reste + R[i], bd
+    end
+    -- un virage tout proche est passé pour viser le suivant, sauf si un mur le cache encore (p.vue)
+    while i ~= 0 and loin(rt.Z and rt.Z[i]) < 4 do
+        local dd = d(p.X, p.Y, x, y)
+        if dd >= 14 then break end
+        local sx, sy = at(P[i])
+        if dd > 1.5 and p.vue and not p.vue(sx, sy, rt.Z and rt.Z[max(1, P[i])]) then break end
+        i, x, y = P[i], sx, sy
+    end
     return x, y, d(p.X, p.Y, x, y) + R[i], bd
 end
 
 -- Points du chemin que suit la flèche, du joueur à la cible (à appeler après S.Aim, qui a choisi le tronçon) : tracé sur la minicarte.
+-- { X, Y, hauteur ou nil } : sans elle, sous une ville souterraine, le tracé serait posé sur la surface.
 function S.Trail(p, t, rt)
     local out = { { p.X, p.Y } }
     if rt and rt.X and rt.e and rt.follow then
-        if rt.jx then out[#out + 1] = { rt.jx, rt.jy } end
-        local X, Y, P = rt.X, rt.Y, rt.P
+        local X, Y, P, Z = rt.X, rt.Y, rt.P, rt.Z or {}
+        -- la hauteur du joueur, pas celle d'un point voisin : elle dit l'étage à qui lit ce tracé
+        out[1][3] = p.z or rt.qz or Z[rt.e]
+        if rt.jx then out[#out + 1] = { rt.jx, rt.jy, rt.qz or Z[rt.e] } end
         local i, n = P[rt.e], 0
-        while i and i ~= 0 and n < 3000 do out[#out + 1] = { X[i], Y[i] } i = P[i] n = n + 1 end
+        while i and i ~= 0 and n < 3000 do out[#out + 1] = { X[i], Y[i], Z[i] } i = P[i] n = n + 1 end
     end
-    out[#out + 1] = { t.X, t.Y }
+    out[#out + 1] = { t.X, t.Y, out[#out][3] }
     return out
 end
 
@@ -874,38 +914,48 @@ end
 -- la cible de l'étape et ces points (nt) ; seule la marche depuis la position du joueur est estimée (vol d'oiseau × 1,3). Réseau : plan.net.
 -- Renvoie la 1re étape : { c, X, Y, text } (point à rejoindre ; text = ce qu'on y prend), { now = true, text } (pierre, téléportation),
 -- nil (aller droit à la cible).
-function S.Via(p, t, nt)
+local reseau -- points, liaisons et marches du réseau : préparés une fois par plan
+local SOL = { nil, nil, "sol" }
+local best, prev, how, done = {}, {}, {}, {}
+local function prepare(net)
+    local R = { net = net, N = {}, adj = {}, GP = {} }
+    for k, n in ipairs(net.n or {}) do R.N[k + 2] = { c = n.c, X = n.X, Y = n.Y, i = n.i or 0, n = n.n, t = n.t } end
+    for _, e in ipairs(net.e or {}) do local u, L = e[1] + 2, nil L = R.adj[u] if not L then L = {} R.adj[u] = L end L[#L + 1] = { e[2] + 2, e[3], e[4], e[5] } end
+    local g, GP = net.g or {}, R.GP
+    for k = 1, #g - 2, 3 do
+        local a, b, y = g[k] + 2, g[k + 1] + 2, g[k + 2]
+        GP[a] = GP[a] or {} GP[b] = GP[b] or {}
+        GP[a][b] = y -- b vers a : même longueur, sauf s'il est donné plus loin
+        if not GP[b][a] then GP[b][a] = y end
+    end
+    return R
+end
+function S.Via(p, t, nt, sans)
     local net = data and data.net
     if not net or not p or not t then return nil end
     local sp = me().mountSpeed or (level() >= 40 and 11.2 or 7) -- vitesse mesurée sur monture (Arrow.lua), sinon selon le niveau
     local r = net.isle
     local function isl(c, X, Y) return (r and c == r[1] and X > r[2] and X < r[4] and Y > r[3] and Y < r[5]) and 1 or 0 end
     -- points : 1 = départ, 2 = arrivée, k + 2 = point k du réseau
-    local N = { { c = p.c, X = p.X, Y = p.Y, i = isl(p.c, p.X, p.Y) }, { c = t.c, X = t.X, Y = t.Y, i = isl(t.c, t.X, t.Y) } }
-    for k, n in ipairs(net.n or {}) do N[k + 2] = { c = n.c, X = n.X, Y = n.Y, i = n.i or 0, n = n.n, t = n.t } end
-    local adj = {}
+    if not reseau or reseau.net ~= net then reseau = prepare(net) end
+    local N, adj, GP = reseau.N, reseau.adj, reseau.GP
+    N[1], N[2] = { c = p.c, X = p.X, Y = p.Y, i = isl(p.c, p.X, p.Y) }, { c = t.c, X = t.X, Y = t.Y, i = isl(t.c, t.X, t.Y) }
+    adj[1] = nil
     local function link(u, v, secs, m, l) local L = adj[u] if not L then L = {} adj[u] = L end L[#L + 1] = { v, secs, m, l } end
-    for _, e in ipairs(net.e or {}) do link(e[1] + 2, e[2] + 2, e[3], e[4], e[5]) end
     local inn = net.hs and net.n[net.hs]
     if inn and bind() == inn.n and count(6948) > 0 and hearthLeft() == 0 then link(1, net.hs + 2, 30, "foyer", "Pierre de foyer · " .. inn.n) end
     if count(17031) > 0 then for _, x in ipairs(net.tp or {}) do link(1, x[1] + 2, 15, "tp", x[2]) end end -- téléportation : rune dans les sacs
     -- vrais trajets au sol (mètres ; -1 = injoignable) : entre points du réseau, et de la cible vers eux
-    local GP, TG = {}, {}
-    local g = net.g or {}
-    for k = 1, #g - 2, 3 do
-        local a, b, y = g[k] + 2, g[k + 1] + 2, g[k + 2]
-        GP[a] = GP[a] or {} GP[b] = GP[b] or {}
-        GP[a][b], GP[b][a] = y, y
-    end
+    local TG = {}
     for k = 1, #(nt or {}) - 1, 2 do TG[nt[k] + 2] = nt[k + 1] end
-    local function walk(u, v, A, B)
+    local function walk(u, v, A, B) -- sans : la marche directe est déjà connue pour impossible (île, porte fermée)
+        if sans and u == 1 and v == 2 then return nil end
         local y = (v == 2 and TG[u]) or (GP[u] and GP[u][v])
         if y then if y < 0 then return nil end return y / sp end
         return sqrt((A.X - B.X) ^ 2 + (A.Y - B.Y) ^ 2) * 1.3 / sp
     end
     local M = #N
-    local best, prev, how, done = {}, {}, {}, {}
-    for i = 1, M do best[i] = huge end
+    for i = 1, M do best[i], prev[i], how[i], done[i] = huge, nil, nil, nil end
     best[1] = 0
     while true do
         local u, bu = nil, huge
@@ -914,15 +964,15 @@ function S.Via(p, t, nt)
         done[u] = true
         for _, e in ipairs(adj[u] or {}) do
             local v, nt = e[1], bu + e[2]
-            if nt < best[v] then best[v], prev[v], how[v] = nt, u, { m = e[3], l = e[4] } end
+            if nt < best[v] then best[v], prev[v], how[v] = nt, u, e end
         end
-        if not (how[u] and how[u].m == "sol") then -- deux marches de suite : la marche directe existe déjà
+        if how[u] ~= SOL then -- deux marches de suite : la marche directe existe déjà
             local A = N[u]
             for v = 2, M do
                 local B = N[v]
                 if v ~= u and not done[v] and B.c == A.c and B.i == A.i then
                     local w = walk(u, v, A, B)
-                    if w and bu + w < best[v] then best[v], prev[v], how[v] = bu + w, u, { m = "sol" } end
+                    if w and bu + w < best[v] then best[v], prev[v], how[v] = bu + w, u, SOL end
                 end
             end
         end
@@ -931,15 +981,15 @@ function S.Via(p, t, nt)
     local path, v = {}, 2
     while v ~= 1 do table.insert(path, 1, v) v = prev[v] end
     local first, h = path[1], how[path[1]]
-    if h.m ~= "sol" then return { now = true, text = h.l or h.m, secs = best[2] } end
+    if h ~= SOL then return { now = true, text = h[4] or h[3], secs = best[2] } end
     if first == 2 then return nil end -- tout au sol : flèche droit vers la cible
     local nx, txt, fly = path[2] and how[path[2]], nil, nil
-    if nx and nx.m == "vol" then
+    if nx and nx[3] == "vol" then
         local k = 2
-        while path[k + 1] and how[path[k + 1]].m == "vol" do k = k + 1 end -- correspondances : destination finale
+        while path[k + 1] and how[path[k + 1]][3] == "vol" do k = k + 1 end -- correspondances : destination finale
         txt = ("Vol pour %s · %s"):format(N[path[k]].n or "?", N[first].n or "?")
         fly = { from = N[first].t, to = N[path[k]].t, n = N[path[k]].n }
-    elseif nx then txt = ("%s · %s"):format(nx.l or nx.m, N[first].n or "?") end
+    elseif nx then txt = ("%s · %s"):format(nx[4] or nx[3], N[first].n or "?") end
     return { c = N[first].c, X = N[first].X, Y = N[first].Y, text = txt or N[first].n, secs = best[2], fly = fly }
 end
 
@@ -961,29 +1011,44 @@ end
 
 -- Boutons : « Fait » (passe à la suite) et « Retour » (revient à l'étape d'avant)
 function S.Done() if plan and cur then finish(cur.vu or cur.st, "marquée faite") end end
-function S.Back()
-    if not plan then return false end
+local function rouvre()
     local i = table.remove(run.hist)
     while i and not run.done[K(i)] do i = table.remove(run.hist) end
     if not i then -- rien validé en jeu : la dernière étape que l'app avait validée
-        for k = (cur and cur.idx or #plan.steps + 1) - 1, 1, -1 do local st = plan.steps[k] if not st.hid and st.d and not run.undone[K(st.i)] then i = st.i break end end
+        for k = (cur and cur.idx or #plan.steps + 1) - 1, 1, -1 do local st = plan.steps[k] if not st.hid and st.d and isDone(st) then i = st.i break end end
     end
     if not i then return false end
-    run.done[K(i)] = nil
+    run.done[K(i)], run.behind[K(i)] = nil, nil
     run.undone[K(i)] = time()
     run.t = time()
-    for k in pairs(visited) do if k == i .. "" or k:find("^" .. i .. "[#@>]") then visited[k] = nil end end
+    for k in pairs(visited) do if k == i .. "" or k:find("^" .. i .. "[#@]") then visited[k] = nil end end
     S.reopened = i -- l'étape rouverte redevient celle à faire : elle ne compte plus comme « dépassée »
     return true
 end
+-- Une étape que le jeu revalide aussitôt (quête rendue, objet dans les sacs) ne ramène à rien : on remonte jusqu'à une qui reste ouverte.
+function S.Back()
+    if not plan then return false end
+    local avant, hist = cur and cur.st.i, {}
+    for k, i in ipairs(run.hist) do hist[k] = i end
+    for _ = 1, 200 do
+        if not rouvre() then break end
+        local i = S.reopened
+        S.Tick(GetTime(), pos)
+        if not run.done[K(i)] and cur and cur.st.i ~= avant then return true end
+        if run.hist[#run.hist] == i then table.remove(run.hist) end
+    end
+    run.hist = hist -- tout est réellement fait : rien ne change
+    return false
+end
 function S.TurnedIn(q) if q then turnedNow[q] = true end end
+function S.Accepted(q) if q then turnedNow[q] = nil end end -- quête répétable reprise : de nouveau à faire
 
 -- Ajouts pour BigiUI
 function S.Faite(st) return isDone(st) or behindS[st.i] or false end
 -- Reprendre à une étape choisie : tout ce qui précède compte comme fait, la suite est à refaire.
 function S.Aller(i)
     if not plan then return end
-    run.done, run.undone, run.hist = {}, {}, {}
+    run.done, run.undone, run.hist, run.behind = {}, {}, {}, {}
     for _, st in ipairs(plan.steps) do if st.i < i then run.done[K(st.i)] = time() end end
     visited, deferred, behindS, S.reopened = {}, {}, {}, i
     run.t = time()

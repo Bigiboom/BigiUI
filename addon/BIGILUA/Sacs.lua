@@ -7,7 +7,7 @@ local FAMILLES = { "Équipement", "Consommables", "Quête", "Matériaux", "Diver
 -- Armes et armures permises par classe : table SkillRaceClassInfo du jeu, un bit par classe.
 local ARMURES = { [2] = 1103, [3] = 71, [4] = 3, [6] = 67, [7] = 2, [8] = 1024, [9] = 64 }
 local ARMES = { [0] = 79, [1] = 71, [2] = 13, [3] = 13, [4] = 1115, [5] = 1091, [6] = 1031, [7] = 399, [8] = 7, [10] = 1493, [13] = 1101, [15] = 1501, [16] = 13, [18] = 13, [19] = 400 }
-local usages = {}
+local usages, reporte = {}, false
 local function rouge(c)
   if not B.Connu(c) or type(c) ~= "table" then return false end
   local r, g, b = c.r, c.g, c.b
@@ -33,7 +33,7 @@ local function litUsage(id, classe, sous)
     elseif type(s) == "string" and (rouge(l.leftColor) or rouge(l.rightColor)) then
       if debute(s, ITEM_CLASSES_ALLOWED) or debute(s, ITEM_RACES_ALLOWED) then return "jamais", nil, true
       elseif s == ITEM_SPELL_KNOWN then etat = "connu"
-      elseif s ~= LOCKED and not debute(s, DURABILITY_TEMPLATE) then etat = etat or "bloque" end
+      elseif s ~= LOCKED and s ~= ITEM_DISENCHANT_NOT_DISENCHANTABLE and not debute(s, DURABILITY_TEMPLATE) then etat = etat or "bloque" end
     end
   end
   local niveau = UnitLevel("player")
@@ -46,6 +46,8 @@ function B.Usage(objet)
   if not id then return end
   local u = usages[id]
   if not u then
+    -- Un sort attend sa cible (désenchanter, enchanter) : l'infobulle dit en rouge ce qui ne lui convient pas, pas ce qui manque au personnage.
+    if SpellIsTargeting and SpellIsTargeting() then reporte = true return end
     local etat, valeur, sur = litUsage(id, classe, sous)
     -- Objet pas encore reçu du jeu : relu au prochain passage.
     if not sur then return etat, valeur end
@@ -55,10 +57,11 @@ function B.Usage(objet)
 end
 do
   local e = CreateFrame("Frame")
-  for _, n in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "UPDATE_FACTION", "NEW_RECIPE_LEARNED" }) do e:RegisterEvent(n) end
+  for _, n in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "UPDATE_FACTION", "NEW_RECIPE_LEARNED", "CURRENT_SPELL_CAST_CHANGED" }) do e:RegisterEvent(n) end
   -- Niveau, métier, réputation : ce qui était interdit ne l'est peut-être plus.
   local prevu
-  e:SetScript("OnEvent", function()
+  e:SetScript("OnEvent", function(_, n)
+    if n == "CURRENT_SPELL_CAST_CHANGED" then if not reporte or SpellIsTargeting() then return end reporte = false end
     usages = {}
     if prevu then return end
     prevu = true
@@ -72,7 +75,9 @@ function B.UsageSac(s, i, o)
   return B.Usage(o.itemID)
 end
 -- Filtres rapides. Chacun reçoit la famille, le sac, la place et l'objet.
-local FILTRES = { { "Tout" }, { "Équipable", function(k, _, _, o) return k == 1 and C_Item.IsUsableItem(o.itemID) and not (B.Usage(o.itemID)) end }, { "Quête", function(k) return k == 3 end }, { "Récents", function(_, s, i) return C_NewItems.IsNewItem(s, i) end }, { "À vendre", function(k) return k == 6 end } }
+-- Le jeu retire l'état « nouveau » au survol : l'objet vu dans « Récents » y reste jusqu'à la fermeture des sacs.
+local recents = {}
+local FILTRES = { { "Tout" }, { "Équipable", function(k, _, _, o) return k == 1 and C_Item.IsUsableItem(o.itemID) and not (B.Usage(o.itemID)) end }, { "Quête", function(k) return k == 3 end }, { "Récents", function(_, s, i, o) local c = s * 1000 + i if C_NewItems.IsNewItem(s, i) then recents[c] = o.itemID end return recents[c] == o.itemID end }, { "À vendre", function(k) return k == 6 end } }
 local LL, HL = 350, 34 -- une ligne de la vue en liste
 local rapide = 1
 local f, parents, cases, bandes, filtre, connus, ordre, refaire = nil, {}, {}, {}, "", nil, nil, 0
@@ -116,6 +121,16 @@ local function case(sac, i)
   cases[cle] = b
   return b
 end
+-- Le modèle du jeu pose sa bulle contre la case, par-dessus le bord de la fenêtre, et la repose plusieurs fois par seconde.
+hooksecurefunc(GameTooltip, "SetBagItem", function(bulle)
+  local o = f and f:IsShown() and bulle:GetOwner()
+  if o and o.vue and o.Leve and o:GetParent() and o:GetParent():GetParent() == f.corps then
+    local b, h = f:GetTop(), o:GetTop()
+    -- La fenêtre et la bulle n'ont pas la même échelle.
+    local k = f:GetEffectiveScale() / bulle:GetEffectiveScale()
+    bulle:ClearAllPoints() bulle:SetPoint("TOPRIGHT", f, "TOPLEFT", -10, B.Connu(b) and B.Connu(h) and b and h and math.min(0, h - b) * k or 0)
+  end
+end)
 -- Le jeu refuse d'utiliser un objet depuis une case créée pendant un combat : toutes les cases existent donc avant.
 local function prepare(presse)
   if InCombatLockdown() or not f then return end
@@ -254,7 +269,8 @@ local function maj(_, neuf)
           end
           b.vue.eteint = o.isLocked b.vue.Eveil(b:IsMouseOver() and 1 or 0)
           connus[cle] = o.itemID
-          if avant and avant[cle] ~= o.itemID then brille(b) end
+          -- Une recherche effacée ramène des objets déjà là : seule une vraie arrivée brille.
+          if ordre and avant and avant[cle] ~= o.itemID then brille(b) end
         else b.vue.Met(nil) b.titre_:SetText("") b.combien:SetText("") b.op = b.op * .5 end
         if b.Cooldown then local d, t2, a = C_Container.GetContainerItemCooldown(x[1], x[2]) CooldownFrame_Set(b.Cooldown, d, t2, a) end
       end end
@@ -302,10 +318,12 @@ end
 
 B.ModuleFenetre("sacs", function()
   local G = B.GLACE
+  -- Ces pages libèrent la place des sacs ; le marchand reprend l'affichage de l'argent.
+  local function voisines() for _, k in ipairs({ "perso", "metiers", "marchand" }) do local p = B.fenetres[k] if p then p.Rafraichit() end end if B.CarteDecale then B.CarteDecale() C_Timer.After(.5, B.CarteDecale) end end
   f = B.Fen({ cle = "sacs", titre = "Sacs", l = LARGEUR, h = 400, point = "BOTTOMRIGHT", x = -30, y = 84, maj = B.Garde("sacs", maj),
     evs = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED" },
-    ouvre = function() local p = B.fenetres.perso if p then p.Rafraichit() end end,
-    ferme = function() f.chercher:SetText("") f.chercher:ClearFocus() filtre = "" f.zone.Haut() connus, ordre = nil, nil rapide = 1 f.filtres.Va(1, true) local p = B.fenetres.perso if p then p.Rafraichit() end if B.SacsOuverts() then CloseAllBags() end end })
+    ouvre = voisines,
+    ferme = function() f.chercher:SetText("") f.chercher:ClearFocus() filtre = "" f.zone.Haut() connus, ordre = nil, nil rapide = 1 recents = {} f.filtres.Va(1, true) voisines() if B.SacsOuverts() then CloseAllBags() end end })
   -- Voile propre à la fenêtre : l'en-tête se lit sur n'importe quel décor.
   local nuit = f:CreateTexture(nil, "BACKGROUND", nil, -7) nuit:SetTexture(B.IMG .. "nuit") nuit:SetPoint("TOPLEFT", -120, 90) nuit:SetPoint("BOTTOMRIGHT", 90, -80) nuit:SetVertexColor(.014, .02, .03, .62)
   f.zone = B.Zone(f, LARGEUR, 10) f.zone:SetPoint("TOPLEFT", 0, -142) f.corps = f.zone.c

@@ -112,6 +112,21 @@ Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, aler
 
 Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.
 
+## 1.0.19
+
+Version de corrections. Essais du 27/12/2026 dans le vrai jeu, sur plusieurs personnages.
+
+Vu en jeu :
+- feu follet suivi dans Orgrimmar, à l'auberge, à la porte sud et en Durotar : visible 100 % du temps sur 441 s, sans coupure ;
+- désenchantement d'un objet vert, du choix de l'objet au butin ;
+- page Personnage ouverte en combat, bouclier du prêtre, effet sur la durée, consommable utilisé depuis les sacs, rappel cliqué sous le personnage.
+
+Contrôlé dans le simulateur seulement : aura d'un autre paladin, fiche d'un joueur parti du raid, argent chez le marchand, titres mis en attente en combat, corrections de la manette.
+
+Jamais vu en jeu : donjon, raid, groupe, manette, effet sur la durée raté, enchantement d'un objet.
+
+Limite connue : le feu follet peut rester visible devant un obstacle mince, comme un poteau.
+
 ## 1.0.18
 
 Défaut relevé en jeu dans la 1.0.17 : un effet sur la durée raté ou résisté restait compté dans les dégâts à venir.

@@ -151,7 +151,7 @@ function B.MajBouclier(c, u, mort)
   local v, _, m = UnitGetTotalAbsorbs(u), B.Sante(u)
   if not rendu(v) then v = 0 end
   c.bouclier:SetMinMaxValues(0, m)
-  c.bouclier:SetValue(v, Enum.StatusBarInterpolation.ExponentialEaseOut)
+  c.bouclier:SetValue(v, c.saute and Enum.StatusBarInterpolation.Immediate or Enum.StatusBarInterpolation.ExponentialEaseOut) -- saute : autre personne dans ce cadre
   c.bouclier:SetAlpha(mort and 0 or 1)
   -- Zéro donne un texte vide : le nombre n'apparaît qu'avec un bouclier, sans que l'addon lise la valeur.
   if c.abs then c.abs:SetText(mort and "" or C_StringUtil.WrapString(C_StringUtil.TruncateWhenZero(v), "+ ")) end
@@ -232,8 +232,10 @@ function B.Vie(b, v, m, u)
   local t = b.trainee
   -- Une autre personne dans ce cadre n'a rien perdu : pas de traînée, et celle en attente est oubliée.
   local qui if u then qui = UnitGUID(u) end -- peut être secret : jamais testé
-  if B.Connu(qui) and qui ~= b.qui then
-    b.qui, b.tour = qui, (b.tour or 0) + 1
+  -- « neuf » : le cadre vient de changer de personne, même quand le jeu cache son identifiant.
+  if b.neuf or B.Connu(qui) and qui ~= b.qui then
+    b.neuf = nil
+    b.qui, b.tour = B.Connu(qui) and qui or nil, (b.tour or 0) + 1
     b:SetMinMaxValues(0, m) b:SetValue(v)
     if t then t:SetMinMaxValues(0, m) t:SetValue(v) end
     return
@@ -387,7 +389,11 @@ function B.Liste(p, l, h, haut, cree, pose, colonnes, ecart, penche)
     for i, r in ipairs(rangs) do
       local k = p0 * colonnes + i
       local d = s.donnees[k]
-      if force or premier ~= p0 then r.donnee = d r:SetShown(d ~= nil) if d ~= nil then pose(r, d, k) end end
+      if force or premier ~= p0 then
+        -- La ligne sous la souris change de contenu en défilant : cachée puis montrée, elle fait relire l'infobulle au jeu.
+        if not force and r:IsShown() and r:IsMouseOver() then r:Hide() end
+        r.donnee = d r:SetShown(d ~= nil) if d ~= nil then pose(r, d, k) end
+      end
       if d ~= nil then
         local c, li = (i - 1) % colonnes, math.floor((k - 1) / colonnes)
         -- À l'ouverture, les lignes entrent en cascade depuis la droite.
@@ -552,9 +558,14 @@ function B.Zone(p, l, h)
   local rail = CreateFrame("Frame", nil, p) rail:SetSize(2, 24)
   local curseur = B.Aplat(rail, B.GLACE[1], B.GLACE[2], B.GLACE[3], .5, "OVERLAY")
   local function place() local t = h * h / (h + z.max) rail:SetHeight(t) rail:ClearAllPoints() rail:SetPoint("TOPRIGHT", z, "TOPRIGHT", 12, -(h - t) * (z.max > 0 and z.y / z.max or 0)) end
-  function z.Hauteur(v) z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) rail:SetShown(z.max > 1) if z.max < z.y then z.y, z.but = z.max, z.max z:SetVerticalScroll(z.max) end place() end
+  function z.Hauteur(v)
+    z.c:SetHeight(math.max(1, v)) z.max = math.max(0, v - h) rail:SetShown(z.max > 1)
+    -- Un défilement encore en route irait à son ancien but, hors du nouveau contenu : il repart vers la nouvelle fin.
+    if z.max < math.max(z.y, z.but) then z.but = z.max z.y = math.min(z.y, z.max) z:SetVerticalScroll(z.y) B.Anime(z, "y", z.but, 14, function(_, v) z:SetVerticalScroll(v) place() end) end
+    place()
+  end
   function z.Fenetre(l, v) h = v z:SetSize(l, v) z.c:SetWidth(l) end
-  function z.Haut() z.y, z.but = 0, 0 z:SetVerticalScroll(0) place() end
+  function z.Haut() z.y, z.but = 0, 0 z:SetVerticalScroll(0) B.Anime(z, "y", 0, 14, function(_, v) z:SetVerticalScroll(v) place() end) place() end
   rail:Hide()
   z:SetScript("OnMouseWheel", function(_, s) z.but = math.max(0, math.min(z.max, z.but - s * 60)) B.Anime(z, "y", z.but, 14, function(_, v) z:SetVerticalScroll(v) place() end) end)
   return z
@@ -596,6 +607,9 @@ function B.LachePrise()
 end
 function B.Prise(cadre, o)
   if InCombatLockdown() then return end
+  -- Page en train de disparaître, souris encore dessus : le bouton y resterait posé, invisible, et lancerait son sort au clic suivant.
+  local p = cadre
+  while p do local t = rawget(p, "temoin") if t and not t:IsShown() then return end p = p:GetParent() end
   if not prise then
     prise = CreateFrame("Button", "BIGILUAPrise", UIParent, "SecureActionButtonTemplate")
     prise:SetFrameStrata("TOOLTIP")
@@ -607,8 +621,14 @@ function B.Prise(cadre, o)
     prise:SetScript("OnLeave", function() B.LachePrise() end)
     prise:SetScript("OnDragStart", function() if prise.o and prise.o.glisse then prise.o.glisse() end end)
     prise:SetScript("OnReceiveDrag", function() if prise.o and prise.o.recoit then prise.o.recoit() end end)
-    prise:SetScript("PreClick", function() if InCombatLockdown() or not (prise.o and prise.o.juste) or prise.o.juste() then return end prise:SetAttribute("type1", nil) prise:SetAttribute("type2", nil) B.LachePrise() end)
-    prise:SetScript("PostClick", function(_, b) if prise.o and prise.o.clic then prise.o.clic(b) end end)
+    prise:SetScript("PreClick", function(_, b)
+      if InCombatLockdown() then return end
+      -- Un enchantement, une huile ou une pierre attend sa cible : seul le bouton sûr a le droit de la lui donner.
+      if prise.o and prise.o.cible then prise.vise = b == "LeftButton" and SpellIsTargeting() prise:SetAttribute("type1", prise.vise and "item" or prise.o.type1) else prise.vise = nil end
+      if not (prise.o and prise.o.juste) or prise.o.juste() then return end
+      prise:SetAttribute("type1", nil) prise:SetAttribute("type2", nil) B.LachePrise()
+    end)
+    prise:SetScript("PostClick", function(_, b) if prise.o and prise.o.clic and not prise.vise then prise.o.clic(b) end end)
     prise:SetScript("OnMouseWheel", function(_, s) local r = prise.o and prise.o.roule if r then r(nil, s) end end)
     prise:RegisterEvent("PLAYER_REGEN_DISABLED")
     prise:SetScript("OnEvent", function() B.LachePrise() end)
@@ -620,6 +640,7 @@ function B.Prise(cadre, o)
   prise:SetSize(cadre:GetWidth() * e, cadre:GetHeight() * e)
   prise:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (cadre:GetLeft() or 0) * e, (cadre:GetBottom() or 0) * e)
   prise:Show()
+  return true
 end
 
 -- Scènes --------------------------------------------------------------------
@@ -834,6 +855,7 @@ function B.Fen(o)
       t:SetScript("OnUpdate", function() local x1, y1 = GetCursorPosition() B.db.places[place] = { d[1] + (x1 - x0) / e, d[2] + (y1 - y0) / e } pose() end)
     end)
     t:SetScript("OnDragStop", function() t:SetScript("OnUpdate", nil) end)
+    function f.lache() t:SetScript("OnUpdate", nil) end
     t:SetScript("OnClick", function() B.db.places[place] = nil pose() end)
   end
   f.titre:SetText(o.titre)
@@ -871,7 +893,7 @@ function B.Fen(o)
       -- D'un écran à l'autre : l'ancien part d'un côté, le nouveau arrive de l'autre.
       for k, g in pairs(B.fenetres) do if g ~= f and g.o.scene and g.temoin:IsShown() then for i, c in ipairs(ORDRE) do if c == k then lui = i end end if moi and lui then f.sens = moi > lui and 1 or -1 end g.sens = f.sens g.temoin:Hide() end end
       local lieu, c = B.Lieu(o.cle)
-      B.Fond(lieu, f.sens, c)
+      B.FondLieu(lieu, f.sens, c)
       decor.Eclair(f.sens < 0 and -1 or 1)
       decor.seule = true
       for i, k in ipairs(decor.cles) do if k == o.cle then decor.seule = false decor.nav.Va(i, true) end end
@@ -886,7 +908,7 @@ function B.Fen(o)
     if o.maj then o.maj(f, true) end
     B.Note("fenêtre " .. o.titre, "ouverte" .. (InCombatLockdown() and " en combat" or ""))
   end))
-  j:SetScript("OnHide", B.Garde("fermer " .. o.titre, function() B.LachePrise() GameTooltip:Hide() if o.scene and decor then decor.Murs() end PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) if o.ferme then o.ferme(f) end end))
+  j:SetScript("OnHide", B.Garde("fermer " .. o.titre, function() B.LachePrise() if f.lache then f.lache() end GameTooltip:Hide() if o.scene and decor then decor.Murs() end PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) if o.ferme then o.ferme(f) end end))
   -- Plusieurs événements dans la même image : une seule mise à jour.
   function f.Rafraichit()
     if not j:IsShown() or f.attend then return end
@@ -912,6 +934,7 @@ function B.Modele(p, l, h, unite, bas)
   local angle, depart, elan = 0, nil, 0
   z:SetScript("OnMouseDown", function() depart = GetCursorPosition() elan = 0 end)
   z:SetScript("OnMouseUp", function() depart = nil end)
+  z:SetScript("OnHide", function() depart, elan = nil, 0 end)
   -- Inertie au relâchement.
   z:SetScript("OnUpdate", function(_, dt)
     if depart then local x = GetCursorPosition() elan = (x - depart) / 90 / math.max(.001, dt) angle = angle + (x - depart) / 90 depart = x z.m:SetFacing(angle)
@@ -953,6 +976,7 @@ function B.Bete(p, l, h, pied)
   local suivi = 0 -- le modèle se charge en différé, et l'acteur ne le signale pas : le cadrage est revu pendant une seconde
   sc:SetScript("OnMouseDown", function() depart = GetCursorPosition() elan = 0 end)
   sc:SetScript("OnMouseUp", function() depart = nil end)
+  sc:SetScript("OnHide", function() depart, elan = nil, 0 end)
   sc:SetScript("OnUpdate", B.Garde("cadrage d'une créature", function(_, dt)
     if suivi > 0 then if cadre() then suivi = suivi - dt end end
     if depart then local x = GetCursorPosition() elan = (x - depart) / 90 / math.max(.001, dt) angle = angle + (x - depart) / 90 depart = x a:SetYaw(angle)
