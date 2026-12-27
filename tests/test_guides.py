@@ -102,6 +102,22 @@ local z BigiToolsNav = { etage = function() return z end }
 z = 10 local _, _, bas = G.Cap(but) z = 45 local _, _, haut = G.Cap(but) z = nil local _, _, sans = G.Cap(but) BigiToolsNav = avant
 return bas and bas > 100 and haut < 3 and sans < 3 or tostring(bas) .. ' ' .. tostring(haut) .. ' ' .. tostring(sans)""")
 ok("arrêter le guide vide l'écran et la carte", "F.temoin:Hide() G.Arrete() AVANCE(2) return not NS.cadreGuide.shown and G.But() == nil and BIGILUA_DB.guides[NS.CleProfil()].guideCurrent == nil")
+# --- Guide choisi dans l'application
+rt.execute("""STEPS_, DB_, FINI_, GUIDE_ = BigiToolsSteps, BigiToolsDB, BigiToolsGuideFini, BigiToolsGuide
+APPLI, FINI = nil, false BigiToolsDB = { chars = {} } BigiToolsSteps = { Plan = function() return APPLI end } BigiToolsGuideFini = function() return FINI end
+ID_ = 'h--6-10-durotar' COURANT = function() return BIGILUA_DB.guides[NS.CleProfil()].guideCurrent end RECHARGE = function() EV('PLAYER_ENTERING_WORLD') AVANCE(5) end""")
+ok("addon BigiTools présent sans guide choisi : le guide d'ici se suit", "G.Suit(ID_) AVANCE(1) return G.Actif() and COURANT() == ID_ and NS.cadreGuide.shown")
+ok("guide choisi dans BigiTools : il prend la place du guide d'ici, dont l'avancée reste", "local s = BIGILUA_DB.guides[NS.CleProfil()] G.Fait() local n = 0 for _ in pairs(s.guideRuns[ID_].done) do n = n + 1 end APPLI = { id = 'x', title = 'Guide choisi' } AVANCE(2) local m = 0 for _ in pairs(s.guideRuns[ID_].done) do m = m + 1 end return not G.Actif() and COURANT() == nil and not BigiUI.GuideActif() and not NS.cadreGuide.shown and n > 0 and m == n or n .. ' ' .. m")
+ok("guide choisi dans BigiTools : rien d'ici ne repart au /reload", "BIGILUA_DB.guides[NS.CleProfil()].guideCurrent = ID_ RECHARGE() return not G.Actif() and COURANT() == nil")
+ok("guide choisi dans BigiTools : la page le nomme et retire ses boutons", "NS.PageGuides(ID_) AVANCE(1) local f = NS.fenetres.guides local r = f.appli.shown and f.appli.texte:find('Guide choisi', 1, true) and not f.actions.shown G.Suit(ID_) return r and not G.Actif() or tostring(f.appli.texte)")
+image("g-appli")
+ok("guide de BigiTools éteint dans ses options : ceux d'ici reviennent", "BigiToolsDB.noGuide = true local r = G.Suit(ID_) AVANCE(2) local a = r and G.Actif() BigiToolsDB.noGuide = nil AVANCE(2) return a and not G.Actif()")
+ok("guide de BigiTools terminé : un guide d'ici se choisit et reste, même au /reload", "FINI = true local r = G.Suit(ID_) FINI = false AVANCE(2) local a = G.Actif() RECHARGE() return r and a and G.Actif() and COURANT() == ID_")
+ok("guide de BigiTools terminé et éteint, puis rallumé : le guide d'ici reste", "G.Arrete() BigiToolsDB.noGuide, FINI = true, true G.Suit(ID_) FINI = false AVANCE(1) BigiToolsDB.noGuide = nil AVANCE(2) return G.Actif()")
+ok("guide de BigiTools repris après l'arrêt de celui d'ici : il repasse devant", "G.Arrete() local r = G.Suit(ID_) FINI = true G.Suit(ID_) FINI = false return r == false and G.Actif()")
+ok("nouveau guide choisi dans BigiTools ensuite : il repasse devant", "APPLI = { id = 'y', title = 'Suivant' } AVANCE(1) return not G.Actif() and TEXTE('Guide suivi dans BigiTools : Suivant') ~= nil")
+ok("sans BigiTools : les guides d'ici se suivent et reprennent au /reload", "BigiToolsSteps, BigiToolsDB, BigiToolsGuideFini = nil, nil, nil G.Suit(ID_) AVANCE(1) RECHARGE() local r = G.Actif() and COURANT() == ID_ NS.fenetres.guides.temoin:Hide() NS.PageGuides(ID_) AVANCE(1) local f = NS.fenetres.guides return r and f.actions.shown and not f.appli.shown")
+rt.execute("NS.fenetres.guides.temoin:Hide() G.Arrete() AVANCE(1) BigiToolsSteps, BigiToolsDB, BigiToolsGuideFini = STEPS_, DB_, FINI_")
 ok("aucune erreur", "for _, l in ipairs(BIGILUA_DB.journal) do if l:find('ERREUR') or l:find('BLOQU') then return l end end return true")
 if TIRAGES:
     with tempfile.TemporaryDirectory() as t:

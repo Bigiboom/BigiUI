@@ -258,13 +258,33 @@ local pret = true -- faux pendant un chargement : journal et niveau y sont vides
 local function trace(t) if BigiUI and BigiUI.Trace then BigiUI.Trace("guide", t) end end
 local signature
 local function range() if BigiToolsGuide and BigiToolsGuide.Refresh then pcall(BigiToolsGuide.Refresh) end end -- la flèche de BigiTools s'efface ou revient
+-- Guide choisi dans l'application BigiTools pour ce personnage : il passe avant ceux d'ici, sinon deux guides avancent chacun de leur côté
+-- et les corrections faites dans l'application ne se voient pas. Éteint dans les options de BigiTools ou terminé, il laisse la place.
+function G.Appli()
+  local S = BigiToolsSteps
+  local p = S and S.Plan and lu(S.Plan)
+  if type(p) ~= "table" then return nil end
+  -- malgre : guide de l'application terminé, après lequel un guide d'ici a été choisi. Choisi de nouveau dans l'application, il compte encore.
+  local cle = table.concat({ tostring(p.id or p.title), tostring(p.ch), tostring(p.at) }, " ")
+  if sauvegarde().malgre == cle then return nil end
+  local fini = BigiToolsGuideFini and BigiToolsGuideFini()
+  if fini or type(BigiToolsDB) == "table" and BigiToolsDB.noGuide then return nil, fini and cle or nil end
+  return p.title or "guide en cours"
+end
+local function cede() local appli = G.Appli() G.Arrete() B.Avis("Guide suivi dans BigiTools : " .. tostring(appli)) end
 function G.Suit(id, muet)
+  local appli, fini = G.Appli()
+  if appli then
+    if not muet then B.Avis("Guide suivi dans BigiTools : " .. appli) end
+    return false
+  end
   local p = G.Ouvre(id)
   if not p then return false end
   borne(p)
   plan, etat, but, via, signature = p, nil, nil, nil, nil
   relit()
   D.moteur.Suit(p, net)
+  garde.malgre = fini or garde.malgre
   garde.guideCurrent = id
   attente = 0
   -- Un seul guide à la fois sur la carte : l'itinéraire de BigiTools attend.
@@ -278,7 +298,7 @@ function G.Arrete()
   D.moteur.Suit(nil)
   dernier = plan
   plan, etat, but, via, signature = nil, nil, nil, nil, nil
-  garde.guideCurrent = nil
+  garde.guideCurrent, garde.malgre = nil, nil
   trace()
   range()
   G.Change()
@@ -438,6 +458,8 @@ B.modules[#B.modules + 1] = { "guides", function()
     C_Timer.After(3, B.Garde("guides, reprise", function()
       if moi_ ~= passage then return end
       charge(true)
+      -- L'avancée du guide d'ici est gardée : il se reprend depuis la page des guides.
+      if garde.guideCurrent and G.Appli() then if plan then cede() else garde.guideCurrent = nil B.Avis("Guide suivi dans BigiTools : " .. G.Appli()) end return end
       if not plan and garde.guideCurrent then G.Suit(garde.guideCurrent, true) end
     end))
   end
@@ -490,7 +512,10 @@ B.modules[#B.modules + 1] = { "guides", function()
     if not plan then return end
     if B.CheminAvance and not B.db.trainee then B.CheminAvance() end
     attente = attente - dt
-    if attente <= 0 then attente = InCombatLockdown() and 1 or .5 G.Lis() end
+    if attente <= 0 then
+      attente = InCombatLockdown() and 1 or .5
+      if G.Appli() then cede() else G.Lis() end
+    end
   end))
 end }
 -- Vrai quand BigiUI suit son propre guide : BigiTools range alors sa flèche.

@@ -330,8 +330,9 @@ local function evalAct(st, a, n)
     local t, q, e = a.t, a.q, { a = a, act = a.t, text = a.x, quest = a.q, info = a.info, travel = a.tr, opt = a.opt, kind = a.kd }
     e.at = place(a, st.i .. "#" .. n .. "=c")
     local function done(d) e.done, e.check = d and true or false, true end
+    if a.pa and t == "complete" then e.done, e.check, e.text = true, true, "" return e end -- quête passée dans l'app
     if t == "accept" then
-        done(onQ(q) or turned(q))
+        done(a.pa or onQ(q) or turned(q))
         local info = plan.quests and plan.quests[q]
         if not e.done and info then
             -- l'autre quête du choix : rendue, celle-ci est fermée pour de bon ; seulement dans le journal, elle revient si l'autre est abandonnée
@@ -346,7 +347,7 @@ local function evalAct(st, a, n)
             end
         end
     elseif t == "turnin" then
-        done(turned(q))
+        done(a.pa or turned(q))
         if not e.done and onQ(q) and not complete(q) then -- pas finie : on la finit d'abord, là où le guide la faisait faire
             for k, o in ipairs(objs(q)) do
                 if o and o.need > 0 and o.have < o.need then
@@ -675,7 +676,7 @@ local function questFirst(idx, mobs)
         if st.i >= from + 40 then return end
         if not st.hid and hasMob(st, mobs) and not shown(st) then
             for _, a in ipairs(st.a) do
-                if a.t == "complete" and not onQ(a.q) and not turned(a.q) then
+                if a.t == "complete" and not a.pa and not onQ(a.q) and not turned(a.q) then
                     for k = idx + 1, j - 1 do
                         local s2 = plan.steps[k]
                         if not s2.hid and not shown(s2) then for _, b in ipairs(s2.a or {}) do if b.t == "accept" and b.q == a.q then if isDone(s2) then return end return s2, a.q end end end

@@ -56,7 +56,9 @@ B.ModuleFenetre("page des guides", function()
   local function fiche(neuf)
     local c = choisi and G.Fiche(choisi)
     local p = c and G.Ouvre(choisi)
-    f.Montre(f.fiche, p ~= nil) f.actions:SetShown(p ~= nil)
+    local appli = G.Appli()
+    f.Montre(f.fiche, p ~= nil) f.actions:SetShown(p ~= nil and not appli) f.appli:SetShown(p ~= nil and appli ~= nil)
+    if appli then f.appli:SetText("Guide suivi dans BigiTools : " .. appli .. ". Il se change dans l'application, puis /reload. Pour suivre un guide d'ici : décocher « Flèche et consignes » dans les options de BigiTools.") end
     if not p then return end
     local suivi = G.Actif() and G.Plan().id == choisi
     f.nom:SetText((c.t:gsub("%s*%(niv%. [%d%-]+%)", "")))
@@ -104,7 +106,7 @@ B.ModuleFenetre("page des guides", function()
   end
   function maj(_, neuf)
     if not G.Charge() then
-      f.absent:Show() f.liste:Hide() f.sommaire:Hide() f.Montre(f.fiche, false) f.actions:Hide() f.rien:Hide()
+      f.absent:Show() f.liste:Hide() f.sommaire:Hide() f.Montre(f.fiche, false) f.actions:Hide() f.appli:Hide() f.rien:Hide()
       return
     end
     f.absent:Hide() f.liste:Show() f.sommaire:Show()
@@ -212,6 +214,7 @@ B.ModuleFenetre("page des guides", function()
   f.complet = B.Texte(f.fiche, 20, "LEFT") f.complet:SetPoint("TOPLEFT", 12, -150) f.complet:SetText("Rien à acheter : tout est déjà en sac ou en banque.") B.Encre(f.complet) f.complet:Hide()
 
   f.actions = CreateFrame("Frame", nil, f.fiche) f.actions:SetPoint("BOTTOMLEFT", 0, 6) f.actions:SetSize(800, 40)
+  f.appli = B.Texte(f.fiche, 17, "LEFT") f.appli:SetPoint("BOTTOMLEFT", 3, 6) f.appli:SetSize(780, 44) f.appli:SetTextColor(.82, .88, .91) f.appli:Hide()
   f.suivre = B.Bouton(f.actions, 210, 40, "Suivre ce guide", function()
     if G.Actif() and G.Plan().id == choisi then G.Arrete() else G.Suit(choisi) G.Lis() end
     maj()

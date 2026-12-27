@@ -112,6 +112,12 @@ Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, aler
 
 Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.
 
+## 1.0.21
+
+Guide choisi dans BigiTools et guides intégrés à BigiUI.
+
+Contrôlé dans le simulateur : guide choisi dans BigiTools, BigiTools sans guide choisi, BigiUI sans BigiTools, guide éteint dans les options de BigiTools, guide terminé, /reload dans chaque cas. Quêtes passées dans l'application : même étape en jeu et dans l'application, sur trois guides. Pas encore vu en jeu.
+
 ## 1.0.20
 
 Dégâts à venir sur la barre de vie ennemie, effet sur la durée raté.
