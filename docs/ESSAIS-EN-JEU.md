@@ -112,6 +112,14 @@ Défauts relevés en jeu dans la 1.0.14 : objets des sacs refusés au clic, aler
 
 Corrections contrôlées dans le simulateur et sur les vraies données de terrain. Elles n'ont pas encore été revues en jeu.
 
+## 1.0.20
+
+Dégâts à venir sur la barre de vie ennemie, effet sur la durée raté.
+
+Relevé dans le vrai jeu le 27/12/2026 : le jeu annonce un sort d'ombre raté avec l'école physique, au moment du lancer. La correction de la 1.0.18 l'ignorait, la vie restait grisée. Un effet qui prend est annoncé sur l'ennemi en 0,1 s au plus.
+
+Contrôlé dans le simulateur avec les messages relevés en jeu. La barre corrigée n'a pas encore été revue en jeu sur un effet raté, ni en groupe.
+
 ## 1.0.19
 
 Version de corrections. Essais du 27/12/2026 dans le vrai jeu, sur plusieurs personnages.

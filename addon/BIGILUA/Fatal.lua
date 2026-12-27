@@ -162,19 +162,51 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
   local VOLANTS = { 133, 11366, 1978, 3674, 401502 }
   local function vole(nom) for _, id in ipairs(VOLANTS) do if C_Spell.GetSpellName(id) == nom then return true end end return false end
   -- L'événement ne dit pas qui a lancé : l'école et le moment désignent l'effet. En raid, où les échecs des autres sont nombreux, seul le même instant compte.
+  -- Vu en jeu : un sort d'ombre raté est annoncé « MISS » avec l'école physique. Cette école ne prouve donc rien.
   local function concerne(d, action, ecole)
-    if d.ecole == 1 then return not IsInGroup() and (not connu(ecole) or ecole <= 1) end
-    return RATES[action] == 1 and (not connu(ecole) or ecole == 0 or bit.band(d.ecole, ecole) > 0)
+    if d.ecole == 1 then return not connu(ecole) or ecole <= 1 end
+    return RATES[action] == 1 and (not connu(ecole) or ecole <= 1 or bit.band(d.ecole, ecole) > 0)
+  end
+  -- L'arrivée d'un effet sur l'ennemi, 0,1 s au plus après le lancer, prouve que le sort a pris. Un effet retiré à tort revient alors.
+  -- Passé ce délai, l'effet qui arrive vient d'un autre sort ou d'un autre joueur.
+  local PRISE = .3
+  local retires, aurasVues, attente = {}, {}, 0
+  local x = CreateFrame("Frame")
+  local function retire(cle, nom, d) retires[cle] = retires[cle] or {} retires[cle][nom] = d d.retire = GetTime() end
+  local function arrive(u)
+    local cle, t = cleDe(u), GetTime()
+    -- Le même effet est annoncé pour la cible et pour sa barre de nom.
+    if aurasVues[cle] == t then return end
+    aurasVues[cle] = t
+    local quoi, ou
+    for _, l in ipairs({ actifs[cle] or {}, retires[cle] or {} }) do
+      for _, d in pairs(l) do
+        if not d.touche and t - (d.retire or d.debut) <= (d.vole and not d.retire and VOL + .3 or PRISE) then
+          -- Le sort instantané le plus récent d'abord, puis le plus ancien de ceux qui volent.
+          if not quoi or quoi.vole and not d.vole or quoi.vole == d.vole and (d.vole and d.debut < quoi.debut or not d.vole and d.debut > quoi.debut) then quoi, ou = d, l end
+        end
+      end
+    end
+    if not quoi then return end
+    quoi.touche, quoi.retire = true, nil
+    if ou == retires[cle] then
+      ou[quoi.nom] = nil
+      actifs[cle] = actifs[cle] or {}
+      actifs[cle][quoi.nom] = quoi
+      garde = 0
+    end
   end
   local function pose(id, cle, points, lance)
     local total, duree, coups, pas, ecole, genre = B.LitDuree(id, points)
     if not total then return end
     local nom, t = C_Spell.GetSpellName(id) or id, GetTime()
-    local d = { debut = t, fin = t + coups * pas + .3, total = total, coups = coups, pas = pas, ecole = ecole, genre = genre, vole = vole(nom) }
+    local d = { nom = nom, debut = t, fin = t + coups * pas + .3, total = total, coups = coups, pas = pas, ecole = ecole, genre = genre, vole = vole(nom) }
+    attente = math.max(attente, t + VOL + .3) x:RegisterEvent("UNIT_AURA")
+    if retires[cle] then retires[cle][nom] = nil end
     -- L'échec déjà annoncé doit suivre le départ du sort, sinon il appartient au coup précédent.
     local delai = ecole == 1 and COURT[1] or IsInRaid() and COURT.raid or AVANT
     for i, r in ipairs(echecs) do
-      if r.cle == cle and not r.pris and not d.vole and t - r.t <= delai and (not lance or r.t >= lance) and concerne(d, r.action, r.ecole) then table.remove(echecs, i) return end
+      if r.cle == cle and not r.pris and not d.vole and t - r.t <= delai and (not lance or r.t >= lance) and concerne(d, r.action, r.ecole) then table.remove(echecs, i) retire(cle, nom, d) e:Show() return end
     end
     actifs[cle] = actifs[cle] or {}
     -- Un effet relancé puis raté laisse le précédent en place.
@@ -204,7 +236,9 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
       if not d.touche and t - d.debut <= delai and concerne(d, action, ecole) and (not choisi or d.debut > l[choisi].debut) then choisi = nom end
     end
     if choisi then
-      l[choisi] = l[choisi].avant
+      local d = l[choisi]
+      l[choisi] = d.avant
+      retire(cle, choisi, d)
       garde = 0
     end
     echecs[#echecs + 1] = { cle = cle, u = u, action = action, ecole = ecole, t = t, pris = choisi ~= nil }
@@ -221,9 +255,9 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
       if not next(l) then actifs[cle] = nil end
     end
     peint()
-    if not next(actifs) then e:Hide() end
+    if t > attente then x:UnregisterEvent("UNIT_AURA") retires, aurasVues = {}, {} end
+    if not next(actifs) and t > attente then e:Hide() end
   end))
-  local x = CreateFrame("Frame")
   for _, n in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_STOP" }) do x:RegisterUnitEvent(n, "player") end
   for _, n in ipairs({ "UNIT_COMBAT", "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_ENTERING_WORLD" }) do x:RegisterEvent(n) end
   x:SetScript("OnEvent", B.Garde("dégâts à venir", function(_, n, u, a, b, c, ecole)
@@ -244,10 +278,16 @@ B.modules[#B.modules + 1] = { "dégâts à venir", function()
       garde = 0
     elseif n == "UNIT_COMBAT" then
       if connu(u) and (u == "target" or u:find("^nameplate")) then coup(u, a, ecole) end
+    elseif n == "UNIT_AURA" then
+      -- La liste des effets ajoutés est cachée en combat, mais elle est absente quand rien n'arrive.
+      if connu(u) and (u == "target" or u:find("^nameplate")) and type(a) == "table" then
+        local ajout = a.addedAuras
+        if issecretvalue and issecretvalue(ajout) or type(ajout) == "table" then arrive(u) end
+      end
     -- Une barre de nom sert ensuite à un autre ennemi.
-    elseif n == "NAME_PLATE_UNIT_REMOVED" then actifs[u] = nil
+    elseif n == "NAME_PLATE_UNIT_REMOVED" then actifs[u], retires[u] = nil, nil
     elseif n == "NAME_PLATE_UNIT_ADDED" then if next(actifs) then garde = 0 end
-    elseif n == "PLAYER_ENTERING_WORLD" then for k in pairs(actifs) do actifs[k] = nil end peint()
-    else actifs.target = nil peint() end
+    elseif n == "PLAYER_ENTERING_WORLD" then for k in pairs(actifs) do actifs[k] = nil end retires, aurasVues = {}, {} peint()
+    else actifs.target, retires.target = nil, nil peint() end
   end))
 end }
